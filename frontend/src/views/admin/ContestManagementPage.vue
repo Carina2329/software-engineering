@@ -12,6 +12,10 @@ import {
   updateContest,
 } from '../../api/contest'
 import {
+  getRecommendationErrorMessage,
+  listContestCategories,
+} from '../../api/recommendation'
+import {
   CONTEST_LEVEL_LABELS,
   CONTEST_LEVEL_OPTIONS,
 } from '../../types/contest'
@@ -21,11 +25,13 @@ import type {
   ContestLevel,
   ContestListQuery,
 } from '../../types/contest'
+import type { DictionaryItem } from '../../types/recommendation'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 
 interface ContestForm {
   contest_name: string
   series_code: string
+  category: string
   level: ContestLevel
   organizer: string
   intro: string
@@ -39,6 +45,7 @@ const canUpdate = computed(() => hasPermission('contest:update'))
 
 const loading = ref(false)
 const contests = ref<ContestItem[]>([])
+const categories = ref<DictionaryItem[]>([])
 const total = ref(0)
 const page = ref(1)
 const size = ref(10)
@@ -57,6 +64,7 @@ const idempotencyKey = ref('')
 const form = reactive<ContestForm>({
   contest_name: '',
   series_code: '',
+  category: '',
   level: 'SCHOOL',
   organizer: '',
   intro: '',
@@ -78,6 +86,17 @@ const rules: FormRules = {
   level: [{ required: true, message: '请选择竞赛级别', trigger: 'change' }],
   organizer: [{ max: 128, message: '主办方不能超过 128 个字符', trigger: 'blur' }],
   intro: [{ max: 1000, message: '简介不能超过 1000 个字符', trigger: 'blur' }],
+}
+
+const categoryLabel = (value: string | null): string =>
+  categories.value.find((item) => item.value === value)?.label ?? value ?? '未分类'
+
+const loadCategories = async (): Promise<void> => {
+  try {
+    categories.value = await listContestCategories()
+  } catch (error) {
+    ElMessage.error(getRecommendationErrorMessage(error, '竞赛分类加载失败'))
+  }
 }
 
 const loadContests = async (): Promise<void> => {
@@ -103,6 +122,7 @@ const loadContests = async (): Promise<void> => {
 const resetForm = (): void => {
   form.contest_name = ''
   form.series_code = ''
+  form.category = ''
   form.level = 'SCHOOL'
   form.organizer = ''
   form.intro = ''
@@ -126,6 +146,7 @@ const openEdit = async (row: ContestItem): Promise<void> => {
     const detail = await getContest(row.id)
     form.contest_name = detail.contest_name
     form.series_code = detail.series_code
+    form.category = detail.category ?? ''
     form.level = detail.level
     form.organizer = detail.organizer ?? ''
     form.intro = detail.intro ?? ''
@@ -140,6 +161,10 @@ const submit = async (): Promise<void> => {
   if (!formRef.value) return
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
+  if (dialogMode.value === 'create' && !form.category) {
+    formError.value = '请选择竞赛分类'
+    return
+  }
   saving.value = true
   formError.value = ''
   try {
@@ -148,6 +173,7 @@ const submit = async (): Promise<void> => {
         contest_name: form.contest_name,
         level: form.level,
         series_code: form.series_code,
+        category: form.category,
         organizer: form.organizer || undefined,
         intro: form.intro || undefined,
       }
@@ -160,6 +186,7 @@ const submit = async (): Promise<void> => {
           contest_name: form.contest_name,
           level: form.level,
           series_code: form.series_code,
+          category: form.category || null,
           organizer: form.organizer,
           intro: form.intro,
           version: form.version,
@@ -195,6 +222,7 @@ const handleReset = (): void => {
 
 onMounted(() => {
   void loadContests()
+  void loadCategories()
   void ensureCurrentMenus().catch(() => undefined)
 })
 </script>
@@ -248,6 +276,14 @@ onMounted(() => {
         <el-table-column label="级别" width="110">
           <template #default="{ row }">
             <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[row.level as ContestLevel] }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="分类" min-width="130">
+          <template #default="{ row }">
+            <el-tag v-if="row.category" effect="plain" type="success">
+              {{ categoryLabel(row.category) }}
+            </el-tag>
+            <span v-else class="muted-category">未分类</span>
           </template>
         </el-table-column>
         <el-table-column prop="organizer" label="主办方" min-width="180">
@@ -312,6 +348,24 @@ onMounted(() => {
               :value="option.value"
             />
           </el-select>
+        </el-form-item>
+        <el-form-item label="竞赛分类">
+          <el-select
+            v-model="form.category"
+            class="full-width"
+            clearable
+            placeholder="请选择启用分类"
+          >
+            <el-option
+              v-for="item in categories"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+          <p class="field-hint">
+            分类归属竞赛系列；新建时必须选择，历史未分类可后续补录。
+          </p>
         </el-form-item>
         <el-form-item label="主办方" prop="organizer">
           <el-input v-model="form.organizer" maxlength="128" />
@@ -402,5 +456,17 @@ onMounted(() => {
   color: #47665c;
   font-family: Consolas, monospace;
   font-size: 12px;
+}
+
+.muted-category {
+  color: #9aa5a1;
+  font-size: 12px;
+}
+
+.field-hint {
+  margin: 6px 0 0;
+  color: #8c9994;
+  font-size: 11px;
+  line-height: 1.5;
 }
 </style>

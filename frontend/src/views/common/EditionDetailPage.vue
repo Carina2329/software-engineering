@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -15,6 +15,12 @@ import {
   formatContestDateTime,
 } from '../../types/contest'
 import type { ContestDetail, EditionDetail, Milestone } from '../../types/contest'
+import {
+  createBehaviorEventId,
+  listContestCategories,
+  reportContestDetailViewed,
+} from '../../api/recommendation'
+import type { DictionaryItem } from '../../types/recommendation'
 import { useContextualReturn } from '../../composables/useContextualReturn'
 import { useAuthStore } from '../../stores/auth'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
@@ -32,6 +38,7 @@ const loading = ref(false)
 const edition = ref<EditionDetail | null>(null)
 const contest = ref<ContestDetail | null>(null)
 const milestones = ref<Milestone[]>([])
+const categories = ref<DictionaryItem[]>([])
 const editionId = computed(() => {
   const value = route.params.editionId
   return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
@@ -55,12 +62,21 @@ const load = async (): Promise<void> => {
   try {
     const detail = await getContestEdition(editionId.value)
     edition.value = detail
-    const [contestDetail, milestoneList] = await Promise.all([
+    const [contestDetail, milestoneList, categoryItems] = await Promise.all([
       getContest(detail.contest_id),
       listEditionMilestones(detail.id),
+      listContestCategories().catch(() => []),
     ])
     contest.value = contestDetail
     milestones.value = milestoneList
+    categories.value = categoryItems
+    if (auth.hasRole('STUDENT')) {
+      void reportContestDetailViewed({
+        event_id: createBehaviorEventId(),
+        contest_id: contestDetail.id,
+        client_ts: new Date().toISOString(),
+      }).catch(() => undefined)
+    }
   } catch (error) {
     ElMessage.error(getContestErrorMessage(error, '届次详情加载失败'))
   } finally {
@@ -81,9 +97,21 @@ const teamRuleText = computed(() => {
     : `${edition.value.min_team_size}–${edition.value.max_team_size} 人`
 })
 
+const contestCategoryLabel = computed(() => {
+  const category = contest.value?.category
+  if (!category) return '未分类'
+  return categories.value.find((item) => item.value === category)?.label ?? category
+})
+
 onMounted(async () => {
   await ensureCurrentMenus().catch(() => undefined)
   await load()
+})
+
+watch(editionId, (current, previous) => {
+  if (current && current !== previous) {
+    void load()
+  }
 })
 </script>
 
@@ -96,6 +124,7 @@ onMounted(async () => {
         <div v-if="edition" class="header-tags">
           <el-tag type="success" effect="dark">{{ EDITION_STATUS_LABELS[edition.status] }}</el-tag>
           <el-tag effect="plain">{{ edition.year }} 年</el-tag>
+          <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
           <el-tag v-if="edition.read_only" type="danger">只读</el-tag>
         </div>
       </div>
@@ -239,6 +268,10 @@ onMounted(async () => {
           <div>
             <dt>比赛级别</dt>
             <dd>{{ edition.level }}</dd>
+          </div>
+          <div>
+            <dt>竞赛分类</dt>
+            <dd>{{ contestCategoryLabel }}</dd>
           </div>
           <div>
             <dt>学校范围</dt>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -13,6 +13,7 @@ import {
   CONTEST_LEVEL_OPTIONS,
   EDITION_STATUS_LABELS,
   EDITION_VISIBILITY_LABELS,
+  formatContestDateTime,
 } from '../../types/contest'
 import type {
   ContestDetail,
@@ -21,9 +22,20 @@ import type {
   ContestListQuery,
   EditionItem,
 } from '../../types/contest'
+import {
+  listContestCategories,
+  listRecommendations,
+} from '../../api/recommendation'
+import type {
+  DictionaryItem,
+  PreferredCategory,
+  RecommendedEdition,
+} from '../../types/recommendation'
 import { useContextualReturn } from '../../composables/useContextualReturn'
+import { useAuthStore } from '../../stores/auth'
 
 const router = useRouter()
+const auth = useAuthStore()
 const { returnLabel, handleReturn } = useContextualReturn({
   defaultLabel: '返回账号中心',
   defaultFallback: '/',
@@ -31,6 +43,10 @@ const { returnLabel, handleReturn } = useContextualReturn({
 })
 const loading = ref(false)
 const contests = ref<ContestItem[]>([])
+const categories = ref<DictionaryItem[]>([])
+const preferredCategory = ref<PreferredCategory | null>(null)
+const recommendations = ref<RecommendedEdition[]>([])
+const recommendationLoading = ref(false)
 const total = ref(0)
 const page = ref(1)
 const size = ref(9)
@@ -43,6 +59,25 @@ const drawerVisible = ref(false)
 const drawerLoading = ref(false)
 const selectedContest = ref<ContestDetail | null>(null)
 const selectedEditions = ref<EditionItem[]>([])
+
+const hasActiveFilters = computed(
+  () => Boolean(filters.keyword.trim() || filters.level),
+)
+const visibleRecommendations = computed(() =>
+  recommendations.value
+    .filter((item) => item.registration_open && item.preliminarily_eligible)
+    .slice(0, 3),
+)
+const showRecommendationSection = computed(
+  () =>
+    auth.hasRole('STUDENT')
+    && !hasActiveFilters.value
+    && preferredCategory.value !== null
+    && visibleRecommendations.value.length > 0,
+)
+
+const categoryLabel = (value: string | null): string =>
+  categories.value.find((item) => item.value === value)?.label ?? value ?? '未分类'
 
 const loadContests = async (): Promise<void> => {
   loading.value = true
@@ -61,6 +96,29 @@ const loadContests = async (): Promise<void> => {
     ElMessage.error(getContestErrorMessage(error, '竞赛列表加载失败'))
   } finally {
     loading.value = false
+  }
+}
+
+const loadCategories = async (): Promise<void> => {
+  try {
+    categories.value = await listContestCategories()
+  } catch {
+    categories.value = []
+  }
+}
+
+const loadRecommendations = async (): Promise<void> => {
+  if (!auth.hasRole('STUDENT')) return
+  recommendationLoading.value = true
+  try {
+    const data = await listRecommendations()
+    preferredCategory.value = data.preferred_category
+    recommendations.value = data.recommendations
+  } catch {
+    preferredCategory.value = null
+    recommendations.value = []
+  } finally {
+    recommendationLoading.value = false
   }
 }
 
@@ -88,12 +146,22 @@ const openEdition = (edition: EditionItem): void => {
   void router.push(`/contests/${edition.id}`)
 }
 
+const openRecommendedEdition = (recommendation: RecommendedEdition): void => {
+  void router.push(`/contests/${recommendation.edition_id}`)
+}
+
 const search = (): void => {
   page.value = 1
   void loadContests()
 }
 
-onMounted(loadContests)
+onMounted(() => {
+  void Promise.all([
+    loadContests(),
+    loadCategories(),
+    loadRecommendations(),
+  ])
+})
 </script>
 
 <template>
@@ -128,10 +196,59 @@ onMounted(loadContests)
       </div>
     </header>
 
+    <section
+      v-if="showRecommendationSection"
+      v-loading="recommendationLoading"
+      class="recommendation-section"
+    >
+      <div class="recommendation-heading">
+        <div>
+          <p class="eyebrow">Based on your recent interests</p>
+          <h2>为你推荐</h2>
+          <p>
+            你最近关注
+            <strong>{{ preferredCategory?.category_name }}</strong>
+            <span> · {{ preferredCategory?.view_count }} 次浏览</span>
+          </p>
+        </div>
+        <el-tag effect="plain" type="success">
+          {{ preferredCategory?.reason }}
+        </el-tag>
+      </div>
+      <div class="recommendation-grid">
+        <button
+          v-for="item in visibleRecommendations"
+          :key="item.edition_id"
+          type="button"
+          class="recommendation-card"
+          @click="openRecommendedEdition(item)"
+        >
+          <span class="recommendation-topline">
+            <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[item.level] }}</el-tag>
+            <span class="registration-state">当前开放报名</span>
+          </span>
+          <strong>{{ item.contest_name }}</strong>
+          <span class="recommendation-category">{{ item.category_name }}</span>
+          <span class="recommendation-reason">{{ item.reason }}</span>
+          <span class="recommendation-deadline">
+            报名截止 · {{ formatContestDateTime(item.register_deadline) }}
+          </span>
+        </button>
+      </div>
+      <p class="recommendation-note">
+        推荐仅表示当前开放报名，不承诺最终报名资格。
+      </p>
+    </section>
+
     <section v-loading="loading" class="contest-grid">
       <article v-for="contestItem in contests" :key="contestItem.id" class="contest-card">
         <div class="card-topline">
-          <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[contestItem.level] }}</el-tag>
+          <span class="card-tags">
+            <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[contestItem.level] }}</el-tag>
+            <el-tag effect="plain" type="success">
+              {{ categoryLabel(contestItem.category) }}
+            </el-tag>
+          </span>
           <span>{{ contestItem.organizer || '主办方待补充' }}</span>
         </div>
         <h2>{{ contestItem.contest_name }}</h2>
@@ -263,6 +380,112 @@ onMounted(loadContests)
   min-height: 220px;
 }
 
+.recommendation-section {
+  margin-bottom: 22px;
+  padding: 24px;
+  border: 1px solid rgba(23, 63, 53, 0.12);
+  border-radius: 18px 18px 18px 5px;
+  background:
+    radial-gradient(circle at 92% 0, rgba(216, 186, 112, 0.2), transparent 18rem),
+    #fff;
+  box-shadow: 0 14px 32px rgba(22, 52, 44, 0.06);
+}
+
+.recommendation-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.recommendation-heading h2 {
+  margin: 6px 0;
+  font-family: inherit;
+  font-size: 27px;
+  font-weight: 500;
+}
+
+.recommendation-heading p:not(.eyebrow) {
+  margin: 0;
+  color: #71827b;
+  font-size: 13px;
+}
+
+.recommendation-heading strong {
+  color: #245b49;
+}
+
+.recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.recommendation-card {
+  display: flex;
+  min-height: 188px;
+  padding: 18px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  border: 1px solid #e0e8e4;
+  border-radius: 13px 13px 13px 4px;
+  color: #173f35;
+  background: #f9fbfa;
+  cursor: pointer;
+  text-align: left;
+}
+
+.recommendation-card:hover {
+  border-color: #83aa9b;
+  background: #f2f8f5;
+  transform: translateY(-2px);
+}
+
+.recommendation-topline {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.registration-state {
+  color: #2d735c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.recommendation-card strong {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.recommendation-category {
+  color: #9b7e45;
+  font-size: 11px;
+}
+
+.recommendation-reason {
+  color: #66766f;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.recommendation-deadline {
+  margin-top: auto;
+  color: #788982;
+  font-size: 11px;
+}
+
+.recommendation-note {
+  margin: 13px 0 0;
+  color: #94a09b;
+  font-size: 11px;
+}
+
 .contest-card {
   display: flex;
   min-height: 230px;
@@ -281,6 +504,11 @@ onMounted(loadContests)
   gap: 12px;
   color: #7e8d87;
   font-size: 11px;
+}
+
+.card-tags {
+  display: flex;
+  gap: 6px;
 }
 
 .contest-card h2 {
@@ -380,6 +608,14 @@ onMounted(loadContests)
 
   .contest-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .recommendation-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recommendation-heading {
+    flex-direction: column;
   }
 }
 

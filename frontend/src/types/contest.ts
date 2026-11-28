@@ -42,6 +42,7 @@ export interface ContestItem {
   level: ContestLevel
   organizer: string | null
   series_code: string
+  category: string | null
 }
 
 export interface ContestListQuery {
@@ -61,12 +62,14 @@ export interface ContestDetail {
   version: number
   editions: string[]
   series_code: string
+  category: string | null
 }
 
 export interface ContestCreateRequest {
   contest_name: string
   level: ContestLevel
   series_code: string
+  category: string
   organizer?: string
   intro?: string
 }
@@ -75,6 +78,7 @@ export interface ContestUpdateRequest {
   contest_name?: string
   level?: ContestLevel
   series_code?: string
+  category?: string | null
   organizer?: string
   intro?: string
   version: number
