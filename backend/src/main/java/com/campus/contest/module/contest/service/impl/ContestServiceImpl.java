@@ -25,7 +25,6 @@ import com.campus.contest.module.contest.vo.ContestItemVO;
 import com.campus.contest.module.contest.vo.ContestPageVO;
 import com.campus.contest.module.contest.vo.ContestVersionVO;
 import com.campus.contest.module.system.service.DictionaryQueryService;
-import com.campus.contest.module.system.service.DictionaryQueryService.DictionaryItem;
 import com.campus.contest.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -321,11 +320,8 @@ public class ContestServiceImpl implements ContestService {
     }
 
     private Map<String, String> categoryNames() {
-        Map<String, String> names = new LinkedHashMap<>();
-        for (DictionaryItem item : dictionaryQueryService.listEnabledItems(CATEGORY_DICTIONARY)) {
-            names.put(item.code(), item.name());
-        }
-        return names;
+        // 历史竞赛回显包含已停用分类；启用分类校验仍由 requiredCategory 负责。
+        return new LinkedHashMap<>(dictionaryQueryService.listDisplayNames(CATEGORY_DICTIONARY));
     }
 
     private String normalizeSeriesCode(String value) {

@@ -3,7 +3,9 @@ package com.campus.contest.module.recommendation.service;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.contest.entity.ContestDO;
-import com.campus.contest.module.contest.mapper.ContestMapper;
+import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
+import com.campus.contest.module.contest.mapper.ContestAccessMapper;
+import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.recommendation.dto.ContestBehaviorEvent;
 import com.campus.contest.module.recommendation.dto.ContestDetailViewedRequest;
 import com.campus.contest.module.recommendation.support.RecommendationRedisStore;
@@ -27,7 +29,8 @@ public class BehaviorEventService {
     private static final Pattern CONTEST_ID_PATTERN = Pattern.compile("^[0-9]{1,32}$");
 
     private final CurrentUserProvider currentUserProvider;
-    private final ContestMapper contestMapper;
+    private final ContestAuthorizationService contestAuthorizationService;
+    private final ContestAccessMapper contestAccessMapper;
     private final RecommendationRedisStore redisStore;
     private final BehaviorEventPublisher publisher;
     private final Clock clock;
@@ -36,14 +39,9 @@ public class BehaviorEventService {
         Long userId = currentUserProvider.requireUserId();
         String eventId = requireEventId(request.getEventId());
         Long contestId = requireContestId(request.getContestId());
-        ContestDO contest = contestMapper.selectById(contestId);
-        if (contest == null) {
-            throw new BizException(
-                    ErrorCode.RESOURCE_NOT_FOUND.getCode(),
-                    "竞赛不存在或对当前用户不可见"
-            );
-        }
+        ContestDO contest = requireVisibleContest(contestId);
         if (redisStore.beginIngest(eventId) == IngestState.SENT) {
+            rememberLastContest(userId, contest);
             return;
         }
 
@@ -57,8 +55,32 @@ public class BehaviorEventService {
                 OffsetDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
         ));
 
+        // 先记录最近浏览系列再标记 sent，避免 sent 短路后永远补不上 last_contest。
+        rememberLastContest(userId, contest);
         redisStore.markSent(eventId);
-        redisStore.markLastContest(userId, contestId);
+    }
+
+    private ContestDO requireVisibleContest(Long contestId) {
+        ContestAccessCriteria criteria = contestAuthorizationService.currentAccessCriteria();
+        criteria.setContestId(contestId);
+        ContestDO contest = contestAccessMapper.selectContestById(criteria);
+        if (contest == null) {
+            throw new BizException(
+                    ErrorCode.RESOURCE_NOT_FOUND.getCode(),
+                    "竞赛不存在或对当前用户不可见"
+            );
+        }
+        return contest;
+    }
+
+    /**
+     * 未分类竞赛不会进入 Flink 偏好统计，因此不记录最近浏览系列。
+     */
+    private void rememberLastContest(Long userId, ContestDO contest) {
+        if (contest.getCategory() == null || contest.getCategory().isBlank()) {
+            return;
+        }
+        redisStore.markLastContest(userId, contest.getId());
     }
 
     private String requireEventId(String value) {

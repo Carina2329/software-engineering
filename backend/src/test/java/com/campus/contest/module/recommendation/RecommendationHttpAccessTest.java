@@ -23,6 +23,7 @@ import com.campus.contest.security.SecurityCurrentUserProvider;
 import com.campus.contest.security.SecurityErrorWriter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -68,6 +70,11 @@ class RecommendationHttpAccessTest {
     private RecommendationService recommendationService;
     @Autowired
     private DictionaryQueryService dictionaryQueryService;
+
+    @BeforeEach
+    void resetMocks() {
+        reset(behaviorEventService, recommendationService, dictionaryQueryService);
+    }
 
     @Test
     @DisplayName("EP-100 行为上报成功返回 202 与标准 Result")
@@ -184,6 +191,23 @@ class RecommendationHttpAccessTest {
         assertThat(item.path("registration_open").asBoolean()).isTrue();
         assertThat(item.path("preliminarily_eligible").asBoolean()).isTrue();
         assertThat(item.has("can_register")).isFalse();
+    }
+
+    @Test
+    @DisplayName("EP-101 Redis 不可用返回 503 + 50004")
+    void recommendationsMapDependencyFailure() throws Exception {
+        doThrow(new BizException(
+                ErrorCode.RECOMMENDATION_STREAM_UNAVAILABLE.getCode(),
+                ErrorCode.RECOMMENDATION_STREAM_UNAVAILABLE.getMessage()
+        )).when(recommendationService).currentRecommendations();
+
+        MvcResult result = mockMvc.perform(get("/api/v1/recommendations")
+                        .with(authentication(studentAuth())))
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(503);
+        assertThat(json(result).path("code").asInt())
+                .isEqualTo(ErrorCode.RECOMMENDATION_STREAM_UNAVAILABLE.getCode());
     }
 
     @Test

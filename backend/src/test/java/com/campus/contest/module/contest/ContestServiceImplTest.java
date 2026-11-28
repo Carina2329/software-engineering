@@ -27,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -74,8 +75,8 @@ class ContestServiceImplTest {
         lenient().when(currentUserProvider.requireUserId()).thenReturn(OPERATOR_ID);
         lenient().when(authorizationService.currentAccessCriteria())
                 .thenReturn(accessCriteria());
-        lenient().when(dictionaryQueryService.listEnabledItems("CONTEST_CATEGORY"))
-                .thenReturn(List.of());
+        lenient().when(dictionaryQueryService.listDisplayNames("CONTEST_CATEGORY"))
+                .thenReturn(Map.of());
         lenient().when(dictionaryQueryService.containsEnabledValue(
                         "CONTEST_CATEGORY", "PROGRAMMING"))
                 .thenReturn(true);
@@ -229,12 +230,26 @@ class ContestServiceImplTest {
         page.setRecords(List.of(contest));
         page.setTotal(1);
         when(accessMapper.selectContestPage(any(), any())).thenReturn(page);
-        when(dictionaryQueryService.listEnabledItems("CONTEST_CATEGORY")).thenReturn(List.of(
-                new DictionaryQueryService.DictionaryItem("1", "PROGRAMMING", "程序设计类", 20)
-        ));
+        when(dictionaryQueryService.listDisplayNames("CONTEST_CATEGORY"))
+                .thenReturn(Map.of("PROGRAMMING", "程序设计类"));
 
         assertThat(service.page(null).items().get(0).category()).isEqualTo("PROGRAMMING");
         assertThat(service.page(null).items().get(0).categoryName()).isEqualTo("程序设计类");
+    }
+
+    @Test
+    @DisplayName("EP-011 已停用分类的历史竞赛仍返回原 category_name")
+    void pageReturnsNameForDisabledCategory() {
+        IPage<ContestDO> page = new Page<>(1, 20);
+        ContestDO contest = contest(2L, "数学建模竞赛", "MATH_CONTEST", "NATIONAL", 0);
+        contest.setCategory("MATH_MODELING");
+        page.setRecords(List.of(contest));
+        page.setTotal(1);
+        when(accessMapper.selectContestPage(any(), any())).thenReturn(page);
+        when(dictionaryQueryService.listDisplayNames("CONTEST_CATEGORY"))
+                .thenReturn(Map.of("MATH_MODELING", "数学建模类"));
+
+        assertThat(service.page(null).items().get(0).categoryName()).isEqualTo("数学建模类");
     }
 
     private ContestAccessCriteria accessCriteria() {

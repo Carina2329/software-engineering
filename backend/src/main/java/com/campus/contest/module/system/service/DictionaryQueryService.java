@@ -1,6 +1,7 @@
 package com.campus.contest.module.system.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -22,6 +23,17 @@ public interface DictionaryQueryService {
      * 根据字典编码和取值查询启用项的展示名称。
      */
     Optional<String> findEnabledName(String dictCode, String itemValue);
+
+    /**
+     * 查询历史数据展示名称，包含已停用但未删除的字典项。
+     * 仅用于已存在业务数据的回显，不能用于可选项和资格判断。
+     */
+    Optional<String> findDisplayName(String dictCode, String itemValue);
+
+    /**
+     * 批量查询历史数据展示名称，包含已停用但未删除的字典项，按字典顺序返回。
+     */
+    Map<String, String> listDisplayNames(String dictCode);
 
     record DictionaryItem(String id, String code, String name, Integer sortNo) {
 

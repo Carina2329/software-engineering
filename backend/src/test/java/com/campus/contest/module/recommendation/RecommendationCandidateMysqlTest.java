@@ -123,6 +123,56 @@ class RecommendationCandidateMysqlTest {
                 .doesNotContain(editionId);
     }
 
+    @Test
+    void appliesVisibilityScopeAndHidesDraft() {
+        String category = "REC_TEST_" + suffix();
+        long schoolId = requiredSchool();
+        long otherSchoolId = insertOtherSchool();
+        long contestId = insertContest(category);
+
+        long sameSchoolEdition = insertEdition(contestId, schoolId, "SAME_SCHOOL", "SCHOOL",
+                "SCHOOL", schoolId, null, 1, NOW.plusDays(1), "OPEN");
+        long otherSchoolEdition = insertEdition(contestId, schoolId, "OTHER_SCHOOL", "SCHOOL",
+                "SCHOOL", otherSchoolId, null, 1, NOW.plusDays(1), "OPEN");
+        long sameProvinceEdition = insertEdition(contestId, schoolId, "SAME_PROVINCE", "PROVINCE",
+                "PROVINCE", null, "510000", 1, NOW.plusDays(2), "OPEN");
+        long otherProvinceEdition = insertEdition(contestId, schoolId, "OTHER_PROVINCE", "PROVINCE",
+                "PROVINCE", null, "430000", 1, NOW.plusDays(2), "OPEN");
+        long unlistedEdition = insertEdition(contestId, schoolId, "UNLISTED_SCOPED", "NATIONAL",
+                "UNLISTED", null, null, 1, NOW.plusDays(3), "OPEN");
+        long unlistedWithoutScope = insertEdition(contestId, schoolId, "UNLISTED_FREE", "NATIONAL",
+                "UNLISTED", null, null, 1, NOW.plusDays(3), "OPEN");
+        long draftEdition = insertEdition(contestId, schoolId, "DRAFT", "NATIONAL", "PUBLIC",
+                null, null, 0, NOW.plusDays(1), "OPEN");
+        long publicEdition = insertEdition(contestId, schoolId, "PUBLIC", "NATIONAL", "PUBLIC",
+                null, null, 1, NOW.plusDays(4), "OPEN");
+
+        List<RecommendationCandidateRow> rows = candidates(
+                category, null, schoolId, "510000", List.of(unlistedEdition), 100L, null);
+
+        assertThat(rows).extracting(RecommendationCandidateRow::editionId)
+                .containsExactly(sameSchoolEdition, sameProvinceEdition, unlistedEdition);
+        assertThat(rows).extracting(RecommendationCandidateRow::editionId)
+                .doesNotContain(otherSchoolEdition, otherProvinceEdition, unlistedWithoutScope,
+                        draftEdition, publicEdition);
+    }
+
+    @Test
+    void hidesUnlistedEditionWithoutEventScope() {
+        String category = "REC_TEST_" + suffix();
+        long schoolId = requiredSchool();
+        long contestId = insertContest(category);
+        long unlistedEdition = insertEdition(contestId, schoolId, "UNLISTED_ONLY", "NATIONAL",
+                "UNLISTED", null, null, 1, NOW.plusDays(1), "OPEN");
+
+        assertThat(candidates(category, null, schoolId, "510000", List.of(), 100L, null))
+                .extracting(RecommendationCandidateRow::editionId)
+                .doesNotContain(unlistedEdition);
+        assertThat(candidates(category, null, schoolId, "510000", List.of(unlistedEdition), 100L, null))
+                .extracting(RecommendationCandidateRow::editionId)
+                .containsExactly(unlistedEdition);
+    }
+
     private List<RecommendationCandidateRow> candidates(
             String category,
             Long excludedContestId,
@@ -152,6 +202,25 @@ class RecommendationCandidateMysqlTest {
         );
         assertThat(schoolId).as("organization SCHOOL prerequisite").isNotNull();
         return schoolId;
+    }
+
+    private long insertOtherSchool() {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        String suffix = suffix();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    """
+                    INSERT INTO organization
+                        (org_code, org_name, org_type, province_code, status, created_by, deleted, version)
+                    VALUES (?, ?, 'SCHOOL', '430000', 1, 0, 0, 0)
+                    """,
+                    Statement.RETURN_GENERATED_KEYS
+            );
+            statement.setString(1, "REC_ORG_" + suffix);
+            statement.setString(2, "推荐测试他校" + suffix);
+            return statement;
+        }, keyHolder);
+        return keyHolder.getKey().longValue();
     }
 
     private long insertContest(String category) {
