@@ -69,7 +69,8 @@ public class DictionaryQueryServiceImpl implements DictionaryQueryService {
         return new DictionaryItem(
                 item.getId() == null ? null : String.valueOf(item.getId()),
                 item.getItemValue(),
-                item.getItemLabel()
+                item.getItemLabel(),
+                item.getSortNo()
         );
     }
 

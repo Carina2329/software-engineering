@@ -24,6 +24,8 @@ import com.campus.contest.module.contest.vo.ContestDetailVO;
 import com.campus.contest.module.contest.vo.ContestItemVO;
 import com.campus.contest.module.contest.vo.ContestPageVO;
 import com.campus.contest.module.contest.vo.ContestVersionVO;
+import com.campus.contest.module.system.service.DictionaryQueryService;
+import com.campus.contest.module.system.service.DictionaryQueryService.DictionaryItem;
 import com.campus.contest.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -46,6 +48,7 @@ public class ContestServiceImpl implements ContestService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
     private static final String SERIES_CODE_PATTERN = "^[A-Z0-9][A-Z0-9_-]{1,31}$";
+    private static final String CATEGORY_DICTIONARY = "CONTEST_CATEGORY";
 
     private final ContestMapper contestMapper;
     private final ContestAccessMapper accessMapper;
@@ -53,6 +56,7 @@ public class ContestServiceImpl implements ContestService {
     private final IdempotencyService idempotencyService;
     private final CurrentUserProvider currentUserProvider;
     private final ContestAuditService auditService;
+    private final DictionaryQueryService dictionaryQueryService;
     private final TransactionTemplate transactionTemplate;
 
     @Override
@@ -68,7 +72,10 @@ public class ContestServiceImpl implements ContestService {
         applyContestSort(criteria, effective.getSort());
 
         IPage<ContestDO> result = accessMapper.selectContestPage(new Page<>(page, size), criteria);
-        List<ContestItemVO> items = result.getRecords().stream().map(ContestItemVO::from).toList();
+        Map<String, String> categoryNames = categoryNames();
+        List<ContestItemVO> items = result.getRecords().stream()
+                .map(contest -> ContestItemVO.from(contest, categoryNames.get(contest.getCategory())))
+                .toList();
         return new ContestPageVO(items, result.getTotal(), page, size,
                 (long) page * size < result.getTotal());
     }
@@ -88,7 +95,7 @@ public class ContestServiceImpl implements ContestService {
         List<String> editions = accessMapper.selectEditionList(editionsCriteria).stream()
                 .map(ContestEditionDO::getEditionName)
                 .toList();
-        return ContestDetailVO.from(contest, editions);
+        return ContestDetailVO.from(contest, editions, categoryNames().get(contest.getCategory()));
     }
 
     @Override
@@ -102,6 +109,7 @@ public class ContestServiceImpl implements ContestService {
         String level = request.getLevel() == null || request.getLevel().isBlank()
                 ? ContestLevel.SCHOOL.name()
                 : parseLevel(request.getLevel()).name();
+        String category = requiredCategory(request.getCategory());
         String organizer = optionalText(request.getOrganizer(), "organizer", 128);
         String intro = optionalText(request.getIntro(), "intro", 1000);
         requireIdempotencyKey(idempotencyKey);
@@ -111,13 +119,14 @@ public class ContestServiceImpl implements ContestService {
         fingerprint.put("contest_name", contestName);
         fingerprint.put("series_code", seriesCode);
         fingerprint.put("level", level);
+        fingerprint.put("category", category);
         fingerprint.put("organizer", organizer);
         fingerprint.put("intro", intro);
 
         return executeIdempotently(
                 operatorId, "CONTEST_CREATE", idempotencyKey, fingerprint,
                 ContestCreateVO.class,
-                () -> doCreate(contestName, seriesCode, level, organizer, intro, operatorId)
+                () -> doCreate(contestName, seriesCode, level, category, organizer, intro, operatorId)
         );
     }
 
@@ -139,13 +148,16 @@ public class ContestServiceImpl implements ContestService {
                 ? null
                 : normalizeSeriesCode(request.getSeriesCode());
         String level = request.getLevel() == null ? null : parseLevel(request.getLevel()).name();
+        String category = request.getCategory() == null
+                ? null
+                : requiredCategory(request.getCategory());
         String organizer = request.getOrganizer() == null
                 ? null
                 : optionalText(request.getOrganizer(), "organizer", 128);
         String intro = request.getIntro() == null
                 ? null
                 : optionalText(request.getIntro(), "intro", 1000);
-        if (contestName == null && seriesCode == null && level == null
+        if (contestName == null && seriesCode == null && level == null && category == null
                 && request.getOrganizer() == null && request.getIntro() == null) {
             throw invalidParam("至少提交一个需要修改的竞赛字段");
         }
@@ -157,6 +169,7 @@ public class ContestServiceImpl implements ContestService {
         fingerprint.put("contest_name", contestName);
         fingerprint.put("series_code", seriesCode);
         fingerprint.put("level", level);
+        fingerprint.put("category", category);
         fingerprint.put("organizer", organizer);
         fingerprint.put("intro", intro);
         fingerprint.put("version", request.getVersion());
@@ -164,7 +177,7 @@ public class ContestServiceImpl implements ContestService {
         return executeOptionallyIdempotently(
                 operatorId, "CONTEST_UPDATE", optionalKey, fingerprint,
                 ContestVersionVO.class,
-                () -> doUpdate(contestId, contestName, seriesCode, level, organizer,
+                () -> doUpdate(contestId, contestName, seriesCode, level, category, organizer,
                         intro, request.getVersion(), operatorId)
         );
     }
@@ -173,6 +186,7 @@ public class ContestServiceImpl implements ContestService {
             String contestName,
             String seriesCode,
             String level,
+            String category,
             String organizer,
             String intro,
             Long operatorId
@@ -186,6 +200,7 @@ public class ContestServiceImpl implements ContestService {
             entity.setContestName(contestName);
             entity.setSeriesCode(seriesCode);
             entity.setLevel(level);
+            entity.setCategory(category);
             entity.setOrganizer(organizer);
             entity.setIntro(intro);
             entity.setCreatedAt(now);
@@ -202,7 +217,8 @@ public class ContestServiceImpl implements ContestService {
             auditService.record(operatorId, "CONTEST_CREATE", Map.of(
                     "contest_id", String.valueOf(entity.getId()),
                     "contest_name", contestName,
-                    "series_code", seriesCode
+                    "series_code", seriesCode,
+                    "category", category
             ));
             return new ContestCreateVO(String.valueOf(entity.getId()), contestName);
         });
@@ -213,6 +229,7 @@ public class ContestServiceImpl implements ContestService {
             String contestName,
             String seriesCode,
             String level,
+            String category,
             String organizer,
             String intro,
             Integer version,
@@ -233,6 +250,7 @@ public class ContestServiceImpl implements ContestService {
             update.setContestName(contestName);
             update.setSeriesCode(seriesCode);
             update.setLevel(level);
+            update.setCategory(category);
             update.setOrganizer(organizer);
             update.setIntro(intro);
             update.setUpdatedAt(LocalDateTime.now(BUSINESS_ZONE));
@@ -251,6 +269,7 @@ public class ContestServiceImpl implements ContestService {
             after.put("contest_name", valueOrExisting(contestName, existing.getContestName()));
             after.put("series_code", valueOrExisting(seriesCode, existing.getSeriesCode()));
             after.put("level", valueOrExisting(level, existing.getLevel()));
+            after.put("category", valueOrExisting(category, existing.getCategory()));
             after.put("organizer", valueOrExisting(organizer, existing.getOrganizer()));
             after.put("intro", valueOrExisting(intro, existing.getIntro()));
             after.put("version", version + 1);
@@ -290,6 +309,23 @@ public class ContestServiceImpl implements ContestService {
                     "sort 只支持 created_at、contest_name、level，前缀 - 表示降序"
             );
         });
+    }
+
+    private String requiredCategory(String value) {
+        String normalized = trimToNull(value);
+        if (normalized == null
+                || !dictionaryQueryService.containsEnabledValue(CATEGORY_DICTIONARY, normalized)) {
+            throw invalidParam("category 必须是启用的 CONTEST_CATEGORY 字典值");
+        }
+        return normalized;
+    }
+
+    private Map<String, String> categoryNames() {
+        Map<String, String> names = new LinkedHashMap<>();
+        for (DictionaryItem item : dictionaryQueryService.listEnabledItems(CATEGORY_DICTIONARY)) {
+            names.put(item.code(), item.name());
+        }
+        return names;
     }
 
     private String normalizeSeriesCode(String value) {
@@ -353,6 +389,7 @@ public class ContestServiceImpl implements ContestService {
         result.put("contest_name", contest.getContestName());
         result.put("series_code", contest.getSeriesCode());
         result.put("level", contest.getLevel());
+        result.put("category", contest.getCategory());
         result.put("organizer", contest.getOrganizer());
         result.put("intro", contest.getIntro());
         result.put("version", contest.getVersion());

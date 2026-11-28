@@ -21,6 +21,11 @@ public class ContestCreateRequest {
     @JsonProperty("series_code")
     private String seriesCode;
 
+    @NotBlank
+    @Size(max = 32)
+    @JsonProperty("category")
+    private String category;
+
     @Size(max = 128)
     @JsonProperty("organizer")
     private String organizer;

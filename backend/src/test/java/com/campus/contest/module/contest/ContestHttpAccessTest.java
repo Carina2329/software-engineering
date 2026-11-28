@@ -90,6 +90,7 @@ class ContestHttpAccessTest {
                                   "contest_name": "测试竞赛",
                                   "series_code": "TEST_SERIES",
                                   "level": "SCHOOL",
+                                  "category": "PROGRAMMING",
                                   "organizer": "计算机学院",
                                   "intro": "用于 HTTP 测试"
                                 }
@@ -116,7 +117,8 @@ class ContestHttpAccessTest {
                                 {
                                   "contest_name": "越权竞赛",
                                   "series_code": "FORBIDDEN_SERIES",
-                                  "level": "SCHOOL"
+                                  "level": "SCHOOL",
+                                  "category": "PROGRAMMING"
                                 }
                                 """))
                 .andReturn();
@@ -139,7 +141,8 @@ class ContestHttpAccessTest {
                                 {
                                   "contest_name": "缺少幂等键",
                                   "series_code": "NO_KEY_SERIES",
-                                  "level": "SCHOOL"
+                                  "level": "SCHOOL",
+                                  "category": "PROGRAMMING"
                                 }
                                 """))
                 .andReturn();
@@ -241,7 +244,9 @@ class ContestHttpAccessTest {
                         "简介",
                         7,
                         List.of("2026 年校赛"),
-                        "TEST_SERIES"
+                        "TEST_SERIES",
+                        "PROGRAMMING",
+                        "程序设计类"
                 ));
 
         MvcResult result = mockMvc.perform(get("/api/v1/contests/1")

@@ -23,6 +23,10 @@ public interface DictionaryQueryService {
      */
     Optional<String> findEnabledName(String dictCode, String itemValue);
 
-    record DictionaryItem(String id, String code, String name) {
+    record DictionaryItem(String id, String code, String name, Integer sortNo) {
+
+        public DictionaryItem(String id, String code, String name) {
+            this(id, code, name, null);
+        }
     }
 }

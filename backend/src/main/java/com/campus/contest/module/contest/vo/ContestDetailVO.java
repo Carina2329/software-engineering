@@ -13,9 +13,11 @@ public record ContestDetailVO(
         String intro,
         int version,
         List<String> editions,
-        @JsonProperty("series_code") String seriesCode
+        @JsonProperty("series_code") String seriesCode,
+        String category,
+        @JsonProperty("category_name") String categoryName
 ) {
-    public static ContestDetailVO from(ContestDO contest, List<String> editions) {
+    public static ContestDetailVO from(ContestDO contest, List<String> editions, String categoryName) {
         return new ContestDetailVO(
                 String.valueOf(contest.getId()),
                 contest.getContestName(),
@@ -24,7 +26,9 @@ public record ContestDetailVO(
                 contest.getIntro(),
                 contest.getVersion(),
                 editions,
-                contest.getSeriesCode()
+                contest.getSeriesCode(),
+                contest.getCategory(),
+                categoryName
         );
     }
 }
