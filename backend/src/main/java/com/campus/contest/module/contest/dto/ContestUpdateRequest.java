@@ -15,6 +15,10 @@ public class ContestUpdateRequest {
     @JsonProperty("level")
     private String level;
 
+    @Size(max = 32)
+    @JsonProperty("category")
+    private String category;
+
     @Size(max = 128)
     @JsonProperty("organizer")
     private String organizer;
