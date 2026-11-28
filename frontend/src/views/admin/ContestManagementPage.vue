@@ -24,6 +24,7 @@ import type {
   ContestItem,
   ContestLevel,
   ContestListQuery,
+  ContestUpdateRequest,
 } from '../../types/contest'
 import type { DictionaryItem } from '../../types/recommendation'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
@@ -60,6 +61,7 @@ const saving = ref(false)
 const formError = ref('')
 const formRef = ref<FormInstance>()
 const editingId = ref('')
+const editingCategory = ref('')
 const editingCategoryName = ref('')
 const idempotencyKey = ref('')
 const form = reactive<ContestForm>({
@@ -125,6 +127,7 @@ const resetForm = (): void => {
   form.organizer = ''
   form.intro = ''
   form.version = 0
+  editingCategory.value = ''
   editingCategoryName.value = ''
   formError.value = ''
   idempotencyKey.value = createContestIdempotencyKey()
@@ -146,6 +149,7 @@ const openEdit = async (row: ContestItem): Promise<void> => {
     form.contest_name = detail.contest_name
     form.series_code = detail.series_code
     form.category = detail.category ?? ''
+    editingCategory.value = detail.category ?? ''
     editingCategoryName.value = detail.category_name ?? ''
     form.level = detail.level
     form.organizer = detail.organizer ?? ''
@@ -180,17 +184,20 @@ const submit = async (): Promise<void> => {
       await createContest(payload, idempotencyKey.value)
       ElMessage.success('竞赛已创建')
     } else {
+      const payload: ContestUpdateRequest = {
+        contest_name: form.contest_name,
+        level: form.level,
+        series_code: form.series_code,
+        organizer: form.organizer,
+        intro: form.intro,
+        version: form.version,
+      }
+      if (form.category !== editingCategory.value) {
+        payload.category = form.category || null
+      }
       await updateContest(
         editingId.value,
-        {
-          contest_name: form.contest_name,
-          level: form.level,
-          series_code: form.series_code,
-          category: form.category || null,
-          organizer: form.organizer,
-          intro: form.intro,
-          version: form.version,
-        },
+        payload,
         idempotencyKey.value,
       )
       ElMessage.success('竞赛主档已更新')
