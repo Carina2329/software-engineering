@@ -1828,7 +1828,7 @@
                               "category_name": {
                                 "type": "string",
                                 "nullable": true,
-                                "description": "竞赛学科分类展示名称；历史未分类返回 null"
+                                "description": "竞赛学科分类展示名称；历史未分类返回 null；分类停用后仍返回原名称"
                               }
                             }
                           }
@@ -2130,7 +2130,7 @@
                         "category_name": {
                           "type": "string",
                           "nullable": true,
-                          "description": "竞赛学科分类展示名称；历史未分类返回 null"
+                          "description": "竞赛学科分类展示名称；历史未分类返回 null；分类停用后仍返回原名称"
                         }
                       },
                       "required": [

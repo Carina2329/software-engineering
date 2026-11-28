@@ -24,6 +24,7 @@
 - EP-012 创建请求必填 `category`，必须是启用的 `CONTEST_CATEGORY` 字典值。
 - EP-014 修改请求可选 `category`，用于历史补录或修改；传值时必须是启用字典值，不允许通过 `null` 清空。
 - EP-011 列表和 EP-013 详情返回可空 `category` 与 `category_name`；历史未分类返回 `null`。
+- 分类停用后，EP-011 和 EP-013 对历史竞赛仍返回原分类名称；EP-009 下拉和 EP-101 推荐只使用启用分类。
 
 初始分类字典 `CONTEST_CATEGORY`：
 
