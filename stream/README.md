@@ -76,47 +76,26 @@ Flink 官方镜像没有预建 `/opt/flink/usrlib`，因此示例复制到 `/tmp
 
 也支持 `--kafka-bootstrap-servers=...`、`--redis-host=...` 等同名命令行参数。
 
-## 需要段欣懿调整的公共 Docker 基线
-
-当前 `bitnami/kafka:3.7` 已无法从 Docker Hub 解析，`flink:1.18` 也没有可用镜像。
-本次真实联调使用以下明确版本：
+## 公共基线已采用以下配置
 
 - Kafka：`apache/kafka:3.7.2`
 - Flink：`flink:1.18.1-scala_2.12-java11`
+- Kafka 同时提供宿主机 listener `localhost:9092` 和容器内 listener `kafka:29092`。
+- Flink 作业在容器内使用 `KAFKA_BOOTSTRAP_SERVERS=kafka:29092`。
+- `kafka-init` 自动创建 `contest-behavior`，配置为 3 分区、单副本、保留 7 天。
 
-现有 `kafka` 服务只向客户端宣告 `localhost:9092`。宿主机后端可以连接，但容器内 Flink 会把 `localhost` 解释为自己。建议替换为：
-
-```yaml
-kafka:
-  image: apache/kafka:3.7.2
-  ports:
-    - "9092:9092"
-  environment:
-    KAFKA_NODE_ID: 1
-    KAFKA_PROCESS_ROLES: broker,controller
-    KAFKA_LISTENERS: EXTERNAL://:9092,INTERNAL://:29092,CONTROLLER://:9093
-    KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9092,INTERNAL://kafka:29092
-    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
-    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-    KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-    KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-```
-
-宿主机后端继续使用 `localhost:9092`，Flink 容器使用 `kafka:29092`。
-自动建 topic 关闭后，需要初始化：
+正常启动后，可通过以下命令核对 topic：
 
 ```powershell
 docker exec contest-kafka /opt/kafka/bin/kafka-topics.sh `
   --bootstrap-server localhost:9092 `
-  --create --if-not-exists `
-  --topic contest-behavior `
-  --partitions 3 `
-  --replication-factor 1 `
-  --config retention.ms=604800000
+  --describe --topic contest-behavior
 ```
 
-这两项属于公共 Compose/Kafka 基线，当前分支没有直接修改。
+预期输出包含：
+
+```text
+PartitionCount: 3
+ReplicationFactor: 1
+retention.ms=604800000
+```
