@@ -21,6 +21,7 @@ export interface PreferredCategory {
 
 export interface RecommendedEdition {
   edition_id: string
+  edition_name: string
   contest_id: string
   contest_name: string
   series_code: string

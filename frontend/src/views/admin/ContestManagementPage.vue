@@ -60,6 +60,7 @@ const saving = ref(false)
 const formError = ref('')
 const formRef = ref<FormInstance>()
 const editingId = ref('')
+const editingCategoryName = ref('')
 const idempotencyKey = ref('')
 const form = reactive<ContestForm>({
   contest_name: '',
@@ -87,9 +88,6 @@ const rules: FormRules = {
   organizer: [{ max: 128, message: '主办方不能超过 128 个字符', trigger: 'blur' }],
   intro: [{ max: 1000, message: '简介不能超过 1000 个字符', trigger: 'blur' }],
 }
-
-const categoryLabel = (value: string | null): string =>
-  categories.value.find((item) => item.value === value)?.label ?? value ?? '未分类'
 
 const loadCategories = async (): Promise<void> => {
   try {
@@ -127,6 +125,7 @@ const resetForm = (): void => {
   form.organizer = ''
   form.intro = ''
   form.version = 0
+  editingCategoryName.value = ''
   formError.value = ''
   idempotencyKey.value = createContestIdempotencyKey()
 }
@@ -147,6 +146,7 @@ const openEdit = async (row: ContestItem): Promise<void> => {
     form.contest_name = detail.contest_name
     form.series_code = detail.series_code
     form.category = detail.category ?? ''
+    editingCategoryName.value = detail.category_name ?? ''
     form.level = detail.level
     form.organizer = detail.organizer ?? ''
     form.intro = detail.intro ?? ''
@@ -281,7 +281,7 @@ onMounted(() => {
         <el-table-column label="分类" min-width="130">
           <template #default="{ row }">
             <el-tag v-if="row.category" effect="plain" type="success">
-              {{ categoryLabel(row.category) }}
+              {{ row.category_name || row.category }}
             </el-tag>
             <span v-else class="muted-category">未分类</span>
           </template>
@@ -353,9 +353,17 @@ onMounted(() => {
           <el-select
             v-model="form.category"
             class="full-width"
-            clearable
+            :clearable="!form.category"
             placeholder="请选择启用分类"
           >
+            <el-option
+              v-if="
+                form.category
+                && !categories.some((item) => item.value === form.category)
+              "
+              :label="editingCategoryName || form.category"
+              :value="form.category"
+            />
             <el-option
               v-for="item in categories"
               :key="item.value"

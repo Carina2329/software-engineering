@@ -45,11 +45,6 @@ import type {
 } from '../../types/contest'
 import { listOrganizations, listSchools } from '../../api/organization'
 import type { OrganizationItem, SchoolItem } from '../../types/organization'
-import {
-  getRecommendationErrorMessage,
-  listContestCategories,
-} from '../../api/recommendation'
-import type { DictionaryItem } from '../../types/recommendation'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 import SchoolQuotaEditor from '../../components/team/SchoolQuotaEditor.vue'
 import type { SchoolQuotaItem } from '../../types/team'
@@ -116,7 +111,6 @@ const yearFilter = ref<number | undefined>()
 const statusFilter = ref<EditionStatus | ''>('')
 const organizations = ref<OrganizationItem[]>([])
 const schools = ref<SchoolItem[]>([])
-const categories = ref<DictionaryItem[]>([])
 
 const editorVisible = ref(false)
 const editorMode = ref<'create' | 'edit'>('create')
@@ -169,11 +163,7 @@ const availableOwners = computed(() => {
   return organizations.value.filter((item) => item.org_type === expectedType)
 })
 
-const contestCategoryLabel = computed(() => {
-  const category = contest.value?.category
-  if (!category) return '未分类'
-  return categories.value.find((item) => item.value === category)?.label ?? category
-})
+const contestCategoryLabel = computed(() => contest.value?.category_name || '未分类')
 
 const provinceOptions = computed(() => {
   const values = new Map<string, string>()
@@ -194,14 +184,6 @@ const provinceOptions = computed(() => {
 const loadContest = async (): Promise<void> => {
   if (!contestId.value) return
   contest.value = await getContest(contestId.value)
-}
-
-const loadCategories = async (): Promise<void> => {
-  try {
-    categories.value = await listContestCategories()
-  } catch (error) {
-    formError.value = getRecommendationErrorMessage(error, '竞赛分类加载失败')
-  }
 }
 
 const loadScopeOptions = async (): Promise<void> => {
@@ -241,7 +223,6 @@ const loadAll = async (): Promise<void> => {
       loadContest(),
       loadEditions(),
       loadScopeOptions(),
-      loadCategories(),
     ])
   } catch (error) {
     ElMessage.error(getContestErrorMessage(error, '竞赛届次加载失败'))

@@ -17,10 +17,8 @@ import {
 import type { ContestDetail, EditionDetail, Milestone } from '../../types/contest'
 import {
   createBehaviorEventId,
-  listContestCategories,
   reportContestDetailViewed,
 } from '../../api/recommendation'
-import type { DictionaryItem } from '../../types/recommendation'
 import { useContextualReturn } from '../../composables/useContextualReturn'
 import { useAuthStore } from '../../stores/auth'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
@@ -38,7 +36,6 @@ const loading = ref(false)
 const edition = ref<EditionDetail | null>(null)
 const contest = ref<ContestDetail | null>(null)
 const milestones = ref<Milestone[]>([])
-const categories = ref<DictionaryItem[]>([])
 const editionId = computed(() => {
   const value = route.params.editionId
   return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
@@ -62,14 +59,12 @@ const load = async (): Promise<void> => {
   try {
     const detail = await getContestEdition(editionId.value)
     edition.value = detail
-    const [contestDetail, milestoneList, categoryItems] = await Promise.all([
+    const [contestDetail, milestoneList] = await Promise.all([
       getContest(detail.contest_id),
       listEditionMilestones(detail.id),
-      listContestCategories().catch(() => []),
     ])
     contest.value = contestDetail
     milestones.value = milestoneList
-    categories.value = categoryItems
     if (auth.hasRole('STUDENT')) {
       void reportContestDetailViewed({
         event_id: createBehaviorEventId(),
@@ -97,11 +92,7 @@ const teamRuleText = computed(() => {
     : `${edition.value.min_team_size}–${edition.value.max_team_size} 人`
 })
 
-const contestCategoryLabel = computed(() => {
-  const category = contest.value?.category
-  if (!category) return '未分类'
-  return categories.value.find((item) => item.value === category)?.label ?? category
-})
+const contestCategoryLabel = computed(() => contest.value?.category_name || '未分类')
 
 onMounted(async () => {
   await ensureCurrentMenus().catch(() => undefined)

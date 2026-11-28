@@ -22,15 +22,8 @@ import type {
   ContestListQuery,
   EditionItem,
 } from '../../types/contest'
-import {
-  listContestCategories,
-  listRecommendations,
-} from '../../api/recommendation'
-import type {
-  DictionaryItem,
-  PreferredCategory,
-  RecommendedEdition,
-} from '../../types/recommendation'
+import { listRecommendations } from '../../api/recommendation'
+import type { PreferredCategory, RecommendedEdition } from '../../types/recommendation'
 import { useContextualReturn } from '../../composables/useContextualReturn'
 import { useAuthStore } from '../../stores/auth'
 
@@ -43,7 +36,6 @@ const { returnLabel, handleReturn } = useContextualReturn({
 })
 const loading = ref(false)
 const contests = ref<ContestItem[]>([])
-const categories = ref<DictionaryItem[]>([])
 const preferredCategory = ref<PreferredCategory | null>(null)
 const recommendations = ref<RecommendedEdition[]>([])
 const recommendationLoading = ref(false)
@@ -54,6 +46,10 @@ const filters = reactive<{ keyword: string; level: ContestLevel | '' }>({
   keyword: '',
   level: '',
 })
+const appliedFilters = reactive<{ keyword: string; level: ContestLevel | '' }>({
+  keyword: '',
+  level: '',
+})
 
 const drawerVisible = ref(false)
 const drawerLoading = ref(false)
@@ -61,7 +57,13 @@ const selectedContest = ref<ContestDetail | null>(null)
 const selectedEditions = ref<EditionItem[]>([])
 
 const hasActiveFilters = computed(
-  () => Boolean(filters.keyword.trim() || filters.level),
+  () =>
+    Boolean(
+      filters.keyword.trim()
+      || filters.level
+      || appliedFilters.keyword.trim()
+      || appliedFilters.level,
+    ),
 )
 const visibleRecommendations = computed(() =>
   recommendations.value
@@ -76,9 +78,6 @@ const showRecommendationSection = computed(
     && visibleRecommendations.value.length > 0,
 )
 
-const categoryLabel = (value: string | null): string =>
-  categories.value.find((item) => item.value === value)?.label ?? value ?? '未分类'
-
 const loadContests = async (): Promise<void> => {
   loading.value = true
   try {
@@ -87,8 +86,8 @@ const loadContests = async (): Promise<void> => {
       size: size.value,
       sort: '-created_at',
     }
-    if (filters.keyword.trim()) query.keyword = filters.keyword.trim()
-    if (filters.level) query.level = filters.level
+    if (appliedFilters.keyword) query.keyword = appliedFilters.keyword
+    if (appliedFilters.level) query.level = appliedFilters.level
     const data = await listContests(query)
     contests.value = data.items
     total.value = data.total
@@ -96,14 +95,6 @@ const loadContests = async (): Promise<void> => {
     ElMessage.error(getContestErrorMessage(error, '竞赛列表加载失败'))
   } finally {
     loading.value = false
-  }
-}
-
-const loadCategories = async (): Promise<void> => {
-  try {
-    categories.value = await listContestCategories()
-  } catch {
-    categories.value = []
   }
 }
 
@@ -151,6 +142,8 @@ const openRecommendedEdition = (recommendation: RecommendedEdition): void => {
 }
 
 const search = (): void => {
+  appliedFilters.keyword = filters.keyword.trim()
+  appliedFilters.level = filters.level
   page.value = 1
   void loadContests()
 }
@@ -158,7 +151,6 @@ const search = (): void => {
 onMounted(() => {
   void Promise.all([
     loadContests(),
-    loadCategories(),
     loadRecommendations(),
   ])
 })
@@ -228,6 +220,7 @@ onMounted(() => {
             <span class="registration-state">当前开放报名</span>
           </span>
           <strong>{{ item.contest_name }}</strong>
+          <span class="recommendation-edition">{{ item.edition_name }}</span>
           <span class="recommendation-category">{{ item.category_name }}</span>
           <span class="recommendation-reason">{{ item.reason }}</span>
           <span class="recommendation-deadline">
@@ -246,7 +239,7 @@ onMounted(() => {
           <span class="card-tags">
             <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[contestItem.level] }}</el-tag>
             <el-tag effect="plain" type="success">
-              {{ categoryLabel(contestItem.category) }}
+              {{ contestItem.category_name || '未分类' }}
             </el-tag>
           </span>
           <span>{{ contestItem.organizer || '主办方待补充' }}</span>
@@ -466,6 +459,12 @@ onMounted(() => {
 .recommendation-category {
   color: #9b7e45;
   font-size: 11px;
+}
+
+.recommendation-edition {
+  color: #52665e;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .recommendation-reason {

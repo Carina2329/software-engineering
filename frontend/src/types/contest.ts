@@ -43,6 +43,7 @@ export interface ContestItem {
   organizer: string | null
   series_code: string
   category: string | null
+  category_name: string | null
 }
 
 export interface ContestListQuery {
@@ -63,6 +64,7 @@ export interface ContestDetail {
   editions: string[]
   series_code: string
   category: string | null
+  category_name: string | null
 }
 
 export interface ContestCreateRequest {
