@@ -163,6 +163,8 @@ const availableOwners = computed(() => {
   return organizations.value.filter((item) => item.org_type === expectedType)
 })
 
+const contestCategoryLabel = computed(() => contest.value?.category_name || '未分类')
+
 const provinceOptions = computed(() => {
   const values = new Map<string, string>()
   for (const school of schools.value) {
@@ -217,7 +219,11 @@ const loadEditions = async (): Promise<void> => {
 
 const loadAll = async (): Promise<void> => {
   try {
-    await Promise.all([loadContest(), loadEditions(), loadScopeOptions()])
+    await Promise.all([
+      loadContest(),
+      loadEditions(),
+      loadScopeOptions(),
+    ])
   } catch (error) {
     ElMessage.error(getContestErrorMessage(error, '竞赛届次加载失败'))
   }
@@ -613,6 +619,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
       <div>
         <p class="eyebrow">Edition configuration</p>
         <h1>{{ contest?.contest_name || '竞赛届次' }}</h1>
+        <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
         <p>每届独立配置时间、人数、教师指导上限和赛题模式；草稿只有管理员可见。</p>
       </div>
       <div class="page-actions">
