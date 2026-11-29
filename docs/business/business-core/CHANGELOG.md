@@ -1,5 +1,13 @@
 # 业务核心公共契约变更记录
 
+## 2026-11-29 - 报名组织老数据迁移与推荐 E2E 修复
+
+- 新增 `2026-11-29-team-registration-existing-data.sql`，用于已有 `team` 数据的旧开发库迁移到队长代办制报名组织结构。
+- 旧 `team.status=1` 按已生效队伍映射为 `APPROVED(3)`；已有成员回填姓名、学校、届次和学号快照。
+- 补齐 `team_registration_attachment`、`team_teacher_application`、`edition_school_quota` 等缺失表。
+- 修复 Kafka 行为事件的 `occurred_at` 序列化为 ISO-8601 字符串，避免 Flink 丢弃事件。
+- 明确 `contest_db` 作为唯一 dev 联调库；`contest_db_dashboard_e2e` 仅保留为历史测试库，不再作为演示主库。
+
 ## 2026-11-28 - v1.7.0 竞赛学科分类与相似竞赛推荐
 
 - 新增 `CONTEST_CATEGORY` 竞赛学科分类字典，初始四个启用分类：数学建模类、程序设计类、电子设计类、创新创业类。

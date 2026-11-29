@@ -65,6 +65,8 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-11-24-team-registration-permis
 mysql -uroot -proot123 contest_db < docs/sql/2026-11-28-contest-category-foundation.sql
 ```
 
+> 若旧库已经存在 `team` 数据，`2026-11-24-team-registration-foundation.sql` 会因非空断言失败。此时改用 `docs/sql/2026-11-29-team-registration-existing-data.sql` 完成带老数据的迁移，再执行报名组织权限种子。
+
 数据库名称由命令中的 `contest_db` 参数选择。不要把整套历史增量重复应用到由当前 `2026-11-08-contest-db-base.sql` 新建的数据库。
 
 ## 验证
