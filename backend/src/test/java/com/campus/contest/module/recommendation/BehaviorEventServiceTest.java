@@ -88,7 +88,7 @@ class BehaviorEventServiceTest {
         assertThat(event.userId()).isEqualTo("21");
         assertThat(event.contestId()).isEqualTo("88");
         assertThat(event.category()).isEqualTo("PROGRAMMING");
-        assertThat(event.occurredAt().toString()).isEqualTo("2026-11-28T20:00+08:00");
+        assertThat(event.occurredAt()).isEqualTo("2026-11-28T20:00+08:00");
 
         var ordered = inOrder(redisStore);
         ordered.verify(redisStore).markLastContest(USER_ID, CONTEST_ID);

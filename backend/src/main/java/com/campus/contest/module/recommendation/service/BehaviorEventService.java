@@ -52,7 +52,7 @@ public class BehaviorEventService {
                 String.valueOf(contestId),
                 contest.getCategory(),
                 trimToNull(request.getClientTs()),
-                OffsetDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
+                OffsetDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS).toString()
         ));
 
         // 先记录最近浏览系列再标记 sent，避免 sent 短路后永远补不上 last_contest。
