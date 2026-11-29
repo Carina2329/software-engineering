@@ -1,5 +1,6 @@
 package com.campus.contest.module.system.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.campus.contest.module.system.entity.SysDictItemDO;
 import com.campus.contest.module.system.entity.SysDictTypeDO;
 import com.campus.contest.module.system.mapper.SysDictItemMapper;
@@ -9,7 +10,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -41,6 +44,47 @@ public class DictionaryQueryServiceImpl implements DictionaryQueryService {
                 .map(SysDictItemDO::getItemLabel);
     }
 
+    @Override
+    public Optional<String> findDisplayName(String dictCode, String itemValue) {
+        String normalizedValue = normalize(itemValue);
+        if (normalizedValue == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(listDisplayNames(dictCode).get(normalizedValue));
+    }
+
+    @Override
+    public Map<String, String> listDisplayNames(String dictCode) {
+        SysDictTypeDO type = anyType(dictCode);
+        if (type == null) {
+            return Map.of();
+        }
+        List<SysDictItemDO> items = dictItemMapper.selectList(
+                new LambdaQueryWrapper<SysDictItemDO>()
+                        .eq(SysDictItemDO::getDictTypeId, type.getId())
+                        .orderByAsc(SysDictItemDO::getSortNo)
+                        .orderByAsc(SysDictItemDO::getId)
+        );
+        Map<String, String> names = new LinkedHashMap<>();
+        if (items != null) {
+            items.forEach(item -> names.putIfAbsent(item.getItemValue(), item.getItemLabel()));
+        }
+        return names;
+    }
+
+    private SysDictTypeDO anyType(String dictCode) {
+        String normalizedCode = normalize(dictCode);
+        if (normalizedCode == null) {
+            return null;
+        }
+        List<SysDictTypeDO> types = dictTypeMapper.selectList(
+                new LambdaQueryWrapper<SysDictTypeDO>()
+                        .eq(SysDictTypeDO::getDictCode, normalizedCode)
+                        .orderByAsc(SysDictTypeDO::getId)
+        );
+        return types == null || types.isEmpty() ? null : types.get(0);
+    }
+
     private Optional<SysDictItemDO> findEnabledItem(String dictCode, String itemValue) {
         String normalizedValue = normalize(itemValue);
         if (normalizedValue == null) {
@@ -69,7 +113,8 @@ public class DictionaryQueryServiceImpl implements DictionaryQueryService {
         return new DictionaryItem(
                 item.getId() == null ? null : String.valueOf(item.getId()),
                 item.getItemValue(),
-                item.getItemLabel()
+                item.getItemLabel(),
+                item.getSortNo()
         );
     }
 

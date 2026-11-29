@@ -18,6 +18,7 @@ public class ContestDO {
     private String contestName;
     private String seriesCode;
     private String level;
+    private String category;
     private String organizer;
     private String intro;
     private LocalDateTime createdAt;

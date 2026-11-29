@@ -1,5 +1,31 @@
 # 业务核心公共契约变更记录
 
+## 2026-11-29 - 报名组织老数据迁移与推荐 E2E 修复
+
+- 新增 `2026-11-29-team-registration-existing-data.sql`，用于已有 `team` 数据的旧开发库迁移到队长代办制报名组织结构。
+- 旧 `team.status=1` 按已生效队伍映射为 `APPROVED(3)`；已有成员回填姓名、学校、届次和学号快照。
+- 补齐 `team_registration_attachment`、`team_teacher_application`、`edition_school_quota` 等缺失表。
+- 修复 Kafka 行为事件的 `occurred_at` 序列化为 ISO-8601 字符串，避免 Flink 丢弃事件。
+- 明确 `contest_db` 作为唯一 dev 联调库；`contest_db_dashboard_e2e` 仅保留为历史测试库，不再作为演示主库。
+
+## 2026-11-28 - v1.7.0 竞赛学科分类与相似竞赛推荐
+
+- 新增 `CONTEST_CATEGORY` 竞赛学科分类字典，初始四个启用分类：数学建模类、程序设计类、电子设计类、创新创业类。
+- `contest` 主档新增可空 `category` 字段，分类归竞赛系列，届次自动继承；未分类不参与相似竞赛推荐。
+- 新增 EP-100 竞赛详情浏览行为上报，采用 best-effort 投递、event_id 幂等和 Kafka 行为事件流。
+- 新增 EP-101 竞赛中心相似竞赛推荐，最多 3 条，仅初步资格筛选，不返回 `can_register`。
+- EP-012 创建必填分类；EP-014 支持历史补录分类；EP-011/EP-013 返回 `category` 和 `category_name`。
+- 分类停用后，EP-011/EP-013 对历史竞赛仍返回原分类名称；EP-009 和 EP-101 只使用启用分类。
+- EP-100 明确上报前校验竞赛对当前用户可见；EP-101 声明 Redis 不可用返回 503 + `50004`。
+- Kafka 行为事件的 `occurred_at` 固定为 ISO-8601 字符串，禁止 Spring 默认数字时间戳格式。
+- EP-101 推荐项增加 `edition_name`；新增 `rec:user:{uid}:last_contest` 用于排除刚浏览系列。
+- 固定 Redis 时间桶 field 为窗口起点 UTC epoch 秒，并明确有效偏好、并列和推荐排序口径。
+- EP-100 改为同步等待 Kafka ACK：成功返回 202，失败返回 HTTP 503 + 新增业务码 `50004`。
+- 公共 Docker Compose 固定 Kafka `apache/kafka:3.7.2`、Flink `flink:1.18.1-scala_2.12-java11`，增加宿主机 `localhost:9092` 与容器内 `kafka:29092` 双 listener，并初始化 3 分区、7 天保留的 `contest-behavior`。
+- Kafka 仅用于学生行为事件流，RabbitMQ 仍只用于认证 OTP。
+- OpenAPI 升级到 `1.7.0`，接口汇总同步。
+- 新增 `docs/business/business-core/recommendation-contract.md` 和 `2026-11-28-contest-category-foundation.sql` 及回滚脚本。
+
 ## 2026-11-27 - 报名组织阶段最终收口
 
 - 队长代办制报名组织完成契约、后端、前端、公共路由和真实联调闭环。

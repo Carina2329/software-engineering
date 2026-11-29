@@ -16,6 +16,7 @@ import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.contest.service.impl.ContestServiceImpl;
 import com.campus.contest.module.contest.vo.ContestCreateVO;
+import com.campus.contest.module.system.service.DictionaryQueryService;
 import com.campus.contest.security.CurrentUserProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,6 +55,8 @@ class ContestServiceImplTest {
     private CurrentUserProvider currentUserProvider;
     @Mock
     private ContestAuditService auditService;
+    @Mock
+    private DictionaryQueryService dictionaryQueryService;
 
     private ContestServiceImpl service;
 
@@ -65,11 +69,17 @@ class ContestServiceImplTest {
                 TestInfrastructure.passthroughIdempotencyService(),
                 currentUserProvider,
                 auditService,
+                dictionaryQueryService,
                 TestInfrastructure.transactionTemplate()
         );
         lenient().when(currentUserProvider.requireUserId()).thenReturn(OPERATOR_ID);
         lenient().when(authorizationService.currentAccessCriteria())
                 .thenReturn(accessCriteria());
+        lenient().when(dictionaryQueryService.listDisplayNames("CONTEST_CATEGORY"))
+                .thenReturn(Map.of());
+        lenient().when(dictionaryQueryService.containsEnabledValue(
+                        "CONTEST_CATEGORY", "PROGRAMMING"))
+                .thenReturn(true);
     }
 
     @Test
@@ -178,6 +188,70 @@ class ContestServiceImplTest {
         assertThat(captor.getValue().isGlobal()).isTrue();
     }
 
+    @Test
+    @DisplayName("EP-012 分类必须是启用的 CONTEST_CATEGORY 字典值")
+    void createRejectsCategoryOutsideEnabledDictionary() {
+        ContestCreateRequest request = createRequest();
+        request.setCategory("UNKNOWN_CATEGORY");
+        when(dictionaryQueryService.containsEnabledValue("CONTEST_CATEGORY", "UNKNOWN_CATEGORY"))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.create(request, "contest-create-key"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(contestMapper, never()).insert(any(ContestDO.class));
+    }
+
+    @Test
+    @DisplayName("EP-014 未提交 category 时不清空已有分类")
+    void updateWithoutCategoryKeepsExistingValue() {
+        ContestDO existing = contest(11L, "蓝桥杯", "BLUE_BRIDGE", "PROVINCE", 1);
+        existing.setCategory("PROGRAMMING");
+        when(contestMapper.selectById(11L)).thenReturn(existing);
+        when(contestMapper.updateById(any(ContestDO.class))).thenReturn(1);
+
+        ContestUpdateRequest request = new ContestUpdateRequest();
+        request.setOrganizer("省教育厅");
+        request.setVersion(1);
+
+        service.update(11L, request, null);
+
+        ArgumentCaptor<ContestDO> captor = ArgumentCaptor.forClass(ContestDO.class);
+        verify(contestMapper).updateById(captor.capture());
+        assertThat(captor.getValue().getCategory()).isNull();
+    }
+
+    @Test
+    @DisplayName("EP-011 列表返回分类字典值和展示名称")
+    void pageReturnsCategoryAndName() {
+        IPage<ContestDO> page = new Page<>(1, 20);
+        ContestDO contest = contest(1L, "程序设计竞赛", "PROGRAMMING_CONTEST", "NATIONAL", 0);
+        contest.setCategory("PROGRAMMING");
+        page.setRecords(List.of(contest));
+        page.setTotal(1);
+        when(accessMapper.selectContestPage(any(), any())).thenReturn(page);
+        when(dictionaryQueryService.listDisplayNames("CONTEST_CATEGORY"))
+                .thenReturn(Map.of("PROGRAMMING", "程序设计类"));
+
+        assertThat(service.page(null).items().get(0).category()).isEqualTo("PROGRAMMING");
+        assertThat(service.page(null).items().get(0).categoryName()).isEqualTo("程序设计类");
+    }
+
+    @Test
+    @DisplayName("EP-011 已停用分类的历史竞赛仍返回原 category_name")
+    void pageReturnsNameForDisabledCategory() {
+        IPage<ContestDO> page = new Page<>(1, 20);
+        ContestDO contest = contest(2L, "数学建模竞赛", "MATH_CONTEST", "NATIONAL", 0);
+        contest.setCategory("MATH_MODELING");
+        page.setRecords(List.of(contest));
+        page.setTotal(1);
+        when(accessMapper.selectContestPage(any(), any())).thenReturn(page);
+        when(dictionaryQueryService.listDisplayNames("CONTEST_CATEGORY"))
+                .thenReturn(Map.of("MATH_MODELING", "数学建模类"));
+
+        assertThat(service.page(null).items().get(0).categoryName()).isEqualTo("数学建模类");
+    }
+
     private ContestAccessCriteria accessCriteria() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
         criteria.setManager(true);
@@ -190,6 +264,7 @@ class ContestServiceImplTest {
         request.setContestName("程序设计竞赛");
         request.setSeriesCode("SOFTWARE_ENGINEERING");
         request.setLevel("NATIONAL");
+        request.setCategory("PROGRAMMING");
         request.setOrganizer("竞赛组委会");
         return request;
     }
