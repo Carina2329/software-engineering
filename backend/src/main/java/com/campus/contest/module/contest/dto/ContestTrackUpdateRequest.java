@@ -1,6 +1,8 @@
 package com.campus.contest.module.contest.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -34,8 +36,10 @@ public class ContestTrackUpdateRequest {
     private String singleTopicDescription;
 
     @Min(1)
-    @JsonProperty("max_teams")
     private Integer maxTeams;
+
+    @JsonIgnore
+    private boolean maxTeamsPresent;
 
     @Min(0)
     @Max(1)
@@ -50,4 +54,10 @@ public class ContestTrackUpdateRequest {
     @Min(0)
     @JsonProperty("sort_order")
     private Integer sortOrder;
+
+    @JsonSetter("max_teams")
+    public void setMaxTeams(Integer maxTeams) {
+        this.maxTeams = maxTeams;
+        this.maxTeamsPresent = true;
+    }
 }

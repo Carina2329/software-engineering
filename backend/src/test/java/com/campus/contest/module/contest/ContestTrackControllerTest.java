@@ -2,6 +2,7 @@ package com.campus.contest.module.contest;
 
 import com.campus.contest.module.contest.controller.ContestTrackController;
 import com.campus.contest.module.contest.dto.ContestTrackCreateRequest;
+import com.campus.contest.module.contest.dto.ContestTrackUpdateRequest;
 import com.campus.contest.module.contest.service.ContestTrackService;
 import com.campus.contest.module.contest.vo.ContestTrackVersionVO;
 import com.campus.contest.module.contest.vo.ContestTrackVO;
@@ -22,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -110,5 +112,32 @@ class ContestTrackControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.id").value("701"));
+    }
+
+    @Test
+    void patchTrackKeepsExplicitNullMaxTeams() throws Exception {
+        when(trackService.updateTrack(
+                eq(601L),
+                org.mockito.ArgumentMatchers.any(),
+                eq("track-unlimited")
+        )).thenReturn(new ContestTrackVersionVO("601", 1));
+
+        mockMvc.perform(patch("/api/v1/tracks/601")
+                        .header("Idempotency-Key", "track-unlimited")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "version": 0,
+                                  "max_teams": null
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value(1));
+
+        ArgumentCaptor<ContestTrackUpdateRequest> captor =
+                ArgumentCaptor.forClass(ContestTrackUpdateRequest.class);
+        verify(trackService).updateTrack(eq(601L), captor.capture(), eq("track-unlimited"));
+        assertThat(captor.getValue().isMaxTeamsPresent()).isTrue();
+        assertThat(captor.getValue().getMaxTeams()).isNull();
     }
 }

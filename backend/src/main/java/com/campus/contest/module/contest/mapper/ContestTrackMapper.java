@@ -14,6 +14,15 @@ public interface ContestTrackMapper extends BaseMapper<ContestTrackDO> {
     @Select("""
             SELECT *
               FROM contest_track
+             WHERE id = #{trackId}
+               AND deleted = 0
+             FOR UPDATE
+            """)
+    ContestTrackDO selectByIdForUpdate(@Param("trackId") Long trackId);
+
+    @Select("""
+            SELECT *
+              FROM contest_track
              WHERE edition_id = #{editionId}
                AND deleted = 0
              ORDER BY is_default DESC, sort_order, id

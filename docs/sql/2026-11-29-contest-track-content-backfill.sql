@@ -1,5 +1,5 @@
 -- 比赛赛道、内容模式与固定赛题报名快照回填（MySQL 8.0）
--- 版本：1.0.0（2026-11-29）
+-- 版本：1.1.0（2026-11-29）
 -- 前置：2026-11-29-contest-track-content-foundation.sql 已成功执行。
 -- 用途：为迁移前已存在的报名轮次补充隐藏默认赛道快照，避免历史报名缺少赛道信息。
 -- 规则：只回填 track_name_snapshot 为空的轮次；不覆盖新轮次，不修改审核状态和名额占用标记。
@@ -17,7 +17,14 @@ INSERT INTO contest_track (
 SELECT ce.id,
        CONCAT(LEFT(ce.edition_name, 123), '-默认赛道'),
        '迁移生成的隐藏默认赛道，仅在无可见赛道时参与报名',
-       'NO_TOPIC', NULL, NULL, NULL, 0, 1, 1, 0, 0,
+       CASE ce.topic_mode
+         WHEN 'PRESET_UNLIMITED' THEN 'PRESET_TOPICS'
+         WHEN 'PRESET_LIMITED' THEN 'PRESET_TOPICS'
+         WHEN 'SELF_PROPOSED' THEN 'SELF_PROPOSED'
+         WHEN 'NO_TOPIC' THEN 'NO_TOPIC'
+         ELSE 'NO_TOPIC'
+       END,
+       NULL, NULL, NULL, 0, 1, 1, 0, 0,
        NOW(), 0, NOW(), 0, 0, 0
   FROM contest_edition ce
  WHERE ce.deleted = 0

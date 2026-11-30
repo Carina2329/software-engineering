@@ -17,6 +17,7 @@ import com.campus.contest.module.contest.enums.TrackTopicMode;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.mapper.ContestAccessMapper;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
+import com.campus.contest.module.contest.mapper.ContestTeamMapper;
 import com.campus.contest.module.contest.mapper.ContestTopicMapper;
 import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.service.ContestAuditService;
@@ -50,6 +51,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
 
     private final ContestTrackMapper trackMapper;
     private final ContestTopicMapper topicMapper;
+    private final ContestTeamMapper teamMapper;
     private final ContestEditionMapper editionMapper;
     private final ContestAccessMapper accessMapper;
     private final ContestAuthorizationService authorizationService;
@@ -144,6 +146,18 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         if (edition == null) {
             throw notFound("赛道所属届次不存在或对当前用户不可见");
         }
+        if (!Integer.valueOf(1).equals(track.getStatus())) {
+            throw notFound("赛道已停用或不存在");
+        }
+        List<ContestTrackDO> visibleTracks = trackMapper.selectVisibleByEdition(track.getEditionId());
+        if (visibleTracks.isEmpty()) {
+            if (!Integer.valueOf(1).equals(track.getIsDefault())) {
+                throw notFound("赛道当前不可用");
+            }
+        } else if (Integer.valueOf(1).equals(track.getIsDefault())
+                || !Integer.valueOf(1).equals(track.getVisible())) {
+            throw notFound("赛道当前不可用");
+        }
         return topicMapper.selectEnabledByTrack(trackId).stream()
                 .map(ContestTopicVO::from)
                 .toList();
@@ -228,6 +242,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             Long operatorId
     ) {
         return transactionTemplate.execute(status -> {
+            requireNoSubmittedRegistration(editionId);
             if (Integer.valueOf(1).equals(values.visible())) {
                 ensureVisibleNameAvailable(editionId, values.trackName(), null);
             }
@@ -273,22 +288,35 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             Long operatorId
     ) {
         return transactionTemplate.execute(status -> {
-            if (!Objects.equals(existing.getVersion(), request.getVersion())) {
+            ContestTrackDO lockedExisting = trackMapper.selectByIdForUpdate(existing.getId());
+            if (lockedExisting == null) {
+                throw notFound("赛道不存在");
+            }
+            if (!Objects.equals(lockedExisting.getVersion(), request.getVersion())) {
                 throw versionConflict();
             }
-            TrackValues values = mergeTrackValues(existing, request);
-            if (Integer.valueOf(1).equals(existing.getIsDefault())) {
+            boolean hasSubmittedRegistration = hasSubmittedRegistration(lockedExisting.getEditionId());
+            TrackValues values = mergeTrackValues(lockedExisting, request);
+            if (hasSubmittedRegistration
+                    && values.topicMode() != parseMode(lockedExisting.getTopicMode())) {
+                throw invalidState("报名提交后不能修改赛道内容模式");
+            }
+            if (values.maxTeams() != null
+                    && values.maxTeams() < lockedExisting.getOccupiedCount()) {
+                throw invalidParam("赛道名额不能低于当前占用数量");
+            }
+            if (Integer.valueOf(1).equals(lockedExisting.getIsDefault())) {
                 if (values.visible() != 0 || values.status() != 1) {
                     throw invalidParam("隐藏默认赛道必须保持 visible=0 且 status=1");
                 }
             }
             if (!TrackTopicMode.PRESET_TOPICS.equals(values.topicMode())
-                    && topicMapper.countEnabledByTrack(existing.getId()) > 0) {
+                    && topicMapper.countEnabledByTrack(lockedExisting.getId()) > 0) {
                 throw invalidState("赛道下已有启用固定赛题，不能切换为非 PRESET_TOPICS 内容模式");
             }
             if (values.visible() == 1) {
                 ensureVisibleNameAvailable(
-                        existing.getEditionId(), values.trackName(), existing.getId()
+                        lockedExisting.getEditionId(), values.trackName(), lockedExisting.getId()
                 );
             }
             LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
@@ -296,7 +324,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             try {
                 updated = trackMapper.update(null,
                         Wrappers.<ContestTrackDO>lambdaUpdate()
-                                .eq(ContestTrackDO::getId, existing.getId())
+                                .eq(ContestTrackDO::getId, lockedExisting.getId())
                                 .eq(ContestTrackDO::getVersion, request.getVersion())
                                 .set(ContestTrackDO::getTrackName, values.trackName())
                                 .set(ContestTrackDO::getTrackDescription, values.trackDescription())
@@ -319,13 +347,13 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 throw versionConflict();
             }
             auditService.record(operatorId, "TRACK_UPDATE", Map.of(
-                    "edition_id", String.valueOf(existing.getEditionId()),
-                    "track_id", String.valueOf(existing.getId()),
+                    "edition_id", String.valueOf(lockedExisting.getEditionId()),
+                    "track_id", String.valueOf(lockedExisting.getId()),
                     "topic_mode", values.topicMode().name(),
                     "version", request.getVersion() + 1
             ));
             return new ContestTrackVersionVO(
-                    String.valueOf(existing.getId()), request.getVersion() + 1
+                    String.valueOf(lockedExisting.getId()), request.getVersion() + 1
             );
         });
     }
@@ -339,11 +367,20 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             Long operatorId
     ) {
         return transactionTemplate.execute(status -> {
-            ensureTopicCodeAvailable(track.getId(), topicCode, null);
+            ContestTrackDO lockedTrack = trackMapper.selectByIdForUpdate(track.getId());
+            if (lockedTrack == null) {
+                throw notFound("赛道不存在");
+            }
+            requireNoSubmittedRegistration(lockedTrack.getEditionId());
+            if (!TrackTopicMode.PRESET_TOPICS.name().equals(lockedTrack.getTopicMode())
+                    || !Integer.valueOf(1).equals(lockedTrack.getStatus())) {
+                throw invalidState("只有启用的 PRESET_TOPICS 赛道可以配置固定赛题");
+            }
+            ensureTopicCodeAvailable(lockedTrack.getId(), topicCode, null);
             LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
             ContestTopicDO entity = new ContestTopicDO();
             entity.setEditionId(null);
-            entity.setTrackId(track.getId());
+            entity.setTrackId(lockedTrack.getId());
             entity.setTopicName(topicName);
             entity.setTopicCode(topicCode);
             entity.setTopicDescription(topicDescription);
@@ -363,7 +400,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 throw duplicateTopicCode();
             }
             auditService.record(operatorId, "TOPIC_CREATE", Map.of(
-                    "track_id", String.valueOf(track.getId()),
+                    "track_id", String.valueOf(lockedTrack.getId()),
                     "topic_id", String.valueOf(entity.getId()),
                     "topic_code", topicCode
             ));
@@ -378,8 +415,18 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             Long operatorId
     ) {
         return transactionTemplate.execute(txStatus -> {
+            ContestTrackDO lockedTrack = trackMapper.selectByIdForUpdate(track.getId());
+            if (lockedTrack == null) {
+                throw notFound("赛道不存在");
+            }
             if (!Objects.equals(existing.getVersion(), request.getVersion())) {
                 throw versionConflict();
+            }
+            boolean hasSubmittedRegistration = hasSubmittedRegistration(lockedTrack.getEditionId());
+            if (hasSubmittedRegistration
+                    && request.getStatus() != null
+                    && !Objects.equals(request.getStatus(), existing.getStatus())) {
+                throw invalidState("报名提交后不能新增、启用或停用固定赛题");
             }
             String topicCode = request.getTopicCode() == null
                     ? existing.getTopicCode()
@@ -395,7 +442,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                     ? existing.getSortOrder()
                     : request.getSortOrder();
             if (status == 1) {
-                ensureTopicCodeAvailable(track.getId(), topicCode, existing.getId());
+                ensureTopicCodeAvailable(lockedTrack.getId(), topicCode, existing.getId());
             }
             LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
             int updated;
@@ -420,7 +467,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 throw versionConflict();
             }
             auditService.record(operatorId, "TOPIC_UPDATE", Map.of(
-                    "track_id", String.valueOf(track.getId()),
+                    "track_id", String.valueOf(lockedTrack.getId()),
                     "topic_id", String.valueOf(existing.getId()),
                     "topic_code", topicCode,
                     "version", request.getVersion() + 1
@@ -476,7 +523,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 ? existing.getSingleTopicDescription()
                 : optionalText(request.getSingleTopicDescription(), 512);
         validateContentMode(mode, singleTitle, singleDescription);
-        Integer maxTeams = request.getMaxTeams() == null
+        Integer maxTeams = !request.isMaxTeamsPresent()
                 ? existing.getMaxTeams()
                 : request.getMaxTeams();
         if (maxTeams != null && maxTeams <= 0) {
@@ -558,6 +605,16 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    private boolean hasSubmittedRegistration(Long editionId) {
+        return teamMapper.selectFirstRegistrationIdForUpdate(editionId) != null;
+    }
+
+    private void requireNoSubmittedRegistration(Long editionId) {
+        if (hasSubmittedRegistration(editionId)) {
+            throw invalidState("报名提交后不能新增赛道或固定赛题");
+        }
+    }
+
     private ContestEditionDO requireEdition(Long editionId) {
         ContestEditionDO edition = editionId == null ? null : editionMapper.selectById(editionId);
         if (edition == null) {
@@ -605,6 +662,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         result.put("topic_mode", request.getTopicMode());
         result.put("single_topic_title", request.getSingleTopicTitle());
         result.put("single_topic_description", request.getSingleTopicDescription());
+        result.put("max_teams_present", request.isMaxTeamsPresent());
         result.put("max_teams", request.getMaxTeams());
         result.put("status", request.getStatus());
         result.put("visible", request.getVisible());
@@ -618,7 +676,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 && request.getTopicMode() == null
                 && request.getSingleTopicTitle() == null
                 && request.getSingleTopicDescription() == null
-                && request.getMaxTeams() == null
+                && !request.isMaxTeamsPresent()
                 && request.getStatus() == null
                 && request.getVisible() == null
                 && request.getSortOrder() == null) {

@@ -1,9 +1,9 @@
 -- 比赛赛道、内容模式与固定赛题兼容新增（MySQL 8.0）
--- 版本：1.0.0（2026-11-29）
+-- 版本：1.1.0（2026-11-29）
 -- 前置：2026-11-08-contest-db-base.sql、2026-11-24-team-registration-foundation.sql、
 --      2026-11-28-contest-category-foundation.sql
 -- 注意：DDL 在 MySQL 中会隐式提交，执行前必须备份数据库。
--- 本脚本只做兼容新增和隐藏默认赛道初始化，不删除任何旧业务数据。
+-- 本脚本只做兼容新增、默认赛道初始化、旧赛题安全映射，不删除任何旧业务数据。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -12,6 +12,14 @@ DELIMITER //
 DROP PROCEDURE IF EXISTS assert_contest_track_content_foundation//
 CREATE PROCEDURE assert_contest_track_content_foundation()
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = DATABASE() AND table_name = 'contest_edition'
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'contest_edition is missing; initialize the base schema first';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.tables
     WHERE table_schema = DATABASE() AND table_name = 'contest_topic'
@@ -36,19 +44,69 @@ BEGIN
       SET MESSAGE_TEXT = 'contest_track already exists; foundation appears to be already applied';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM contest_topic WHERE deleted = 0 LIMIT 1) THEN
+  IF EXISTS (
+    SELECT 1
+      FROM contest_edition
+     WHERE deleted = 0
+       AND topic_mode IS NOT NULL
+       AND topic_mode NOT IN (
+         'PRESET_UNLIMITED', 'PRESET_LIMITED', 'SELF_PROPOSED', 'NO_TOPIC'
+       )
+     LIMIT 1
+  ) THEN
     SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'legacy contest_topic rows exist; run preflight and migrate them manually first';
+      SET MESSAGE_TEXT = 'contest_edition.topic_mode contains an unsupported legacy value; map it manually before migration';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM contest_topic WHERE max_teams IS NOT NULL LIMIT 1) THEN
+  IF EXISTS (
+    SELECT 1
+      FROM contest_topic legacy_topic
+      LEFT JOIN contest_edition edition
+        ON edition.id = legacy_topic.edition_id
+       AND edition.deleted = 0
+     WHERE edition.id IS NULL
+        OR legacy_topic.topic_name IS NULL
+        OR TRIM(legacy_topic.topic_name) = ''
+     LIMIT 1
+  ) THEN
     SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'legacy contest_topic.max_teams quota exists; resolve it manually first';
+      SET MESSAGE_TEXT = 'legacy contest_topic cannot be mapped to an active edition default track; export and repair it manually';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM team WHERE topic_id IS NOT NULL LIMIT 1) THEN
+  IF EXISTS (
+    SELECT 1
+      FROM contest_topic
+     WHERE max_teams IS NOT NULL
+        OR chosen_count <> 0
+     LIMIT 1
+  ) THEN
     SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'team.topic_id contains non-null legacy selections; resolve them manually first';
+      SET MESSAGE_TEXT = 'legacy fixed-topic quota or chosen_count exists; map the quota manually and reset it before migration';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM team WHERE topic_id IS NOT NULL LIMIT 1
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'team.topic_id contains non-null legacy selections; export and map them manually before migration';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM information_schema.tables
+     WHERE table_schema = DATABASE()
+       AND table_name = 'team_topic_application'
+  ) THEN
+    SET @legacy_topic_application_count = 0;
+    SET @legacy_topic_application_sql =
+      'SELECT COUNT(*) INTO @legacy_topic_application_count FROM team_topic_application';
+    PREPARE legacy_topic_application_stmt FROM @legacy_topic_application_sql;
+    EXECUTE legacy_topic_application_stmt;
+    DEALLOCATE PREPARE legacy_topic_application_stmt;
+    IF @legacy_topic_application_count > 0 THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'team_topic_application contains legacy independent-topic review rows; export and handle them manually before migration';
+    END IF;
   END IF;
 END//
 DELIMITER ;
@@ -108,8 +166,8 @@ CREATE TABLE contest_track (
 
 ALTER TABLE contest_topic
   MODIFY COLUMN edition_id BIGINT NULL
-    COMMENT '旧字段：新数据为 NULL，仅兼容保留，最终由清理脚本删除',
-  ADD COLUMN track_id BIGINT NOT NULL
+    COMMENT '旧字段：迁移后保留原届次，仅兼容保留',
+  ADD COLUMN track_id BIGINT DEFAULT NULL
     COMMENT '所属赛道 contest_track.id' AFTER edition_id,
   ADD COLUMN topic_code VARCHAR(32) DEFAULT NULL
     COMMENT '赛道内稳定赛题编码' AFTER topic_name,
@@ -118,7 +176,75 @@ ALTER TABLE contest_topic
   ADD COLUMN status TINYINT NOT NULL DEFAULT 1
     COMMENT '启用状态：0=停用，1=启用' AFTER chosen_count,
   ADD COLUMN sort_order SMALLINT NOT NULL DEFAULT 0
-    COMMENT '展示排序' AFTER status,
+    COMMENT '展示排序' AFTER status;
+
+-- 保留旧届次内容模式，不再把所有默认赛道统一设置为 NO_TOPIC。
+INSERT INTO contest_track (
+  edition_id, track_name, track_description, topic_mode,
+  single_topic_title, single_topic_description,
+  max_teams, occupied_count, status, is_default, visible, sort_order,
+  created_at, created_by, updated_at, updated_by, deleted, version
+)
+SELECT edition.id,
+       CONCAT(LEFT(edition.edition_name, 123), '-默认赛道'),
+       '迁移生成的隐藏默认赛道，仅在无可见赛道时参与报名',
+       CASE edition.topic_mode
+         WHEN 'PRESET_UNLIMITED' THEN 'PRESET_TOPICS'
+         WHEN 'PRESET_LIMITED' THEN 'PRESET_TOPICS'
+         WHEN 'SELF_PROPOSED' THEN 'SELF_PROPOSED'
+         WHEN 'NO_TOPIC' THEN 'NO_TOPIC'
+         ELSE 'NO_TOPIC'
+       END,
+       NULL, NULL, NULL, 0, 1, 1, 0, 0,
+       NOW(), 0, NOW(), 0, 0, 0
+  FROM contest_edition edition
+ WHERE edition.deleted = 0;
+
+-- 旧赛题的 ID 稳定且唯一，按所属届次默认赛道迁移，已逻辑删除的赛题同样回填。
+UPDATE contest_topic legacy_topic
+  JOIN contest_track default_track
+    ON default_track.edition_id = legacy_topic.edition_id
+   AND default_track.deleted = 0
+   AND default_track.is_default = 1
+   SET legacy_topic.track_id = default_track.id,
+       legacy_topic.topic_code = CONCAT('LEGACY-', legacy_topic.id),
+       legacy_topic.topic_description =
+         NULLIF(TRIM(legacy_topic.tech_requirement), ''),
+       legacy_topic.status = 1,
+       legacy_topic.sort_order = 0;
+
+DELIMITER //
+DROP PROCEDURE IF EXISTS assert_contest_track_topic_backfill_complete//
+CREATE PROCEDURE assert_contest_track_topic_backfill_complete()
+BEGIN
+  IF EXISTS (
+    SELECT 1
+      FROM contest_topic legacy_topic
+      LEFT JOIN contest_track default_track
+        ON default_track.id = legacy_topic.track_id
+       AND default_track.deleted = 0
+       AND default_track.is_default = 1
+       AND default_track.edition_id = legacy_topic.edition_id
+     WHERE legacy_topic.track_id IS NULL
+        OR legacy_topic.topic_code IS NULL
+        OR TRIM(legacy_topic.topic_code) = ''
+        OR default_track.id IS NULL
+     LIMIT 1
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'legacy contest_topic mapping is incomplete; export the table and handle unmapped rows before retrying';
+  END IF;
+END//
+DELIMITER ;
+
+CALL assert_contest_track_topic_backfill_complete();
+DROP PROCEDURE assert_contest_track_topic_backfill_complete;
+
+ALTER TABLE contest_topic
+  MODIFY COLUMN track_id BIGINT NOT NULL
+    COMMENT '所属赛道 contest_track.id',
+  MODIFY COLUMN topic_code VARCHAR(32) NOT NULL
+    COMMENT '赛道内稳定赛题编码',
   ADD COLUMN active_track_topic_code VARCHAR(32)
     GENERATED ALWAYS AS (
       CASE WHEN deleted = 0 AND status = 1 THEN topic_code ELSE NULL END
@@ -127,7 +253,8 @@ ALTER TABLE contest_topic
   ADD KEY idx_topic_track_status (track_id, status, deleted),
   ADD CONSTRAINT fk_topic_track
     FOREIGN KEY (track_id) REFERENCES contest_track (id),
-  ADD CONSTRAINT chk_topic_status CHECK (status IN (0, 1));
+  ADD CONSTRAINT chk_topic_status CHECK (status IN (0, 1)),
+  ADD CONSTRAINT chk_topic_code CHECK (TRIM(topic_code) <> '');
 
 ALTER TABLE team_registration
   ADD COLUMN track_id BIGINT DEFAULT NULL
@@ -146,24 +273,5 @@ ALTER TABLE team_registration
     CHECK (track_quota_limited_snapshot IS NULL
       OR track_quota_limited_snapshot IN (0, 1)),
   ADD KEY idx_registration_edition_track (edition_id, track_id);
-
--- 为每个已有届次创建唯一的隐藏默认赛道，保证旧届次在无可配置赛道时仍可发布和报名。
-INSERT INTO contest_track (
-  edition_id, track_name, track_description, topic_mode,
-  single_topic_title, single_topic_description,
-  max_teams, occupied_count, status, is_default, visible, sort_order,
-  created_at, created_by, updated_at, updated_by, deleted, version
-)
-SELECT ce.id,
-       CONCAT(LEFT(ce.edition_name, 123), '-默认赛道'),
-       '迁移生成的隐藏默认赛道，仅在无可见赛道时参与报名',
-       'NO_TOPIC', NULL, NULL, NULL, 0, 1, 1, 0, 0,
-       NOW(), 0, NOW(), 0, 0, 0
-  FROM contest_edition ce
- WHERE ce.deleted = 0
-   AND NOT EXISTS (
-     SELECT 1 FROM contest_track ct
-      WHERE ct.edition_id = ce.id AND ct.deleted = 0 AND ct.is_default = 1
-   );
 
 SELECT 'contest_track_content_foundation_applied' AS foundation_result;

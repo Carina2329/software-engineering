@@ -1,5 +1,5 @@
 -- 比赛赛道、内容模式与固定赛题旧模型清理（MySQL 8.0）
--- 版本：1.0.0（2026-11-29，草案；第 3 天确认后执行）
+-- 版本：1.1.0（2026-11-29，草案；第 3 天确认后执行）
 -- 前置：2026-11-29-contest-track-content-foundation.sql 和回填脚本已成功执行。
 -- 用途：删除当前代码不再使用的旧选题权限与旧字段。
 -- 安全规则：任一旧业务数据仍存在时立即中止，绝不自动删除业务数据。
@@ -35,6 +35,24 @@ BEGIN
   ) THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'team.topic_id still contains values; export and map them manually before dropping the column';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM information_schema.tables
+     WHERE table_schema = DATABASE()
+       AND table_name = 'team_topic_application'
+  ) THEN
+    SET @legacy_topic_application_count = 0;
+    SET @legacy_topic_application_sql =
+      'SELECT COUNT(*) INTO @legacy_topic_application_count FROM team_topic_application';
+    PREPARE legacy_topic_application_stmt FROM @legacy_topic_application_sql;
+    EXECUTE legacy_topic_application_stmt;
+    DEALLOCATE PREPARE legacy_topic_application_stmt;
+    IF @legacy_topic_application_count > 0 THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'team_topic_application still contains independent-topic review rows; export and handle them manually before cleanup';
+    END IF;
   END IF;
 
   IF EXISTS (

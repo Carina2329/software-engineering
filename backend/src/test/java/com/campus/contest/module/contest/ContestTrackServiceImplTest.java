@@ -1,9 +1,12 @@
 package com.campus.contest.module.contest;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.campus.contest.TestInfrastructure;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.contest.dto.ContestTopicCreateRequest;
+import com.campus.contest.module.contest.dto.ContestTopicUpdateRequest;
 import com.campus.contest.module.contest.dto.ContestTrackCreateRequest;
 import com.campus.contest.module.contest.dto.ContestTrackUpdateRequest;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
@@ -12,17 +15,21 @@ import com.campus.contest.module.contest.entity.ContestTrackDO;
 import com.campus.contest.module.contest.mapper.ContestAccessMapper;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
+import com.campus.contest.module.contest.mapper.ContestTeamMapper;
 import com.campus.contest.module.contest.mapper.ContestTopicMapper;
 import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.contest.service.impl.ContestTrackServiceImpl;
+import com.campus.contest.module.contest.vo.ContestTopicVO;
 import com.campus.contest.security.CurrentUserProvider;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -48,6 +55,8 @@ class ContestTrackServiceImplTest {
     @Mock
     private ContestTopicMapper topicMapper;
     @Mock
+    private ContestTeamMapper teamMapper;
+    @Mock
     private ContestEditionMapper editionMapper;
     @Mock
     private ContestAccessMapper accessMapper;
@@ -60,11 +69,19 @@ class ContestTrackServiceImplTest {
 
     private ContestTrackServiceImpl service;
 
+    @BeforeAll
+    static void initializeTableInfo() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, ContestTrackDO.class);
+        TableInfoHelper.initTableInfo(assistant, ContestTopicDO.class);
+    }
+
     @BeforeEach
     void setUp() {
         service = new ContestTrackServiceImpl(
                 trackMapper,
                 topicMapper,
+                teamMapper,
                 editionMapper,
                 accessMapper,
                 authorizationService,
@@ -79,6 +96,9 @@ class ContestTrackServiceImplTest {
         lenient().when(topicMapper.insert(any(ContestTopicDO.class))).thenReturn(1);
         lenient().when(topicMapper.countEnabledByCode(any(), anyString())).thenReturn(0L);
         lenient().when(trackMapper.update(any(), any())).thenReturn(1);
+        lenient().when(trackMapper.selectByIdForUpdate(any()))
+                .thenAnswer(invocation -> trackMapper.selectById(invocation.getArgument(0)));
+        lenient().when(teamMapper.selectFirstRegistrationIdForUpdate(any())).thenReturn(null);
         lenient().when(authorizationService.currentAccessCriteria())
                 .thenReturn(new ContestAccessCriteria());
     }
@@ -223,6 +243,171 @@ class ContestTrackServiceImplTest {
         verify(topicMapper, never()).selectEnabledByTrack(610L);
     }
 
+    @Test
+    @DisplayName("第一个报名提交后禁止新增赛道")
+    void rejectsNewTrackAfterRegistration() {
+        when(teamMapper.selectFirstRegistrationIdForUpdate(EDITION_ID)).thenReturn(88L);
+
+        assertThatThrownBy(() -> createTrack("报名后新赛道", "NO_TOPIC", null, "key-frozen-create"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode())
+                                .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
+        verify(trackMapper, never()).insert(any(ContestTrackDO.class));
+    }
+
+    @Test
+    @DisplayName("第一个报名提交后禁止修改赛道内容模式")
+    void rejectsContentModeChangeAfterRegistration() {
+        ContestTrackDO preset = track(603L, 1, "PRESET_TOPICS");
+        when(trackMapper.selectById(603L)).thenReturn(preset);
+        when(teamMapper.selectFirstRegistrationIdForUpdate(EDITION_ID)).thenReturn(88L);
+        ContestTrackUpdateRequest request = new ContestTrackUpdateRequest();
+        request.setVersion(0);
+        request.setTopicMode("SELF_PROPOSED");
+
+        assertThatThrownBy(() -> service.updateTrack(603L, request, "key-frozen-mode"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode())
+                                .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
+        verify(trackMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("第一个报名提交后禁止新增固定赛题")
+    void rejectsNewTopicAfterRegistration() {
+        ContestTrackDO preset = track(604L, 1, "PRESET_TOPICS");
+        when(trackMapper.selectById(604L)).thenReturn(preset);
+        when(teamMapper.selectFirstRegistrationIdForUpdate(EDITION_ID)).thenReturn(88L);
+        ContestTopicCreateRequest request = new ContestTopicCreateRequest();
+        request.setTopicCode("T-FROZEN");
+        request.setTopicName("报名后新增赛题");
+
+        assertThatThrownBy(() -> service.createTopic(604L, request, "key-frozen-topic"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode())
+                                .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
+        verify(topicMapper, never()).insert(any(ContestTopicDO.class));
+    }
+
+    @Test
+    @DisplayName("第一个报名提交后禁止停用固定赛题")
+    void rejectsDisablingTopicAfterRegistration() {
+        ContestTrackDO preset = track(605L, 1, "PRESET_TOPICS");
+        ContestTopicDO topic = topic(705L);
+        when(trackMapper.selectById(605L)).thenReturn(preset);
+        when(topicMapper.selectById(705L)).thenReturn(topic);
+        when(teamMapper.selectFirstRegistrationIdForUpdate(EDITION_ID)).thenReturn(88L);
+        ContestTopicUpdateRequest request = new ContestTopicUpdateRequest();
+        request.setVersion(0);
+        request.setStatus(0);
+
+        assertThatThrownBy(() -> service.updateTopic(705L, request, "key-frozen-disable"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode())
+                                .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
+        verify(topicMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("赛道名额可以提高，但不能低于当前占用数量")
+    void validatesTrackQuotaAgainstOccupiedCount() {
+        ContestTrackDO track = track(606L, 1, "NO_TOPIC");
+        track.setMaxTeams(10);
+        track.setOccupiedCount(5);
+        when(trackMapper.selectById(606L)).thenReturn(track);
+
+        ContestTrackUpdateRequest tooSmall = new ContestTrackUpdateRequest();
+        tooSmall.setVersion(0);
+        tooSmall.setMaxTeams(4);
+        assertThatThrownBy(() -> service.updateTrack(606L, tooSmall, "key-quota-small"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+
+        ContestTrackUpdateRequest increased = new ContestTrackUpdateRequest();
+        increased.setVersion(0);
+        increased.setMaxTeams(12);
+        var result = service.updateTrack(606L, increased, "key-quota-increase");
+
+        assertThat(result.version()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("PATCH 显式 max_teams=null 可恢复不限量")
+    void allowsExplicitNullMaxTeams() {
+        ContestTrackDO track = track(607L, 1, "NO_TOPIC");
+        track.setMaxTeams(10);
+        track.setOccupiedCount(5);
+        when(trackMapper.selectById(607L)).thenReturn(track);
+        ContestTrackUpdateRequest request = new ContestTrackUpdateRequest();
+        request.setVersion(0);
+        request.setMaxTeams(null);
+
+        var result = service.updateTrack(607L, request, "key-unlimited");
+
+        assertThat(request.isMaxTeamsPresent()).isTrue();
+        assertThat(result.version()).isEqualTo(1);
+        verify(trackMapper).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("停用赛道的固定赛题不允许学生读取")
+    void studentCannotReadTopicsFromDisabledTrack() {
+        ContestTrackDO track = track(608L, 1, "PRESET_TOPICS");
+        track.setStatus(0);
+        when(trackMapper.selectById(608L)).thenReturn(track);
+        when(accessMapper.selectEditionById(any())).thenReturn(edition());
+
+        assertThatThrownBy(() -> service.listTopics(608L, false))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+        verify(topicMapper, never()).selectEnabledByTrack(608L);
+    }
+
+    @Test
+    @DisplayName("有可见赛道时学生不能读取隐藏默认赛道固定赛题")
+    void studentCannotReadTopicsFromHiddenDefaultWhenVisibleTrackExists() {
+        ContestTrackDO defaultTrack = track(609L, 0, "PRESET_TOPICS");
+        defaultTrack.setIsDefault(1);
+        when(trackMapper.selectById(609L)).thenReturn(defaultTrack);
+        when(accessMapper.selectEditionById(any())).thenReturn(edition());
+        when(trackMapper.selectVisibleByEdition(EDITION_ID))
+                .thenReturn(List.of(track(610L, 1, "NO_TOPIC")));
+
+        assertThatThrownBy(() -> service.listTopics(609L, false))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+        verify(topicMapper, never()).selectEnabledByTrack(609L);
+    }
+
+    @Test
+    @DisplayName("无可见赛道时学生可以读取有效隐藏默认赛道固定赛题")
+    void studentCanReadTopicsFromEffectiveHiddenDefault() {
+        ContestTrackDO defaultTrack = track(611L, 0, "PRESET_TOPICS");
+        defaultTrack.setIsDefault(1);
+        when(trackMapper.selectById(611L)).thenReturn(defaultTrack);
+        when(accessMapper.selectEditionById(any())).thenReturn(edition());
+        when(trackMapper.selectVisibleByEdition(EDITION_ID)).thenReturn(List.of());
+        when(topicMapper.selectEnabledByTrack(611L)).thenReturn(List.of(topic(711L)));
+
+        var result = service.listTopics(611L, false);
+
+        assertThat(result).extracting(ContestTopicVO::id).containsExactly("711");
+    }
+
+    @Test
+    @DisplayName("无可见赛道时普通隐藏赛道也不能由学生读取")
+    void studentCannotReadTopicsFromHiddenAuthoredTrack() {
+        ContestTrackDO hiddenTrack = track(612L, 0, "PRESET_TOPICS");
+        when(trackMapper.selectById(612L)).thenReturn(hiddenTrack);
+        when(accessMapper.selectEditionById(any())).thenReturn(edition());
+        when(trackMapper.selectVisibleByEdition(EDITION_ID)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.listTopics(612L, false))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+        verify(topicMapper, never()).selectEnabledByTrack(612L);
+    }
+
     private void createTrack(String name, String mode, String singleTitle, String key) {
         service.createTrack(EDITION_ID, request(name, mode, singleTitle), key);
     }
@@ -248,6 +433,18 @@ class ContestTrackServiceImplTest {
         track.setSortOrder(0);
         track.setVersion(0);
         return track;
+    }
+
+    private ContestTopicDO topic(Long id) {
+        ContestTopicDO topic = new ContestTopicDO();
+        topic.setId(id);
+        topic.setTrackId(605L);
+        topic.setTopicCode("T-001");
+        topic.setTopicName("固定赛题");
+        topic.setStatus(1);
+        topic.setSortOrder(0);
+        topic.setVersion(0);
+        return topic;
     }
 
     private ContestEditionDO edition() {
