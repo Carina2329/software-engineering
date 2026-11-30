@@ -14172,6 +14172,690 @@
           "sys_dict_item"
         ]
       }
+    },
+    "/editions/{edition_id}/tracks": {
+      "get": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "查询学生可见赛道",
+        "description": "返回当前届次对学生可见且启用的赛道；隐藏默认赛道不得出现在该响应中。",
+        "operationId": "ep_102",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "description": "届次 ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ContestTrack"
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-102",
+        "x-permission": "登录用户",
+        "x-data-scope": "按届次可见范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "contest_track",
+          "contest_edition"
+        ]
+      },
+      "post": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "新增赛道",
+        "description": "管理员在未归档届次新增可见赛道并设置四种内容模式之一；届次创建时生成的隐藏默认赛道不能通过该接口创建或修改。",
+        "operationId": "ep_104",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "description": "届次 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContestTrackCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ContestTrackVersion"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-104",
+        "x-permission": "edition:update",
+        "x-data-scope": "按届次管理范围",
+        "x-idempotency": "是",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "contest_track",
+          "contest_edition",
+          "audit_log"
+        ]
+      }
+    },
+    "/editions/{edition_id}/tracks/manage": {
+      "get": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "查询届次全部赛道（管理端）",
+        "description": "管理员查询当前届次全部未删除赛道，包含隐藏默认赛道和停用赛道。",
+        "operationId": "ep_103",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "description": "届次 ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ContestTrack"
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-103",
+        "x-permission": "edition:update",
+        "x-data-scope": "按届次管理范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "contest_track",
+          "contest_edition"
+        ]
+      }
+    },
+    "/tracks/{track_id}": {
+      "patch": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "修改赛道配置",
+        "description": "管理员修改赛道名称、说明、内容模式、统一主题、名额、启停、可见和排序；隐藏默认赛道必须保持 visible=0 且 status=1。",
+        "operationId": "ep_105",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "description": "赛道 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContestTrackUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ContestTrackVersion"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-105",
+        "x-permission": "edition:update",
+        "x-data-scope": "按届次管理范围",
+        "x-idempotency": "否（可选）",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "contest_track",
+          "contest_edition",
+          "audit_log"
+        ]
+      }
+    },
+    "/tracks/{track_id}/topics": {
+      "get": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "查询赛道固定赛题",
+        "description": "返回赛道下的固定赛题；普通用户仅能看到启用的赛题，具有 edition:update 权限的管理员可看到停用赛题。",
+        "operationId": "ep_106",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "description": "赛道 ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ContestTopic"
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-106",
+        "x-permission": "登录用户（管理端需 edition:update）",
+        "x-data-scope": "按赛道所属届次",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "contest_topic",
+          "contest_track"
+        ]
+      },
+      "post": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "新增固定赛题",
+        "description": "仅 PRESET_TOPICS 内容模式的启用赛道可以新增固定赛题；topic_code 在同一赛道的启用赛题中唯一。",
+        "operationId": "ep_107",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "description": "赛道 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContestTopicCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ContestTopicVersion"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-107",
+        "x-permission": "edition:update",
+        "x-data-scope": "按届次管理范围",
+        "x-idempotency": "是",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "contest_topic",
+          "contest_track",
+          "audit_log"
+        ]
+      }
+    },
+    "/topics/{topic_id}": {
+      "patch": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "修改固定赛题",
+        "description": "管理员修改固定赛题的编码、名称、说明、启停和排序；赛题不能移动到其他赛道或届次。",
+        "operationId": "ep_108",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "description": "固定赛题 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContestTopicUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ContestTopicVersion"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-108",
+        "x-permission": "edition:update",
+        "x-data-scope": "按届次管理范围",
+        "x-idempotency": "否（可选）",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "contest_topic",
+          "contest_track",
+          "audit_log"
+        ]
+      }
     }
   },
   "components": {
@@ -15053,6 +15737,351 @@
           "generated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ContestTrack": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "edition_id",
+          "track_name",
+          "topic_mode",
+          "max_teams",
+          "occupied_count",
+          "status",
+          "is_default",
+          "visible",
+          "sort_order",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "edition_id": {
+            "type": "string"
+          },
+          "track_name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "track_description": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "topic_mode": {
+            "type": "string",
+            "enum": [
+              "NO_TOPIC",
+              "SINGLE_TOPIC",
+              "PRESET_TOPICS",
+              "SELF_PROPOSED"
+            ]
+          },
+          "single_topic_title": {
+            "type": "string",
+            "maxLength": 128,
+            "nullable": true
+          },
+          "single_topic_description": {
+            "type": "string",
+            "maxLength": 512,
+            "nullable": true
+          },
+          "max_teams": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "description": "null 表示不限量"
+          },
+          "occupied_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ContestTrackCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track_name",
+          "topic_mode"
+        ],
+        "properties": {
+          "track_name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "track_description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "topic_mode": {
+            "type": "string",
+            "enum": [
+              "NO_TOPIC",
+              "SINGLE_TOPIC",
+              "PRESET_TOPICS",
+              "SELF_PROPOSED"
+            ]
+          },
+          "single_topic_title": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "SINGLE_TOPIC 必填"
+          },
+          "single_topic_description": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "max_teams": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "visible": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 1
+          }
+        }
+      },
+      "ContestTrackUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "track_name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "track_description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "topic_mode": {
+            "type": "string",
+            "enum": [
+              "NO_TOPIC",
+              "SINGLE_TOPIC",
+              "PRESET_TOPICS",
+              "SELF_PROPOSED"
+            ]
+          },
+          "single_topic_title": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "single_topic_description": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "max_teams": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "visible": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ContestTrackVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ContestTopic": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "track_id",
+          "topic_code",
+          "topic_name",
+          "status",
+          "sort_order",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "track_id": {
+            "type": "string"
+          },
+          "topic_code": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "topic_name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "topic_description": {
+            "type": "string",
+            "maxLength": 512,
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ContestTopicCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "topic_code",
+          "topic_name"
+        ],
+        "properties": {
+          "topic_code": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "topic_name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "topic_description": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          }
+        }
+      },
+      "ContestTopicUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "topic_code": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "topic_name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "topic_description": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ContestTopicVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

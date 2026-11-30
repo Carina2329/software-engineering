@@ -1,0 +1,46 @@
+package com.campus.contest.module.contest.dto;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+@Data
+public class ContestTrackCreateRequest {
+
+    @NotBlank
+    @Size(max = 128)
+    @JsonProperty("track_name")
+    private String trackName;
+
+    @Size(max = 500)
+    @JsonProperty("track_description")
+    private String trackDescription;
+
+    @NotBlank
+    @JsonProperty("topic_mode")
+    private String topicMode;
+
+    @Size(max = 128)
+    @JsonProperty("single_topic_title")
+    private String singleTopicTitle;
+
+    @Size(max = 512)
+    @JsonProperty("single_topic_description")
+    private String singleTopicDescription;
+
+    @Min(1)
+    @JsonProperty("max_teams")
+    private Integer maxTeams;
+
+    @Min(0)
+    @JsonProperty("sort_order")
+    private Integer sortOrder;
+
+    @Min(0)
+    @Max(1)
+    @JsonProperty("visible")
+    private Integer visible;
+}

@@ -14,6 +14,8 @@ import com.campus.contest.module.contest.dto.EditionSchoolQuotaRequest;
 import com.campus.contest.module.contest.dto.EditionUpdateRequest;
 import com.campus.contest.module.contest.entity.ContestDO;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
+import com.campus.contest.module.contest.entity.ContestTopicDO;
+import com.campus.contest.module.contest.entity.ContestTrackDO;
 import com.campus.contest.module.contest.entity.EditionSchoolQuotaDO;
 import com.campus.contest.module.contest.enums.ContestLevel;
 import com.campus.contest.module.contest.enums.EditionStatus;
@@ -22,11 +24,14 @@ import com.campus.contest.module.contest.enums.EntryMode;
 import com.campus.contest.module.contest.enums.TeamSizeMode;
 import com.campus.contest.module.contest.enums.TopicAllocationMode;
 import com.campus.contest.module.contest.enums.TopicMode;
+import com.campus.contest.module.contest.enums.TrackTopicMode;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.mapper.ContestAccessMapper;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.mapper.ContestMapper;
 import com.campus.contest.module.contest.mapper.ContestTeamMapper;
+import com.campus.contest.module.contest.mapper.ContestTopicMapper;
+import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.mapper.EditionSchoolQuotaMapper;
 import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
@@ -79,6 +84,8 @@ public class EditionServiceImpl implements EditionService {
     private final ContestAccessMapper accessMapper;
     private final ContestTeamMapper teamMapper;
     private final EditionSchoolQuotaMapper schoolQuotaMapper;
+    private final ContestTrackMapper trackMapper;
+    private final ContestTopicMapper topicMapper;
     private final OrganizationMapper organizationMapper;
     private final ContestAuthorizationService authorizationService;
     private final IdempotencyService idempotencyService;
@@ -379,6 +386,7 @@ public class EditionServiceImpl implements EditionService {
             } catch (DuplicateKeyException exception) {
                 throw duplicateEditionName();
             }
+            createHiddenDefaultTrack(entity, editionName, operatorId, now);
             auditService.record(operatorId, "EDITION_CREATE", Map.of(
                     "contest_id", String.valueOf(contestId),
                     "edition_id", String.valueOf(entity.getId()),
@@ -390,6 +398,44 @@ public class EditionServiceImpl implements EditionService {
                     EditionStatus.DRAFT.name()
             );
         });
+    }
+
+    private void createHiddenDefaultTrack(
+            ContestEditionDO edition,
+            String editionName,
+            Long operatorId,
+            LocalDateTime now
+    ) {
+        ContestTrackDO track = new ContestTrackDO();
+        track.setEditionId(edition.getId());
+        track.setTrackName(defaultTrackName(editionName));
+        track.setTrackDescription("创建届次时自动生成的隐藏默认赛道，仅在无可见赛道时参与报名");
+        track.setTopicMode(TrackTopicMode.NO_TOPIC.name());
+        track.setMaxTeams(null);
+        track.setOccupiedCount(0);
+        track.setStatus(1);
+        track.setIsDefault(1);
+        track.setVisible(0);
+        track.setSortOrder(0);
+        track.setCreatedAt(now);
+        track.setCreatedBy(operatorId);
+        track.setUpdatedAt(now);
+        track.setUpdatedBy(operatorId);
+        track.setDeleted(0);
+        track.setVersion(0);
+        if (trackMapper.insert(track) != 1) {
+            throw new IllegalStateException("隐藏默认赛道创建失败");
+        }
+    }
+
+    private String defaultTrackName(String editionName) {
+        String suffix = "-默认赛道";
+        String base = editionName == null ? "届次" : editionName;
+        int maxBaseLength = 128 - suffix.length();
+        if (base.length() > maxBaseLength) {
+            base = base.substring(0, maxBaseLength);
+        }
+        return base + suffix;
     }
 
     private EditionVersionVO doUpdate(
@@ -725,16 +771,7 @@ public class EditionServiceImpl implements EditionService {
         TeamSizeMode mode = parseTeamSizeMode(edition.getTeamSizeMode());
         validateTeamSizes(mode, edition.getMinTeamSize(), edition.getMaxTeamSize());
         validateTeacherLimit(edition.getMaxTeamsPerTeacher());
-        if (edition.getTopicMode() == null || edition.getTopicMode().isBlank()) {
-            throw invalidParam("发布前必须选择赛题模式");
-        }
-        TopicMode topicMode = parseTopicMode(edition.getTopicMode());
-        TopicAllocationMode allocationMode = parseAllocationMode(edition.getTopicAllocationMode());
-        validateTopicRules(topicMode, allocationMode, edition.getTopicChangeLimit());
-        if (!Integer.valueOf(0).equals(edition.getTopicReviewRequired())
-                && !Integer.valueOf(1).equals(edition.getTopicReviewRequired())) {
-            throw invalidParam("选题审核规则必须为 true 或 false");
-        }
+        validateTrackPublishConfiguration(edition);
         OrganizationDO owner = authorizationService.requireActiveOrganization(edition.getOwnerOrgId());
         validateScope(
                 parseLevel(edition.getLevel()),
@@ -743,6 +780,85 @@ public class EditionServiceImpl implements EditionService {
                 edition.getProvinceCode(),
                 parseVisibility(edition.getVisibility())
         );
+    }
+
+    private void validateTrackPublishConfiguration(ContestEditionDO edition) {
+        List<ContestTrackDO> enabledTracks = trackMapper.selectEnabledByEdition(edition.getId());
+        if (enabledTracks.isEmpty()) {
+            throw invalidParam("发布前必须至少存在一个启用的赛道");
+        }
+        List<ContestTrackDO> visibleTracks = enabledTracks.stream()
+                .filter(track -> Integer.valueOf(1).equals(track.getVisible()))
+                .toList();
+        if (visibleTracks.isEmpty()) {
+            ContestTrackDO defaultTrack = enabledTracks.stream()
+                    .filter(track -> Integer.valueOf(1).equals(track.getIsDefault()))
+                    .findFirst()
+                    .orElse(null);
+            if (defaultTrack == null) {
+                throw invalidParam("无可配置赛道时，届次必须存在隐藏默认赛道");
+            }
+            validateTrackContentComplete(defaultTrack);
+            return;
+        }
+        if (visibleTracks.stream().anyMatch(track ->
+                Integer.valueOf(1).equals(track.getIsDefault()))) {
+            throw invalidParam("隐藏默认赛道不能对学生可见");
+        }
+        for (ContestTrackDO track : visibleTracks) {
+            validateTrackContentComplete(track);
+        }
+    }
+
+    private void validateTrackContentComplete(ContestTrackDO track) {
+        TrackTopicMode topicMode;
+        try {
+            topicMode = TrackTopicMode.parse(track.getTopicMode());
+        } catch (IllegalArgumentException exception) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”内容模式非法");
+        }
+        String singleTitle = track.getSingleTopicTitle();
+        String singleDescription = track.getSingleTopicDescription();
+        switch (topicMode) {
+            case SINGLE_TOPIC -> {
+                if (singleTitle == null || singleTitle.isBlank()) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 SINGLE_TOPIC 时必须配置统一主题"
+                    );
+                }
+            }
+            case PRESET_TOPICS -> {
+                if (singleTitle != null || singleDescription != null) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 PRESET_TOPICS 时不能配置统一主题"
+                    );
+                }
+                if (topicMapper.countEnabledByTrack(track.getId()) == 0) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 PRESET_TOPICS 时必须配置至少一道启用的固定赛题"
+                    );
+                }
+            }
+            case NO_TOPIC, SELF_PROPOSED -> {
+                if (singleTitle != null || singleDescription != null) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 " + topicMode.name()
+                                    + " 时不能配置统一主题"
+                    );
+                }
+            }
+        }
+        if (track.getMaxTeams() != null && track.getMaxTeams() <= 0) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”名额必须大于 0 或为空");
+        }
+        if (track.getOccupiedCount() != null && track.getOccupiedCount() < 0) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”占用数量不能为负数");
+        }
+        if (track.getMaxTeams() != null
+                && track.getOccupiedCount() != null
+                && track.getOccupiedCount() > track.getMaxTeams()) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”占用数量超过名额上限");
+        }
     }
 
     private void ensureStructuralFieldsUnchanged(
