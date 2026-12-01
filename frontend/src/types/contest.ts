@@ -17,6 +17,11 @@ export type TopicMode =
   | 'NO_TOPIC'
 
 export type TopicAllocationMode = 'REVIEW' | 'FIRST_COME'
+export type ContestTrackTopicMode =
+  | 'NO_TOPIC'
+  | 'SINGLE_TOPIC'
+  | 'PRESET_TOPICS'
+  | 'SELF_PROPOSED'
 
 export type EditionVisibility = 'DRAFT' | 'UNLISTED' | 'SCHOOL' | 'PROVINCE' | 'PUBLIC'
 
@@ -94,6 +99,46 @@ export interface ContestCreateResult {
 export interface VersionResult {
   id: string
   version: number
+}
+
+export interface ContestTrackItem {
+  id: string
+  edition_id: string
+  track_name: string
+  track_description: string | null
+  topic_mode: ContestTrackTopicMode
+  single_topic_title: string | null
+  single_topic_description: string | null
+  max_teams: number | null
+  occupied_count: number
+  status: number
+  is_default: boolean
+  visible: boolean
+  sort_order: number
+  version: number
+}
+
+export interface ContestTrackCreateRequest {
+  track_name: string
+  track_description?: string | null
+  topic_mode: ContestTrackTopicMode
+  single_topic_title?: string | null
+  single_topic_description?: string | null
+  max_teams?: number | null
+  sort_order?: number
+  visible?: number
+}
+
+export interface ContestTrackUpdateRequest extends Partial<ContestTrackCreateRequest> {
+  version: number
+  status?: number
+}
+
+export const CONTEST_TRACK_TOPIC_MODE_LABELS: Record<ContestTrackTopicMode, string> = {
+  NO_TOPIC: '无主题',
+  SINGLE_TOPIC: '统一主题',
+  PRESET_TOPICS: '固定赛题',
+  SELF_PROPOSED: '自拟项目',
 }
 
 export interface EditionItem {

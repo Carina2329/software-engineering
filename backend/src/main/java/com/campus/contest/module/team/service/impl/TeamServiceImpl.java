@@ -10,6 +10,8 @@ import com.campus.contest.common.idempotency.IdempotencyScope;
 import com.campus.contest.common.idempotency.IdempotencyService;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
 import com.campus.contest.module.contest.enums.EditionStatus;
+import com.campus.contest.module.contest.model.ResolvedTrack;
+import com.campus.contest.module.contest.service.TrackResolutionService;
 import com.campus.contest.module.organization.entity.OrganizationDO;
 import com.campus.contest.module.organization.mapper.OrganizationMapper;
 import com.campus.contest.module.system.dto.AuthorizationSnapshot;
@@ -42,8 +44,10 @@ import com.campus.contest.module.team.support.model.RegistrationEligibilityConte
 import com.campus.contest.module.team.support.model.RegistrationEligibilityResult;
 import com.campus.contest.module.team.support.model.RegistrationMemberSnapshot;
 import com.campus.contest.module.team.support.model.SchoolQuotaReservation;
+import com.campus.contest.module.team.support.model.TrackQuotaReservation;
 import com.campus.contest.module.team.support.service.RegistrationEligibilityService;
 import com.campus.contest.module.team.support.service.SchoolQuotaService;
+import com.campus.contest.module.team.support.service.TrackQuotaService;
 import com.campus.contest.module.team.vo.AvailableTeacherPageVO;
 import com.campus.contest.module.team.vo.AvailableTeacherVO;
 import com.campus.contest.module.team.vo.TeamApprovalVO;
@@ -97,6 +101,8 @@ public class TeamServiceImpl implements TeamService {
     private final TeamAuthorizationService authorizationService;
     private final RegistrationEligibilityService eligibilityService;
     private final SchoolQuotaService quotaService;
+    private final TrackResolutionService trackResolutionService;
+    private final TrackQuotaService trackQuotaService;
     private final AuthorizationSnapshotService authorizationSnapshotService;
     private final TeamAuditService auditService;
     private final IdempotencyService idempotencyService;
@@ -302,6 +308,8 @@ public class TeamServiceImpl implements TeamService {
                         ? null : String.valueOf(team.getCurrentRegistrationId()),
                 currentRegistration.version(),
                 currentRegistration.status(),
+                currentRegistration.trackId(),
+                currentRegistration.trackName(),
                 currentRegistration.rejectStage(),
                 currentRegistration.rejectReason(),
                 currentRegistration.teacherId(),
@@ -400,12 +408,14 @@ public class TeamServiceImpl implements TeamService {
         requireIdempotencyKey(idempotencyKey);
         requireVersion(request.getVersion());
         Long teacherId = parseId(request.getTeacherId(), "指导教师 ID");
+        Long trackId = parseOptionalId(request.getTrackId(), "赛道 ID");
         String remark = normalizeRemark(request.getRemark());
         Long operatorId = authorizationService.currentUserId();
         Map<String, Object> fingerprint = new LinkedHashMap<>();
         fingerprint.put("team_id", String.valueOf(teamId));
         fingerprint.put("version", request.getVersion());
         fingerprint.put("teacher_id", String.valueOf(teacherId));
+        fingerprint.put("track_id", trackId == null ? null : String.valueOf(trackId));
         fingerprint.put("remark", remark);
         return executeIdempotently(
                 operatorId,
@@ -414,7 +424,7 @@ public class TeamServiceImpl implements TeamService {
                 fingerprint,
                 TeamRegistrationSubmitVO.class,
                 () -> doSubmitWithDuplicateHandling(
-                        teamId, request.getVersion(), teacherId, remark, operatorId
+                        teamId, request.getVersion(), teacherId, trackId, remark, operatorId
                 )
         );
     }
@@ -666,6 +676,7 @@ public class TeamServiceImpl implements TeamService {
                 registration, "REJECTED", stage, reason, now, operatorId
         );
         quotaService.release(registration.getId());
+        trackQuotaService.release(registration.getId());
         if (teamMapper.withdrawAndClearTeacher(
                 team.getId(),
                 team.getVersion(),
@@ -740,7 +751,10 @@ public class TeamServiceImpl implements TeamService {
                 String.valueOf(teamId),
                 status,
                 actualVersion,
-                String.valueOf(registration.getId())
+                String.valueOf(registration.getId()),
+                registration.getTrackId() == null
+                        ? null : String.valueOf(registration.getTrackId()),
+                registration.getTrackNameSnapshot()
         );
     }
 
@@ -782,12 +796,13 @@ public class TeamServiceImpl implements TeamService {
             Long teamId,
             Integer teamVersion,
             Long teacherId,
+            Long trackId,
             String remark,
             Long operatorId
     ) {
         try {
             TeamRegistrationSubmitVO result = transactionTemplate.execute(status ->
-                    doSubmit(teamId, teamVersion, teacherId, remark, operatorId)
+                    doSubmit(teamId, teamVersion, teacherId, trackId, remark, operatorId)
             );
             if (result == null) {
                 throw new IllegalStateException("提交报名事务未返回结果");
@@ -805,6 +820,7 @@ public class TeamServiceImpl implements TeamService {
             Long teamId,
             Integer teamVersion,
             Long teacherId,
+            Long requestedTrackId,
             String remark,
             Long operatorId
     ) {
@@ -826,6 +842,10 @@ public class TeamServiceImpl implements TeamService {
         if (!eligibility.canRegister()) {
             throw registrationConflict(eligibility);
         }
+        ResolvedTrack resolvedTrack = trackResolutionService.resolve(
+                edition.getId(),
+                requestedTrackId
+        );
         SysUserDO teacher = requireAvailableTeacher(teacherId);
         List<TeamMemberDO> members = listActiveMembers(teamId);
 
@@ -842,6 +862,11 @@ public class TeamServiceImpl implements TeamService {
                 "资格快照序列化失败"
         ));
         registration.setQuotaHeld(0);
+        registration.setTrackId(resolvedTrack.trackId());
+        registration.setTrackNameSnapshot(resolvedTrack.trackName());
+        registration.setTrackQuotaLimitedSnapshot(resolvedTrack.limited() ? 1 : 0);
+        registration.setTrackMaxTeamsSnapshot(resolvedTrack.maxTeams());
+        registration.setTrackQuotaHeld(0);
         registration.setSubmittedAt(now);
         registration.setCreatedAt(now);
         registration.setCreatedBy(operatorId);
@@ -867,6 +892,17 @@ public class TeamServiceImpl implements TeamService {
             throw new BizException(
                     ErrorCode.BUSINESS_CONFLICT.getCode(),
                     "学校名额占用学校不匹配"
+            );
+        }
+        TrackQuotaReservation trackReservation = trackQuotaService.occupy(
+                registration.getId(),
+                edition.getId(),
+                resolvedTrack.trackId()
+        );
+        if (!Objects.equals(trackReservation.trackId(), resolvedTrack.trackId())) {
+            throw new BizException(
+                    ErrorCode.BUSINESS_CONFLICT.getCode(),
+                    "赛道名额占用赛道不匹配"
             );
         }
 
@@ -899,14 +935,17 @@ public class TeamServiceImpl implements TeamService {
                 "team_id", String.valueOf(teamId),
                 "registration_id", String.valueOf(registration.getId()),
                 "round_no", registration.getRoundNo(),
-                "teacher_id", String.valueOf(teacherId)
+                "teacher_id", String.valueOf(teacherId),
+                "track_id", String.valueOf(resolvedTrack.trackId())
         ));
         return new TeamRegistrationSubmitVO(
                 String.valueOf(teamId),
                 TeamStatus.PENDING_TEACHER.name(),
                 teamVersion + 1,
                 String.valueOf(registration.getId()),
-                registration.getRoundNo()
+                registration.getRoundNo(),
+                String.valueOf(resolvedTrack.trackId()),
+                resolvedTrack.trackName()
         );
     }
 
@@ -946,6 +985,7 @@ public class TeamServiceImpl implements TeamService {
 
         LocalDateTime now = LocalDateTime.now(clock);
         quotaService.release(registration.getId());
+        trackQuotaService.release(registration.getId());
         TeamRegistrationDO releasedRegistration = registrationMapper.selectById(registration.getId());
         if (releasedRegistration == null) {
             throw new BizException(ErrorCode.BUSINESS_CONFLICT.getCode(), "报名轮次不存在");
@@ -1530,6 +1570,9 @@ public class TeamServiceImpl implements TeamService {
         return new CurrentRegistrationView(
                 registration.getVersion(),
                 registration.getStatus(),
+                registration.getTrackId() == null
+                        ? null : String.valueOf(registration.getTrackId()),
+                registration.getTrackNameSnapshot(),
                 registration.getRejectStage(),
                 registration.getRejectReason(),
                 teacherId == null ? null : String.valueOf(teacherId),
@@ -1643,6 +1686,10 @@ public class TeamServiceImpl implements TeamService {
         } catch (NumberFormatException exception) {
             throw invalidParam(fieldName + " 必须为正整数");
         }
+    }
+
+    private Long parseOptionalId(String value, String fieldName) {
+        return hasText(value) ? parseId(value, fieldName) : null;
     }
 
     private String normalizeTeamName(String value) {
@@ -1811,6 +1858,8 @@ public class TeamServiceImpl implements TeamService {
     private record CurrentRegistrationView(
             Integer version,
             String status,
+            String trackId,
+            String trackName,
             String rejectStage,
             String rejectReason,
             String teacherId,
@@ -1819,7 +1868,7 @@ public class TeamServiceImpl implements TeamService {
     ) {
         private static CurrentRegistrationView empty() {
             return new CurrentRegistrationView(
-                    null, null, null, null, null, null, null
+                    null, null, null, null, null, null, null, null, null
             );
         }
     }

@@ -114,6 +114,11 @@ UNIQUE(
 - `eligibility_snapshot`
 - `quota_snapshot`
 - `quota_held`
+- `track_id`
+- `track_name_snapshot`
+- `track_quota_limited_snapshot`
+- `track_max_teams_snapshot`
+- `track_quota_held`
 - `reject_stage`
 - `reject_reason`
 - `submitted_at`
@@ -128,6 +133,7 @@ UNIQUE(
 - `reject_stage` 只能是 `TEACHER` 或 `ADMIN`。
 - `team_registration` 不保存 `teacher_application_id`。
 - 当前驳回信息从 `team.current_registration_id` 对应轮次读取。
+- 每轮保存提交时的赛道名称和名额快照；驳回重提必须生成新轮次和新快照。
 
 ### `team_teacher_application`
 
@@ -270,12 +276,16 @@ UNIQUE(
 锁定 team
 → 校验 team.version、状态和成员
 → 校验可见性、时间窗口和 can_register
+→ 解析隐藏默认、单赛道或多赛道选择
 → 占用有限学校名额并设置 quota_held
-→ 创建 team_registration 和成员/资格/名额快照
+→ 占用有限赛道名额并设置 track_quota_held
+→ 创建 team_registration 和成员/资格/学校名额/赛道快照
 → 创建教师申请
 → 更新 team.status/current_registration_id/version
 → 写审计
 ```
+
+教师拒绝、管理员驳回和队长撤回必须在同一事务内分别调用学校名额与赛道名额幂等释放；重复释放不得再次减少计数。
 
 资格名额和文件模块只提供同一事务内可调用的校验、占用和释放方法，不拥有 EP-033 状态更新。
 

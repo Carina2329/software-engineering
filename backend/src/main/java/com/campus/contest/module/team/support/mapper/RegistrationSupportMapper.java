@@ -71,6 +71,25 @@ public interface RegistrationSupportMapper {
     ) {
     }
 
+    record TrackRegistrationRow(
+            Long id,
+            Long teamId,
+            Long editionId,
+            Long trackId,
+            Integer trackQuotaHeld
+    ) {
+    }
+
+    record TrackRow(
+            Long id,
+            Long editionId,
+            String trackName,
+            Integer maxTeams,
+            Integer occupiedCount,
+            Integer status
+    ) {
+    }
+
     @Select("""
             SELECT id, edition_id, leader_id, status, current_registration_id
             FROM team
@@ -179,6 +198,29 @@ public interface RegistrationSupportMapper {
             @Param("registrationId") Long registrationId
     );
 
+    @Select("""
+            SELECT id, team_id, edition_id, track_id, track_quota_held
+            FROM team_registration
+            WHERE id = #{registrationId} AND deleted = 0
+            FOR UPDATE
+            """)
+    TrackRegistrationRow selectTrackRegistrationForUpdate(
+            @Param("registrationId") Long registrationId
+    );
+
+    @Select("""
+            SELECT id, edition_id, track_name, max_teams, occupied_count, status
+            FROM contest_track
+            WHERE id = #{trackId}
+              AND edition_id = #{editionId}
+              AND deleted = 0
+            FOR UPDATE
+            """)
+    TrackRow selectTrackForUpdate(
+            @Param("trackId") Long trackId,
+            @Param("editionId") Long editionId
+    );
+
     @Update("""
             UPDATE edition_school_quota
             SET used_teams = used_teams + 1,
@@ -222,4 +264,38 @@ public interface RegistrationSupportMapper {
               AND quota_held = 1
             """)
     int clearQuotaHeld(@Param("registrationId") Long registrationId);
+
+    @Update("""
+            UPDATE contest_track
+            SET occupied_count = occupied_count + 1,
+                version = version + 1
+            WHERE id = #{trackId}
+              AND deleted = 0
+              AND status = 1
+              AND max_teams IS NOT NULL
+              AND occupied_count < max_teams
+            """)
+    int incrementTrackQuota(@Param("trackId") Long trackId);
+
+    @Update("""
+            UPDATE contest_track
+            SET occupied_count = occupied_count - 1,
+                version = version + 1
+            WHERE id = #{trackId}
+              AND deleted = 0
+              AND occupied_count > 0
+            """)
+    int decrementTrackQuota(@Param("trackId") Long trackId);
+
+    @Update("""
+            UPDATE team_registration
+            SET track_quota_held = #{held},
+                version = version + 1
+            WHERE id = #{registrationId}
+              AND deleted = 0
+            """)
+    int updateTrackQuotaHeld(
+            @Param("registrationId") Long registrationId,
+            @Param("held") int held
+    );
 }

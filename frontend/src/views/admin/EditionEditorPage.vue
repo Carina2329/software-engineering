@@ -47,6 +47,7 @@ import { listOrganizations, listSchools } from '../../api/organization'
 import type { OrganizationItem, SchoolItem } from '../../types/organization'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 import SchoolQuotaEditor from '../../components/team/SchoolQuotaEditor.vue'
+import TrackEditor from '../../components/contest/TrackEditor.vue'
 import type { SchoolQuotaItem } from '../../types/team'
 
 interface EditionForm {
@@ -975,6 +976,14 @@ function editionToForm(detail: EditionDetail): EditionForm {
             ref="schoolQuotaEditorRef"
             v-model="schoolQuotas"
             :schools="schools"
+            :read-only="!editable"
+          />
+        </section>
+
+        <section v-if="selectedEdition" class="form-section">
+          <TrackEditor
+            :key="`${selectedEdition.id}-${selectedEdition.version}`"
+            :edition-id="selectedEdition.id"
             :read-only="!editable"
           />
         </section>

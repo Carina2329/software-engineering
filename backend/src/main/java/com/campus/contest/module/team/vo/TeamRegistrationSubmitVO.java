@@ -7,6 +7,8 @@ public record TeamRegistrationSubmitVO(
         String status,
         int version,
         @JsonProperty("registration_id") String registrationId,
-        @JsonProperty("round_no") int roundNo
+        @JsonProperty("round_no") int roundNo,
+        @JsonProperty("track_id") String trackId,
+        @JsonProperty("track_name") String trackName
 ) {
 }

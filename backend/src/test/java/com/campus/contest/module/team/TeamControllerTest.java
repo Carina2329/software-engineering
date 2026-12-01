@@ -105,7 +105,9 @@ class TeamControllerTest {
     @Test
     void exposesApprovalEndpointWithIdempotencyHeader() throws Exception {
         when(teamService.approveRegistration(eq(100L), org.mockito.ArgumentMatchers.any(), eq("approve-key")))
-                .thenReturn(new TeamApprovalVO("100", "APPROVED", 3, "700"));
+                .thenReturn(new TeamApprovalVO(
+                        "100", "APPROVED", 3, "700", "501", "算法赛道"
+                ));
 
         mockMvc.perform(post("/api/v1/teams/100/approval")
                         .header("Idempotency-Key", "approve-key")
@@ -137,7 +139,7 @@ class TeamControllerTest {
                 org.mockito.ArgumentMatchers.any(),
                 eq("submit-key")
         )).thenReturn(new TeamRegistrationSubmitVO(
-                "100", "PENDING_TEACHER", 2, "700", 1
+                "100", "PENDING_TEACHER", 2, "700", 1, "501", "算法赛道"
         ));
 
         mockMvc.perform(post("/api/v1/teams/100/registration")
@@ -146,6 +148,7 @@ class TeamControllerTest {
                         .content("""
                                 {
                                   "teacher_id": "8",
+                                  "track_id": "501",
                                   "remark": "报名信息",
                                   "version": 1
                                 }
@@ -159,6 +162,7 @@ class TeamControllerTest {
                 eq(100L), captor.capture(), eq("submit-key")
         );
         assertThat(captor.getValue().getTeacherId()).isEqualTo("8");
+        assertThat(captor.getValue().getTrackId()).isEqualTo("501");
         assertThat(captor.getValue().getRemark()).isEqualTo("报名信息");
         assertThat(captor.getValue().getVersion()).isEqualTo(1);
     }

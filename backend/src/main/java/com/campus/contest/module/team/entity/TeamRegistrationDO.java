@@ -25,6 +25,11 @@ public class TeamRegistrationDO {
     private String quotaSnapshot;
     private Integer quotaHeld;
     private Long quotaSchoolId;
+    private Long trackId;
+    private String trackNameSnapshot;
+    private Integer trackQuotaLimitedSnapshot;
+    private Integer trackMaxTeamsSnapshot;
+    private Integer trackQuotaHeld;
     private String rejectStage;
     private String rejectReason;
     private LocalDateTime submittedAt;

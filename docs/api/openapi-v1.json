@@ -5027,6 +5027,16 @@
                           ],
                           "description": "当前或最近报名轮次状态"
                         },
+                        "current_track_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "当前报名轮次的赛道 ID 快照"
+                        },
+                        "current_track_name": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "当前报名轮次的赛道名称快照"
+                        },
                         "current_reject_stage": {
                           "type": "string",
                           "nullable": true,
@@ -5522,7 +5532,7 @@
           "报名与组队"
         ],
         "summary": "提交报名",
-        "description": "队长提交或重新提交当前报名轮次。提交时校验资格、成员和学校名额，生成 team_registration 和成员 JSON 快照，并创建新的教师申请。报名阶段不上传附件，作品文件留到后续作品提交流程。报名截止只在提交时检查。",
+        "description": "队长提交或重新提交当前报名轮次。服务端解析隐藏默认赛道、单赛道自动选择或多赛道必选；在同一个事务中校验资格、成员、学校名额和赛道名额，生成成员、资格、学校名额和赛道快照，并创建新的教师申请。报名阶段不上传附件，报名截止只在提交时检查。",
         "operationId": "ep_033",
         "security": [
           {
@@ -5596,6 +5606,14 @@
                         },
                         "round_no": {
                           "type": "integer"
+                        },
+                        "track_id": {
+                          "type": "string",
+                          "description": "本轮赛道 ID 快照"
+                        },
+                        "track_name": {
+                          "type": "string",
+                          "description": "本轮赛道名称快照"
                         }
                       }
                     },
@@ -5638,6 +5656,7 @@
           "team_teacher_application",
           "edition_entry_grant",
           "edition_school_quota",
+          "contest_track",
           "sys_oper_log"
         ],
         "requestBody": {
@@ -5651,6 +5670,11 @@
                   "teacher_id": {
                     "type": "string",
                     "description": "指导教师 ID"
+                  },
+                  "track_id": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "所选赛道 ID；无可见赛道时省略并使用隐藏默认赛道，单赛道可省略，多赛道必填"
                   },
                   "remark": {
                     "type": "string",
@@ -5675,7 +5699,7 @@
           "报名与组队"
         ],
         "summary": "撤回当前报名轮次",
-        "description": "队长撤回 PENDING_TEACHER 或 PENDING_ADMIN 的当前报名轮次。教师申请改为 WITHDRAWN，team.teacher_id 清空，学校名额只释放一次。",
+        "description": "队长撤回 PENDING_TEACHER 或 PENDING_ADMIN 的当前报名轮次。教师申请改为 WITHDRAWN，team.teacher_id 清空，学校名额与赛道名额分别只释放一次。",
         "operationId": "ep_080",
         "security": [
           {
@@ -5781,8 +5805,11 @@
         "x-idempotency": "是，重复撤回返回当前状态",
         "x-audit": true,
         "x-tables": [
+          "team_registration",
           "team_teacher_application",
           "team",
+          "edition_school_quota",
+          "contest_track",
           "sys_oper_log"
         ]
       }
@@ -5793,7 +5820,7 @@
           "报名与组队"
         ],
         "summary": "审核报名",
-        "description": "教师处理当前报名轮次的教师确认，或管理员处理 PENDING_ADMIN 终审。管理端终审不重新检查报名截止时间，但必须重新检查资格、成员快照、学校、省份、管理员数据范围和轮次状态。驳回必须填写原因。",
+        "description": "教师处理当前报名轮次的教师确认，或管理员处理 PENDING_ADMIN 终审。管理端终审只展示报名赛道，不新增赛道占用计数展示，并复用现有学校名额能力。驳回必须填写原因，并同时释放学校名额和赛道名额。",
         "operationId": "ep_034",
         "security": [
           {
@@ -5863,6 +5890,16 @@
                         },
                         "registration_id": {
                           "type": "string"
+                        },
+                        "track_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "当前轮次赛道 ID 快照"
+                        },
+                        "track_name": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "当前轮次赛道名称快照"
                         }
                       }
                     },
@@ -5904,6 +5941,7 @@
           "team_teacher_application",
           "edition_entry_grant",
           "edition_school_quota",
+          "contest_track",
           "sys_oper_log"
         ],
         "requestBody": {

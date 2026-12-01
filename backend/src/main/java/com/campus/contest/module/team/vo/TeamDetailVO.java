@@ -19,6 +19,8 @@ public record TeamDetailVO(
         @JsonProperty("current_registration_id") String currentRegistrationId,
         @JsonProperty("current_registration_version") Integer currentRegistrationVersion,
         @JsonProperty("current_registration_status") String currentRegistrationStatus,
+        @JsonProperty("current_track_id") String currentTrackId,
+        @JsonProperty("current_track_name") String currentTrackName,
         @JsonProperty("current_reject_stage") String currentRejectStage,
         @JsonProperty("current_reject_reason") String currentRejectReason,
         @JsonProperty("current_teacher_id") String currentTeacherId,
