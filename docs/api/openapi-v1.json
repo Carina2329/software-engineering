@@ -2781,38 +2781,6 @@
                     "minimum": 1,
                     "maximum": 5
                   },
-                  "topic_mode": {
-                    "type": "string",
-                    "description": "赛题模式；同一届次只能四选一。草稿可为空，发布前必须填写",
-                    "enum": [
-                      "PRESET_UNLIMITED",
-                      "PRESET_LIMITED",
-                      "SELF_PROPOSED",
-                      "NO_TOPIC"
-                    ],
-                    "nullable": true
-                  },
-                  "topic_review_required": {
-                    "type": "boolean",
-                    "description": "选题或自拟项目是否需要管理员审核；自拟项目默认 true，主办方可按届次关闭",
-                    "default": true
-                  },
-                  "topic_allocation_mode": {
-                    "type": "string",
-                    "description": "限额赛题的分配方式；默认 REVIEW，只有主办方明确启用时才允许 FIRST_COME",
-                    "enum": [
-                      "REVIEW",
-                      "FIRST_COME"
-                    ],
-                    "default": "REVIEW"
-                  },
-                  "topic_change_limit": {
-                    "type": "integer",
-                    "description": "报名截止前允许更换赛题或自拟项目的次数，默认 1",
-                    "minimum": 0,
-                    "maximum": 3,
-                    "default": 1
-                  },
                   "team_size_mode": {
                     "type": "string",
                     "description": "队伍人数模式。FIXED 时 min_team_size 必须等于 max_team_size；RANGE 时最小值不得大于最大值",
@@ -2971,33 +2939,6 @@
                             "PUBLISHING",
                             "ARCHIVED"
                           ]
-                        },
-                        "topic_mode": {
-                          "type": "string",
-                          "description": "赛题模式",
-                          "enum": [
-                            "PRESET_UNLIMITED",
-                            "PRESET_LIMITED",
-                            "SELF_PROPOSED",
-                            "NO_TOPIC"
-                          ],
-                          "nullable": true
-                        },
-                        "topic_review_required": {
-                          "type": "boolean",
-                          "description": "选题或自拟项目是否需要管理员审核"
-                        },
-                        "topic_allocation_mode": {
-                          "type": "string",
-                          "description": "限额赛题分配方式",
-                          "enum": [
-                            "REVIEW",
-                            "FIRST_COME"
-                          ]
-                        },
-                        "topic_change_limit": {
-                          "type": "integer",
-                          "description": "报名截止前允许更换赛题或项目的次数"
                         },
                         "register_deadline": {
                           "type": "string",
@@ -3328,34 +3269,6 @@
                   "max_team_size": {
                     "type": "integer",
                     "description": "队伍最多人数；产生队伍后不得修改，范围 1-5"
-                  },
-                  "topic_mode": {
-                    "type": "string",
-                    "description": "赛题模式；产生队伍后不得修改，且始终不允许混合模式",
-                    "enum": [
-                      "PRESET_UNLIMITED",
-                      "PRESET_LIMITED",
-                      "SELF_PROPOSED",
-                      "NO_TOPIC"
-                    ]
-                  },
-                  "topic_review_required": {
-                    "type": "boolean",
-                    "description": "选题或自拟项目是否需要管理员审核"
-                  },
-                  "topic_allocation_mode": {
-                    "type": "string",
-                    "description": "限额赛题分配方式",
-                    "enum": [
-                      "REVIEW",
-                      "FIRST_COME"
-                    ]
-                  },
-                  "topic_change_limit": {
-                    "type": "integer",
-                    "description": "报名截止前允许更换赛题或项目的次数",
-                    "minimum": 0,
-                    "maximum": 3
                   },
                   "version": {
                     "type": "integer",
@@ -4008,367 +3921,14 @@
         }
       }
     },
-    "/editions/{edition_id}/topics": {
-      "get": {
-        "tags": [
-          "竞赛与赛程"
-        ],
-        "summary": "查询赛题",
-        "description": "查询届次统一赛题及可选容量。SELF_PROPOSED 和 NO_TOPIC 届次不提供预设赛题目录；只有 PRESET_LIMITED 返回非空 max_teams。",
-        "operationId": "ep_023",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "edition_id",
-            "in": "path",
-            "required": true,
-            "description": "届次 ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "description": "页码，默认 1",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "example": 1
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "description": "每页条数，默认 20，最大 100",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "example": 20
-            }
-          },
-          {
-            "name": "sort",
-            "in": "query",
-            "required": false,
-            "description": "排序字段，前缀 - 表示降序；字段必须在白名单内",
-            "schema": {
-              "type": "string",
-              "example": "-created_at"
-            }
-          },
-          {
-            "name": "direction",
-            "in": "query",
-            "required": false,
-            "description": "方向字典值",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "difficulty",
-            "in": "query",
-            "required": false,
-            "description": "难度 1-5",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 5
-            }
-          },
-          {
-            "name": "has_remaining",
-            "in": "query",
-            "required": false,
-            "description": "是否只看剩余容量大于 0 的限额赛题；不限量赛题不受此参数影响",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trace_id"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "ok"
-                    },
-                    "data": {
-                      "type": "object",
-                      "required": [
-                        "items",
-                        "total",
-                        "page",
-                        "size",
-                        "has_more"
-                      ],
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "description": "赛题 ID"
-                              },
-                              "topic_name": {
-                                "type": "string",
-                                "description": "赛题名称"
-                              },
-                              "direction": {
-                                "type": "string",
-                                "description": "方向"
-                              },
-                              "difficulty": {
-                                "type": "integer",
-                                "description": "难度"
-                              },
-                              "max_teams": {
-                                "type": "integer",
-                                "description": "可报名队伍数；null 表示不限队伍数量，仅 PRESET_LIMITED 模式使用",
-                                "nullable": true
-                              },
-                              "chosen_count": {
-                                "type": "integer",
-                                "description": "已选数量"
-                              }
-                            }
-                          }
-                        },
-                        "total": {
-                          "type": "integer",
-                          "example": 28
-                        },
-                        "page": {
-                          "type": "integer",
-                          "example": 1
-                        },
-                        "size": {
-                          "type": "integer",
-                          "example": 20
-                        },
-                        "has_more": {
-                          "type": "boolean",
-                          "example": true
-                        }
-                      }
-                    },
-                    "trace_id": {
-                      "type": "string",
-                      "description": "服务端生成的请求追踪号",
-                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "x-endpoint-id": "EP-023",
-        "x-permission": "登录用户",
-        "x-data-scope": "按当前用户归属",
-        "x-idempotency": "是",
-        "x-rate-limit": "常规接口限流",
-        "x-audit": false,
-        "x-tables": [
-          "contest_topic"
-        ]
-      },
-      "post": {
-        "tags": [
-          "竞赛与赛程"
-        ],
-        "summary": "新增赛题",
-        "description": "管理员在统一赛题模式届次下新增赛题。max_teams 为空表示不限队伍数量；只有 PRESET_LIMITED 模式才要求正整数容量。",
-        "operationId": "ep_024",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "edition_id",
-            "in": "path",
-            "required": true,
-            "description": "届次 ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "description": "客户端生成的请求唯一键；重试时必须复用。",
-            "schema": {
-              "type": "string",
-              "maxLength": 64,
-              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trace_id"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "ok"
-                    },
-                    "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "赛题 ID"
-                        }
-                      }
-                    },
-                    "trace_id": {
-                      "type": "string",
-                      "description": "服务端生成的请求追踪号",
-                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "x-endpoint-id": "EP-024",
-        "x-permission": "topic:create",
-        "x-data-scope": "ALL",
-        "x-idempotency": "是，使用 Idempotency-Key",
-        "x-rate-limit": "常规接口限流",
-        "x-audit": true,
-        "x-tables": [
-          "contest_topic",
-          "sys_oper_log"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "topic_name": {
-                    "type": "string",
-                    "description": "赛题名称"
-                  },
-                  "direction": {
-                    "type": "string",
-                    "description": "方向"
-                  },
-                  "difficulty": {
-                    "type": "integer",
-                    "description": "难度 1-5",
-                    "minimum": 1,
-                    "maximum": 5
-                  },
-                  "tech_requirement": {
-                    "type": "string",
-                    "description": "技术需求"
-                  },
-                  "max_teams": {
-                    "type": "integer",
-                    "description": "可报名队伍数；PRESET_UNLIMITED 或自拟模式下应为 null，PRESET_LIMITED 模式下必须为正整数",
-                    "minimum": 1,
-                    "maximum": 50,
-                    "nullable": true
-                  }
-                },
-                "required": [
-                  "topic_name"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
     "/topics/{topic_id}": {
       "patch": {
         "tags": [
           "竞赛与赛程"
         ],
-        "summary": "修改赛题",
-        "description": "管理员修改赛题；max_teams 为空表示不限量。启用容量时，不得降低到已确认队伍数量以下；赛题模式切换需校验届次现有数据。",
-        "operationId": "ep_025",
+        "summary": "修改固定赛题",
+        "description": "管理员修改固定赛题的编码、名称、说明、启停和排序；赛题不能移动到其他赛道或届次。",
+        "operationId": "ep_108",
         "security": [
           {
             "bearerAuth": []
@@ -4379,7 +3939,7 @@
             "name": "topic_id",
             "in": "path",
             "required": true,
-            "description": "赛题 ID",
+            "description": "固定赛题 ID",
             "schema": {
               "type": "string"
             }
@@ -4391,11 +3951,20 @@
             "description": "客户端生成的请求唯一键；重试时必须复用。",
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+              "maxLength": 64
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContestTopicUpdateRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "成功",
@@ -4412,31 +3981,17 @@
                   "properties": {
                     "code": {
                       "type": "integer",
-                      "example": 0,
-                      "description": "0 表示成功"
+                      "example": 0
                     },
                     "message": {
                       "type": "string",
                       "example": "ok"
                     },
                     "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "赛题 ID"
-                        },
-                        "version": {
-                          "type": "integer",
-                          "description": "新版本号"
-                        }
-                      }
+                      "$ref": "#/components/schemas/ContestTopicVersion"
                     },
                     "trace_id": {
-                      "type": "string",
-                      "description": "服务端生成的请求追踪号",
-                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                      "type": "string"
                     }
                   }
                 }
@@ -4452,6 +4007,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -4459,61 +4017,17 @@
             "$ref": "#/components/responses/InternalError"
           }
         },
-        "x-endpoint-id": "EP-025",
-        "x-permission": "topic:update",
-        "x-data-scope": "ALL",
-        "x-idempotency": "是，相同版本与内容只生效一次",
-        "x-rate-limit": "常规接口限流",
+        "x-endpoint-id": "EP-108",
+        "x-permission": "edition:update",
+        "x-data-scope": "按届次管理范围",
+        "x-idempotency": "否（可选）",
+        "x-rate-limit": "写接口限流",
         "x-audit": true,
         "x-tables": [
           "contest_topic",
-          "sys_oper_log"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "topic_name": {
-                    "type": "string",
-                    "description": "赛题名称"
-                  },
-                  "direction": {
-                    "type": "string",
-                    "description": "方向"
-                  },
-                  "difficulty": {
-                    "type": "integer",
-                    "description": "难度 1-5",
-                    "minimum": 1,
-                    "maximum": 5
-                  },
-                  "tech_requirement": {
-                    "type": "string",
-                    "description": "技术需求"
-                  },
-                  "max_teams": {
-                    "type": "integer",
-                    "description": "可报名队伍数；null 表示改为不限队伍数量，不得低于当前已确认数量",
-                    "minimum": 1,
-                    "maximum": 50,
-                    "nullable": true
-                  },
-                  "version": {
-                    "type": "integer",
-                    "description": "乐观锁版本号"
-                  }
-                },
-                "required": [
-                  "version"
-                ]
-              }
-            }
-          }
-        }
+          "contest_track",
+          "audit_log"
+        ]
       }
     },
     "/editions/{edition_id}/teams": {
@@ -4587,15 +4101,6 @@
                 "REJECTED",
                 "WITHDRAWN"
               ]
-            }
-          },
-          {
-            "name": "topic_id",
-            "in": "query",
-            "required": false,
-            "description": "赛题 ID",
-            "schema": {
-              "type": "string"
             }
           },
           {
@@ -4945,11 +4450,6 @@
                         "team_code": {
                           "type": "string",
                           "description": "队伍编号"
-                        },
-                        "topic_id": {
-                          "type": "string",
-                          "description": "赛题 ID",
-                          "nullable": true
                         },
                         "leader_id": {
                           "type": "string",
@@ -5988,380 +5488,6 @@
         }
       }
     },
-    "/teams/{team_id}/topic-selection": {
-      "post": {
-        "tags": [
-          "报名与组队"
-        ],
-        "summary": "选择赛题或申报自拟项目",
-        "description": "队长按届次 topic_mode 选择预设赛题或申报自拟项目。不限量赛题不校验容量；限额赛题默认进入审核，FIRST_COME 仅用于明确启用的届次。报名截止前默认最多更换一次，需审核时重新进入待审核状态。",
-        "operationId": "ep_035",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "description": "队伍 ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "description": "客户端生成的请求唯一键；重试时必须复用。",
-            "schema": {
-              "type": "string",
-              "maxLength": 64,
-              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trace_id"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "ok"
-                    },
-                    "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "team_id": {
-                          "type": "string",
-                          "description": "队伍 ID"
-                        },
-                        "selection_type": {
-                          "type": "string",
-                          "description": "本次选择类型",
-                          "enum": [
-                            "PRESET",
-                            "SELF_PROPOSED"
-                          ]
-                        },
-                        "topic_id": {
-                          "type": "string",
-                          "description": "预设赛题 ID；自拟项目时为 null",
-                          "nullable": true
-                        },
-                        "application_status": {
-                          "type": "string",
-                          "description": "选择或项目申报状态；需要审核时为 PENDING",
-                          "enum": [
-                            "DRAFT",
-                            "PENDING",
-                            "APPROVED",
-                            "REJECTED",
-                            "WITHDRAWN"
-                          ]
-                        },
-                        "chosen_count": {
-                          "type": "integer",
-                          "description": "赛题已确认数量；不限量或自拟项目时为 null",
-                          "nullable": true
-                        },
-                        "change_count": {
-                          "type": "integer",
-                          "description": "队伍已使用更换次数"
-                        },
-                        "version": {
-                          "type": "integer",
-                          "description": "新版本号"
-                        }
-                      }
-                    },
-                    "trace_id": {
-                      "type": "string",
-                      "description": "服务端生成的请求追踪号",
-                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "x-endpoint-id": "EP-035",
-        "x-permission": "team:topic:select",
-        "x-data-scope": "TEAM",
-        "x-idempotency": "是，重复相同请求返回当前选题",
-        "x-rate-limit": "常规接口限流",
-        "x-audit": true,
-        "x-tables": [
-          "team",
-          "team_topic_application",
-          "contest_topic",
-          "contest_edition",
-          "sys_oper_log"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "selection_type": {
-                    "type": "string",
-                    "description": "按届次 topic_mode 选择 PRESET 或 SELF_PROPOSED；同一届次不支持混合模式",
-                    "enum": [
-                      "PRESET",
-                      "SELF_PROPOSED"
-                    ]
-                  },
-                  "topic_id": {
-                    "type": "string",
-                    "description": "预设赛题 ID；selection_type=PRESET 时必填，自拟项目时必须为空",
-                    "nullable": true
-                  },
-                  "project": {
-                    "type": "object",
-                    "description": "自拟项目内容；selection_type=SELF_PROPOSED 时必填",
-                    "additionalProperties": false,
-                    "properties": {
-                      "project_name": {
-                        "type": "string",
-                        "description": "项目名称，1-128 字"
-                      },
-                      "direction": {
-                        "type": "string",
-                        "description": "项目方向"
-                      },
-                      "summary": {
-                        "type": "string",
-                        "description": "项目简介，建议 300-500 字"
-                      },
-                      "tech_keywords": {
-                        "type": "array",
-                        "description": "技术关键字，可选",
-                        "items": {
-                          "type": "string"
-                        },
-                        "maxItems": 8
-                      },
-                      "innovation": {
-                        "type": "string",
-                        "description": "创新点简述，可选"
-                      }
-                    },
-                    "required": [
-                      "project_name",
-                      "direction",
-                      "summary"
-                    ]
-                  },
-                  "action": {
-                    "type": "string",
-                    "description": "首次选择或提交使用 SELECT；更换使用 CHANGE，默认最多更换一次",
-                    "enum": [
-                      "SELECT",
-                      "CHANGE"
-                    ]
-                  },
-                  "reason": {
-                    "type": "string",
-                    "description": "更换赛题原因，CHANGE 时必填"
-                  },
-                  "version": {
-                    "type": "integer",
-                    "description": "队伍版本号"
-                  }
-                },
-                "required": [
-                  "selection_type",
-                  "action",
-                  "version"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/teams/{team_id}/topic-selection/review": {
-      "post": {
-        "tags": [
-          "报名与组队"
-        ],
-        "summary": "审核赛题选择或自拟项目",
-        "description": "管理员审核需要审核的赛题选择或自拟项目。限额赛题通过时在同一事务内校验并占用容量；不通过必须填写原因。",
-        "operationId": "ep_079",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "team_id",
-            "in": "path",
-            "required": true,
-            "description": "队伍 ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "description": "客户端生成的请求唯一键；重试时必须复用。",
-            "schema": {
-              "type": "string",
-              "maxLength": 64
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "decision": {
-                    "type": "string",
-                    "enum": [
-                      "APPROVE",
-                      "REJECT"
-                    ]
-                  },
-                  "reason": {
-                    "type": "string",
-                    "description": "审核说明；REJECT 时必填"
-                  },
-                  "version": {
-                    "type": "integer",
-                    "description": "选题申请版本号"
-                  }
-                },
-                "required": [
-                  "decision",
-                  "version"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trace_id"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "team_id": {
-                          "type": "string"
-                        },
-                        "application_status": {
-                          "type": "string",
-                          "enum": [
-                            "APPROVED",
-                            "REJECTED"
-                          ]
-                        },
-                        "version": {
-                          "type": "integer"
-                        }
-                      }
-                    },
-                    "trace_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "x-endpoint-id": "EP-079",
-        "x-permission": "team:topic:review",
-        "x-data-scope": "ALL",
-        "x-idempotency": "是，重复审核返回当前状态",
-        "x-audit": true,
-        "x-tables": [
-          "team_topic_application",
-          "contest_topic",
-          "contest_edition",
-          "sys_oper_log"
-        ]
-      }
-    },
     "/editions/{edition_id}/submissions": {
       "get": {
         "tags": [
@@ -6566,7 +5692,7 @@
           "作品与预审"
         ],
         "summary": "创建作品提交版本",
-        "description": "通过终审并完成届次所要求赛题、自拟项目或其他必要配置的队伍创建新版本；NO_TOPIC 届次不得要求 topic_id。版本号由服务端递增生成。",
+        "description": "通过终审且处于可提交状态的队伍创建作品新版本；作品模块基于报名赛道快照继续确定固定赛题或自拟项目，版本号由服务端递增生成。",
         "operationId": "ep_037",
         "security": [
           {
@@ -14185,11 +13311,11 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "503": {
-            "$ref": "#/components/responses/RecommendationStreamUnavailable"
-          },
           "500": {
             "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecommendationStreamUnavailable"
           }
         },
         "x-endpoint-id": "EP-101",
@@ -14777,115 +13903,6 @@
         "x-permission": "edition:update",
         "x-data-scope": "按届次管理范围",
         "x-idempotency": "是",
-        "x-rate-limit": "写接口限流",
-        "x-audit": true,
-        "x-tables": [
-          "contest_topic",
-          "contest_track",
-          "audit_log"
-        ]
-      }
-    },
-    "/topics/{topic_id}": {
-      "patch": {
-        "tags": [
-          "竞赛与赛程"
-        ],
-        "summary": "修改固定赛题",
-        "description": "管理员修改固定赛题的编码、名称、说明、启停和排序；赛题不能移动到其他赛道或届次。",
-        "operationId": "ep_108",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "topic_id",
-            "in": "path",
-            "required": true,
-            "description": "固定赛题 ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "客户端生成的请求唯一键；重试时必须复用。",
-            "schema": {
-              "type": "string",
-              "maxLength": 64
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ContestTopicUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trace_id"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "ok"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ContestTopicVersion"
-                    },
-                    "trace_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "x-endpoint-id": "EP-108",
-        "x-permission": "edition:update",
-        "x-data-scope": "按届次管理范围",
-        "x-idempotency": "否（可选）",
         "x-rate-limit": "写接口限流",
         "x-audit": true,
         "x-tables": [

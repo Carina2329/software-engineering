@@ -47,21 +47,19 @@ class TeamControllerTest {
     }
 
     @Test
-    void bindsSnakeCaseTopicAndTeacherQueryParameters() throws Exception {
+    void bindsTeacherQueryParametersWithoutLegacyTopicFilter() throws Exception {
         when(teamService.list(eq(1L), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new TeamPageVO(List.of(), 0, 1, 20, false));
 
         mockMvc.perform(get("/api/v1/editions/1/teams")
                         .queryParam("page", "1")
                         .queryParam("size", "20")
-                        .queryParam("topic_id", "31")
                         .queryParam("teacher_id", "8")
                         .queryParam("status", "DRAFT"))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<TeamPageQuery> captor = ArgumentCaptor.forClass(TeamPageQuery.class);
         verify(teamService).list(eq(1L), captor.capture());
-        assertThat(captor.getValue().getTopicId()).isEqualTo("31");
         assertThat(captor.getValue().getTeacherId()).isEqualTo("8");
         assertThat(captor.getValue().getStatus()).isEqualTo("DRAFT");
     }

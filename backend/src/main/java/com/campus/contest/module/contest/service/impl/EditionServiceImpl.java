@@ -22,8 +22,6 @@ import com.campus.contest.module.contest.enums.EditionStatus;
 import com.campus.contest.module.contest.enums.EditionVisibility;
 import com.campus.contest.module.contest.enums.EntryMode;
 import com.campus.contest.module.contest.enums.TeamSizeMode;
-import com.campus.contest.module.contest.enums.TopicAllocationMode;
-import com.campus.contest.module.contest.enums.TopicMode;
 import com.campus.contest.module.contest.enums.TrackTopicMode;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.mapper.ContestAccessMapper;
@@ -173,14 +171,6 @@ public class EditionServiceImpl implements EditionService {
                 ? 3
                 : request.getMaxTeamsPerTeacher();
         validateTeacherLimit(teacherLimit);
-        TopicMode topicMode = parseTopicModeNullable(request.getTopicMode());
-        TopicAllocationMode allocationMode = request.getTopicAllocationMode() == null
-                ? TopicAllocationMode.REVIEW
-                : parseAllocationMode(request.getTopicAllocationMode());
-        int changeLimit = request.getTopicChangeLimit() == null
-                ? 1
-                : request.getTopicChangeLimit();
-        validateTopicRules(topicMode, allocationMode, changeLimit);
 
         LocalDateTime registerDeadline = toBusinessTime(request.getRegisterDeadline());
         LocalDateTime workDeadline = toBusinessTime(request.getWorkDeadline());
@@ -212,10 +202,6 @@ public class EditionServiceImpl implements EditionService {
         fingerprint.put("max_team_size", request.getMaxTeamSize());
         fingerprint.put("team_size_mode", teamSizeMode.name());
         fingerprint.put("max_teams_per_teacher", teacherLimit);
-        fingerprint.put("topic_mode", topicMode == null ? null : topicMode.name());
-        fingerprint.put("topic_review_required", request.getTopicReviewRequired());
-        fingerprint.put("topic_allocation_mode", allocationMode.name());
-        fingerprint.put("topic_change_limit", changeLimit);
         fingerprint.put("entry_mode", parseEntryModeOrDefault(
                 request.getEntryMode(), EntryMode.OPEN).name());
         fingerprint.put("cross_school_team_allowed",
@@ -226,8 +212,7 @@ public class EditionServiceImpl implements EditionService {
                 EditionCreateVO.class,
                 () -> doCreate(
                         contestId, ownerOrgId, editionName, request, level, schoolId,
-                        provinceCode, teamSizeMode, teacherLimit, topicMode,
-                        allocationMode, changeLimit, registerDeadline, workDeadline,
+                        provinceCode, teamSizeMode, teacherLimit, registerDeadline, workDeadline,
                         reviewStart, publishStart, publishEnd, operatorId
                 )
         );
@@ -331,9 +316,6 @@ public class EditionServiceImpl implements EditionService {
             String provinceCode,
             TeamSizeMode teamSizeMode,
             int teacherLimit,
-            TopicMode topicMode,
-            TopicAllocationMode allocationMode,
-            int changeLimit,
             LocalDateTime registerDeadline,
             LocalDateTime workDeadline,
             LocalDateTime reviewStart,
@@ -364,10 +346,6 @@ public class EditionServiceImpl implements EditionService {
             entity.setMaxTeamSize(request.getMaxTeamSize());
             entity.setTeamSizeMode(teamSizeMode.name());
             entity.setMaxTeamsPerTeacher(teacherLimit);
-            entity.setTopicMode(topicMode == null ? null : topicMode.name());
-            entity.setTopicReviewRequired(Boolean.FALSE.equals(request.getTopicReviewRequired()) ? 0 : 1);
-            entity.setTopicAllocationMode(allocationMode.name());
-            entity.setTopicChangeLimit(changeLimit);
             entity.setVisibility(parseVisibilityOrDefault(
                     request.getVisibility(), EditionVisibility.DRAFT).name());
             entity.setEntryMode(parseEntryModeOrDefault(
@@ -500,12 +478,6 @@ public class EditionServiceImpl implements EditionService {
             TeamSizeMode mode = request.getTeamSizeMode() == null
                     ? parseTeamSizeMode(existing.getTeamSizeMode())
                     : parseTeamSizeMode(request.getTeamSizeMode());
-            TopicMode topicMode = request.getTopicMode() == null
-                    ? parseTopicModeNullable(existing.getTopicMode())
-                    : parseTopicMode(request.getTopicMode());
-            TopicAllocationMode allocationMode = request.getTopicAllocationMode() == null
-                    ? parseAllocationMode(existing.getTopicAllocationMode())
-                    : parseAllocationMode(request.getTopicAllocationMode());
             int minSize = request.getMinTeamSize() == null
                     ? existing.getMinTeamSize()
                     : request.getMinTeamSize();
@@ -515,17 +487,13 @@ public class EditionServiceImpl implements EditionService {
             int teacherLimit = request.getMaxTeamsPerTeacher() == null
                     ? existing.getMaxTeamsPerTeacher()
                     : request.getMaxTeamsPerTeacher();
-            int changeLimit = request.getTopicChangeLimit() == null
-                    ? existing.getTopicChangeLimit()
-                    : request.getTopicChangeLimit();
             validateTeamSizes(mode, minSize, maxSize);
             validateTeacherLimit(teacherLimit);
-            validateTopicRules(topicMode, allocationMode, changeLimit);
 
             long teamCount = teamMapper.countByEditionId(editionId);
             if (teamCount > 0) {
                 ensureStructuralFieldsUnchanged(
-                        existing, mode, minSize, maxSize, topicMode, changeLimit, teacherLimit
+                        existing, mode, minSize, maxSize, teacherLimit
                 );
             }
 
@@ -576,16 +544,6 @@ public class EditionServiceImpl implements EditionService {
             update.setMaxTeamSize(request.getMaxTeamSize());
             update.setTeamSizeMode(request.getTeamSizeMode() == null ? null : mode.name());
             update.setMaxTeamsPerTeacher(request.getMaxTeamsPerTeacher());
-            update.setTopicMode(request.getTopicMode() == null ? null : topicMode.name());
-            update.setTopicReviewRequired(
-                    request.getTopicReviewRequired() == null
-                            ? null
-                            : (request.getTopicReviewRequired() ? 1 : 0)
-            );
-            update.setTopicAllocationMode(
-                    request.getTopicAllocationMode() == null ? null : allocationMode.name()
-            );
-            update.setTopicChangeLimit(request.getTopicChangeLimit());
             update.setVisibility(request.getVisibility() == null ? null : visibility.name());
             update.setEntryMode(
                     request.getEntryMode() == null
@@ -873,19 +831,15 @@ public class EditionServiceImpl implements EditionService {
             TeamSizeMode mode,
             int minSize,
             int maxSize,
-            TopicMode topicMode,
-            int changeLimit,
             int teacherLimit
     ) {
         if (mode != parseTeamSizeMode(existing.getTeamSizeMode())
                 || minSize != existing.getMinTeamSize()
                 || maxSize != existing.getMaxTeamSize()
-                || topicMode != parseTopicModeNullable(existing.getTopicMode())
-                || changeLimit != existing.getTopicChangeLimit()
                 || teacherLimit != existing.getMaxTeamsPerTeacher()) {
             throw new BizException(
                     ErrorCode.BUSINESS_CONFLICT.getCode(),
-                    "届次已产生队伍，不能修改人数规则、赛题模式、更换次数或教师指导上限"
+                    "届次已产生队伍，不能修改人数规则或教师指导上限"
             );
         }
     }
@@ -979,20 +933,6 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
-    private void validateTopicRules(
-            TopicMode topicMode,
-            TopicAllocationMode allocationMode,
-            Integer changeLimit
-    ) {
-        if (changeLimit == null || changeLimit < 0 || changeLimit > 3) {
-            throw invalidParam("赛题更换次数必须在 0-3 之间");
-        }
-        if (allocationMode == TopicAllocationMode.FIRST_COME
-                && topicMode != TopicMode.PRESET_LIMITED) {
-            throw invalidParam("FIRST_COME 只能用于 PRESET_LIMITED 赛题模式");
-        }
-    }
-
     private ContestDO requireContest(Long contestId) {
         ContestDO contest = contestId == null ? null : contestMapper.selectById(contestId);
         if (contest == null) {
@@ -1070,10 +1010,6 @@ public class EditionServiceImpl implements EditionService {
         result.put("max_team_size", request.getMaxTeamSize());
         result.put("team_size_mode", request.getTeamSizeMode());
         result.put("max_teams_per_teacher", request.getMaxTeamsPerTeacher());
-        result.put("topic_mode", request.getTopicMode());
-        result.put("topic_review_required", request.getTopicReviewRequired());
-        result.put("topic_allocation_mode", request.getTopicAllocationMode());
-        result.put("topic_change_limit", request.getTopicChangeLimit());
         result.put("school_quotas", quotaFingerprint(request.getSchoolQuotas()));
         return result;
     }
@@ -1289,10 +1225,6 @@ public class EditionServiceImpl implements EditionService {
                 && request.getMaxTeamSize() == null
                 && request.getTeamSizeMode() == null
                 && request.getMaxTeamsPerTeacher() == null
-                && request.getTopicMode() == null
-                && request.getTopicReviewRequired() == null
-                && request.getTopicAllocationMode() == null
-                && request.getTopicChangeLimit() == null
                 && request.getSchoolQuotas() == null) {
             throw invalidParam("至少提交一个需要修改的届次字段");
         }
@@ -1411,30 +1343,6 @@ public class EditionServiceImpl implements EditionService {
     private TeamSizeMode parseTeamSizeMode(String value) {
         try {
             return TeamSizeMode.parse(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalidParam(exception.getMessage());
-        }
-    }
-
-    private TopicMode parseTopicMode(String value) {
-        try {
-            return TopicMode.parse(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalidParam(exception.getMessage());
-        }
-    }
-
-    private TopicMode parseTopicModeNullable(String value) {
-        try {
-            return TopicMode.parseNullable(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalidParam(exception.getMessage());
-        }
-    }
-
-    private TopicAllocationMode parseAllocationMode(String value) {
-        try {
-            return TopicAllocationMode.parse(value);
         } catch (IllegalArgumentException exception) {
             throw invalidParam(exception.getMessage());
         }

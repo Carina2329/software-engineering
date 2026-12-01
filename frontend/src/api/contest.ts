@@ -9,6 +9,9 @@ import type {
   ContestTrackCreateRequest,
   ContestTrackItem,
   ContestTrackUpdateRequest,
+  ContestTopicCreateRequest,
+  ContestTopicItem,
+  ContestTopicUpdateRequest,
   ContestUpdateRequest,
   EditionCreateRequest,
   EditionCreateResult,
@@ -119,6 +122,31 @@ export const updateContestTrack = (
 ): Promise<VersionResult> =>
   patch(
     `/tracks/${encodeURIComponent(trackId)}`,
+    payload,
+    idempotencyKey ? idempotencyConfig(idempotencyKey) : undefined,
+  )
+
+export const listTrackTopics = (trackId: string): Promise<ContestTopicItem[]> =>
+  get(`/tracks/${encodeURIComponent(trackId)}/topics`)
+
+export const createContestTopic = (
+  trackId: string,
+  payload: ContestTopicCreateRequest,
+  idempotencyKey: string,
+): Promise<VersionResult> =>
+  post(
+    `/tracks/${encodeURIComponent(trackId)}/topics`,
+    payload,
+    idempotencyConfig(idempotencyKey),
+  )
+
+export const updateContestTopic = (
+  topicId: string,
+  payload: ContestTopicUpdateRequest,
+  idempotencyKey?: string,
+): Promise<VersionResult> =>
+  patch(
+    `/topics/${encodeURIComponent(topicId)}`,
     payload,
     idempotencyKey ? idempotencyConfig(idempotencyKey) : undefined,
   )

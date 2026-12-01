@@ -28,6 +28,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.Mock;
@@ -182,6 +184,26 @@ class ContestTrackServiceImplTest {
                                 .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"NO_TOPIC", "PRESET_TOPICS", "SELF_PROPOSED"})
+    @DisplayName("SINGLE_TOPIC 可用空字符串清除主题后切换其他模式")
+    void clearsSingleTopicWithEmptyStringsBeforeModeSwitch(String targetMode) {
+        ContestTrackDO single = track(615L, 1, "SINGLE_TOPIC");
+        single.setSingleTopicTitle("统一主题");
+        single.setSingleTopicDescription("统一说明");
+        when(trackMapper.selectById(615L)).thenReturn(single);
+        ContestTrackUpdateRequest request = new ContestTrackUpdateRequest();
+        request.setVersion(0);
+        request.setTopicMode(targetMode);
+        request.setSingleTopicTitle("");
+        request.setSingleTopicDescription("");
+
+        var result = service.updateTrack(615L, request, "key-clear-" + targetMode);
+
+        assertThat(result.version()).isEqualTo(1);
+        verify(trackMapper).update(any(), any());
+    }
+
     @Test
     @DisplayName("固定赛题只能配置在 PRESET_TOPICS 赛道，并写入 track_id")
     void createsTopicOnlyOnPresetTrack() {
@@ -197,7 +219,6 @@ class ContestTrackServiceImplTest {
         ArgumentCaptor<ContestTopicDO> captor = ArgumentCaptor.forClass(ContestTopicDO.class);
         verify(topicMapper).insert(captor.capture());
         assertThat(captor.getValue().getTrackId()).isEqualTo(601L);
-        assertThat(captor.getValue().getEditionId()).isNull();
         assertThat(captor.getValue().getTopicCode()).isEqualTo("T-001");
         assertThat(captor.getValue().getStatus()).isEqualTo(1);
     }

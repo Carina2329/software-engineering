@@ -379,7 +379,6 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             ensureTopicCodeAvailable(lockedTrack.getId(), topicCode, null);
             LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
             ContestTopicDO entity = new ContestTopicDO();
-            entity.setEditionId(null);
             entity.setTrackId(lockedTrack.getId());
             entity.setTopicName(topicName);
             entity.setTopicCode(topicCode);

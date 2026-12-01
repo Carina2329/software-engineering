@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,5 +25,16 @@ class ContestTrackOpenApiVersionTest {
 
         assertThat(openApi.path("info").path("version").asText()).isEqualTo("1.7.1");
         assertThat(summary).contains("- 文档版本：1.7.1");
+        int operationCount = 0;
+        for (JsonNode path : openApi.path("paths")) {
+            for (String method : new String[]{"get", "post", "patch", "put", "delete"}) {
+                if (path.has(method)) {
+                    operationCount++;
+                }
+            }
+        }
+        Matcher countMatcher = Pattern.compile("- 接口数量：(\\d+)").matcher(summary);
+        assertThat(countMatcher.find()).isTrue();
+        assertThat(Integer.parseInt(countMatcher.group(1))).isEqualTo(operationCount);
     }
 }

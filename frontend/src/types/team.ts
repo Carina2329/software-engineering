@@ -12,7 +12,6 @@ export interface TeamPageQuery {
   size?: number
   sort?: string
   status?: TeamStatus | ''
-  topic_id?: string
   teacher_id?: string
   keyword?: string
 }
@@ -54,7 +53,6 @@ export interface TeamDetail {
   edition_id: string
   team_name: string
   team_code: string
-  topic_id: string | null
   leader_id: string
   teacher_id: string | null
   status: TeamStatus

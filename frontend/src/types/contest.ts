@@ -10,13 +10,6 @@ export type EditionStatus =
 
 export type TeamSizeMode = 'FIXED' | 'RANGE'
 
-export type TopicMode =
-  | 'PRESET_UNLIMITED'
-  | 'PRESET_LIMITED'
-  | 'SELF_PROPOSED'
-  | 'NO_TOPIC'
-
-export type TopicAllocationMode = 'REVIEW' | 'FIRST_COME'
 export type ContestTrackTopicMode =
   | 'NO_TOPIC'
   | 'SINGLE_TOPIC'
@@ -134,6 +127,29 @@ export interface ContestTrackUpdateRequest extends Partial<ContestTrackCreateReq
   status?: number
 }
 
+export interface ContestTopicItem {
+  id: string
+  track_id: string
+  topic_code: string
+  topic_name: string
+  topic_description: string | null
+  status: number
+  sort_order: number
+  version: number
+}
+
+export interface ContestTopicCreateRequest {
+  topic_code: string
+  topic_name: string
+  topic_description?: string | null
+  sort_order?: number
+}
+
+export interface ContestTopicUpdateRequest extends Partial<ContestTopicCreateRequest> {
+  version: number
+  status?: number
+}
+
 export const CONTEST_TRACK_TOPIC_MODE_LABELS: Record<ContestTrackTopicMode, string> = {
   NO_TOPIC: '无主题',
   SINGLE_TOPIC: '统一主题',
@@ -173,10 +189,6 @@ export interface EditionDetail {
   edition_name: string
   year: number
   status: EditionStatus
-  topic_mode: TopicMode | null
-  topic_review_required: boolean
-  topic_allocation_mode: TopicAllocationMode
-  topic_change_limit: number
   register_deadline: string | null
   work_deadline: string | null
   min_team_size: number
@@ -217,10 +229,6 @@ export interface EditionCreateRequest {
   publish_end?: string | null
   min_team_size: number
   max_team_size: number
-  topic_mode?: TopicMode | null
-  topic_review_required?: boolean
-  topic_allocation_mode?: TopicAllocationMode
-  topic_change_limit?: number
   team_size_mode: TeamSizeMode
   max_teams_per_teacher?: number
   owner_org_id?: string
@@ -241,10 +249,6 @@ export interface EditionUpdateRequest {
   publish_end?: string | null
   min_team_size?: number
   max_team_size?: number
-  topic_mode?: TopicMode | null
-  topic_review_required?: boolean
-  topic_allocation_mode?: TopicAllocationMode
-  topic_change_limit?: number
   version: number
   team_size_mode?: TeamSizeMode
   max_teams_per_teacher?: number
@@ -355,41 +359,6 @@ export const ENTRY_MODE_OPTIONS: Array<{ value: EntryMode; label: string }> = [
 export const TEAM_SIZE_OPTIONS: Array<{ value: TeamSizeMode; label: string }> = [
   { value: 'RANGE', label: '范围人数' },
   { value: 'FIXED', label: '固定人数' },
-]
-
-export const TOPIC_MODE_OPTIONS: Array<{
-  value: TopicMode | ''
-  label: string
-  description: string
-}> = [
-  {
-    value: 'PRESET_UNLIMITED',
-    label: '统一赛题（不限量）',
-    description: '所有队伍可选择预设赛题，不限制队伍容量。',
-  },
-  {
-    value: 'PRESET_LIMITED',
-    label: '统一赛题（限额）',
-    description: '预设赛题配置名额，支持审核或先到先得。',
-  },
-  {
-    value: 'SELF_PROPOSED',
-    label: '自拟项目',
-    description: '队伍提交自拟项目，按届次规则决定是否审核。',
-  },
-  {
-    value: 'NO_TOPIC',
-    label: '无赛题环节',
-    description: '不要求选题或项目申报，可直接进入后续作品阶段。',
-  },
-]
-
-export const TOPIC_ALLOCATION_OPTIONS: Array<{
-  value: TopicAllocationMode
-  label: string
-}> = [
-  { value: 'REVIEW', label: '审核分配' },
-  { value: 'FIRST_COME', label: '先到先得（仅限额赛题）' },
 ]
 
 export const MILESTONE_NODE_OPTIONS: Array<{

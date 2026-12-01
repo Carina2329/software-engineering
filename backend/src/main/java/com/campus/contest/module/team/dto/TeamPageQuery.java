@@ -9,7 +9,6 @@ public class TeamPageQuery {
     private Integer size;
     private String sort;
     private String status;
-    private String topicId;
     private String teacherId;
     private String keyword;
 }

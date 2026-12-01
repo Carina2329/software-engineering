@@ -221,18 +221,6 @@ class EditionServiceImplTest {
     }
 
     @Test
-    @DisplayName("FIRST_COME 只能用于限额统一赛题")
-    void firstComeRequiresLimitedPresetMode() {
-        EditionCreateRequest request = validCreateRequest("分配模式非法");
-        request.setTopicMode("PRESET_UNLIMITED");
-        request.setTopicAllocationMode("FIRST_COME");
-
-        assertThatThrownBy(() -> service.create(1L, request, "allocation-key"))
-                .isInstanceOfSatisfying(BizException.class, error ->
-                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
-    }
-
-    @Test
     @DisplayName("校级比赛主办组织必须等于所属学校")
     void schoolContestRequiresOwnerSchool() {
         EditionCreateRequest request = validCreateRequest("主办范围错误");
@@ -395,7 +383,7 @@ class EditionServiceImplTest {
     }
 
     @Test
-    @DisplayName("产生队伍后不能修改人数、赛题模式、更换次数或教师上限")
+    @DisplayName("产生队伍后不能修改人数或教师上限")
     void teamPresenceFreezesStructuralFields() {
         ContestEditionDO edition = validEdition(31L, EditionStatus.REGISTERING);
         when(editionMapper.selectById(31L)).thenReturn(edition);
@@ -403,7 +391,7 @@ class EditionServiceImplTest {
 
         EditionUpdateRequest request = new EditionUpdateRequest();
         request.setVersion(0);
-        request.setTopicMode("SELF_PROPOSED");
+        request.setMaxTeamsPerTeacher(4);
 
         assertThatThrownBy(() -> service.update(31L, request, null))
                 .isInstanceOfSatisfying(BizException.class, error ->
@@ -813,10 +801,6 @@ class EditionServiceImplTest {
         request.setMaxTeamSize(5);
         request.setTeamSizeMode("RANGE");
         request.setMaxTeamsPerTeacher(3);
-        request.setTopicMode("PRESET_UNLIMITED");
-        request.setTopicReviewRequired(true);
-        request.setTopicAllocationMode("REVIEW");
-        request.setTopicChangeLimit(1);
         return request;
     }
 
@@ -840,10 +824,6 @@ class EditionServiceImplTest {
         edition.setMaxTeamSize(5);
         edition.setTeamSizeMode("RANGE");
         edition.setMaxTeamsPerTeacher(3);
-        edition.setTopicMode("PRESET_UNLIMITED");
-        edition.setTopicReviewRequired(1);
-        edition.setTopicAllocationMode("REVIEW");
-        edition.setTopicChangeLimit(1);
         edition.setVisibility(status == EditionStatus.DRAFT ? "DRAFT" : "SCHOOL");
         edition.setEntryMode("OPEN");
         edition.setCrossSchoolTeamAllowed(1);

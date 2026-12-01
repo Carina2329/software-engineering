@@ -1,5 +1,5 @@
 -- 比赛赛道、内容模式与固定赛题旧模型清理（MySQL 8.0）
--- 版本：1.1.0（2026-11-29，草案；第 3 天确认后执行）
+-- 版本：1.2.0（2026-12-01，正式清理）
 -- 前置：2026-11-29-contest-track-content-foundation.sql 和回填脚本已成功执行。
 -- 用途：删除当前代码不再使用的旧选题权限与旧字段。
 -- 安全规则：先验证旧数据已完整映射到新内容模型；无法映射的旧业务数据仍存在时中止，绝不自动删除。
@@ -123,22 +123,22 @@ DELETE FROM sys_menu
    'topic:create', 'topic:update'
  );
 
--- 3. 第 3 天在新模型验证通过后删除旧字段；迁移后的赛题 edition_id 可直接随列删除。
--- ALTER TABLE contest_topic
---   DROP COLUMN edition_id,
---   DROP COLUMN direction,
---   DROP COLUMN difficulty,
---   DROP COLUMN tech_requirement,
---   DROP COLUMN max_teams,
---   DROP COLUMN chosen_count;
+-- 3. 新模型校验通过后删除旧字段；迁移后的赛题 edition_id 随列删除。
+ALTER TABLE contest_topic
+  DROP COLUMN edition_id,
+  DROP COLUMN direction,
+  DROP COLUMN difficulty,
+  DROP COLUMN tech_requirement,
+  DROP COLUMN max_teams,
+  DROP COLUMN chosen_count;
 
--- ALTER TABLE contest_edition
---   DROP COLUMN topic_mode,
---   DROP COLUMN topic_review_required,
---   DROP COLUMN topic_allocation_mode,
---   DROP COLUMN topic_change_limit;
+ALTER TABLE contest_edition
+  DROP COLUMN topic_mode,
+  DROP COLUMN topic_review_required,
+  DROP COLUMN topic_allocation_mode,
+  DROP COLUMN topic_change_limit;
 
--- ALTER TABLE team
---   DROP COLUMN topic_id;
+ALTER TABLE team
+  DROP COLUMN topic_id;
 
-SELECT 'contest_track_content_cleanup_draft_checked' AS cleanup_result;
+SELECT 'contest_track_content_cleanup_completed' AS cleanup_result;

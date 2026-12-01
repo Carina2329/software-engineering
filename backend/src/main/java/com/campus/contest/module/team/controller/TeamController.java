@@ -52,7 +52,6 @@ public class TeamController {
             @RequestParam(value = "size", required = false) Integer size,
             @RequestParam(value = "sort", required = false) String sort,
             @RequestParam(value = "status", required = false) String status,
-            @RequestParam(value = "topic_id", required = false) String topicId,
             @RequestParam(value = "teacher_id", required = false) String teacherId,
             @RequestParam(value = "keyword", required = false) String keyword
     ) {
@@ -61,7 +60,6 @@ public class TeamController {
         query.setSize(size);
         query.setSort(sort);
         query.setStatus(status);
-        query.setTopicId(topicId);
         query.setTeacherId(teacherId);
         query.setKeyword(keyword);
         return Result.ok(teamService.list(editionId, query));

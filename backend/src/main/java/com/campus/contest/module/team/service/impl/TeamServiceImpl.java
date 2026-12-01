@@ -151,9 +151,6 @@ public class TeamServiceImpl implements TeamService {
                 TeamStatus status = parseStatus(query.getStatus());
                 wrapper.eq(TeamDO::getStatus, status.databaseValue());
             }
-            if (hasText(query.getTopicId())) {
-                wrapper.eq(TeamDO::getTopicId, parseId(query.getTopicId(), "赛题 ID"));
-            }
             if (hasText(query.getTeacherId())) {
                 wrapper.eq(TeamDO::getTeacherId, parseId(query.getTeacherId(), "指导教师 ID"));
             }
@@ -297,7 +294,6 @@ public class TeamServiceImpl implements TeamService {
                 String.valueOf(team.getEditionId()),
                 team.getTeamName(),
                 team.getTeamCode(),
-                team.getTopicId() == null ? null : String.valueOf(team.getTopicId()),
                 String.valueOf(team.getLeaderId()),
                 team.getTeacherId() == null ? null : String.valueOf(team.getTeacherId()),
                 TeamStatus.fromDatabaseValue(team.getStatus()).name(),

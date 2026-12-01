@@ -18,7 +18,6 @@ public class TeamDO {
     private Long editionId;
     private String teamName;
     private String teamCode;
-    private Long topicId;
     private Long leaderId;
     private Long teacherId;
     private Long currentRegistrationId;

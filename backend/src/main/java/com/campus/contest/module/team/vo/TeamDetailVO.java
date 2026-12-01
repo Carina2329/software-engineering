@@ -9,7 +9,6 @@ public record TeamDetailVO(
         @JsonProperty("edition_id") String editionId,
         @JsonProperty("team_name") String teamName,
         @JsonProperty("team_code") String teamCode,
-        @JsonProperty("topic_id") String topicId,
         @JsonProperty("leader_id") String leaderId,
         @JsonProperty("teacher_id") String teacherId,
         String status,

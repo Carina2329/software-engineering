@@ -23,8 +23,6 @@ import {
   CONTEST_LEVEL_OPTIONS,
   MILESTONE_NODE_OPTIONS,
   TEAM_SIZE_OPTIONS,
-  TOPIC_ALLOCATION_OPTIONS,
-  TOPIC_MODE_OPTIONS,
   formatContestDateTime,
   toApiDateTime,
   toDateTimeInput,
@@ -40,8 +38,6 @@ import type {
   Milestone,
   MilestoneNodeType,
   TeamSizeMode,
-  TopicAllocationMode,
-  TopicMode,
 } from '../../types/contest'
 import { listOrganizations, listSchools } from '../../api/organization'
 import type { OrganizationItem, SchoolItem } from '../../types/organization'
@@ -70,10 +66,6 @@ interface EditionForm {
   min_team_size: number
   max_team_size: number
   max_teams_per_teacher: number
-  topic_mode: TopicMode | ''
-  topic_review_required: boolean
-  topic_allocation_mode: TopicAllocationMode
-  topic_change_limit: number
   version: number | null
 }
 
@@ -311,12 +303,6 @@ const validateEditionForm = (): string => {
   if (!form.owner_org_id) return '请选择主办组织'
   if (form.level === 'SCHOOL' && !form.school_id) return '校级比赛必须选择所属学校'
   if (form.level === 'PROVINCE' && !form.province_code) return '省级比赛必须选择省份'
-  if (
-    form.topic_allocation_mode === 'FIRST_COME'
-    && form.topic_mode !== 'PRESET_LIMITED'
-  ) {
-    return '先到先得只能用于“统一赛题（限额）”模式'
-  }
   return ''
 }
 
@@ -356,10 +342,6 @@ const saveEdition = async (): Promise<void> => {
       max_team_size: form.max_team_size,
       team_size_mode: form.team_size_mode,
       max_teams_per_teacher: form.max_teams_per_teacher,
-      topic_mode: form.topic_mode || null,
-      topic_review_required: form.topic_review_required,
-      topic_allocation_mode: form.topic_allocation_mode,
-      topic_change_limit: form.topic_change_limit,
     }
     if (editorMode.value === 'create') {
       const result = await createContestEdition(
@@ -560,10 +542,6 @@ function emptyEditionForm(): EditionForm {
     min_team_size: 2,
     max_team_size: 5,
     max_teams_per_teacher: 3,
-    topic_mode: 'PRESET_UNLIMITED',
-    topic_review_required: true,
-    topic_allocation_mode: 'REVIEW',
-    topic_change_limit: 1,
     version: null,
   }
 }
@@ -605,10 +583,6 @@ function editionToForm(detail: EditionDetail): EditionForm {
     min_team_size: detail.min_team_size,
     max_team_size: detail.max_team_size,
     max_teams_per_teacher: detail.max_teams_per_teacher,
-    topic_mode: detail.topic_mode ?? '',
-    topic_review_required: detail.topic_review_required,
-    topic_allocation_mode: detail.topic_allocation_mode,
-    topic_change_limit: detail.topic_change_limit,
     version: detail.version,
   }
 }
@@ -621,7 +595,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
         <p class="eyebrow">Edition configuration</p>
         <h1>{{ contest?.contest_name || '竞赛届次' }}</h1>
         <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
-        <p>每届独立配置时间、人数、教师指导上限和赛题模式；草稿只有管理员可见。</p>
+        <p>每届独立配置时间、人数、教师指导上限和赛道；草稿只有管理员可见。</p>
       </div>
       <div class="page-actions">
         <el-button class="page-nav-button" plain @click="router.back()">返回竞赛列表</el-button>
@@ -988,54 +962,6 @@ function editionToForm(detail: EditionDetail): EditionForm {
           />
         </section>
 
-        <section class="form-section">
-          <h2>赛题与审核</h2>
-          <el-form-item label="赛题模式">
-            <el-select v-model="form.topic_mode" clearable class="full-width">
-              <el-option
-                v-for="option in TOPIC_MODE_OPTIONS"
-                :key="option.value"
-                :label="option.label"
-                :value="option.value"
-              >
-                <div class="option-copy">
-                  <strong>{{ option.label }}</strong>
-                  <small>{{ option.description }}</small>
-                </div>
-              </el-option>
-            </el-select>
-          </el-form-item>
-          <div class="two-column">
-            <el-form-item label="限额赛题分配方式">
-              <el-select v-model="form.topic_allocation_mode" class="full-width">
-                <el-option
-                  v-for="option in TOPIC_ALLOCATION_OPTIONS"
-                  :key="option.value"
-                  :label="option.label"
-                  :value="option.value"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="报名截止前允许更换次数">
-              <el-input-number
-                v-model="form.topic_change_limit"
-                :min="0"
-                :max="3"
-                controls-position="right"
-              />
-            </el-form-item>
-          </div>
-          <el-form-item label="选题或自拟项目需要审核">
-            <el-switch v-model="form.topic_review_required" />
-          </el-form-item>
-          <el-alert
-            v-if="form.topic_mode === 'NO_TOPIC'"
-            type="success"
-            :closable="false"
-            show-icon
-            title="无赛题环节不要求选题或项目申报。"
-          />
-        </section>
       </el-form>
 
       <section v-if="selectedEdition" class="milestone-section">

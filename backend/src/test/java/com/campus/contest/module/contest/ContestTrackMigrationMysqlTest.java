@@ -75,6 +75,7 @@ class ContestTrackMigrationMysqlTest {
             assertThat(database.deletedTopicStillDeleted(deletedTopicId)).isTrue();
             assertThat(database.topicStatus(deletedTopicId)).isZero();
             database.executeSqlFile("2026-11-29-contest-track-content-cleanup.sql");
+            assertThat(database.legacyTopicColumnCount()).isZero();
         }
     }
 
@@ -341,6 +342,29 @@ class ContestTrackMigrationMysqlTest {
                     rows.next();
                     return rows.getInt(1);
                 }
+            }
+        }
+
+        int legacyTopicColumnCount() throws Exception {
+            try (Statement statement = connection.createStatement();
+                 ResultSet rows = statement.executeQuery("""
+                         SELECT COUNT(*)
+                           FROM information_schema.columns
+                          WHERE table_schema = DATABASE()
+                            AND (
+                              (table_name = 'team' AND column_name = 'topic_id')
+                              OR (table_name = 'contest_topic' AND column_name IN (
+                                'edition_id', 'direction', 'difficulty',
+                                'tech_requirement', 'max_teams', 'chosen_count'
+                              ))
+                              OR (table_name = 'contest_edition' AND column_name IN (
+                                'topic_mode', 'topic_review_required',
+                                'topic_allocation_mode', 'topic_change_limit'
+                              ))
+                            )
+                         """)) {
+                rows.next();
+                return rows.getInt(1);
             }
         }
 

@@ -15,16 +15,10 @@ public class ContestTopicDO {
 
     @TableId(type = IdType.AUTO)
     private Long id;
-    private Long editionId;
     private Long trackId;
     private String topicName;
     private String topicCode;
     private String topicDescription;
-    private String direction;
-    private Integer difficulty;
-    private String techRequirement;
-    private Integer maxTeams;
-    private Integer chosenCount;
     private Integer status;
     private Integer sortOrder;
     private LocalDateTime createdAt;

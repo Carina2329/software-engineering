@@ -37,18 +37,6 @@ public class EditionUpdateRequest {
     @JsonProperty("max_team_size")
     private Integer maxTeamSize;
 
-    @JsonProperty("topic_mode")
-    private String topicMode;
-
-    @JsonProperty("topic_review_required")
-    private Boolean topicReviewRequired;
-
-    @JsonProperty("topic_allocation_mode")
-    private String topicAllocationMode;
-
-    @JsonProperty("topic_change_limit")
-    private Integer topicChangeLimit;
-
     @NotNull
     @JsonProperty("version")
     private Integer version;
