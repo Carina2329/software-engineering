@@ -817,6 +817,13 @@ public class EditionServiceImpl implements EditionService {
         } catch (IllegalArgumentException exception) {
             throw invalidParam("赛道“" + track.getTrackName() + "”内容模式非法");
         }
+        long enabledTopicCount = topicMapper.countEnabledByTrack(track.getId());
+        if (topicMode != TrackTopicMode.PRESET_TOPICS && enabledTopicCount > 0) {
+            throw invalidParam(
+                    "赛道“" + track.getTrackName() + "”使用 " + topicMode.name()
+                            + " 时不能存在启用固定赛题"
+            );
+        }
         String singleTitle = track.getSingleTopicTitle();
         String singleDescription = track.getSingleTopicDescription();
         switch (topicMode) {
@@ -833,7 +840,7 @@ public class EditionServiceImpl implements EditionService {
                             "赛道“" + track.getTrackName() + "”使用 PRESET_TOPICS 时不能配置统一主题"
                     );
                 }
-                if (topicMapper.countEnabledByTrack(track.getId()) == 0) {
+                if (enabledTopicCount == 0) {
                     throw invalidParam(
                             "赛道“" + track.getTrackName() + "”使用 PRESET_TOPICS 时必须配置至少一道启用的固定赛题"
                     );

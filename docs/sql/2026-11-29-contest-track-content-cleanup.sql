@@ -2,7 +2,7 @@
 -- 版本：1.1.0（2026-11-29，草案；第 3 天确认后执行）
 -- 前置：2026-11-29-contest-track-content-foundation.sql 和回填脚本已成功执行。
 -- 用途：删除当前代码不再使用的旧选题权限与旧字段。
--- 安全规则：任一旧业务数据仍存在时立即中止，绝不自动删除业务数据。
+-- 安全规则：先验证旧数据已完整映射到新内容模型；无法映射的旧业务数据仍存在时中止，绝不自动删除。
 -- 执行前必须备份数据库；DDL 会隐式提交。
 
 SET NAMES utf8mb4;
@@ -22,12 +22,59 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM contest_topic
-     WHERE deleted = 0 AND edition_id IS NOT NULL
+    SELECT 1
+      FROM contest_topic legacy_topic
+      LEFT JOIN contest_track track
+        ON track.id = legacy_topic.track_id
+       AND track.deleted = 0
+     WHERE legacy_topic.track_id IS NULL
+        OR track.id IS NULL
+        OR (
+          legacy_topic.edition_id IS NOT NULL
+          AND track.edition_id <> legacy_topic.edition_id
+        )
      LIMIT 1
   ) THEN
     SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'legacy contest_topic rows still reference edition_id; migrate or archive them manually before dropping legacy columns';
+      SET MESSAGE_TEXT = 'contest_topic is not fully mapped to valid tracks; repair the new model before dropping legacy columns';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM contest_topic topic
+      JOIN contest_track track ON track.id = topic.track_id
+     WHERE topic.deleted = 0
+       AND topic.status = 1
+       AND track.topic_mode <> 'PRESET_TOPICS'
+     LIMIT 1
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'enabled fixed topics exist on a non-PRESET_TOPICS track; archive them before cleanup';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM contest_edition edition
+      LEFT JOIN contest_track default_track
+        ON default_track.edition_id = edition.id
+       AND default_track.deleted = 0
+       AND default_track.is_default = 1
+     WHERE edition.deleted = 0
+       AND edition.topic_mode IS NOT NULL
+       AND (
+         default_track.id IS NULL
+         OR default_track.topic_mode <> CASE edition.topic_mode
+           WHEN 'PRESET_UNLIMITED' THEN 'PRESET_TOPICS'
+           WHEN 'PRESET_LIMITED' THEN 'PRESET_TOPICS'
+           WHEN 'SELF_PROPOSED' THEN 'SELF_PROPOSED'
+           WHEN 'NO_TOPIC' THEN 'NO_TOPIC'
+           ELSE ''
+         END
+       )
+     LIMIT 1
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'legacy edition topic mode does not match its default track; repair the new content model before cleanup';
   END IF;
 
   IF EXISTS (
@@ -55,17 +102,6 @@ BEGIN
     END IF;
   END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM contest_edition
-     WHERE topic_mode IS NOT NULL
-        OR topic_review_required <> 1
-        OR topic_allocation_mode <> 'REVIEW'
-        OR topic_change_limit <> 1
-     LIMIT 1
-  ) THEN
-    SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'contest_edition still contains non-default legacy topic settings; confirm their track mapping manually before dropping legacy columns';
-  END IF;
 END//
 DELIMITER ;
 
@@ -87,7 +123,7 @@ DELETE FROM sys_menu
    'topic:create', 'topic:update'
  );
 
--- 3. 删除旧字段（草案阶段保留为注释；第 3 天确认后执行）
+-- 3. 第 3 天在新模型验证通过后删除旧字段；迁移后的赛题 edition_id 可直接随列删除。
 -- ALTER TABLE contest_topic
 --   DROP COLUMN edition_id,
 --   DROP COLUMN direction,

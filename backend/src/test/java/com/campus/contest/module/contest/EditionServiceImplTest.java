@@ -37,6 +37,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -659,6 +661,24 @@ class EditionServiceImplTest {
         assertThatThrownBy(() -> service.publish(31L, publishRequest(), "publish-preset"))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SINGLE_TOPIC", "SELF_PROPOSED", "NO_TOPIC"})
+    @DisplayName("非预设内容模式存在启用固定赛题时不能发布")
+    void publishRejectsEnabledTopicsOnNonPresetTrack(String topicMode) {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        String singleTitle = "SINGLE_TOPIC".equals(topicMode) ? "统一主题" : null;
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(track(630L, topicMode, singleTitle, 1, 0)));
+        when(topicMapper.countEnabledByTrack(630L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.publish(
+                31L, publishRequest(), "publish-non-preset-" + topicMode
+        )).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(editionMapper, never()).updateById(any(ContestEditionDO.class));
     }
 
     @Test

@@ -75,6 +75,23 @@ BEGIN
 
   IF EXISTS (
     SELECT 1
+      FROM contest_topic legacy_topic
+      JOIN contest_edition edition
+        ON edition.id = legacy_topic.edition_id
+       AND edition.deleted = 0
+     WHERE legacy_topic.deleted = 0
+       AND (
+         edition.topic_mode IS NULL
+         OR edition.topic_mode NOT IN ('PRESET_UNLIMITED', 'PRESET_LIMITED')
+       )
+     LIMIT 1
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'active legacy fixed topics exist under a non-preset edition mode; archive or handle them manually before migration';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
       FROM contest_topic
      WHERE max_teams IS NOT NULL
         OR chosen_count <> 0
@@ -210,7 +227,7 @@ UPDATE contest_topic legacy_topic
        legacy_topic.topic_code = CONCAT('LEGACY-', legacy_topic.id),
        legacy_topic.topic_description =
          NULLIF(TRIM(legacy_topic.tech_requirement), ''),
-       legacy_topic.status = 1,
+       legacy_topic.status = CASE WHEN legacy_topic.deleted = 1 THEN 0 ELSE 1 END,
        legacy_topic.sort_order = 0;
 
 DELIMITER //

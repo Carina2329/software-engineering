@@ -2,6 +2,8 @@ package com.campus.contest.module.contest;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,16 +35,17 @@ class ContestTrackMigrationMysqlTest {
             long presetUnlimitedId = database.insertEdition("preset-unlimited", "PRESET_UNLIMITED");
             long presetLimitedId = database.insertEdition("preset-limited", "PRESET_LIMITED");
             long selfProposedId = database.insertEdition("self-proposed", "SELF_PROPOSED");
-            long noTopicId = database.insertEdition("no-topic", "NO_TOPIC");
+            database.insertEdition("no-topic", "NO_TOPIC");
 
-            long activeTopicId = database.insertLegacyTopic(
+            long presetUnlimitedTopicId = database.insertLegacyTopic(
                     presetUnlimitedId, "旧固定赛题", 0
             );
-            long deletedTopicId = database.insertLegacyTopic(
-                    presetLimitedId, "已删除旧固定赛题", 1
+            long presetLimitedTopicId = database.insertLegacyTopic(
+                    presetLimitedId, "旧限额固定赛题", 0
             );
-            database.insertLegacyTopic(selfProposedId, "旧自拟项目", 0);
-            database.insertLegacyTopic(noTopicId, "旧无主题赛题", 0);
+            long deletedTopicId = database.insertLegacyTopic(
+                    selfProposedId, "已删除非预设旧赛题", 1
+            );
 
             database.executeSqlFile("2026-11-29-contest-track-content-preflight.sql");
             database.executeSqlFile("2026-11-29-contest-track-content-foundation.sql");
@@ -57,11 +60,37 @@ class ContestTrackMigrationMysqlTest {
 
             Map<String, String> topics = database.legacyTopicMappings();
             assertThat(topics)
-                    .containsEntry(String.valueOf(activeTopicId), "LEGACY-" + activeTopicId)
+                    .containsEntry(
+                            String.valueOf(presetUnlimitedTopicId),
+                            "LEGACY-" + presetUnlimitedTopicId
+                    )
+                    .containsEntry(
+                            String.valueOf(presetLimitedTopicId),
+                            "LEGACY-" + presetLimitedTopicId
+                    )
                     .containsEntry(String.valueOf(deletedTopicId), "LEGACY-" + deletedTopicId);
             assertThat(database.topicTrackIdNullable()).isEqualTo("NO");
-            assertThat(database.mappedTopicCount()).isEqualTo(4);
+            assertThat(database.mappedTopicCount()).isEqualTo(3);
+            assertThat(database.enabledTopicsOutsidePresetCount()).isZero();
             assertThat(database.deletedTopicStillDeleted(deletedTopicId)).isTrue();
+            assertThat(database.topicStatus(deletedTopicId)).isZero();
+            database.executeSqlFile("2026-11-29-contest-track-content-cleanup.sql");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SELF_PROPOSED", "NO_TOPIC"})
+    void preflightRejectsActiveLegacyTopicUnderNonPresetMode(String topicMode)
+            throws Exception {
+        try (MigrationDatabase database = MigrationDatabase.create()) {
+            database.executeBaseSchema();
+            long editionId = database.insertEdition("non-preset-" + topicMode, topicMode);
+            database.insertLegacyTopic(editionId, "非法启用固定赛题", 0);
+
+            assertThatThrownBy(() -> database.executeSqlFile(
+                    "2026-11-29-contest-track-content-preflight.sql"
+            )).isInstanceOf(SQLException.class)
+                    .hasMessageContaining("non-preset edition mode");
         }
     }
 
@@ -270,6 +299,33 @@ class ContestTrackMigrationMysqlTest {
                          """)) {
                 rows.next();
                 return rows.getInt(1);
+            }
+        }
+
+        int enabledTopicsOutsidePresetCount() throws Exception {
+            try (Statement statement = connection.createStatement();
+                 ResultSet rows = statement.executeQuery("""
+                         SELECT COUNT(*)
+                           FROM contest_topic topic
+                           JOIN contest_track track ON track.id = topic.track_id
+                          WHERE topic.deleted = 0
+                            AND topic.status = 1
+                            AND track.topic_mode <> 'PRESET_TOPICS'
+                         """)) {
+                rows.next();
+                return rows.getInt(1);
+            }
+        }
+
+        int topicStatus(long topicId) throws Exception {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT status FROM contest_topic WHERE id = ?"
+            )) {
+                statement.setLong(1, topicId);
+                try (ResultSet rows = statement.executeQuery()) {
+                    rows.next();
+                    return rows.getInt(1);
+                }
             }
         }
 
