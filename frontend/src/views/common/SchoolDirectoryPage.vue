@@ -99,7 +99,7 @@ onMounted(loadSchools)
       <PageState v-if="initialLoading" state="loading" title="正在加载学校目录" />
       <PageState v-else-if="loadError" state="error" title="学校目录加载失败" :description="loadError" @retry="retryLoad" />
       <PageState v-else-if="schools.length === 0" state="empty" title="暂无学校数据" description="当前筛选条件下没有匹配学校。可以清空筛选后重试。">
-        <template #actions><el-button @click="handleReset">清空筛选</el-button></template>
+        <template #actions><el-button :disabled="loading" @click="handleReset">清空筛选</el-button></template>
       </PageState>
       <template v-else>
         <div class="table-wrap">
@@ -111,7 +111,7 @@ onMounted(loadSchools)
           </el-table>
         </div>
         <div class="pagination-bar">
-          <el-pagination v-model:current-page="page" v-model:page-size="size" :page-sizes="[20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next" background @current-change="loadSchools" @size-change="handleSearch" />
+          <el-pagination v-model:current-page="page" v-model:page-size="size" :page-sizes="[20, 50, 100]" :total="total" :disabled="loading" layout="total, sizes, prev, pager, next" background @current-change="loadSchools" @size-change="handleSearch" />
         </div>
       </template>
     </el-card>
@@ -122,6 +122,7 @@ onMounted(loadSchools)
 .school-page { display: grid; gap: var(--space-4); min-height: 100vh; padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-8)); background: var(--color-bg-page); }
 .school-header, .filter-panel, .result-card { width: 100%; max-width: 1180px; margin: 0 auto; }
 .result-card { border-color: var(--color-border); border-radius: var(--radius-lg); }
+.result-card :deep(.page-state .el-button) { min-width: 44px; min-height: 44px; }
 .filter-form { min-width: 0; margin: 0; }
 
 @media (max-width: 1023px) {
