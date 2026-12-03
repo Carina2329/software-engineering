@@ -3,7 +3,7 @@ services:
     image: mysql:8.0
     container_name: contest-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in docker/.env}
       MYSQL_DATABASE: contest_db
       TZ: Asia/Shanghai
     ports:
@@ -11,7 +11,77 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./init:/docker-entrypoint-initdb.d
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --server-id=${MYSQL_SERVER_ID:-1}
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
+      - --binlog-expire-logs-seconds=${MYSQL_BINLOG_EXPIRE_LOGS_SECONDS:-604800}
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  elasticsearch:
+    build:
+      context: ./search/elasticsearch
+      dockerfile: Dockerfile
+    image: contest-agent-platform/elasticsearch:8.13.4-ik
+    container_name: contest-elasticsearch
+    environment:
+      discovery.type: single-node
+      cluster.name: contest-search
+      node.name: contest-elasticsearch
+      xpack.security.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      action.destructive_requires_name: "true"
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms512m -Xmx512m}
+    ports:
+      - "${ELASTICSEARCH_PORT:-9200}:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 30
+      start_period: 40s
+    restart: unless-stopped
+
+  canal-server:
+    image: canal/canal-server:v1.1.8
+    container_name: contest-canal
+    entrypoint: ["/bin/bash", "/opt/canal/entrypoint.sh"]
+    environment:
+      CANAL_MYSQL_HOST: mysql
+      CANAL_MYSQL_PORT: "3306"
+      CANAL_SLAVE_ID: ${CANAL_SLAVE_ID:-1234}
+      CANAL_DB_USERNAME: ${CANAL_DB_USERNAME:-canal}
+      CANAL_DB_PASSWORD: ${CANAL_DB_PASSWORD:?Set CANAL_DB_PASSWORD in docker/.env}
+      CANAL_SERVER_PORT: ${CANAL_SERVER_PORT:-11111}
+      CANAL_METRICS_PORT: ${CANAL_METRICS_PORT:-11112}
+    ports:
+      - "${CANAL_SERVER_PORT:-11111}:11111"
+      - "${CANAL_METRICS_PORT:-11112}:11112"
+    volumes:
+      - ./canal/entrypoint.sh:/opt/canal/entrypoint.sh:ro
+      - ./canal/instance.properties.template:/opt/canal/instance.properties.template:ro
+      - canal-data:/home/admin/canal-server/conf/example
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 11112"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
 
   redis:
     image: redis:7
@@ -61,7 +131,7 @@ services:
     container_name: contest-rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-contest}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-contest123}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in docker/.env}
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -142,6 +212,8 @@ services:
 
 volumes:
   mysql-data:
+  elasticsearch-data:
+  canal-data:
   redis-data:
   rabbitmq-data:
   kafka-data:
