@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>前端规范 v0.2 样板页预览</title>
+<style>
+:root {
+  --color-primary: #215748;
+  --color-primary-hover: #2f6b59;
+  --color-primary-soft: #e7f0ec;
+  --color-success: #2f7559;
+  --color-warning: #7b520f;
+  --color-danger: #9f4338;
+  --color-info: #3d6978;
+  --color-success-text: #34795d;
+  --color-warning-text: #8a5d16;
+  --color-danger-text: #a6453a;
+  --color-info-text: #4c7380;
+  --color-text-primary: #17352e;
+  --color-text-secondary: #5f7169;
+  --color-text-muted: #63736c;
+  --color-text-disabled: #aeb8b3;
+  --color-control-border: #7d9188;
+  --color-border: #dce2dc;
+  --color-border-light: #e8eeea;
+  --color-bg-page: #f4f7f5;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f7faf8;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --font-xs: 12px;
+  --font-sm: 14px;
+  --font-base: 16px;
+  --font-lg: 20px;
+  --font-xl: 28px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 4px 12px rgb(23 53 46 / 0.08);
+  --preview-width: 1024px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--color-text-primary); background: #e9efeb; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+.demo-header { padding: 24px clamp(18px, 4vw, 48px); color: #fff; background: #163d33; }
+.demo-header h1 { margin: 0 0 8px; font-size: 24px; }
+.demo-header p { margin: 0; color: rgba(255,255,255,.72); font-size: 14px; }
+.controls { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px clamp(18px, 4vw, 48px); background: #fff; border-bottom: 1px solid var(--color-border); box-shadow: var(--shadow-sm); }
+.controls strong { font-size: 14px; }
+.controls button { min-width: 64px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-control-border); border-radius: var(--radius-sm); background: #fff; color: var(--color-text-primary); cursor: pointer; }
+.controls button:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.controls button.active { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.preview-list { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; padding: 24px clamp(18px, 4vw, 48px) 64px; }
+.preview-section { width: var(--preview-width); max-width: 100%; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: #dfe8e2; box-shadow: var(--shadow-sm); }
+.preview-label { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; color: var(--color-text-secondary); background: #fff; border-bottom: 1px solid var(--color-border); font-size: 13px; }
+.preview-label strong { color: var(--color-text-primary); }
+.preview-frame { width: var(--preview-width); max-width: 100%; min-height: 650px; margin: 0 auto; overflow: hidden; container-type: inline-size; background: var(--color-bg-page); }
+.page { min-height: 650px; padding: 24px; color: var(--color-text-primary); background: var(--color-bg-page); }
+.before .page { padding: 18px; background: #f5f7fa; }
+.before .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.before .header h2 { margin: 0; font-size: 22px; }
+.before .header-actions { display: flex; gap: 7px; }
+.before button { min-height: 40px; padding: 0 10px; border: 1px solid #d8dde4; border-radius: 7px; background: #fff; color: #303133; cursor: pointer; }
+.before button.primary { background: #409eff; border-color: #409eff; color: #fff; }
+.before .filters { display: flex; flex-wrap: wrap; gap: 13px; margin: 14px 0; padding: 12px; background: #fff; border: 1px solid #ebeef5; }
+.before label { color: #909399; font-size: 11px; }
+.before input { min-height: 38px; padding: 0 10px; border: 1px solid #dcdfe6; border-radius: 7px; }
+.before .table-wrap { overflow-x: auto; }
+.before .table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+.before .table th, .before .table td { padding: 13px 11px; border: 1px solid #ebeef5; text-align: left; white-space: nowrap; }
+.before .table th { color: #606266; background: #f5f7fa; }
+.before .hint { color: #909399; font-size: 12px; line-height: 1.6; }
+.before .pagination, .after .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; color: var(--color-text-secondary); font-size: 12px; }
+.page-btn { min-width: 32px; min-height: 32px; border: 1px solid var(--color-control-border); border-radius: 4px; background: #fff; color: var(--color-text-primary); }
+.page-btn.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.after .page { background: var(--color-bg-page); }
+.page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.eyebrow { margin: 0 0 8px; color: var(--color-primary); font-size: var(--font-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.page-header h2 { margin: 0; color: var(--color-text-primary); font-size: var(--font-xl); font-weight: 600; }
+.page-header p { margin: 8px 0 0; color: var(--color-text-secondary); font-size: var(--font-sm); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.btn { min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-control-border); border-radius: var(--radius-sm); background: #fff; color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.btn:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.btn.primary { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.btn.primary:hover { background: var(--color-primary-hover); color: #fff; }
+.btn.disabled { border-color: var(--color-border-light); background: var(--color-bg-subtle); color: var(--color-text-disabled); cursor: not-allowed; }
+.btn.loading::after { content: ""; display: inline-block; width: 12px; height: 12px; margin-left: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.card { padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg-surface); box-shadow: var(--shadow-sm); }
+.filters-after { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-bottom: var(--space-4); }
+.field { display: grid; gap: 6px; min-width: 180px; }
+.field label { color: var(--color-text-secondary); font-size: var(--font-xs); }
+.field input, .field select { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-control-border); border-radius: var(--radius-sm); color: var(--color-text-primary); background: #fff; font: inherit; }
+.field input:focus, .field select:focus { outline: 2px solid var(--color-primary); outline-offset: 2px; border-color: var(--color-primary); }
+.field.error input { border-color: var(--color-danger); }
+.error-text { color: var(--color-danger-text); font-size: var(--font-xs); }
+.table-after { width: 100%; border-collapse: collapse; font-size: var(--font-sm); }
+.table-wrap.after-table { overflow-x: auto; }
+.table-after th, .table-after td { padding: 14px 12px; border-bottom: 1px solid var(--color-border-light); text-align: left; }
+.table-after th { color: var(--color-text-secondary); background: var(--color-bg-subtle); font-weight: 500; }
+.tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 999px; font-size: 12px; }
+.tag.success { color: var(--color-success-text); background: #eaf4ef; }
+.tag.warning { color: var(--color-warning-text); background: #fbf2df; }
+.tag.info { color: var(--color-info-text); background: #eaf1f4; }
+.tag.danger { color: var(--color-danger-text); background: #f9e9e7; }
+.states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+.state-note { margin: 0 0 var(--space-2); color: var(--color-text-muted); font-size: var(--font-xs); }
+.state-box { min-height: 96px; padding: var(--space-4); border: 1px dashed var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-subtle); color: var(--color-text-secondary); font-size: var(--font-xs); }
+.state-box strong { display: block; margin-bottom: 6px; color: var(--color-text-primary); font-size: var(--font-sm); }
+.skeleton { height: 9px; margin: 10px 0; border-radius: 4px; background: linear-gradient(90deg, #e7eeea 25%, #f7faf8 50%, #e7eeea 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.modal { padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: #fff; box-shadow: var(--shadow-sm); }
+.modal h3 { margin: 0 0 var(--space-2); font-size: var(--font-lg); }
+.modal > p { margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--font-sm); }
+.modal-form { display: grid; gap: var(--space-3); }
+.modal-form .field { min-width: 0; }
+.form-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border-light); }
+.before-form .modal { border-radius: 7px; }
+.before-form .modal-grid { gap: 13px; }
+.before-form .form-actions { margin-top: 12px; }
+.before-form .field { gap: 4px; }
+.before-form .field label { font-size: 11px; }
+.before-form .field input, .before-form .field select { min-height: 38px; border-radius: 7px; }
+.note { color: var(--color-text-muted); font-size: var(--font-xs); line-height: 1.6; }
+.swatch-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.swatch { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-xs); color: var(--color-text-secondary); }
+.swatch i { display: block; width: 14px; height: 14px; border-radius: 4px; }
+.preview-caption { padding: 12px 16px; color: var(--color-text-muted); background: #fff; border-top: 1px solid var(--color-border); font-size: 12px; line-height: 1.6; }
+@container (max-width: 640px) {
+  .page { padding: 16px; }
+  .page-header { flex-direction: column; gap: 16px; }
+  .page-header h2 { font-size: 22px; }
+  .actions { width: 100%; }
+  .actions .btn { flex: 1 1 auto; }
+  .filters-after { align-items: stretch; }
+  .field { min-width: 100%; }
+  .states { grid-template-columns: 1fr; }
+  .table-after { min-width: 600px; }
+  .modal-grid { grid-template-columns: 1fr; }
+  .form-actions { flex-direction: column-reverse; }
+  .form-actions .btn { width: 100%; }
+  .before .header, .before .filters { align-items: stretch; flex-direction: column; }
+  .before .table { min-width: 600px; }
+}
+@container (min-width: 641px) and (max-width: 1024px) {
+  .page { padding: 20px; }
+  .states { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="demo-header">
+  <h1>前端规范 v0.2 样板页预览</h1>
+  <p>列表样板：学校目录；表单样板：组织管理弹窗。独立静态预览，不新增业务路由，不引入 Storybook。</p>
+</header>
+<div class="controls">
+  <strong>预览宽度：</strong>
+  <button data-width="375">375px</button>
+  <button data-width="768">768px</button>
+  <button data-width="1024" class="active">1024px</button>
+  <button data-width="1280">1280px</button>
+  <span id="width-label">1024px</span>
+</div>
+<main class="preview-list">
+  <section class="preview-section">
+    <div class="preview-label"><strong>列表页：整改前</strong><span>SchoolDirectoryPage 现状</span></div>
+    <div class="preview-frame before">
+      <div class="page">
+        <div class="header">
+          <div><h2>学校目录</h2><p class="hint">仅展示已启用且省份有效的学校</p></div>
+          <button>← 返回账号中心</button>
+        </div>
+        <div class="filters">
+          <div><label for="before-province">省份编码</label><br><input id="before-province" placeholder="如 510000"></div>
+          <div><label for="before-keyword">关键字</label><br><input id="before-keyword" placeholder="学校名称或编码"></div>
+          <button class="primary">查询</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>学校编码</th><th>学校名称</th><th>省份编码</th><th>省份</th></tr></thead>
+            <tbody>
+              <tr><td>SC-SCHOOL-A</td><td>四川A大学</td><td>510000</td><td>四川省</td></tr>
+              <tr><td>SC-SCHOOL-B</td><td>四川B大学</td><td>510000</td><td>四川省</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination"><span>共 2 条</span><button class="page-btn">‹</button><button class="page-btn active">1</button><button class="page-btn">›</button></div>
+        <p class="hint">现状有筛选、学校字段和分页；问题是头部样式、空/错状态和窄屏表格处理没有统一。</p>
+      </div>
+    </div>
+    <div class="preview-caption">整改前不新增导出、管理、新增学校或状态列；这些不是当前学校目录页功能。</div>
+  </section>
+
+  <section class="preview-section">
+    <div class="preview-label"><strong>列表页：整改后</strong><span>PageHeader + FilterPanel + PageState</span></div>
+    <div class="preview-frame after">
+      <div class="page">
+        <header class="page-header">
+          <div><p class="eyebrow">School directory</p><h2>学校目录</h2><p>仅展示已启用且省份有效的学校。</p></div>
+          <div class="actions"><button class="btn">返回账号中心</button></div>
+        </header>
+        <section class="card">
+          <div class="filters-after">
+            <div class="field"><label for="after-province">省份编码</label><input id="after-province" placeholder="如 510000"></div>
+            <div class="field"><label for="after-keyword">关键字</label><input id="after-keyword" placeholder="学校名称或编码"></div>
+            <button class="btn primary">查询</button>
+          </div>
+          <div class="table-wrap after-table">
+            <table class="table-after">
+              <thead><tr><th>学校编码</th><th>学校名称</th><th>省份编码</th><th>省份</th></tr></thead>
+              <tbody>
+                <tr><td>SC-SCHOOL-A</td><td>四川A大学</td><td>510000</td><td>四川省</td></tr>
+                <tr><td>SC-SCHOOL-B</td><td>四川B大学</td><td>510000</td><td>四川省</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination"><span>共 2 条</span><button class="page-btn">‹</button><button class="page-btn active">1</button><button class="page-btn">›</button></div>
+          <p class="state-note">以下为组件状态展示，实际页面按条件显示，不会同时出现。</p>
+          <div class="states">
+            <div class="state-box"><strong>加载中</strong><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+            <div class="state-box"><strong>空数据</strong>当前筛选条件没有匹配学校。<br><br><button class="btn">清空筛选</button></div>
+            <div class="state-box"><strong>加载失败</strong>学校列表暂时无法加载。<br><br><button class="btn primary">重试</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="preview-caption">整改示意：保留真实筛选、学校字段和分页；状态样例单独标注，不伪装成页面同时出现。</div>
+  </section>
+
+  <section class="preview-section">
+    <div class="preview-label"><strong>表单页：整改前</strong><span>OrganizationManagementPage 创建/编辑弹窗</span></div>
+    <div class="preview-frame before before-form">
+      <div class="page">
+        <div class="header"><div><h2>组织与学校</h2><p class="hint">组织管理页的创建和编辑弹窗</p></div><button>返回账号中心</button></div>
+        <div class="modal-grid">
+          <section class="modal">
+            <h3>创建组织</h3>
+            <p class="note">已有必填校验、blur 校验和提交 loading；当前问题是固定宽度和视觉一致性。</p>
+            <div class="modal-form">
+              <div class="field"><label for="before-create-code">组织编码</label><input id="before-create-code" placeholder="必填"></div>
+              <div class="field"><label for="before-create-name">组织名称</label><input id="before-create-name" placeholder="必填"></div>
+              <div class="field"><label for="before-create-type">组织类型</label><select id="before-create-type"><option>学校</option><option>学院</option></select></div>
+              <div class="field"><label for="before-create-province">省份编码</label><input id="before-create-province" placeholder="如 510000"></div>
+            </div>
+            <div class="form-actions"><button>取消</button><button class="primary">创建</button></div>
+          </section>
+          <section class="modal">
+            <h3>编辑组织</h3>
+            <p class="note">编辑弹窗保留编码和类型的只读展示，并增加状态开关。</p>
+            <div class="modal-form">
+              <div class="field"><label for="before-edit-code">组织编码</label><input id="before-edit-code" value="SC-SCHOOL-A" readonly></div>
+              <div class="field"><label for="before-edit-type">组织类型</label><input id="before-edit-type" value="学校" readonly></div>
+              <div class="field"><label for="before-edit-name">组织名称</label><input id="before-edit-name" value="四川A大学"></div>
+              <div class="field"><label for="before-edit-province">省份编码</label><input id="before-edit-province" value="510000"></div>
+              <div class="field"><label for="before-edit-status">状态</label><select id="before-edit-status"><option>启用</option><option>停用</option></select></div>
+            </div>
+            <div class="form-actions"><button>取消</button><button class="primary">保存</button></div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div class="preview-caption">整改前保留真实弹窗结构和创建/编辑字段差异，不改成独立业务页面。</div>
+  </section>
+
+  <section class="preview-section">
+    <div class="preview-label"><strong>表单页：整改后</strong><span>FormSection + FormActions + 可访问性</span></div>
+    <div class="preview-frame after">
+      <div class="page">
+        <header class="page-header">
+          <div><p class="eyebrow">Organization dialogs</p><h2>组织与学校</h2><p>创建和编辑弹窗采用同一套 token 与反馈规则。</p></div>
+          <div class="actions"><button class="btn">返回账号中心</button></div>
+        </header>
+        <div class="modal-grid">
+          <section class="modal">
+            <h3>创建组织</h3>
+            <p class="note">必填字段使用 blur/change 校验；提交时 loading 并防止重复点击。</p>
+            <div class="modal-form">
+              <div class="field"><label for="after-create-code">组织编码 *</label><input id="after-create-code" placeholder="必填"></div>
+              <div class="field error"><label for="after-create-name">组织名称 *</label><input id="after-create-name" value="四川A大学"><span class="error-text">组织名称已存在，请修改</span></div>
+              <div class="field"><label for="after-create-type">组织类型 *</label><select id="after-create-type"><option>学校</option><option>学院</option></select></div>
+              <div class="field"><label for="after-create-province">省份编码 *</label><input id="after-create-province" value="510000"></div>
+            </div>
+            <div class="form-actions"><button class="btn">取消</button><button class="btn primary loading">创建</button></div>
+          </section>
+          <section class="modal">
+            <h3>编辑组织</h3>
+            <p class="note">编码和类型只读；名称、省份和状态可编辑。</p>
+            <div class="modal-form">
+              <div class="field"><label for="after-edit-code">组织编码</label><input id="after-edit-code" value="SC-SCHOOL-A" readonly></div>
+              <div class="field"><label for="after-edit-type">组织类型</label><input id="after-edit-type" value="学校" readonly></div>
+              <div class="field"><label for="after-edit-name">组织名称 *</label><input id="after-edit-name" value="四川A大学"></div>
+              <div class="field"><label for="after-edit-province">省份编码</label><input id="after-edit-province" value="510000"></div>
+              <div class="field"><label for="after-edit-status">状态</label><select id="after-edit-status"><option>启用</option><option>停用</option></select></div>
+            </div>
+            <div class="form-actions"><button class="btn">取消</button><button class="btn disabled" disabled>不可提交</button><button class="btn primary">保存</button></div>
+          </section>
+        </div>
+        <div class="swatch-row"><span class="swatch"><i style="background:var(--color-success)"></i>success 基础色</span><span class="swatch"><i style="background:var(--color-warning)"></i>warning 基础色</span><span class="swatch"><i style="background:var(--color-danger)"></i>danger 基础色</span><span class="swatch"><i style="background:var(--color-info)"></i>info 基础色</span></div>
+      </div>
+    </div>
+    <div class="preview-caption">标签有 for/id 关联；输入框有可识别边界和 primary 焦点外框；加载、禁用、错误状态同时显示，仅用于组件状态展示。</div>
+  </section>
+</main>
+<script>
+const widthLabel = document.getElementById('width-label')
+const buttons = Array.from(document.querySelectorAll('.controls button'))
+buttons.forEach((button) => {
+  button.addEventListener('click', () => {
+    const width = button.dataset.width
+    document.documentElement.style.setProperty('--preview-width', width + 'px')
+    widthLabel.textContent = width + 'px'
+    buttons.forEach((item) => item.classList.toggle('active', item === button))
+  })
+})
+</script>
+</body>
+</html>
