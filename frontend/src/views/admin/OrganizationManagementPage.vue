@@ -482,6 +482,7 @@ onBeforeUnmount(() => {
 .filter-select { width: 170px; }
 .table-wrap { max-width: 100%; overflow-x: auto; }
 .table-wrap :deep(.el-table) { min-width: 900px; }
+.table-wrap :deep(.el-table .el-button.is-link) { min-width: 44px; min-height: 44px; }
 .pagination-bar { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
 .readonly-text { color: var(--color-text-muted); font-size: var(--font-size-xs); }
 .readonly-value { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
