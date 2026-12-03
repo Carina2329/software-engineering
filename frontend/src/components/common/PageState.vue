@@ -45,7 +45,7 @@ const resolvedDescription = computed(() => {
   <section
     class="page-state"
     :class="'is-' + state"
-    :role="state === 'loading' ? 'status' : 'alert'"
+    :role="state === 'error' || state === 'forbidden' ? 'alert' : 'status'"
     :aria-busy="state === 'loading'"
     :aria-label="resolvedTitle"
   >
