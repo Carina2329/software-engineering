@@ -68,6 +68,14 @@ app:
       window-minutes: ${RECOMMENDATION_WINDOW_MINUTES:5}
       watermark-minutes: ${RECOMMENDATION_WATERMARK_MINUTES:1}
       retention-days: ${RECOMMENDATION_RETENTION_DAYS:7}
+  search:
+    elasticsearch:
+      uris:
+        - ${SEARCH_ELASTICSEARCH_URIS:http://127.0.0.1:9200}
+      alias: ${SEARCH_CONTEST_ALIAS:contest_search_live}
+      connect-timeout: ${SEARCH_ES_CONNECT_TIMEOUT:3s}
+      socket-timeout: ${SEARCH_ES_SOCKET_TIMEOUT:10s}
+      query-timeout: ${SEARCH_ES_QUERY_TIMEOUT:5s}
   auth:
     jwt:
       secret: ${AUTH_JWT_SECRET:}
