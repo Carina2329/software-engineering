@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   getContest,
@@ -8,6 +8,22 @@ import {
   listContestEditions,
   listContests,
 } from '../../api/contest'
+import {
+  listContestCategories,
+  listRecommendations,
+} from '../../api/recommendation'
+import {
+  getSearchErrorMessage,
+  listSearchSuggestions,
+  searchContests,
+} from '../../api/search'
+import FilterPanel from '../../components/common/FilterPanel.vue'
+import PageHeader from '../../components/common/PageHeader.vue'
+import PageState from '../../components/common/PageState.vue'
+import SearchResultCard from '../../components/search/SearchResultCard.vue'
+import SearchSuggestInput from '../../components/search/SearchSuggestInput.vue'
+import { useContextualReturn } from '../../composables/useContextualReturn'
+import { useAuthStore } from '../../stores/auth'
 import {
   CONTEST_LEVEL_LABELS,
   CONTEST_LEVEL_OPTIONS,
@@ -22,47 +38,91 @@ import type {
   ContestListQuery,
   EditionItem,
 } from '../../types/contest'
-import { listRecommendations } from '../../api/recommendation'
 import type { PreferredCategory, RecommendedEdition } from '../../types/recommendation'
-import { useContextualReturn } from '../../composables/useContextualReturn'
-import { useAuthStore } from '../../stores/auth'
+import type { DictionaryItem } from '../../types/recommendation'
+import type {
+  NextSearchAfter,
+  SearchResultItem,
+  SearchSuggestion,
+} from '../../types/search'
+
+type FilterLevel = ContestLevel | ''
+
+interface SearchFilters {
+  query: string
+  level: FilterLevel
+  category: string
+}
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const { returnLabel, handleReturn } = useContextualReturn({
   defaultLabel: '返回账号中心',
   defaultFallback: '/',
   matchesPrevious: (path) => path === '/',
 })
-const loading = ref(false)
+
+const filters = reactive<SearchFilters>({
+  query: '',
+  level: '',
+  category: '',
+})
+const appliedFilters = reactive<SearchFilters>({
+  query: '',
+  level: '',
+  category: '',
+})
+const categories = ref<DictionaryItem[]>([])
+
+const browseLoading = ref(false)
+const browseLoaded = ref(false)
+const browseError = ref('')
 const contests = ref<ContestItem[]>([])
-const preferredCategory = ref<PreferredCategory | null>(null)
-const recommendations = ref<RecommendedEdition[]>([])
-const recommendationLoading = ref(false)
 const total = ref(0)
 const page = ref(1)
 const size = ref(9)
-const filters = reactive<{ keyword: string; level: ContestLevel | '' }>({
-  keyword: '',
-  level: '',
-})
-const appliedFilters = reactive<{ keyword: string; level: ContestLevel | '' }>({
-  keyword: '',
-  level: '',
-})
+
+const preferredCategory = ref<PreferredCategory | null>(null)
+const recommendations = ref<RecommendedEdition[]>([])
+const recommendationLoading = ref(false)
 
 const drawerVisible = ref(false)
 const drawerLoading = ref(false)
 const selectedContest = ref<ContestDetail | null>(null)
 const selectedEditions = ref<EditionItem[]>([])
 
+const suggestions = ref<SearchSuggestion[]>([])
+const suggestionLoading = ref(false)
+const suggestionError = ref('')
+let suggestionSequence = 0
+let suggestionTimer: ReturnType<typeof setTimeout> | null = null
+let suggestionController: AbortController | null = null
+
+const searchLoading = ref(false)
+const searchLoaded = ref(false)
+const searchError = ref('')
+const results = ref<SearchResultItem[]>([])
+const nextSearchAfter = ref<NextSearchAfter>(null)
+const loadMoreLoading = ref(false)
+const loadMoreError = ref('')
+let searchController: AbortController | null = null
+let searchSequence = 0
+
+const normalizedQuery = computed(() => filters.query.trim())
+const isSearchMode = computed(() => appliedFilters.query.length >= 2)
+const shortQueryHint = computed(() =>
+  normalizedQuery.value.length === 1 ? '至少输入 2 个字符' : '',
+)
 const hasActiveFilters = computed(
   () =>
     Boolean(
-      filters.keyword.trim()
+      filters.query.trim()
       || filters.level
-      || appliedFilters.keyword.trim()
-      || appliedFilters.level,
+      || filters.category
+      || appliedFilters.query
+      || appliedFilters.level
+      || appliedFilters.category,
     ),
 )
 const visibleRecommendations = computed(() =>
@@ -72,33 +132,221 @@ const visibleRecommendations = computed(() =>
 )
 const showRecommendationSection = computed(
   () =>
-    auth.hasRole('STUDENT')
+    !isSearchMode.value
+    && auth.hasRole('STUDENT')
     && !hasActiveFilters.value
     && preferredCategory.value !== null
     && visibleRecommendations.value.length > 0,
 )
+const browseInitialLoading = computed(() => browseLoading.value && !browseLoaded.value)
+const searchInitialLoading = computed(() => searchLoading.value && !searchLoaded.value)
+const panelBusy = computed(
+  () => browseLoading.value || searchLoading.value || loadMoreLoading.value,
+)
+const canLoadMore = computed(
+  () =>
+    nextSearchAfter.value !== null
+    && !searchLoading.value
+    && !loadMoreLoading.value,
+)
 
-const loadContests = async (): Promise<void> => {
-  loading.value = true
+function routeValue(value: unknown): string {
+  if (Array.isArray(value)) return String(value[0] ?? '')
+  return typeof value === 'string' ? value : ''
+}
+
+function isContestLevel(value: string): value is ContestLevel {
+  return value === 'SCHOOL' || value === 'PROVINCE' || value === 'NATIONAL'
+}
+
+function cancelSuggestions(): void {
+  suggestionSequence += 1
+  if (suggestionTimer) {
+    clearTimeout(suggestionTimer)
+    suggestionTimer = null
+  }
+  suggestionController?.abort()
+  suggestionController = null
+  suggestions.value = []
+  suggestionLoading.value = false
+  suggestionError.value = ''
+}
+
+async function fetchSuggestions(query: string, sequence: number): Promise<void> {
+  const controller = new AbortController()
+  suggestionController = controller
+  suggestionLoading.value = true
+  suggestionError.value = ''
+  try {
+    const data = await listSearchSuggestions(
+      { q: query, limit: 8 },
+      controller.signal,
+    )
+    if (
+      sequence !== suggestionSequence
+      || controller.signal.aborted
+      || normalizedQuery.value !== query
+    ) {
+      return
+    }
+    suggestions.value = data.items
+  } catch (error) {
+    if (sequence !== suggestionSequence || controller.signal.aborted) return
+    suggestionError.value = getSearchErrorMessage(error, '联想加载失败')
+  } finally {
+    if (sequence === suggestionSequence) {
+      suggestionLoading.value = false
+    }
+  }
+}
+
+function scheduleSuggestions(value: string): void {
+  filters.query = value
+  cancelSuggestions()
+  const query = value.trim()
+  if (query.length < 2) return
+
+  const sequence = suggestionSequence
+  suggestionTimer = setTimeout(() => {
+    suggestionTimer = null
+    void fetchSuggestions(query, sequence)
+  }, 300)
+}
+
+function retrySuggestions(): void {
+  const query = normalizedQuery.value
+  if (query.length < 2) return
+  cancelSuggestions()
+  void fetchSuggestions(query, suggestionSequence)
+}
+
+function handleSuggestionSelect(item: SearchSuggestion): void {
+  filters.query = item.text
+  cancelSuggestions()
+  void applyFilters()
+}
+
+async function syncUrl(): Promise<void> {
+  const query = { ...route.query }
+  if (appliedFilters.query) query.q = appliedFilters.query
+  else delete query.q
+  if (appliedFilters.level) query.level = appliedFilters.level
+  else delete query.level
+  if (appliedFilters.query && appliedFilters.category) {
+    query.category = appliedFilters.category
+  } else {
+    delete query.category
+  }
+  await router.replace({ path: route.path, query, hash: route.hash })
+}
+
+function resetSearchState(): void {
+  searchSequence += 1
+  searchController?.abort()
+  searchController = null
+  searchLoading.value = false
+  searchLoaded.value = false
+  searchError.value = ''
+  results.value = []
+  nextSearchAfter.value = null
+  loadMoreLoading.value = false
+  loadMoreError.value = ''
+}
+
+async function executeSearch(reset: boolean): Promise<void> {
+  if (reset) {
+    if (searchLoading.value) return
+    searchSequence += 1
+    searchController?.abort()
+    const controller = new AbortController()
+    searchController = controller
+    const sequence = searchSequence
+    searchLoading.value = true
+    searchLoaded.value = false
+    searchError.value = ''
+    loadMoreError.value = ''
+    try {
+      const data = await searchContests(
+        {
+          q: appliedFilters.query,
+          level: appliedFilters.level || undefined,
+          category: appliedFilters.category || undefined,
+          size: 20,
+        },
+        controller.signal,
+      )
+      if (sequence !== searchSequence || controller.signal.aborted) return
+      results.value = data.items
+      nextSearchAfter.value = data.next_search_after
+    } catch (error) {
+      if (sequence !== searchSequence || controller.signal.aborted) return
+      searchError.value = getSearchErrorMessage(error, '全文检索失败')
+    } finally {
+      if (sequence === searchSequence) {
+        searchLoading.value = false
+        searchLoaded.value = true
+      }
+    }
+    return
+  }
+
+  if (!canLoadMore.value || nextSearchAfter.value === null) return
+  const sequence = searchSequence
+  const controller = new AbortController()
+  searchController = controller
+  loadMoreLoading.value = true
+  loadMoreError.value = ''
+  try {
+    const data = await searchContests(
+      {
+        q: appliedFilters.query,
+        level: appliedFilters.level || undefined,
+        category: appliedFilters.category || undefined,
+        size: 20,
+        search_after: nextSearchAfter.value,
+      },
+      controller.signal,
+    )
+    if (sequence !== searchSequence || controller.signal.aborted) return
+    const knownContestIds = new Set(results.value.map((item) => item.contest_id))
+    results.value = [
+      ...results.value,
+      ...data.items.filter((item) => !knownContestIds.has(item.contest_id)),
+    ]
+    nextSearchAfter.value = data.next_search_after
+  } catch (error) {
+    if (sequence !== searchSequence || controller.signal.aborted) return
+    loadMoreError.value = getSearchErrorMessage(error, '加载更多失败')
+  } finally {
+    if (sequence === searchSequence) {
+      loadMoreLoading.value = false
+    }
+  }
+}
+
+async function loadContests(): Promise<void> {
+  if (browseLoading.value) return
+  browseLoading.value = true
+  browseError.value = ''
   try {
     const query: ContestListQuery = {
       page: page.value,
       size: size.value,
       sort: '-created_at',
     }
-    if (appliedFilters.keyword) query.keyword = appliedFilters.keyword
     if (appliedFilters.level) query.level = appliedFilters.level
     const data = await listContests(query)
     contests.value = data.items
     total.value = data.total
   } catch (error) {
-    ElMessage.error(getContestErrorMessage(error, '竞赛列表加载失败'))
+    browseError.value = getContestErrorMessage(error, '竞赛列表加载失败')
   } finally {
-    loading.value = false
+    browseLoading.value = false
+    browseLoaded.value = true
   }
 }
 
-const loadRecommendations = async (): Promise<void> => {
+async function loadRecommendations(): Promise<void> {
   if (!auth.hasRole('STUDENT')) return
   recommendationLoading.value = true
   try {
@@ -110,6 +358,63 @@ const loadRecommendations = async (): Promise<void> => {
     recommendations.value = []
   } finally {
     recommendationLoading.value = false
+  }
+}
+
+async function loadCategories(): Promise<void> {
+  try {
+    categories.value = await listContestCategories()
+  } catch {
+    categories.value = []
+  }
+}
+
+async function applyFilters(): Promise<void> {
+  const query = normalizedQuery.value
+  if (query.length === 1) {
+    cancelSuggestions()
+    return
+  }
+
+  cancelSuggestions()
+  page.value = 1
+  browseError.value = ''
+  resetSearchState()
+
+  appliedFilters.query = query.length >= 2 ? query : ''
+  appliedFilters.level = filters.level
+  appliedFilters.category = query.length >= 2 ? filters.category : ''
+  if (!appliedFilters.query) {
+    filters.category = ''
+  }
+  await syncUrl()
+
+  if (appliedFilters.query) {
+    await executeSearch(true)
+  } else {
+    await loadContests()
+  }
+}
+
+async function resetFilters(): Promise<void> {
+  cancelSuggestions()
+  filters.query = ''
+  filters.level = ''
+  filters.category = ''
+  appliedFilters.query = ''
+  appliedFilters.level = ''
+  appliedFilters.category = ''
+  page.value = 1
+  resetSearchState()
+  await syncUrl()
+  await loadContests()
+}
+
+function retrySearch(): void {
+  if (results.value.length > 0) {
+    void executeSearch(false)
+  } else {
+    void executeSearch(true)
   }
 }
 
@@ -133,48 +438,86 @@ const openEditions = async (contestItem: ContestItem): Promise<void> => {
   }
 }
 
-const openEdition = (edition: EditionItem): void => {
-  void router.push(`/contests/${edition.id}`)
+function openEdition(editionId: string): void {
+  void router.push(`/contests/${editionId}`)
 }
 
-const openRecommendedEdition = (recommendation: RecommendedEdition): void => {
-  void router.push(`/contests/${recommendation.edition_id}`)
+function openRecommendedEdition(recommendation: RecommendedEdition): void {
+  openEdition(recommendation.edition_id)
 }
 
-const search = (): void => {
-  appliedFilters.keyword = filters.keyword.trim()
+function hydrateFromUrl(): void {
+  const q = routeValue(route.query.q).trim()
+  const levelValue = routeValue(route.query.level)
+  const categoryValue = routeValue(route.query.category)
+  filters.query = q
+  filters.level = isContestLevel(levelValue) ? levelValue : ''
+  filters.category = q.length >= 2 ? categoryValue : ''
+  appliedFilters.query = q.length >= 2 ? q : ''
   appliedFilters.level = filters.level
-  page.value = 1
-  void loadContests()
+  appliedFilters.category = filters.category
+  if (appliedFilters.query) {
+    void executeSearch(true)
+  } else {
+    void loadContests()
+  }
 }
 
 onMounted(() => {
-  void Promise.all([
-    loadContests(),
-    loadRecommendations(),
-  ])
+  void loadCategories()
+  void loadRecommendations()
+  hydrateFromUrl()
+})
+
+onBeforeUnmount(() => {
+  cancelSuggestions()
+  searchSequence += 1
+  searchController?.abort()
 })
 </script>
 
 <template>
   <main class="contest-list-page">
-    <header class="catalog-header">
-      <div>
-        <p class="eyebrow">Competition catalog</p>
-        <h1>竞赛中心</h1>
-        <p>查看已发布赛事与届次，确认当前报名和作品提交窗口。</p>
-      </div>
-      <div class="header-side">
-        <el-button class="back-button page-nav-button" plain @click="handleReturn">
-          {{ returnLabel }}
+    <PageHeader
+      class="contest-page-header"
+      eyebrow="Competition catalog"
+      title="竞赛中心"
+      subtitle="浏览已发布赛事；输入至少 2 个字符可使用全文检索与联想。"
+      :show-back="true"
+      :back-label="returnLabel"
+      @back="handleReturn"
+    />
+
+    <FilterPanel
+      title="搜索与筛选"
+      description="关键词、级别和分类会写入 URL；无关键词时保留原有竞赛浏览和传统分页。"
+      aria-label="竞赛搜索和筛选"
+      :loading="panelBusy"
+      :disabled="panelBusy"
+    >
+      <template #actions>
+        <el-button type="primary" :disabled="panelBusy" @click="applyFilters">
+          查询
         </el-button>
-        <div class="filter-panel">
-          <el-input
-            v-model="filters.keyword"
-            clearable
-            placeholder="搜索竞赛名称或主办方"
-            @keyup.enter="search"
+        <el-button :disabled="panelBusy" @click="resetFilters">重置</el-button>
+      </template>
+      <el-form class="contest-filter-form" :inline="true" @submit.prevent="applyFilters">
+        <el-form-item label="全文检索" class="search-field">
+          <SearchSuggestInput
+            :model-value="filters.query"
+            :suggestions="suggestions"
+            :loading="suggestionLoading"
+            :error="suggestionError"
+            :hint="shortQueryHint"
+            :disabled="panelBusy"
+            @update:model-value="filters.query = $event"
+            @input="scheduleSuggestions"
+            @search="applyFilters"
+            @select="handleSuggestionSelect"
+            @retry="retrySuggestions"
           />
+        </el-form-item>
+        <el-form-item label="级别">
           <el-select v-model="filters.level" clearable placeholder="全部级别">
             <el-option
               v-for="option in CONTEST_LEVEL_OPTIONS"
@@ -183,10 +526,25 @@ onMounted(() => {
               :value="option.value"
             />
           </el-select>
-          <el-button type="primary" @click="search">查询</el-button>
-        </div>
-      </div>
-    </header>
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-select
+            v-model="filters.category"
+            clearable
+            filterable
+            placeholder="全部分类"
+            :disabled="normalizedQuery.length < 2 || panelBusy"
+          >
+            <el-option
+              v-for="item in categories"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+    </FilterPanel>
 
     <section
       v-if="showRecommendationSection"
@@ -233,52 +591,158 @@ onMounted(() => {
       </p>
     </section>
 
-    <section v-loading="loading" class="contest-grid">
-      <article v-for="contestItem in contests" :key="contestItem.id" class="contest-card">
-        <div class="card-topline">
-          <span class="card-tags">
-            <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[contestItem.level] }}</el-tag>
-            <el-tag effect="plain" type="success">
-              {{ contestItem.category_name || '未分类' }}
-            </el-tag>
-          </span>
-          <span>{{ contestItem.organizer || '主办方待补充' }}</span>
+    <section v-if="isSearchMode" class="search-results" aria-live="polite">
+      <header class="result-summary">
+        <div>
+          <p class="eyebrow">Full-text search</p>
+          <h2>“{{ appliedFilters.query }}”的搜索结果</h2>
+          <p v-if="searchLoaded && !searchError">
+            当前已显示 {{ results.length }} 个竞赛
+          </p>
         </div>
-        <h2>{{ contestItem.contest_name }}</h2>
-        <p class="series-code notranslate" translate="no">{{ contestItem.series_code }}</p>
-        <p class="contest-note">
-          竞赛主档可包含多个历史或当前届次，进入后查看每一届独立赛程。
-        </p>
-        <el-button type="primary" plain @click="openEditions(contestItem)">
-          查看届次
-        </el-button>
-      </article>
-      <el-empty v-if="!loading && contests.length === 0" description="暂无已发布竞赛" />
+      </header>
+
+      <PageState
+        v-if="searchInitialLoading"
+        state="loading"
+        title="正在执行全文检索"
+      />
+      <PageState
+        v-else-if="searchError && results.length === 0"
+        state="error"
+        title="全文检索失败"
+        :description="searchError"
+        @retry="retrySearch"
+      />
+      <PageState
+        v-else-if="searchLoaded && results.length === 0"
+        state="empty"
+        title="没有匹配结果"
+        description="可以更换关键词，或清空搜索条件返回竞赛浏览。"
+      >
+        <template #actions>
+          <el-button :disabled="panelBusy" @click="resetFilters">清空搜索</el-button>
+        </template>
+      </PageState>
+      <template v-else>
+        <div v-loading="searchLoading" class="search-result-list">
+          <SearchResultCard
+            v-for="item in results"
+            :key="item.contest_id"
+            :item="item"
+            @open-edition="openEdition"
+          />
+        </div>
+        <el-alert
+          v-if="loadMoreError"
+          :title="loadMoreError"
+          type="error"
+          show-icon
+          :closable="false"
+        >
+          <template #default>
+            <el-button link type="primary" @click="retrySearch">重试</el-button>
+          </template>
+        </el-alert>
+        <div class="load-more-row">
+          <el-button
+            type="primary"
+            plain
+            :loading="loadMoreLoading"
+            :disabled="!canLoadMore"
+            @click="executeSearch(false)"
+          >
+            {{ nextSearchAfter === null ? '没有更多结果' : '加载更多' }}
+          </el-button>
+        </div>
+      </template>
     </section>
 
-    <div class="pagination-row">
-      <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="size"
-        :total="total"
-        :page-sizes="[9, 18, 36]"
-        layout="total, sizes, prev, pager, next"
-        background
-        @current-change="loadContests"
-        @size-change="search"
+    <section v-else class="browse-results">
+      <PageState
+        v-if="browseInitialLoading"
+        state="loading"
+        title="正在加载竞赛列表"
       />
-    </div>
+      <PageState
+        v-else-if="browseError"
+        state="error"
+        title="竞赛列表加载失败"
+        :description="browseError"
+        @retry="loadContests"
+      />
+      <PageState
+        v-else-if="browseLoaded && contests.length === 0"
+        state="empty"
+        title="暂无已发布竞赛"
+        description="当前筛选条件下没有可展示的竞赛。"
+      >
+        <template #actions>
+          <el-button :disabled="browseLoading" @click="resetFilters">清空筛选</el-button>
+        </template>
+      </PageState>
+      <template v-else>
+        <div v-loading="browseLoading" class="contest-grid">
+          <article
+            v-for="contestItem in contests"
+            :key="contestItem.id"
+            class="contest-card"
+          >
+            <div class="card-topline">
+              <span class="card-tags">
+                <el-tag effect="plain">
+                  {{ CONTEST_LEVEL_LABELS[contestItem.level] }}
+                </el-tag>
+                <el-tag effect="plain" type="success">
+                  {{ contestItem.category_name || '未分类' }}
+                </el-tag>
+              </span>
+              <span>{{ contestItem.organizer || '主办方待补充' }}</span>
+            </div>
+            <h2>{{ contestItem.contest_name }}</h2>
+            <p class="series-code notranslate" translate="no">
+              {{ contestItem.series_code }}
+            </p>
+            <p class="contest-note">
+              竞赛主档可包含多个历史或当前届次，进入后查看每一届独立赛程。
+            </p>
+            <el-button type="primary" plain @click="openEditions(contestItem)">
+              查看届次
+            </el-button>
+          </article>
+        </div>
+        <div class="pagination-row">
+          <el-pagination
+            v-model:current-page="page"
+            v-model:page-size="size"
+            :total="total"
+            :page-sizes="[9, 18, 36]"
+            :disabled="browseLoading"
+            layout="total, sizes, prev, pager, next"
+            background
+            @current-change="loadContests"
+            @size-change="loadContests"
+          />
+        </div>
+      </template>
+    </section>
 
-    <el-drawer v-model="drawerVisible" :title="selectedContest?.contest_name || '竞赛届次'" size="500px">
+    <el-drawer
+      v-model="drawerVisible"
+      :title="selectedContest?.contest_name || '竞赛届次'"
+      size="min(500px, 94vw)"
+    >
       <div v-loading="drawerLoading" class="edition-drawer">
-        <p v-if="selectedContest?.intro" class="contest-intro">{{ selectedContest.intro }}</p>
+        <p v-if="selectedContest?.intro" class="contest-intro">
+          {{ selectedContest.intro }}
+        </p>
         <div class="edition-list">
           <button
             v-for="edition in selectedEditions"
             :key="edition.id"
             type="button"
             class="edition-row"
-            @click="openEdition(edition)"
+            @click="openEdition(edition.id)"
           >
             <span>
               <strong>{{ edition.edition_name }}</strong>
@@ -291,7 +755,10 @@ onMounted(() => {
               {{ EDITION_STATUS_LABELS[edition.status] }}
             </el-tag>
           </button>
-          <el-empty v-if="!drawerLoading && selectedEditions.length === 0" description="暂无可见届次" />
+          <el-empty
+            v-if="!drawerLoading && selectedEditions.length === 0"
+            description="暂无可见届次"
+          />
         </div>
       </div>
     </el-drawer>
@@ -300,140 +767,117 @@ onMounted(() => {
 
 <style scoped>
 .contest-list-page {
+  display: grid;
+  gap: var(--space-4);
   min-height: 100vh;
-  padding: 30px max(24px, calc((100vw - 1180px) / 2));
-  color: #173f35;
-  background:
-    radial-gradient(circle at 100% 0, rgba(216, 186, 112, 0.24), transparent 28rem),
-    #f3f6f3;
+  padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-8));
+  color: var(--color-text-primary);
+  background: var(--color-bg-page);
 }
 
-.catalog-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 28px;
-  margin-bottom: 28px;
-  padding: 34px;
-  border-radius: 20px 20px 20px 6px;
-  color: #f0f5f1;
-  background:
-    linear-gradient(135deg, rgba(14, 50, 41, 0.98), rgba(39, 91, 75, 0.95)),
-    #173f35;
-}
-
-.eyebrow {
-  margin: 0;
-  color: #d8ba70;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-}
-
-.catalog-header h1 {
-  margin: 8px 0;
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(35px, 5vw, 54px);
-  font-weight: 500;
-}
-
-.catalog-header p:not(.eyebrow) {
-  margin: 0;
-  color: rgba(240, 245, 241, 0.7);
-}
-
-.header-side {
-  display: flex;
-  width: min(100%, 510px);
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
-}
-
-.back-button {
-  color: #e7eee9;
-  border-color: rgba(231, 238, 233, 0.34);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.filter-panel {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) 130px 80px;
-  gap: 8px;
+.contest-page-header,
+.filter-panel,
+.recommendation-section,
+.search-results,
+.browse-results,
+.edition-drawer {
   width: 100%;
-  min-width: min(100%, 510px);
+  max-width: 1180px;
+  margin: 0 auto;
 }
 
-.contest-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  min-height: 220px;
+.contest-filter-form {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.search-field {
+  flex: 1 1 420px;
+  min-width: min(100%, 320px);
+}
+
+.contest-filter-form :deep(.el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+.contest-filter-form :deep(.el-select) {
+  width: 160px;
 }
 
 .recommendation-section {
-  margin-bottom: 22px;
-  padding: 24px;
-  border: 1px solid rgba(23, 63, 53, 0.12);
-  border-radius: 18px 18px 18px 5px;
-  background:
-    radial-gradient(circle at 92% 0, rgba(216, 186, 112, 0.2), transparent 18rem),
-    #fff;
-  box-shadow: 0 14px 32px rgba(22, 52, 44, 0.06);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .recommendation-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 18px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
-.recommendation-heading h2 {
-  margin: 6px 0;
-  font-family: inherit;
-  font-size: 27px;
-  font-weight: 500;
+.recommendation-heading h2,
+.result-summary h2,
+.contest-card h2 {
+  margin: var(--space-1) 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
 }
 
-.recommendation-heading p:not(.eyebrow) {
+.recommendation-heading p:not(.eyebrow),
+.recommendation-note,
+.result-summary p,
+.contest-note,
+.card-topline,
+.series-code {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.eyebrow {
   margin: 0;
-  color: #71827b;
-  font-size: 13px;
-}
-
-.recommendation-heading strong {
-  color: #245b49;
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .recommendation-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .recommendation-card {
   display: flex;
   min-height: 188px;
-  padding: 18px;
+  padding: var(--space-4);
   flex-direction: column;
   align-items: flex-start;
-  gap: 9px;
-  border: 1px solid #e0e8e4;
-  border-radius: 13px 13px 13px 4px;
-  color: #173f35;
-  background: #f9fbfa;
+  gap: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  background: var(--color-bg-subtle);
   cursor: pointer;
   text-align: left;
 }
 
 .recommendation-card:hover {
-  border-color: #83aa9b;
-  background: #f2f8f5;
-  transform: translateY(-2px);
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .recommendation-topline {
@@ -441,107 +885,135 @@ onMounted(() => {
   width: 100%;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .registration-state {
-  color: #2d735c;
-  font-size: 11px;
-  font-weight: 700;
+  color: var(--color-success-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .recommendation-card strong {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+}
+
+.recommendation-edition,
+.recommendation-reason,
+.recommendation-deadline,
+.recommendation-note {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
 }
 
 .recommendation-category {
-  color: #9b7e45;
-  font-size: 11px;
-}
-
-.recommendation-edition {
-  color: #52665e;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.recommendation-reason {
-  color: #66766f;
-  font-size: 12px;
-  line-height: 1.6;
+  color: var(--color-warning-text);
+  font-size: var(--font-size-xs);
 }
 
 .recommendation-deadline {
   margin-top: auto;
-  color: #788982;
-  font-size: 11px;
 }
 
 .recommendation-note {
-  margin: 13px 0 0;
-  color: #94a09b;
-  font-size: 11px;
+  margin: var(--space-3) 0 0;
+}
+
+.search-results,
+.browse-results {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.result-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) 0 0;
+}
+
+.result-summary p {
+  margin: var(--space-1) 0 0;
+}
+
+.search-result-list {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 160px;
+}
+
+.load-more-row {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
+}
+
+.load-more-row :deep(.el-button) {
+  min-width: 160px;
+  min-height: 44px;
+}
+
+.contest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  min-height: 220px;
 }
 
 .contest-card {
   display: flex;
   min-height: 230px;
-  padding: 24px;
+  padding: var(--space-6);
   flex-direction: column;
-  border: 1px solid rgba(23, 63, 53, 0.1);
-  border-radius: 16px 16px 16px 5px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 14px 30px rgba(22, 52, 44, 0.05);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .card-topline {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  color: #7e8d87;
-  font-size: 11px;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
 }
 
 .card-tags {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .contest-card h2 {
-  margin: 28px 0 10px;
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  font-size: 25px;
-  font-weight: 500;
-}
-
-.contest-note {
-  margin: 0 0 24px;
-  color: #7d8b86;
-  font-size: 13px;
-  line-height: 1.7;
+  margin-top: var(--space-6);
 }
 
 .series-code {
-  margin: -2px 0 10px;
-  color: #9a8770;
+  margin: 0 0 var(--space-2);
   font-family: Consolas, monospace;
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.08em;
 }
 
-.contest-card .el-button {
+.contest-note {
+  margin: 0 0 var(--space-6);
+  line-height: var(--line-height-relaxed);
+}
+
+.contest-card :deep(.el-button) {
   align-self: flex-start;
+  min-height: 44px;
   margin-top: auto;
 }
 
 .pagination-row {
   display: flex;
   justify-content: flex-end;
-  margin-top: 24px;
+  overflow-x: auto;
 }
 
 .edition-drawer {
@@ -549,82 +1021,96 @@ onMounted(() => {
 }
 
 .contest-intro {
-  margin: 0 0 18px;
-  padding: 14px;
-  border-radius: 10px;
-  color: #64736d;
-  background: #f5f8f6;
-  font-size: 13px;
-  line-height: 1.7;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  line-height: var(--line-height-relaxed);
 }
 
 .edition-list {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .edition-row {
   display: flex;
+  min-height: 44px;
   align-items: center;
   justify-content: space-between;
-  padding: 16px;
-  border: 1px solid #e1e8e4;
-  border-radius: 10px;
-  color: #173f35;
-  background: #fff;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
   cursor: pointer;
   text-align: left;
 }
 
 .edition-row:hover {
-  border-color: #8fb4a7;
-  background: #f7faf8;
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .edition-row span {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-1);
 }
 
 .edition-row small {
-  color: #8a9792;
+  color: var(--color-text-secondary);
 }
 
-@media (max-width: 900px) {
-  .catalog-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .header-side {
-    align-items: stretch;
-  }
-
-  .back-button {
-    align-self: flex-start;
-  }
-
+@media (max-width: 1023px) {
   .contest-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .recommendation-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .recommendation-heading {
-    flex-direction: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 620px) {
+@media (max-width: 767px) {
+  .recommendation-grid,
   .contest-grid {
     grid-template-columns: 1fr;
   }
 
-  .filter-panel {
-    grid-template-columns: 1fr;
+  .recommendation-heading,
+  .result-summary {
+    flex-direction: column;
+  }
+
+  .contest-filter-form,
+  .search-field {
+    width: 100%;
+  }
+
+  .contest-filter-form :deep(.el-form-item),
+  .contest-filter-form :deep(.el-select) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .contest-list-page {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .recommendation-section,
+  .contest-card {
+    padding: var(--space-4);
+  }
+
+  .card-topline,
+  .edition-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pagination-row {
+    justify-content: flex-start;
   }
 }
 </style>
