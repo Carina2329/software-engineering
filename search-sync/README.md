@@ -78,6 +78,47 @@ java -jar search-sync/target/search-sync.jar --batch-size=500
 }
 ```
 
+## 可重复的隔离联调环境
+
+`scripts/prepare-search-it.ps1` 会创建或重建
+`contest_search_it_20261204`，执行公共建表、认证、RBAC、多组织、分类基线，
+然后应用 `integration/prepare-search-it.sql`。
+
+脚本只操作显式指定的隔离数据库；不带 `-Recreate` 时如果数据库已存在会直接失败。
+
+```powershell
+pwsh -File search-sync/scripts/prepare-search-it.ps1 `
+  -RootPassword root123 `
+  -DockerExecutable "C:\Program Files\Docker\Docker\resources\bin\docker.exe" `
+  -Recreate
+```
+
+准备完成后执行：
+
+```powershell
+$env:MYSQL_URL='jdbc:mysql://127.0.0.1:3306/contest_search_it_20261204?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false'
+$env:MYSQL_USERNAME='root'
+$env:MYSQL_PASSWORD='root123'
+$env:SEARCH_ELASTICSEARCH_URIS='http://127.0.0.1:9200'
+$env:SEARCH_CONTEST_ALIAS='contest_search_live'
+java -jar search-sync/target/search-sync.jar --batch-size=2
+```
+
+隔离数据覆盖：
+
+| 届次 | 状态 | visibility | 权限场景 |
+| --- | --- | --- | --- |
+| 2026年A大学统计建模校赛 | REGISTERING | SCHOOL | student_a 本校可见 |
+| 2026年B大学统计建模校赛 | SUBMITTING | SCHOOL | student_b 本校可见 |
+| 2026年四川省统计建模省赛 | REVIEWING | PROVINCE | 四川学生/省份管理员 |
+| 2026年全国统计建模决赛 | PUBLISHING | PUBLIC | 所有登录用户 |
+| 2026年四川省软件设计赛 | ARCHIVED | UNLISTED | 仅 EVENT scope |
+| 2026年四川省软件设计赛-权限草稿 | DRAFT | DRAFT | 普通用户不可见 |
+
+`search_reviewer` 同时具有 `REVIEWER + EVENT` 范围授权，用于验证未授权
+UNLISTED 不返回、授权后可返回的真实权限链路。详细账号和范围会在全量同步完成后
+由 A 交接给 B/C。
+
 ## 验证
 
 ```powershell

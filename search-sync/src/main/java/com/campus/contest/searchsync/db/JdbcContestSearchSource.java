@@ -8,7 +8,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -120,9 +120,9 @@ public final class JdbcContestSearchSource implements ContestSearchSource {
                 nullableLong(resultSet, "owner_org_id"),
                 nullableLong(resultSet, "school_id"),
                 resultSet.getString("province_code"),
-                localDateTime(resultSet, "register_deadline"),
-                localDateTime(resultSet, "work_deadline"),
-                localDateTime(resultSet, "updated_at")
+                readLocalDateTime(resultSet, "register_deadline"),
+                readLocalDateTime(resultSet, "work_deadline"),
+                readLocalDateTime(resultSet, "updated_at")
         );
     }
 
@@ -135,9 +135,8 @@ public final class JdbcContestSearchSource implements ContestSearchSource {
         return resultSet.wasNull() ? null : value;
     }
 
-    private java.time.LocalDateTime localDateTime(ResultSet resultSet, String column)
+    static LocalDateTime readLocalDateTime(ResultSet resultSet, String column)
             throws SQLException {
-        Timestamp value = resultSet.getTimestamp(column);
-        return value == null ? null : value.toLocalDateTime();
+        return resultSet.getObject(column, LocalDateTime.class);
     }
 }
