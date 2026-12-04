@@ -127,6 +127,12 @@ watch(
   },
 )
 
+function handleDrawerEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || busy.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  visible.value = false
+}
 function focusDrawerContent(): void {
   void nextTick(() => {
     const drawer = Array.from(document.querySelectorAll<HTMLElement>('.el-drawer'))
@@ -215,6 +221,7 @@ const handleUpdate = async (): Promise<void> => {
     :close-on-click-modal="!busy"
     :close-on-press-escape="!busy"
     :show-close="!busy"
+    @keydown.esc.capture="handleDrawerEscape"
     @opened="focusDrawerContent"
     @closed="restoreDrawerTriggerFocus"
   >
