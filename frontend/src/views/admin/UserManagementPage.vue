@@ -231,7 +231,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="user-page">
+  <div class="user-page">
     <PageHeader
       class="user-header"
       eyebrow="Identity & access"
@@ -400,7 +400,7 @@ onMounted(() => {
       :user-label="scopeUser ? `${scopeUser.real_name}（${scopeUser.username}）` : ''"
       @saved="loadUsers"
     />
-  </main>
+  </div>
 </template>
 
 <style scoped>
