@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import {
@@ -36,6 +36,7 @@ const emit = defineEmits<{
 const activeTab = ref<'create' | 'update'>('create')
 const createLoading = ref(false)
 const updateLoading = ref(false)
+const lastTrigger = ref<HTMLElement | null>(null)
 const createFormRef = ref<FormInstance>()
 const updateFormRef = ref<FormInstance>()
 
@@ -87,6 +88,8 @@ const visible = computed({
   set: (value: boolean) => emit('update:modelValue', value),
 })
 
+const busy = computed(() => createLoading.value || updateLoading.value)
+
 const resetForms = (): void => {
   createForm.user_id = props.userId
   createForm.role_code = 'EVENT_MANAGER'
@@ -107,6 +110,8 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
+      lastTrigger.value =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
       resetForms()
       activeTab.value = 'create'
     }
@@ -122,6 +127,30 @@ watch(
   },
 )
 
+function handleDrawerEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || busy.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  visible.value = false
+}
+function focusDrawerContent(): void {
+  void nextTick(() => {
+    const drawer = Array.from(document.querySelectorAll<HTMLElement>('.el-drawer'))
+      .find((element) => element.offsetParent !== null)
+    const body = drawer?.querySelector<HTMLElement>('.el-drawer__body')
+    const first = body?.querySelector<HTMLElement>(
+      'input:not([disabled]), .el-select__wrapper, button:not([disabled])',
+    )
+    ;(first ?? drawer)?.focus()
+  })
+}
+
+function restoreDrawerTriggerFocus(): void {
+  void nextTick(() => {
+    lastTrigger.value?.focus()
+    lastTrigger.value = null
+  })
+}
 const handleCreate = async (): Promise<void> => {
   const valid = await createFormRef.value?.validate().catch(() => false)
   if (!valid) return
@@ -184,7 +213,18 @@ const handleUpdate = async (): Promise<void> => {
 </script>
 
 <template>
-  <el-drawer v-model="visible" title="范围授权" size="560px" destroy-on-close>
+  <el-drawer
+    v-model="visible"
+    title="范围授权"
+    size="min(560px, 94vw)"
+    destroy-on-close
+    :close-on-click-modal="!busy"
+    :close-on-press-escape="!busy"
+    :show-close="!busy"
+    @keydown.esc.capture="handleDrawerEscape"
+    @opened="focusDrawerContent"
+    @closed="restoreDrawerTriggerFocus"
+  >
     <el-alert
       type="info"
       :closable="false"
@@ -258,9 +298,6 @@ const handleUpdate = async (): Promise<void> => {
               class="full-width"
             />
           </el-form-item>
-          <el-button type="primary" :loading="createLoading" @click="handleCreate">
-            创建范围授权
-          </el-button>
         </el-form>
       </el-tab-pane>
 
@@ -318,12 +355,32 @@ const handleUpdate = async (): Promise<void> => {
               <el-input v-model="updateForm.scope_id" />
             </el-form-item>
           </template>
-          <el-button type="primary" :loading="updateLoading" @click="handleUpdate">
-            更新范围授权
-          </el-button>
         </el-form>
       </el-tab-pane>
     </el-tabs>
+    <template #footer>
+      <div class="drawer-footer-actions">
+        <el-button :disabled="busy" @click="visible = false">取消</el-button>
+        <el-button
+          v-if="activeTab === 'create'"
+          type="primary"
+          :loading="createLoading"
+          :disabled="busy"
+          @click="handleCreate"
+        >
+          创建范围授权
+        </el-button>
+        <el-button
+          v-else
+          type="primary"
+          :loading="updateLoading"
+          :disabled="busy"
+          @click="handleUpdate"
+        >
+          更新范围授权
+        </el-button>
+      </div>
+    </template>
   </el-drawer>
 </template>
 
@@ -336,5 +393,28 @@ const handleUpdate = async (): Promise<void> => {
 
 .full-width {
   width: 100%;
+}
+
+.drawer-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:deep(.el-drawer__body) {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+:deep(.el-drawer__footer) {
+  flex-shrink: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+.drawer-footer-actions :deep(.el-button) {
+  min-width: 44px;
+  min-height: 44px;
 }
 </style>
