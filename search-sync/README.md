@@ -119,6 +119,16 @@ java -jar search-sync/target/search-sync.jar --batch-size=2
 UNLISTED 不返回、授权后可返回的真实权限链路。详细账号和范围会在全量同步完成后
 由 A 交接给 B/C。
 
+本地演示账号来自公共认证契约：
+
+| 用户名 | 密码 | 用途 |
+| --- | --- | --- |
+| `student_a` | `StudentA#2026` | 四川 A 大学学生、普通用户 |
+| `school_admin_a` | `StudentA#2026` | A 学校组织管理员 |
+| `province_admin_sc` | `Admin#2026Demo` | 四川省范围管理员 |
+| `national_admin` | `Admin#2026Demo` | 国家级主办组织管理员 |
+| `search_reviewer` | `StudentA#2026` | REVIEWER + EVENT，仅绑定 UNLISTED 届次 |
+
 ## 验证
 
 ```powershell
