@@ -14,19 +14,22 @@ import com.campus.contest.module.contest.dto.EditionSchoolQuotaRequest;
 import com.campus.contest.module.contest.dto.EditionUpdateRequest;
 import com.campus.contest.module.contest.entity.ContestDO;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
+import com.campus.contest.module.contest.entity.ContestTopicDO;
+import com.campus.contest.module.contest.entity.ContestTrackDO;
 import com.campus.contest.module.contest.entity.EditionSchoolQuotaDO;
 import com.campus.contest.module.contest.enums.ContestLevel;
 import com.campus.contest.module.contest.enums.EditionStatus;
 import com.campus.contest.module.contest.enums.EditionVisibility;
 import com.campus.contest.module.contest.enums.EntryMode;
 import com.campus.contest.module.contest.enums.TeamSizeMode;
-import com.campus.contest.module.contest.enums.TopicAllocationMode;
-import com.campus.contest.module.contest.enums.TopicMode;
+import com.campus.contest.module.contest.enums.TrackTopicMode;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.mapper.ContestAccessMapper;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.mapper.ContestMapper;
 import com.campus.contest.module.contest.mapper.ContestTeamMapper;
+import com.campus.contest.module.contest.mapper.ContestTopicMapper;
+import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.mapper.EditionSchoolQuotaMapper;
 import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
@@ -79,6 +82,8 @@ public class EditionServiceImpl implements EditionService {
     private final ContestAccessMapper accessMapper;
     private final ContestTeamMapper teamMapper;
     private final EditionSchoolQuotaMapper schoolQuotaMapper;
+    private final ContestTrackMapper trackMapper;
+    private final ContestTopicMapper topicMapper;
     private final OrganizationMapper organizationMapper;
     private final ContestAuthorizationService authorizationService;
     private final IdempotencyService idempotencyService;
@@ -166,14 +171,6 @@ public class EditionServiceImpl implements EditionService {
                 ? 3
                 : request.getMaxTeamsPerTeacher();
         validateTeacherLimit(teacherLimit);
-        TopicMode topicMode = parseTopicModeNullable(request.getTopicMode());
-        TopicAllocationMode allocationMode = request.getTopicAllocationMode() == null
-                ? TopicAllocationMode.REVIEW
-                : parseAllocationMode(request.getTopicAllocationMode());
-        int changeLimit = request.getTopicChangeLimit() == null
-                ? 1
-                : request.getTopicChangeLimit();
-        validateTopicRules(topicMode, allocationMode, changeLimit);
 
         LocalDateTime registerDeadline = toBusinessTime(request.getRegisterDeadline());
         LocalDateTime workDeadline = toBusinessTime(request.getWorkDeadline());
@@ -205,10 +202,6 @@ public class EditionServiceImpl implements EditionService {
         fingerprint.put("max_team_size", request.getMaxTeamSize());
         fingerprint.put("team_size_mode", teamSizeMode.name());
         fingerprint.put("max_teams_per_teacher", teacherLimit);
-        fingerprint.put("topic_mode", topicMode == null ? null : topicMode.name());
-        fingerprint.put("topic_review_required", request.getTopicReviewRequired());
-        fingerprint.put("topic_allocation_mode", allocationMode.name());
-        fingerprint.put("topic_change_limit", changeLimit);
         fingerprint.put("entry_mode", parseEntryModeOrDefault(
                 request.getEntryMode(), EntryMode.OPEN).name());
         fingerprint.put("cross_school_team_allowed",
@@ -219,8 +212,7 @@ public class EditionServiceImpl implements EditionService {
                 EditionCreateVO.class,
                 () -> doCreate(
                         contestId, ownerOrgId, editionName, request, level, schoolId,
-                        provinceCode, teamSizeMode, teacherLimit, topicMode,
-                        allocationMode, changeLimit, registerDeadline, workDeadline,
+                        provinceCode, teamSizeMode, teacherLimit, registerDeadline, workDeadline,
                         reviewStart, publishStart, publishEnd, operatorId
                 )
         );
@@ -324,9 +316,6 @@ public class EditionServiceImpl implements EditionService {
             String provinceCode,
             TeamSizeMode teamSizeMode,
             int teacherLimit,
-            TopicMode topicMode,
-            TopicAllocationMode allocationMode,
-            int changeLimit,
             LocalDateTime registerDeadline,
             LocalDateTime workDeadline,
             LocalDateTime reviewStart,
@@ -357,10 +346,6 @@ public class EditionServiceImpl implements EditionService {
             entity.setMaxTeamSize(request.getMaxTeamSize());
             entity.setTeamSizeMode(teamSizeMode.name());
             entity.setMaxTeamsPerTeacher(teacherLimit);
-            entity.setTopicMode(topicMode == null ? null : topicMode.name());
-            entity.setTopicReviewRequired(Boolean.FALSE.equals(request.getTopicReviewRequired()) ? 0 : 1);
-            entity.setTopicAllocationMode(allocationMode.name());
-            entity.setTopicChangeLimit(changeLimit);
             entity.setVisibility(parseVisibilityOrDefault(
                     request.getVisibility(), EditionVisibility.DRAFT).name());
             entity.setEntryMode(parseEntryModeOrDefault(
@@ -379,6 +364,7 @@ public class EditionServiceImpl implements EditionService {
             } catch (DuplicateKeyException exception) {
                 throw duplicateEditionName();
             }
+            createHiddenDefaultTrack(entity, editionName, operatorId, now);
             auditService.record(operatorId, "EDITION_CREATE", Map.of(
                     "contest_id", String.valueOf(contestId),
                     "edition_id", String.valueOf(entity.getId()),
@@ -390,6 +376,44 @@ public class EditionServiceImpl implements EditionService {
                     EditionStatus.DRAFT.name()
             );
         });
+    }
+
+    private void createHiddenDefaultTrack(
+            ContestEditionDO edition,
+            String editionName,
+            Long operatorId,
+            LocalDateTime now
+    ) {
+        ContestTrackDO track = new ContestTrackDO();
+        track.setEditionId(edition.getId());
+        track.setTrackName(defaultTrackName(editionName));
+        track.setTrackDescription("创建届次时自动生成的隐藏默认赛道，仅在无可见赛道时参与报名");
+        track.setTopicMode(TrackTopicMode.NO_TOPIC.name());
+        track.setMaxTeams(null);
+        track.setOccupiedCount(0);
+        track.setStatus(1);
+        track.setIsDefault(1);
+        track.setVisible(0);
+        track.setSortOrder(0);
+        track.setCreatedAt(now);
+        track.setCreatedBy(operatorId);
+        track.setUpdatedAt(now);
+        track.setUpdatedBy(operatorId);
+        track.setDeleted(0);
+        track.setVersion(0);
+        if (trackMapper.insert(track) != 1) {
+            throw new IllegalStateException("隐藏默认赛道创建失败");
+        }
+    }
+
+    private String defaultTrackName(String editionName) {
+        String suffix = "-默认赛道";
+        String base = editionName == null ? "届次" : editionName;
+        int maxBaseLength = 128 - suffix.length();
+        if (base.length() > maxBaseLength) {
+            base = base.substring(0, maxBaseLength);
+        }
+        return base + suffix;
     }
 
     private EditionVersionVO doUpdate(
@@ -454,12 +478,6 @@ public class EditionServiceImpl implements EditionService {
             TeamSizeMode mode = request.getTeamSizeMode() == null
                     ? parseTeamSizeMode(existing.getTeamSizeMode())
                     : parseTeamSizeMode(request.getTeamSizeMode());
-            TopicMode topicMode = request.getTopicMode() == null
-                    ? parseTopicModeNullable(existing.getTopicMode())
-                    : parseTopicMode(request.getTopicMode());
-            TopicAllocationMode allocationMode = request.getTopicAllocationMode() == null
-                    ? parseAllocationMode(existing.getTopicAllocationMode())
-                    : parseAllocationMode(request.getTopicAllocationMode());
             int minSize = request.getMinTeamSize() == null
                     ? existing.getMinTeamSize()
                     : request.getMinTeamSize();
@@ -469,17 +487,13 @@ public class EditionServiceImpl implements EditionService {
             int teacherLimit = request.getMaxTeamsPerTeacher() == null
                     ? existing.getMaxTeamsPerTeacher()
                     : request.getMaxTeamsPerTeacher();
-            int changeLimit = request.getTopicChangeLimit() == null
-                    ? existing.getTopicChangeLimit()
-                    : request.getTopicChangeLimit();
             validateTeamSizes(mode, minSize, maxSize);
             validateTeacherLimit(teacherLimit);
-            validateTopicRules(topicMode, allocationMode, changeLimit);
 
             long teamCount = teamMapper.countByEditionId(editionId);
             if (teamCount > 0) {
                 ensureStructuralFieldsUnchanged(
-                        existing, mode, minSize, maxSize, topicMode, changeLimit, teacherLimit
+                        existing, mode, minSize, maxSize, teacherLimit
                 );
             }
 
@@ -530,16 +544,6 @@ public class EditionServiceImpl implements EditionService {
             update.setMaxTeamSize(request.getMaxTeamSize());
             update.setTeamSizeMode(request.getTeamSizeMode() == null ? null : mode.name());
             update.setMaxTeamsPerTeacher(request.getMaxTeamsPerTeacher());
-            update.setTopicMode(request.getTopicMode() == null ? null : topicMode.name());
-            update.setTopicReviewRequired(
-                    request.getTopicReviewRequired() == null
-                            ? null
-                            : (request.getTopicReviewRequired() ? 1 : 0)
-            );
-            update.setTopicAllocationMode(
-                    request.getTopicAllocationMode() == null ? null : allocationMode.name()
-            );
-            update.setTopicChangeLimit(request.getTopicChangeLimit());
             update.setVisibility(request.getVisibility() == null ? null : visibility.name());
             update.setEntryMode(
                     request.getEntryMode() == null
@@ -725,16 +729,7 @@ public class EditionServiceImpl implements EditionService {
         TeamSizeMode mode = parseTeamSizeMode(edition.getTeamSizeMode());
         validateTeamSizes(mode, edition.getMinTeamSize(), edition.getMaxTeamSize());
         validateTeacherLimit(edition.getMaxTeamsPerTeacher());
-        if (edition.getTopicMode() == null || edition.getTopicMode().isBlank()) {
-            throw invalidParam("发布前必须选择赛题模式");
-        }
-        TopicMode topicMode = parseTopicMode(edition.getTopicMode());
-        TopicAllocationMode allocationMode = parseAllocationMode(edition.getTopicAllocationMode());
-        validateTopicRules(topicMode, allocationMode, edition.getTopicChangeLimit());
-        if (!Integer.valueOf(0).equals(edition.getTopicReviewRequired())
-                && !Integer.valueOf(1).equals(edition.getTopicReviewRequired())) {
-            throw invalidParam("选题审核规则必须为 true 或 false");
-        }
+        validateTrackPublishConfiguration(edition);
         OrganizationDO owner = authorizationService.requireActiveOrganization(edition.getOwnerOrgId());
         validateScope(
                 parseLevel(edition.getLevel()),
@@ -745,24 +740,106 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    private void validateTrackPublishConfiguration(ContestEditionDO edition) {
+        List<ContestTrackDO> enabledTracks = trackMapper.selectEnabledByEdition(edition.getId());
+        if (enabledTracks.isEmpty()) {
+            throw invalidParam("发布前必须至少存在一个启用的赛道");
+        }
+        List<ContestTrackDO> visibleTracks = enabledTracks.stream()
+                .filter(track -> Integer.valueOf(1).equals(track.getVisible()))
+                .toList();
+        if (visibleTracks.isEmpty()) {
+            ContestTrackDO defaultTrack = enabledTracks.stream()
+                    .filter(track -> Integer.valueOf(1).equals(track.getIsDefault()))
+                    .findFirst()
+                    .orElse(null);
+            if (defaultTrack == null) {
+                throw invalidParam("无可配置赛道时，届次必须存在隐藏默认赛道");
+            }
+            validateTrackContentComplete(defaultTrack);
+            return;
+        }
+        if (visibleTracks.stream().anyMatch(track ->
+                Integer.valueOf(1).equals(track.getIsDefault()))) {
+            throw invalidParam("隐藏默认赛道不能对学生可见");
+        }
+        for (ContestTrackDO track : visibleTracks) {
+            validateTrackContentComplete(track);
+        }
+    }
+
+    private void validateTrackContentComplete(ContestTrackDO track) {
+        TrackTopicMode topicMode;
+        try {
+            topicMode = TrackTopicMode.parse(track.getTopicMode());
+        } catch (IllegalArgumentException exception) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”内容模式非法");
+        }
+        long enabledTopicCount = topicMapper.countEnabledByTrack(track.getId());
+        if (topicMode != TrackTopicMode.PRESET_TOPICS && enabledTopicCount > 0) {
+            throw invalidParam(
+                    "赛道“" + track.getTrackName() + "”使用 " + topicMode.name()
+                            + " 时不能存在启用固定赛题"
+            );
+        }
+        String singleTitle = track.getSingleTopicTitle();
+        String singleDescription = track.getSingleTopicDescription();
+        switch (topicMode) {
+            case SINGLE_TOPIC -> {
+                if (singleTitle == null || singleTitle.isBlank()) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 SINGLE_TOPIC 时必须配置统一主题"
+                    );
+                }
+            }
+            case PRESET_TOPICS -> {
+                if (singleTitle != null || singleDescription != null) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 PRESET_TOPICS 时不能配置统一主题"
+                    );
+                }
+                if (enabledTopicCount == 0) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 PRESET_TOPICS 时必须配置至少一道启用的固定赛题"
+                    );
+                }
+            }
+            case NO_TOPIC, SELF_PROPOSED -> {
+                if (singleTitle != null || singleDescription != null) {
+                    throw invalidParam(
+                            "赛道“" + track.getTrackName() + "”使用 " + topicMode.name()
+                                    + " 时不能配置统一主题"
+                    );
+                }
+            }
+        }
+        if (track.getMaxTeams() != null && track.getMaxTeams() <= 0) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”名额必须大于 0 或为空");
+        }
+        if (track.getOccupiedCount() != null && track.getOccupiedCount() < 0) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”占用数量不能为负数");
+        }
+        if (track.getMaxTeams() != null
+                && track.getOccupiedCount() != null
+                && track.getOccupiedCount() > track.getMaxTeams()) {
+            throw invalidParam("赛道“" + track.getTrackName() + "”占用数量超过名额上限");
+        }
+    }
+
     private void ensureStructuralFieldsUnchanged(
             ContestEditionDO existing,
             TeamSizeMode mode,
             int minSize,
             int maxSize,
-            TopicMode topicMode,
-            int changeLimit,
             int teacherLimit
     ) {
         if (mode != parseTeamSizeMode(existing.getTeamSizeMode())
                 || minSize != existing.getMinTeamSize()
                 || maxSize != existing.getMaxTeamSize()
-                || topicMode != parseTopicModeNullable(existing.getTopicMode())
-                || changeLimit != existing.getTopicChangeLimit()
                 || teacherLimit != existing.getMaxTeamsPerTeacher()) {
             throw new BizException(
                     ErrorCode.BUSINESS_CONFLICT.getCode(),
-                    "届次已产生队伍，不能修改人数规则、赛题模式、更换次数或教师指导上限"
+                    "届次已产生队伍，不能修改人数规则或教师指导上限"
             );
         }
     }
@@ -856,20 +933,6 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
-    private void validateTopicRules(
-            TopicMode topicMode,
-            TopicAllocationMode allocationMode,
-            Integer changeLimit
-    ) {
-        if (changeLimit == null || changeLimit < 0 || changeLimit > 3) {
-            throw invalidParam("赛题更换次数必须在 0-3 之间");
-        }
-        if (allocationMode == TopicAllocationMode.FIRST_COME
-                && topicMode != TopicMode.PRESET_LIMITED) {
-            throw invalidParam("FIRST_COME 只能用于 PRESET_LIMITED 赛题模式");
-        }
-    }
-
     private ContestDO requireContest(Long contestId) {
         ContestDO contest = contestId == null ? null : contestMapper.selectById(contestId);
         if (contest == null) {
@@ -947,10 +1010,6 @@ public class EditionServiceImpl implements EditionService {
         result.put("max_team_size", request.getMaxTeamSize());
         result.put("team_size_mode", request.getTeamSizeMode());
         result.put("max_teams_per_teacher", request.getMaxTeamsPerTeacher());
-        result.put("topic_mode", request.getTopicMode());
-        result.put("topic_review_required", request.getTopicReviewRequired());
-        result.put("topic_allocation_mode", request.getTopicAllocationMode());
-        result.put("topic_change_limit", request.getTopicChangeLimit());
         result.put("school_quotas", quotaFingerprint(request.getSchoolQuotas()));
         return result;
     }
@@ -1166,10 +1225,6 @@ public class EditionServiceImpl implements EditionService {
                 && request.getMaxTeamSize() == null
                 && request.getTeamSizeMode() == null
                 && request.getMaxTeamsPerTeacher() == null
-                && request.getTopicMode() == null
-                && request.getTopicReviewRequired() == null
-                && request.getTopicAllocationMode() == null
-                && request.getTopicChangeLimit() == null
                 && request.getSchoolQuotas() == null) {
             throw invalidParam("至少提交一个需要修改的届次字段");
         }
@@ -1288,30 +1343,6 @@ public class EditionServiceImpl implements EditionService {
     private TeamSizeMode parseTeamSizeMode(String value) {
         try {
             return TeamSizeMode.parse(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalidParam(exception.getMessage());
-        }
-    }
-
-    private TopicMode parseTopicMode(String value) {
-        try {
-            return TopicMode.parse(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalidParam(exception.getMessage());
-        }
-    }
-
-    private TopicMode parseTopicModeNullable(String value) {
-        try {
-            return TopicMode.parseNullable(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalidParam(exception.getMessage());
-        }
-    }
-
-    private TopicAllocationMode parseAllocationMode(String value) {
-        try {
-            return TopicAllocationMode.parse(value);
         } catch (IllegalArgumentException exception) {
             throw invalidParam(exception.getMessage());
         }

@@ -11,6 +11,7 @@ import com.campus.contest.module.contest.dto.EditionSchoolQuotaRequest;
 import com.campus.contest.module.contest.dto.EditionUpdateRequest;
 import com.campus.contest.module.contest.entity.ContestDO;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
+import com.campus.contest.module.contest.entity.ContestTrackDO;
 import com.campus.contest.module.contest.entity.EditionSchoolQuotaDO;
 import com.campus.contest.module.contest.enums.EditionStatus;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
@@ -18,6 +19,8 @@ import com.campus.contest.module.contest.mapper.ContestAccessMapper;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.mapper.ContestMapper;
 import com.campus.contest.module.contest.mapper.ContestTeamMapper;
+import com.campus.contest.module.contest.mapper.ContestTopicMapper;
+import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.mapper.EditionSchoolQuotaMapper;
 import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
@@ -34,6 +37,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -77,6 +82,10 @@ class EditionServiceImplTest {
     @Mock
     private EditionSchoolQuotaMapper schoolQuotaMapper;
     @Mock
+    private ContestTrackMapper trackMapper;
+    @Mock
+    private ContestTopicMapper topicMapper;
+    @Mock
     private OrganizationMapper organizationMapper;
     @Mock
     private ContestAuthorizationService authorizationService;
@@ -95,6 +104,8 @@ class EditionServiceImplTest {
                 accessMapper,
                 teamMapper,
                 schoolQuotaMapper,
+                trackMapper,
+                topicMapper,
                 organizationMapper,
                 authorizationService,
                 TestInfrastructure.passthroughIdempotencyService(),
@@ -112,6 +123,23 @@ class EditionServiceImplTest {
                 .thenReturn(schoolOrganization());
         lenient().when(organizationMapper.selectById(SCHOOL_ID))
                 .thenReturn(schoolOrganization());
+        lenient().when(trackMapper.insert(any(ContestTrackDO.class))).thenReturn(1);
+        lenient().when(trackMapper.selectEnabledByEdition(any()))
+                .thenReturn(List.of(defaultTrack()));
+        lenient().when(topicMapper.countEnabledByTrack(any())).thenReturn(0L);
+    }
+
+    private ContestTrackDO defaultTrack() {
+        ContestTrackDO track = new ContestTrackDO();
+        track.setId(600L);
+        track.setEditionId(1L);
+        track.setTrackName("测试届次-默认赛道");
+        track.setTopicMode("NO_TOPIC");
+        track.setStatus(1);
+        track.setIsDefault(1);
+        track.setVisible(0);
+        track.setOccupiedCount(0);
+        return track;
     }
 
     @Test
@@ -193,18 +221,6 @@ class EditionServiceImplTest {
     }
 
     @Test
-    @DisplayName("FIRST_COME 只能用于限额统一赛题")
-    void firstComeRequiresLimitedPresetMode() {
-        EditionCreateRequest request = validCreateRequest("分配模式非法");
-        request.setTopicMode("PRESET_UNLIMITED");
-        request.setTopicAllocationMode("FIRST_COME");
-
-        assertThatThrownBy(() -> service.create(1L, request, "allocation-key"))
-                .isInstanceOfSatisfying(BizException.class, error ->
-                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
-    }
-
-    @Test
     @DisplayName("校级比赛主办组织必须等于所属学校")
     void schoolContestRequiresOwnerSchool() {
         EditionCreateRequest request = validCreateRequest("主办范围错误");
@@ -227,6 +243,8 @@ class EditionServiceImplTest {
                 accessMapper,
                 teamMapper,
                 schoolQuotaMapper,
+                trackMapper,
+                topicMapper,
                 organizationMapper,
                 authorizationService,
                 new StrictIdempotencyService(),
@@ -365,7 +383,7 @@ class EditionServiceImplTest {
     }
 
     @Test
-    @DisplayName("产生队伍后不能修改人数、赛题模式、更换次数或教师上限")
+    @DisplayName("产生队伍后不能修改人数或教师上限")
     void teamPresenceFreezesStructuralFields() {
         ContestEditionDO edition = validEdition(31L, EditionStatus.REGISTERING);
         when(editionMapper.selectById(31L)).thenReturn(edition);
@@ -373,7 +391,7 @@ class EditionServiceImplTest {
 
         EditionUpdateRequest request = new EditionUpdateRequest();
         request.setVersion(0);
-        request.setTopicMode("SELF_PROPOSED");
+        request.setMaxTeamsPerTeacher(4);
 
         assertThatThrownBy(() -> service.update(31L, request, null))
                 .isInstanceOfSatisfying(BizException.class, error ->
@@ -581,6 +599,180 @@ class EditionServiceImplTest {
         verify(editionMapper, never()).updateById(any(ContestEditionDO.class));
     }
 
+    @Test
+    @DisplayName("创建届次时同步创建隐藏默认赛道")
+    void createEditionCreatesHiddenDefaultTrack() {
+        when(editionMapper.selectCount(any())).thenReturn(0L);
+        when(editionMapper.insert(any(ContestEditionDO.class))).thenAnswer(invocation -> {
+            ContestEditionDO entity = invocation.getArgument(0);
+            entity.setId(31L);
+            return 1;
+        });
+
+        service.create(1L, validCreateRequest("2026 年校赛"), "create-default-track");
+
+        ArgumentCaptor<ContestTrackDO> captor = ArgumentCaptor.forClass(ContestTrackDO.class);
+        verify(trackMapper).insert(captor.capture());
+        ContestTrackDO track = captor.getValue();
+        assertThat(track.getEditionId()).isEqualTo(31L);
+        assertThat(track.getTrackName()).isEqualTo("2026 年校赛-默认赛道");
+        assertThat(track.getTopicMode()).isEqualTo("NO_TOPIC");
+        assertThat(track.getIsDefault()).isEqualTo(1);
+        assertThat(track.getVisible()).isEqualTo(0);
+        assertThat(track.getStatus()).isEqualTo(1);
+        assertThat(track.getOccupiedCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("可见赛道使用 SINGLE_TOPIC 但没有统一主题时不能发布")
+    void publishRejectsSingleTopicWithoutTitle() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(track(601L, "SINGLE_TOPIC", null, 1, 0)));
+
+        assertThatThrownBy(() -> service.publish(31L, publishRequest(), "publish-single"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(editionMapper, never()).updateById(any(ContestEditionDO.class));
+    }
+
+    @Test
+    @DisplayName("可见赛道使用 PRESET_TOPICS 但没有启用固定赛题时不能发布")
+    void publishRejectsPresetTrackWithoutTopics() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(track(602L, "PRESET_TOPICS", null, 1, 0)));
+        when(topicMapper.countEnabledByTrack(602L)).thenReturn(0L);
+
+        assertThatThrownBy(() -> service.publish(31L, publishRequest(), "publish-preset"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SINGLE_TOPIC", "SELF_PROPOSED", "NO_TOPIC"})
+    @DisplayName("非预设内容模式存在启用固定赛题时不能发布")
+    void publishRejectsEnabledTopicsOnNonPresetTrack(String topicMode) {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        String singleTitle = "SINGLE_TOPIC".equals(topicMode) ? "统一主题" : null;
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(track(630L, topicMode, singleTitle, 1, 0)));
+        when(topicMapper.countEnabledByTrack(630L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.publish(
+                31L, publishRequest(), "publish-non-preset-" + topicMode
+        )).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(editionMapper, never()).updateById(any(ContestEditionDO.class));
+    }
+
+    @Test
+    @DisplayName("赛道内容模式非法时不能发布")
+    void publishRejectsInvalidTrackContentMode() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(track(603L, "PRESET_UNLIMITED", null, 1, 0)));
+
+        assertThatThrownBy(() -> service.publish(31L, publishRequest(), "publish-invalid-mode"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+    }
+
+    @Test
+    @DisplayName("四种内容模式可以独立配置并同时发布")
+    void publishAcceptsFourIndependentContentModes() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        ContestTrackDO noTopic = track(611L, "NO_TOPIC", null, 1, 0);
+        ContestTrackDO single = track(612L, "SINGLE_TOPIC", "统一主题", 1, 0);
+        ContestTrackDO preset = track(613L, "PRESET_TOPICS", null, 1, 0);
+        ContestTrackDO selfProposed = track(614L, "SELF_PROPOSED", null, 1, 0);
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(noTopic, single, preset, selfProposed));
+        when(topicMapper.countEnabledByTrack(613L)).thenReturn(1L);
+        when(editionMapper.updateById(any(ContestEditionDO.class))).thenReturn(1);
+
+        EditionPublishVO result = service.publish(31L, publishRequest(), "publish-four-modes");
+
+        assertThat(result.status()).isEqualTo("REGISTERING");
+    }
+
+    @Test
+    @DisplayName("无可见赛道时使用隐藏默认赛道，且默认赛道可以独立设置内容模式")
+    void publishUsesHiddenDefaultTrackWhenNoVisibleTracks() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(track(620L, "SELF_PROPOSED", null, 0, 1)));
+        when(editionMapper.updateById(any(ContestEditionDO.class))).thenReturn(1);
+
+        EditionPublishVO result = service.publish(31L, publishRequest(), "publish-hidden-default");
+
+        assertThat(result.status()).isEqualTo("REGISTERING");
+    }
+
+    @Test
+    @DisplayName("无可见赛道时隐藏默认赛道配置不完整不能发布")
+    void publishRejectsIncompleteHiddenDefaultTrack() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(track(621L, "SINGLE_TOPIC", null, 0, 1)));
+
+        assertThatThrownBy(() -> service.publish(31L, publishRequest(), "publish-default-incomplete"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(editionMapper, never()).updateById(any(ContestEditionDO.class));
+    }
+
+    @Test
+    @DisplayName("存在可见赛道时忽略隐藏默认赛道的内容配置")
+    void publishIgnoresHiddenDefaultWhenVisibleTrackExists() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        when(trackMapper.selectEnabledByEdition(31L))
+                .thenReturn(List.of(
+                        track(622L, "INVALID_LEGACY_MODE", null, 0, 1),
+                        track(623L, "NO_TOPIC", null, 1, 0)
+                ));
+        when(editionMapper.updateById(any(ContestEditionDO.class))).thenReturn(1);
+
+        EditionPublishVO result = service.publish(
+                31L, publishRequest(), "publish-visible-ignores-default"
+        );
+
+        assertThat(result.status()).isEqualTo("REGISTERING");
+    }
+
+    private EditionPublishRequest publishRequest() {
+        EditionPublishRequest request = new EditionPublishRequest();
+        request.setVersion(0);
+        return request;
+    }
+
+    private ContestTrackDO track(
+            Long id,
+            String topicMode,
+            String singleTopicTitle,
+            int visible,
+            int isDefault
+    ) {
+        ContestTrackDO track = new ContestTrackDO();
+        track.setId(id);
+        track.setTrackName("赛道-" + id);
+        track.setTopicMode(topicMode);
+        track.setSingleTopicTitle(singleTopicTitle);
+        track.setStatus(1);
+        track.setVisible(visible);
+        track.setIsDefault(isDefault);
+        track.setOccupiedCount(0);
+        return track;
+    }
+
     private ContestAccessCriteria accessCriteria() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
         criteria.setManager(false);
@@ -609,10 +801,6 @@ class EditionServiceImplTest {
         request.setMaxTeamSize(5);
         request.setTeamSizeMode("RANGE");
         request.setMaxTeamsPerTeacher(3);
-        request.setTopicMode("PRESET_UNLIMITED");
-        request.setTopicReviewRequired(true);
-        request.setTopicAllocationMode("REVIEW");
-        request.setTopicChangeLimit(1);
         return request;
     }
 
@@ -636,10 +824,6 @@ class EditionServiceImplTest {
         edition.setMaxTeamSize(5);
         edition.setTeamSizeMode("RANGE");
         edition.setMaxTeamsPerTeacher(3);
-        edition.setTopicMode("PRESET_UNLIMITED");
-        edition.setTopicReviewRequired(1);
-        edition.setTopicAllocationMode("REVIEW");
-        edition.setTopicChangeLimit(1);
         edition.setVisibility(status == EditionStatus.DRAFT ? "DRAFT" : "SCHOOL");
         edition.setEntryMode("OPEN");
         edition.setCrossSchoolTeamAllowed(1);

@@ -6,6 +6,12 @@ import type {
   ContestDetail,
   ContestItem,
   ContestListQuery,
+  ContestTrackCreateRequest,
+  ContestTrackItem,
+  ContestTrackUpdateRequest,
+  ContestTopicCreateRequest,
+  ContestTopicItem,
+  ContestTopicUpdateRequest,
   ContestUpdateRequest,
   EditionCreateRequest,
   EditionCreateResult,
@@ -90,6 +96,59 @@ export const publishContestEdition = (
     `/editions/${editionId}/publish`,
     { version },
     idempotencyConfig(idempotencyKey),
+  )
+
+export const listStudentTracks = (editionId: string): Promise<ContestTrackItem[]> =>
+  get(`/editions/${encodeURIComponent(editionId)}/tracks`)
+
+export const listManageTracks = (editionId: string): Promise<ContestTrackItem[]> =>
+  get(`/editions/${encodeURIComponent(editionId)}/tracks/manage`)
+
+export const createContestTrack = (
+  editionId: string,
+  payload: ContestTrackCreateRequest,
+  idempotencyKey: string,
+): Promise<VersionResult> =>
+  post(
+    `/editions/${encodeURIComponent(editionId)}/tracks`,
+    payload,
+    idempotencyConfig(idempotencyKey),
+  )
+
+export const updateContestTrack = (
+  trackId: string,
+  payload: ContestTrackUpdateRequest,
+  idempotencyKey?: string,
+): Promise<VersionResult> =>
+  patch(
+    `/tracks/${encodeURIComponent(trackId)}`,
+    payload,
+    idempotencyKey ? idempotencyConfig(idempotencyKey) : undefined,
+  )
+
+export const listTrackTopics = (trackId: string): Promise<ContestTopicItem[]> =>
+  get(`/tracks/${encodeURIComponent(trackId)}/topics`)
+
+export const createContestTopic = (
+  trackId: string,
+  payload: ContestTopicCreateRequest,
+  idempotencyKey: string,
+): Promise<VersionResult> =>
+  post(
+    `/tracks/${encodeURIComponent(trackId)}/topics`,
+    payload,
+    idempotencyConfig(idempotencyKey),
+  )
+
+export const updateContestTopic = (
+  topicId: string,
+  payload: ContestTopicUpdateRequest,
+  idempotencyKey?: string,
+): Promise<VersionResult> =>
+  patch(
+    `/topics/${encodeURIComponent(topicId)}`,
+    payload,
+    idempotencyKey ? idempotencyConfig(idempotencyKey) : undefined,
   )
 
 export const listEditionMilestones = (editionId: string): Promise<Milestone[]> =>

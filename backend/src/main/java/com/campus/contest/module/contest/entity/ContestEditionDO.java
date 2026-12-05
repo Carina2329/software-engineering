@@ -32,10 +32,6 @@ public class ContestEditionDO {
     private Integer maxTeamSize;
     private String teamSizeMode;
     private Integer maxTeamsPerTeacher;
-    private String topicMode;
-    private Integer topicReviewRequired;
-    private String topicAllocationMode;
-    private Integer topicChangeLimit;
     private String visibility;
     private String entryMode;
     private Integer crossSchoolTeamAllowed;

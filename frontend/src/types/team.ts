@@ -12,7 +12,6 @@ export interface TeamPageQuery {
   size?: number
   sort?: string
   status?: TeamStatus | ''
-  topic_id?: string
   teacher_id?: string
   keyword?: string
 }
@@ -54,7 +53,6 @@ export interface TeamDetail {
   edition_id: string
   team_name: string
   team_code: string
-  topic_id: string | null
   leader_id: string
   teacher_id: string | null
   status: TeamStatus
@@ -64,6 +62,8 @@ export interface TeamDetail {
   current_registration_id: string | null
   current_registration_version: number | null
   current_registration_status: TeamRegistrationStatus | null
+  current_track_id: string | null
+  current_track_name: string | null
   current_reject_stage: ApprovalStage | null
   current_reject_reason: string | null
   current_teacher_id: string | null
@@ -77,6 +77,7 @@ export interface TeamDetail {
 export interface TeamRegistrationSubmitRequest {
   version: number
   teacher_id: string
+  track_id?: string | null
   remark?: string
 }
 export interface TeamRegistrationSubmitResult {
@@ -85,6 +86,8 @@ export interface TeamRegistrationSubmitResult {
   version: number
   registration_id: string
   round_no: number
+  track_id: string
+  track_name: string
 }
 export interface TeamRegistrationWithdrawResult {
   team_id: string
@@ -103,6 +106,8 @@ export interface TeamApprovalResult {
   status: TeamStatus
   version: number
   registration_id: string
+  track_id: string | null
+  track_name: string | null
 }
 export interface AvailableTeacherQuery { keyword?: string; page?: number; size?: number }
 export interface AvailableTeacher {

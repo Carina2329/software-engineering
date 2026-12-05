@@ -47,10 +47,10 @@ async function removeMember(memberId: string): Promise<void> {
   try { await removeTeamMember(detail.value.id, memberId, detail.value.version, createTeamIdempotencyKey()); ElMessage.success('成员已移出'); await loadAll() }
   catch (error) { ElMessage.error(getTeamErrorMessage(error, '移出成员失败')); await loadAll() }
 }
-async function submitRegistration(payload: { teacherId: string; remark: string }): Promise<void> {
+async function submitRegistration(payload: { teacherId: string; trackId: string | null; remark: string }): Promise<void> {
   if (!detail.value || !canSubmit.value) return
   submitting.value = true
-  try { await submitTeamRegistration(detail.value.id, { version: detail.value.version, teacher_id: payload.teacherId, remark: payload.remark || undefined }, createTeamIdempotencyKey()); ElMessage.success('报名已提交，等待教师确认'); await loadAll() }
+  try { await submitTeamRegistration(detail.value.id, { version: detail.value.version, teacher_id: payload.teacherId, track_id: payload.trackId, remark: payload.remark || undefined }, createTeamIdempotencyKey()); ElMessage.success('报名已提交，等待教师确认'); await loadAll() }
   catch (error) { ElMessage.error(getTeamErrorMessage(error, '提交报名失败')); await loadAll() } finally { submitting.value = false }
 }
 async function withdraw(): Promise<void> {
@@ -77,8 +77,10 @@ onMounted(async () => {
     <section class="detail-hero"><div><span class="eyebrow">TEAM REGISTRATION</span><h1>{{ detail?.team_name || '队伍详情' }}</h1><p v-if="detail"><code>{{ detail.team_code }}</code> · {{ detail.member_count }} 人 <el-tag :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">{{ TEAM_STATUS_LABELS[detail.status] }}</el-tag></p></div><div class="hero-actions page-actions"><el-button class="back page-nav-button" @click="back">返回队伍列表</el-button><el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button></div></section>
     <template v-if="detail">
       <RegistrationTimeline :detail="detail" />
+      <el-alert v-if="detail.current_track_name" type="info" :closable="false" show-icon
+        title="当前报名赛道" :description="detail.current_track_name" />
       <el-card class="section-card"><div class="card-heading"><div><span class="eyebrow">TEAM PROFILE</span><h2>队伍资料</h2></div><el-button v-if="canEdit" type="primary" :loading="saving" @click="saveTeam">保存资料</el-button></div><el-form label-position="top"><el-form-item label="队伍名称"><el-input v-model="teamName" maxlength="64" :disabled="!canEdit" /></el-form-item></el-form><MemberEditor ref="memberEditorRef" :members="members" :schools="schools" :disabled="!canEdit" @update:members="memberDraft = $event" @remove="removeMember" /></el-card>
-      <RegistrationSubmitPanel v-if="detail.status !== 'APPROVED'" :edition-id="detail.edition_id" :initial-teacher-id="detail.current_teacher_id" :disabled="!canEdit" :can-submit="canSubmit" :can-register="detail.can_register" :register-state="detail.register_state" :register-reason="detail.register_reason" :submitting="submitting" @submit="submitRegistration" />
+      <RegistrationSubmitPanel v-if="detail.status !== 'APPROVED'" :edition-id="detail.edition_id" :initial-teacher-id="detail.current_teacher_id" :initial-track-id="detail.current_track_id" :disabled="!canEdit" :can-submit="canSubmit" :can-register="detail.can_register" :register-state="detail.register_state" :register-reason="detail.register_reason" :submitting="submitting" @submit="submitRegistration" />
     </template>
     <el-empty v-else-if="!loading" description="未找到队伍或当前账号无权查看" />
   </div>

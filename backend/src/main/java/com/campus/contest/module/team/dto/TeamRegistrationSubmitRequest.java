@@ -15,6 +15,9 @@ public class TeamRegistrationSubmitRequest {
     @JsonProperty("teacher_id")
     private String teacherId;
 
+    @JsonProperty("track_id")
+    private String trackId;
+
     @Size(max = 500)
     @JsonProperty("remark")
     private String remark;

@@ -11,6 +11,8 @@ import com.campus.contest.common.idempotency.IdempotencyScope;
 import com.campus.contest.common.idempotency.IdempotencyService;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
 import com.campus.contest.module.contest.enums.EditionStatus;
+import com.campus.contest.module.contest.model.ResolvedTrack;
+import com.campus.contest.module.contest.service.TrackResolutionService;
 import com.campus.contest.module.organization.entity.OrganizationDO;
 import com.campus.contest.module.organization.mapper.OrganizationMapper;
 import com.campus.contest.module.system.dto.AuthorizationSnapshot;
@@ -41,8 +43,10 @@ import com.campus.contest.module.team.service.TeamReadScope;
 import com.campus.contest.module.team.service.impl.TeamServiceImpl;
 import com.campus.contest.module.team.support.model.RegistrationEligibilityResult;
 import com.campus.contest.module.team.support.model.SchoolQuotaReservation;
+import com.campus.contest.module.team.support.model.TrackQuotaReservation;
 import com.campus.contest.module.team.support.service.RegistrationEligibilityService;
 import com.campus.contest.module.team.support.service.SchoolQuotaService;
+import com.campus.contest.module.team.support.service.TrackQuotaService;
 import com.campus.contest.module.team.vo.TeamApprovalVO;
 import com.campus.contest.module.team.vo.TeamCreateVO;
 import com.campus.contest.module.team.vo.TeamRegistrationSubmitVO;
@@ -113,6 +117,10 @@ class TeamServiceImplTest {
     @Mock
     private SchoolQuotaService quotaService;
     @Mock
+    private TrackResolutionService trackResolutionService;
+    @Mock
+    private TrackQuotaService trackQuotaService;
+    @Mock
     private AuthorizationSnapshotService authorizationSnapshotService;
     @Mock
     private TeamAuditService auditService;
@@ -145,6 +153,8 @@ class TeamServiceImplTest {
                 authorizationService,
                 eligibilityService,
                 quotaService,
+                trackResolutionService,
+                trackQuotaService,
                 authorizationSnapshotService,
                 auditService,
                 TestInfrastructure.passthroughIdempotencyService(),
@@ -154,6 +164,14 @@ class TeamServiceImplTest {
         );
         lenient().when(authorizationService.currentUserId()).thenReturn(USER_ID);
         lenient().doAnswer(invocation -> edition(1L)).when(authorizationService).requireVisibleEdition(org.mockito.ArgumentMatchers.anyLong());
+        lenient().when(trackResolutionService.resolve(
+                org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.nullable(Long.class)
+        )).thenReturn(resolvedTrack());
+        lenient().when(trackQuotaService.occupy(any(), any(), any()))
+                .thenReturn(new TrackQuotaReservation(
+                        501L, "算法赛道", 10, 1, true, true
+                ));
     }
     @Test
     @DisplayName("已验证学校的学生创建 DRAFT 队伍并自动写入队长快照")
@@ -363,10 +381,125 @@ class TeamServiceImplTest {
         assertThat(result.registrationId()).isEqualTo("700");
         assertThat(result.roundNo()).isEqualTo(1);
         assertThat(result.status()).isEqualTo("PENDING_TEACHER");
-        verify(registrationMapper).insert(any(TeamRegistrationDO.class));
+        assertThat(result.trackId()).isEqualTo("501");
+        ArgumentCaptor<TeamRegistrationDO> registrationCaptor =
+                ArgumentCaptor.forClass(TeamRegistrationDO.class);
+        verify(registrationMapper).insert(registrationCaptor.capture());
+        assertThat(registrationCaptor.getValue().getTrackId()).isEqualTo(501L);
+        assertThat(registrationCaptor.getValue().getTrackNameSnapshot()).isEqualTo("算法赛道");
+        assertThat(registrationCaptor.getValue().getTrackQuotaLimitedSnapshot()).isEqualTo(1);
+        assertThat(registrationCaptor.getValue().getTrackMaxTeamsSnapshot()).isEqualTo(10);
+        assertThat(registrationCaptor.getValue().getTrackQuotaHeld()).isZero();
         verify(quotaService).occupy(700L, 1L, SCHOOL_ID);
+        verify(trackQuotaService).occupy(700L, 1L, 501L);
         verify(teacherApplicationMapper).insert(any(TeamTeacherApplicationDO.class));
         verify(teamMapper).updateById(any(TeamDO.class));
+    }
+
+    @Test
+    @DisplayName("学校名额失败时不占用赛道名额")
+    void schoolQuotaFailureDoesNotOccupyTrack() {
+        TeamDO team = team();
+        when(teamMapper.selectActiveByIdForUpdate(TEAM_ID)).thenReturn(team);
+        when(authorizationService.requireVisibleEdition(1L)).thenReturn(edition(1L));
+        when(eligibilityService.checkCanRegister(any())).thenReturn(eligible());
+        when(userMapper.selectById(8L)).thenReturn(teacher());
+        when(organizationMapper.selectById(SCHOOL_ID)).thenReturn(school());
+        when(authorizationSnapshotService.loadRequired(8L)).thenReturn(teacherSnapshot());
+        when(memberMapper.selectList(any())).thenReturn(List.of(leaderMember()));
+        when(registrationMapper.selectMaxRoundNo(TEAM_ID)).thenReturn(0);
+        when(registrationMapper.insert(any(TeamRegistrationDO.class))).thenAnswer(invocation -> {
+            TeamRegistrationDO registration = invocation.getArgument(0);
+            registration.setId(700L);
+            return 1;
+        });
+        org.mockito.Mockito.doThrow(new BizException(
+                ErrorCode.BUSINESS_CONFLICT.getCode(), "学校名额已满"
+        )).when(quotaService).occupy(700L, 1L, SCHOOL_ID);
+
+        assertThatThrownBy(() -> service.submitRegistration(
+                TEAM_ID, registrationRequest(), "school-quota-failure"
+        )).isInstanceOf(BizException.class);
+
+        verify(trackQuotaService, never()).occupy(any(), any(), any());
+        verify(teamMapper, never()).updateById(any(TeamDO.class));
+        assertThat(transactionManager.rolledBack).isTrue();
+    }
+
+    @Test
+    @DisplayName("赛道名额失败时学校名额随报名事务完整回滚")
+    void trackQuotaFailureRollsBackSchoolQuota() {
+        TeamDO team = team();
+        when(teamMapper.selectActiveByIdForUpdate(TEAM_ID)).thenReturn(team);
+        when(authorizationService.requireVisibleEdition(1L)).thenReturn(edition(1L));
+        when(eligibilityService.checkCanRegister(any())).thenReturn(eligible());
+        when(userMapper.selectById(8L)).thenReturn(teacher());
+        when(organizationMapper.selectById(SCHOOL_ID)).thenReturn(school());
+        when(authorizationSnapshotService.loadRequired(8L)).thenReturn(teacherSnapshot());
+        when(memberMapper.selectList(any())).thenReturn(List.of(leaderMember()));
+        when(registrationMapper.selectMaxRoundNo(TEAM_ID)).thenReturn(0);
+        when(registrationMapper.insert(any(TeamRegistrationDO.class))).thenAnswer(invocation -> {
+            TeamRegistrationDO registration = invocation.getArgument(0);
+            registration.setId(700L);
+            return 1;
+        });
+        when(quotaService.occupy(700L, 1L, SCHOOL_ID))
+                .thenReturn(new SchoolQuotaReservation(1L, SCHOOL_ID, 10, 1, true, true));
+        org.mockito.Mockito.doThrow(new BizException(
+                ErrorCode.BUSINESS_CONFLICT.getCode(), "赛道名额已满"
+        )).when(trackQuotaService).occupy(700L, 1L, 501L);
+
+        assertThatThrownBy(() -> service.submitRegistration(
+                TEAM_ID, registrationRequest(), "track-quota-failure"
+        )).isInstanceOf(BizException.class);
+
+        verify(teacherApplicationMapper, never()).insert(any(TeamTeacherApplicationDO.class));
+        verify(teamMapper, never()).updateById(any(TeamDO.class));
+        assertThat(transactionManager.rolledBack).isTrue();
+    }
+
+    @Test
+    @DisplayName("驳回重提生成新轮次并写入新的赛道快照")
+    void rejectedResubmitCreatesNewRoundAndTrackSnapshot() {
+        TeamDO team = team();
+        team.setStatus(TeamStatus.REJECTED.databaseValue());
+        team.setVersion(5);
+        when(teamMapper.selectActiveByIdForUpdate(TEAM_ID)).thenReturn(team);
+        when(authorizationService.requireVisibleEdition(1L)).thenReturn(edition(1L));
+        when(eligibilityService.checkCanRegister(any())).thenReturn(eligible());
+        when(trackResolutionService.resolve(1L, null))
+                .thenReturn(new ResolvedTrack(502L, "产品赛道", 8, 2, false));
+        when(userMapper.selectById(8L)).thenReturn(teacher());
+        when(organizationMapper.selectById(SCHOOL_ID)).thenReturn(school());
+        when(authorizationSnapshotService.loadRequired(8L)).thenReturn(teacherSnapshot());
+        when(memberMapper.selectList(any())).thenReturn(List.of(leaderMember()));
+        when(registrationMapper.selectMaxRoundNo(TEAM_ID)).thenReturn(1);
+        when(registrationMapper.insert(any(TeamRegistrationDO.class))).thenAnswer(invocation -> {
+            TeamRegistrationDO registration = invocation.getArgument(0);
+            registration.setId(701L);
+            return 1;
+        });
+        when(quotaService.occupy(701L, 1L, SCHOOL_ID))
+                .thenReturn(new SchoolQuotaReservation(1L, SCHOOL_ID, 10, 2, true, true));
+        when(trackQuotaService.occupy(701L, 1L, 502L))
+                .thenReturn(new TrackQuotaReservation(502L, "产品赛道", 8, 3, true, true));
+        when(teamMapper.updateById(any(TeamDO.class))).thenReturn(1);
+        TeamRegistrationSubmitRequest request = registrationRequest();
+        request.setVersion(5);
+
+        TeamRegistrationSubmitVO result = service.submitRegistration(
+                TEAM_ID, request, "resubmit-key"
+        );
+
+        assertThat(result.roundNo()).isEqualTo(2);
+        assertThat(result.trackId()).isEqualTo("502");
+        ArgumentCaptor<TeamRegistrationDO> captor =
+                ArgumentCaptor.forClass(TeamRegistrationDO.class);
+        verify(registrationMapper).insert(captor.capture());
+        assertThat(captor.getValue().getRoundNo()).isEqualTo(2);
+        assertThat(captor.getValue().getTrackId()).isEqualTo(502L);
+        assertThat(captor.getValue().getTrackNameSnapshot()).isEqualTo("产品赛道");
+        assertThat(captor.getValue().getTrackMaxTeamsSnapshot()).isEqualTo(8);
     }
 
     @Test
@@ -419,6 +552,7 @@ class TeamServiceImplTest {
         ArgumentCaptor<TeamRegistrationDO> registrationCaptor =
                 ArgumentCaptor.forClass(TeamRegistrationDO.class);
         verify(quotaService).release(700L);
+        verify(trackQuotaService).release(700L);
         verify(registrationMapper).updateById(registrationCaptor.capture());
         assertThat(registrationCaptor.getValue().getVersion()).isEqualTo(2);
         assertThat(registrationCaptor.getValue().getStatus()).isEqualTo("WITHDRAWN");
@@ -644,6 +778,8 @@ class TeamServiceImplTest {
                 authorizationService,
                 eligibilityService,
                 quotaService,
+                trackResolutionService,
+                trackQuotaService,
                 authorizationSnapshotService,
                 auditService,
                 new CachingIdempotencyService(),
@@ -707,6 +843,8 @@ class TeamServiceImplTest {
 
         assertThat(result.status()).isEqualTo("PENDING_ADMIN");
         assertThat(result.version()).isEqualTo(2);
+        assertThat(result.trackId()).isEqualTo("501");
+        assertThat(result.trackName()).isEqualTo("算法赛道");
         verify(teacherApplicationMapper).updateById(any(TeamTeacherApplicationDO.class));
         verify(registrationMapper).updateById(any(TeamRegistrationDO.class));
         verify(teamMapper).updateTeacherAndStatus(eq(TEAM_ID), eq(0), eq(USER_ID), eq(USER_ID), any(), eq(2));
@@ -740,6 +878,7 @@ class TeamServiceImplTest {
         assertThat(result.status()).isEqualTo("REJECTED");
         assertThat(result.version()).isEqualTo(3);
         verify(quotaService).release(700L);
+        verify(trackQuotaService).release(700L);
         verify(registrationMapper).selectById(700L);
         verify(teamMapper).withdrawAndClearTeacher(eq(TEAM_ID), eq(0), eq(USER_ID), any(), eq(4));
     }
@@ -770,6 +909,29 @@ class TeamServiceImplTest {
     }
 
     @Test
+    @DisplayName("队伍详情只返回当前报名赛道快照")
+    void detailReturnsCurrentRegistrationTrackOnly() {
+        TeamDO team = team();
+        team.setStatus(TeamStatus.PENDING_ADMIN.databaseValue());
+        team.setCurrentRegistrationId(700L);
+        TeamRegistrationDO registration = registration();
+        registration.setStatus("PENDING_ADMIN");
+        registration.setTrackId(501L);
+        registration.setTrackNameSnapshot("算法赛道");
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team);
+        when(authorizationService.requireEditionForTeamRead(team)).thenReturn(edition(1L));
+        when(memberMapper.selectList(any())).thenReturn(List.of(leaderMember()));
+        when(registrationMapper.selectById(700L)).thenReturn(registration);
+        when(teacherApplicationMapper.selectCurrentByRegistrationId(700L))
+                .thenReturn(pendingTeacherApplication());
+
+        var result = service.detail(TEAM_ID);
+
+        assertThat(result.currentTrackId()).isEqualTo("501");
+        assertThat(result.currentTrackName()).isEqualTo("算法赛道");
+    }
+
+    @Test
     @DisplayName("管理员终审资格失效时按 ADMIN 驳回并释放名额")
     void adminApprovalRejectsWhenEligibilityFails() {
         TeamDO team = team();
@@ -794,6 +956,7 @@ class TeamServiceImplTest {
 
         assertThat(result.status()).isEqualTo("REJECTED");
         verify(quotaService).release(700L);
+        verify(trackQuotaService).release(700L);
         verify(teamMapper).withdrawAndClearTeacher(eq(TEAM_ID), eq(0), eq(USER_ID), any(), eq(4));
     }
     @Test
@@ -861,6 +1024,10 @@ class TeamServiceImplTest {
         );
     }
 
+    private ResolvedTrack resolvedTrack() {
+        return new ResolvedTrack(501L, "算法赛道", 10, 1, false);
+    }
+
     private SysUserDO teacher() {
         SysUserDO teacher = new SysUserDO();
         teacher.setId(8L);
@@ -886,6 +1053,11 @@ class TeamServiceImplTest {
         registration.setMembersSnapshot("[]");
         registration.setQuotaHeld(1);
         registration.setQuotaSchoolId(SCHOOL_ID);
+        registration.setTrackId(501L);
+        registration.setTrackNameSnapshot("算法赛道");
+        registration.setTrackQuotaLimitedSnapshot(1);
+        registration.setTrackMaxTeamsSnapshot(10);
+        registration.setTrackQuotaHeld(1);
         registration.setVersion(1);
         return registration;
     }

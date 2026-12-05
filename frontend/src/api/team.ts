@@ -40,6 +40,7 @@ export const getTeamErrorMessage = (error: unknown, fallback = '报名操作失�
     if (error.status === 409) {
       const message = error.message || ''
       if (error.code === 40002 || /幂等|重复请求/.test(message)) return '重复请求正在处理中，请勿重复提交'
+      if (/赛道.*名额|赛道名额/.test(message)) return message || '所选赛道名额已满，请选择其他赛道'
       if (/名额.*满|名额已满/.test(message)) return '学校报名名额已满，请联系管理员'
       if (/重复|唯一/.test(message)) return '存在重复资格或重复成员学号'
       if (/version|版本|已被他人修改/.test(message)) return '数据已更新，请刷新后重试'

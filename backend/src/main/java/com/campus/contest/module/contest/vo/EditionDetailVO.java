@@ -3,8 +3,6 @@ package com.campus.contest.module.contest.vo;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
 import com.campus.contest.module.contest.enums.EditionStatus;
 import com.campus.contest.module.contest.enums.TeamSizeMode;
-import com.campus.contest.module.contest.enums.TopicAllocationMode;
-import com.campus.contest.module.contest.enums.TopicMode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.LocalDateTime;
@@ -18,10 +16,6 @@ public record EditionDetailVO(
         @JsonProperty("edition_name") String editionName,
         int year,
         String status,
-        @JsonProperty("topic_mode") String topicMode,
-        @JsonProperty("topic_review_required") boolean topicReviewRequired,
-        @JsonProperty("topic_allocation_mode") String topicAllocationMode,
-        @JsonProperty("topic_change_limit") int topicChangeLimit,
         @JsonProperty("register_deadline") OffsetDateTime registerDeadline,
         @JsonProperty("work_deadline") OffsetDateTime workDeadline,
         @JsonProperty("min_team_size") int minTeamSize,
@@ -61,10 +55,6 @@ public record EditionDetailVO(
                 edition.getEditionName(),
                 edition.getYear(),
                 EditionStatus.fromDatabaseValue(edition.getStatus()).name(),
-                edition.getTopicMode() == null ? null : TopicMode.valueOf(edition.getTopicMode()).name(),
-                Integer.valueOf(1).equals(edition.getTopicReviewRequired()),
-                TopicAllocationMode.valueOf(edition.getTopicAllocationMode()).name(),
-                edition.getTopicChangeLimit(),
                 offset(edition.getRegisterDeadline()),
                 offset(edition.getWorkDeadline()),
                 edition.getMinTeamSize(),

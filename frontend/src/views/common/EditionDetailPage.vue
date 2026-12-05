@@ -11,7 +11,6 @@ import {
 import {
   EDITION_STATUS_LABELS,
   MILESTONE_NODE_OPTIONS,
-  TOPIC_MODE_OPTIONS,
   formatContestDateTime,
 } from '../../types/contest'
 import type { ContestDetail, EditionDetail, Milestone } from '../../types/contest'
@@ -78,12 +77,6 @@ const load = async (): Promise<void> => {
     loading.value = false
   }
 }
-
-const topicModeLabel = computed(() => {
-  if (!edition.value?.topic_mode) return '尚未配置'
-  return TOPIC_MODE_OPTIONS.find((item) => item.value === edition.value?.topic_mode)?.label
-    ?? edition.value.topic_mode
-})
 
 const teamRuleText = computed(() => {
   if (!edition.value) return ''
@@ -222,29 +215,6 @@ watch(editionId, (current, previous) => {
           </div>
         </el-card>
 
-        <el-card shadow="never" class="detail-card">
-          <template #header>
-            <h2>赛题与审核规则</h2>
-          </template>
-          <dl class="rule-list">
-            <div>
-              <dt>赛题模式</dt>
-              <dd>{{ topicModeLabel }}</dd>
-            </div>
-            <div>
-              <dt>选题或项目审核</dt>
-              <dd>{{ edition.topic_review_required ? '需要审核' : '无需审核' }}</dd>
-            </div>
-            <div>
-              <dt>限额赛题分配</dt>
-              <dd>{{ edition.topic_allocation_mode === 'FIRST_COME' ? '先到先得' : '审核分配' }}</dd>
-            </div>
-            <div>
-              <dt>报名截止前更换次数</dt>
-              <dd>{{ edition.topic_change_limit }} 次</dd>
-            </div>
-          </dl>
-        </el-card>
       </section>
 
       <el-card shadow="never" class="detail-card ownership-card">
