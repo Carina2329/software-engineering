@@ -1,0 +1,31 @@
+#################################################
+## MySQL server id for this Canal client
+canal.instance.mysql.slaveId=__CANAL_SLAVE_ID__
+
+## Disable GTID because the development MySQL instance does not enable it.
+canal.instance.gtidon=false
+
+## MySQL connection
+canal.instance.master.address=__CANAL_MYSQL_ADDRESS__
+canal.instance.master.journal.name=
+canal.instance.master.position=
+canal.instance.master.timestamp=
+canal.instance.master.gtid=
+
+## The sync worker needs row events only. Disable Canal's historical
+## table-meta snapshot, which fails on this MySQL 8 schema's CHECK constraints.
+canal.instance.tsdb.enable=false
+
+## Dedicated replication account
+canal.instance.dbUsername=__CANAL_DB_USERNAME__
+canal.instance.dbPassword=__CANAL_DB_PASSWORD__
+canal.instance.connectionCharset=UTF-8
+canal.instance.enableDruid=false
+
+## Search synchronization source tables
+canal.instance.filter.regex=contest_db\\.(contest|contest_edition|sys_dict_type|sys_dict_item)
+canal.instance.filter.black.regex=mysql\\.%.*,information_schema\\.%.*,performance_schema\\.%.*,sys\\.%.*
+
+## TCP mode is used by the future search-sync service.
+canal.mq.topic=contest-search
+canal.mq.partition=0

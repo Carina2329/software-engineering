@@ -1,0 +1,101 @@
+{
+  "settings": {
+    "analysis": {
+      "analyzer": {
+        "contest_ik_max_word": {
+          "type": "custom",
+          "tokenizer": "ik_max_word"
+        },
+        "contest_ik_smart": {
+          "type": "custom",
+          "tokenizer": "ik_smart"
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "edition_id": { "type": "keyword" },
+      "contest_id": { "type": "keyword" },
+      "contest_name": {
+        "type": "text",
+        "analyzer": "contest_ik_max_word",
+        "search_analyzer": "contest_ik_smart",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256
+          }
+        }
+      },
+      "series_code": { "type": "keyword" },
+      "category": { "type": "keyword" },
+      "category_name": {
+        "type": "text",
+        "analyzer": "contest_ik_max_word",
+        "search_analyzer": "contest_ik_smart",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 128
+          }
+        }
+      },
+      "level": { "type": "keyword" },
+      "organizer": {
+        "type": "text",
+        "analyzer": "contest_ik_max_word",
+        "search_analyzer": "contest_ik_smart",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256
+          }
+        }
+      },
+      "intro": {
+        "type": "text",
+        "analyzer": "contest_ik_max_word",
+        "search_analyzer": "contest_ik_smart"
+      },
+      "edition_name": {
+        "type": "text",
+        "analyzer": "contest_ik_max_word",
+        "search_analyzer": "contest_ik_smart",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256
+          }
+        }
+      },
+      "year": { "type": "integer" },
+      "status": { "type": "keyword" },
+      "visibility": { "type": "keyword" },
+      "owner_org_id": { "type": "keyword" },
+      "school_id": { "type": "keyword" },
+      "province_code": { "type": "keyword" },
+      "register_deadline": {
+        "type": "date",
+        "format": "strict_date_optional_time||epoch_millis"
+      },
+      "work_deadline": {
+        "type": "date",
+        "format": "strict_date_optional_time||epoch_millis"
+      },
+      "updated_at": {
+        "type": "date",
+        "format": "strict_date_optional_time||epoch_millis"
+      },
+      "suggest": {
+        "type": "completion",
+        "analyzer": "contest_ik_max_word",
+        "search_analyzer": "contest_ik_smart",
+        "preserve_separators": true,
+        "preserve_position_increments": true,
+        "max_input_length": 128
+      }
+    }
+  }
+}
