@@ -91,4 +91,18 @@ class SearchGatewayWiringTest {
                 .isInstanceOf(BizException.class);
         verify(searchRequestFactory).build(view, criteria);
     }
+
+    @Test
+    @DisplayName("EP-109 fallback 走工厂的安全过滤器请求")
+    void fallbackUsesFactoryRequest() throws IOException {
+        SearchRequest request = SearchRequest.of(search -> search.index("contest_search_live"));
+        when(searchRequestFactory.buildFallbackSuggestRequest("数学建模", 20, criteria))
+                .thenReturn(request);
+        when(elasticsearchClient.search(any(SearchRequest.class), eq(SearchDocument.class)))
+                .thenThrow(new IOException("es down"));
+
+        assertThatThrownBy(() -> gateway.fallbackSuggest("数学建模", 20, criteria))
+                .isInstanceOf(BizException.class);
+        verify(searchRequestFactory).buildFallbackSuggestRequest("数学建模", 20, criteria);
+    }
 }

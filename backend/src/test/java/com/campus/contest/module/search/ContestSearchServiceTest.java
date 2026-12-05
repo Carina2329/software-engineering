@@ -222,25 +222,90 @@ class ContestSearchServiceTest {
     }
 
     @Test
-    @DisplayName("EP-110 matched_editions 去重后最多 10 条")
+    @DisplayName("EP-110 同页按 contest_id 聚合，matched_editions 去重后最多 10 条")
     void matchedEditionsAreDeduplicatedAndLimited() {
         when(contestAuthorizationService.currentAccessCriteria()).thenReturn(criteria);
-        List<MatchedEdition> editions = new ArrayList<>();
+        List<SearchHit> hits = new ArrayList<>();
         for (int index = 1; index <= 12; index++) {
-            editions.add(new MatchedEdition(String.valueOf(index), "届次" + index));
+            hits.add(hit("20" + index, "1001", 1.0));
         }
-        editions.add(new MatchedEdition("1", "重复届次"));
-        SearchHit hit = new SearchHit(
-                "2001", "1001", "竞赛", "届次", "MATH_MODELING", "数学建模类", "主办方",
-                "NATIONAL", "REGISTERING", 1.0, editions, Map.of()
-        );
-        when(searchGateway.search(any(), any())).thenReturn(new SearchPage(List.of(hit)));
+        hits.add(hit("201", "1001", 1.0));
+        when(searchGateway.search(any(), any())).thenReturn(new SearchPage(hits));
 
         SearchResultVO result = service.search("竞赛", null, null, 20, null);
 
+        assertThat(result.items()).hasSize(1);
         assertThat(result.items().get(0).matchedEditions()).hasSize(10);
         assertThat(result.items().get(0).matchedEditions()).extracting("editionId")
                 .doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("EP-110 同页同一竞赛的多个届次只生成一张卡，游标取原始最后一条")
+    void groupsSameContestWithinPageAndUsesRawCursor() {
+        when(contestAuthorizationService.currentAccessCriteria()).thenReturn(criteria);
+        when(searchGateway.search(any(), any())).thenReturn(new SearchPage(List.of(
+                hit("2001", "1001", 3.2),
+                hit("2002", "1001", 2.5),
+                hit("2003", "1002", 1.1)
+        )));
+
+        SearchResultVO result = service.search("数学建模", null, null, 20, null);
+
+        assertThat(result.items()).hasSize(2);
+        assertThat(result.items().get(0).contestId()).isEqualTo("1001");
+        assertThat(result.items().get(0).matchedEditions()).extracting("editionId")
+                .containsExactly("2001", "2002");
+        assertThat(result.items().get(1).matchedEditions()).hasSize(1);
+
+        when(searchGateway.search(any(), any())).thenReturn(new SearchPage(List.of(
+                hit("2001", "1001", 3.2),
+                hit("2002", "1001", 2.5)
+        )));
+        SearchResultVO firstPage = service.search("数学建模", null, null, 1, null);
+        assertThat(firstPage.items()).hasSize(1);
+        assertThat(firstPage.nextSearchAfter()).isEqualTo(List.of(3.2d, "2001"));
+    }
+
+    @Test
+    @DisplayName("EP-109 completion 不足时用安全 fallback 补足，completion 结果在前")
+    void suggestFallsBackWhenCompletionIsInsufficient() {
+        when(contestAuthorizationService.currentAccessCriteria()).thenReturn(criteria);
+        when(searchGateway.suggest(eq("数学建模"), anyInt())).thenReturn(List.of(
+                new SuggestCandidate("CONTEST", "1001", "全国大学生数学建模竞赛", null, 10d)
+        ));
+        when(searchGateway.fallbackSuggest(eq("数学建模"), anyInt(), eq(criteria))).thenReturn(List.of(
+                new SuggestCandidate("CONTEST", "1001", "全国大学生数学建模竞赛", null, 9d),
+                new SuggestCandidate("EDITION", "2001", "2026 年数学建模竞赛", "全国大学生数学建模竞赛", 8d)
+        ));
+        when(searchGateway.filterVisibleContests(anyList(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(searchGateway.filterVisibleEditions(anyList(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<SearchSuggestItemVO> items = service.suggest("数学建模", 8).items();
+
+        assertThat(items).extracting(SearchSuggestItemVO::type).containsExactly("CONTEST", "EDITION");
+        assertThat(items).extracting(SearchSuggestItemVO::businessId).containsExactly("1001", "2001");
+        assertThat(items.get(1).contestName()).isNotBlank();
+        verify(searchGateway).fallbackSuggest(eq("数学建模"), anyInt(), eq(criteria));
+    }
+
+    @Test
+    @DisplayName("EP-109 fallback 结果仍经过同一安全过滤器")
+    void fallbackResultsAreSecurityFiltered() {
+        when(contestAuthorizationService.currentAccessCriteria()).thenReturn(criteria);
+        when(searchGateway.suggest(eq("数学建模"), anyInt())).thenReturn(List.of());
+        when(searchGateway.fallbackSuggest(eq("数学建模"), anyInt(), eq(criteria))).thenReturn(List.of(
+                new SuggestCandidate("EDITION", "9999", "不可见届次", "竞赛", 8d)
+        ));
+        when(searchGateway.filterVisibleContests(anyList(), any())).thenReturn(List.of());
+        when(searchGateway.filterVisibleEditions(anyList(), any())).thenReturn(List.of());
+
+        List<SearchSuggestItemVO> items = service.suggest("数学建模", 8).items();
+
+        assertThat(items).isEmpty();
+        verify(searchGateway).filterVisibleEditions(eq(List.of("9999")), eq(criteria));
     }
 
     @Test

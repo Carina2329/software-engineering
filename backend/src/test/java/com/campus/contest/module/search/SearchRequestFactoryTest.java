@@ -84,19 +84,30 @@ class SearchRequestFactoryTest {
     }
 
     @Test
-    @DisplayName("EP-110 按 contest_id 折叠，inner_hits 名为 matched_editions 且 size=10")
-    void collapsesByContestWithInnerHits() {
+    @DisplayName("EP-110 取消 collapse，改由服务层按当前页 contest_id 聚合")
+    void doesNotCollapseAnymore() {
         SearchRequest request = factory.build(
                 new SearchRequestView("数学建模", null, null, 20, null),
                 student()
         );
 
-        assertThat(request.collapse().field()).isEqualTo("contest_id");
-        assertThat(request.collapse().innerHits()).hasSize(1);
-        var innerHits = request.collapse().innerHits().get(0);
-        assertThat(innerHits.name()).isEqualTo("matched_editions");
-        assertThat(innerHits.size()).isEqualTo(10);
-        assertThat(innerHits.sort()).hasSize(2);
+        assertThat(request.collapse()).isNull();
+    }
+
+    @Test
+    @DisplayName("EP-109 fallback 使用同一安全过滤器，只匹配三个名称字段")
+    void buildsFallbackSuggestRequestWithSecurityFilter() {
+        SearchRequest request = factory.buildFallbackSuggestRequest("数学建模", 20, student());
+
+        assertThat(request.size()).isEqualTo(20);
+        assertThat(request.timeout()).isEqualTo("5000ms");
+        assertThat(request.sort().get(0).isScore()).isTrue();
+        assertThat(request.query().bool().filter()).hasSize(1);
+        Query security = request.query().bool().filter().get(0);
+        assertThat(security.bool().filter().get(0).terms().field()).isEqualTo("status");
+        assertThat(security.bool().filter().get(1).bool().should()).hasSize(3);
+        assertThat(request.query().bool().must().get(0).multiMatch().fields())
+                .containsExactly("contest_name^6", "edition_name^4", "category_name^3");
     }
 
     @Test

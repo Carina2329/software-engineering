@@ -6,7 +6,6 @@ import co.elastic.clients.elasticsearch._types.aggregations.Aggregate;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.CompletionSuggestOption;
 import co.elastic.clients.elasticsearch.core.search.Hit;
-import co.elastic.clients.elasticsearch.core.search.InnerHitsResult;
 import co.elastic.clients.elasticsearch.core.search.Suggestion;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
@@ -121,6 +120,49 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
     }
 
     @Override
+    public List<SuggestCandidate> fallbackSuggest(
+            String keyword,
+            int candidateSize,
+            ContestAccessCriteria criteria
+    ) {
+        try {
+            SearchResponse<SearchDocument> response = elasticsearchClient.search(
+                    searchRequestFactory.buildFallbackSuggestRequest(keyword, candidateSize, criteria),
+                    SearchDocument.class
+            );
+            List<SuggestCandidate> candidates = new ArrayList<>();
+            for (Hit<SearchDocument> hit : response.hits().hits()) {
+                SearchDocument document = hit.source();
+                if (document == null) {
+                    continue;
+                }
+                double score = hit.score() == null ? 0d : hit.score();
+                if (notBlank(document.getContestId()) && notBlank(document.getContestName())) {
+                    candidates.add(new SuggestCandidate(
+                            "CONTEST",
+                            document.getContestId(),
+                            document.getContestName(),
+                            null,
+                            score
+                    ));
+                }
+                if (notBlank(document.getEditionId()) && notBlank(document.getEditionName())) {
+                    candidates.add(new SuggestCandidate(
+                            "EDITION",
+                            document.getEditionId(),
+                            document.getEditionName(),
+                            document.getContestName(),
+                            score
+                    ));
+                }
+            }
+            return candidates;
+        } catch (IOException | ElasticsearchException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
     public List<String> filterVisibleContests(
             List<String> contestIds,
             ContestAccessCriteria criteria
@@ -160,7 +202,7 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
                         document.getLevel(),
                         document.getStatus(),
                         hit.score() == null ? 0d : hit.score(),
-                        matchedEditions(hit),
+                        List.of(),
                         hit.highlight() == null ? Map.of() : hit.highlight()
                 ));
             }
@@ -195,33 +237,6 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
         } catch (IOException | ElasticsearchException exception) {
             throw unavailable(exception);
         }
-    }
-
-    private List<MatchedEdition> matchedEditions(Hit<SearchDocument> hit) {
-        if (hit.innerHits() == null) {
-            return List.of();
-        }
-        InnerHitsResult result = hit.innerHits().get(SearchRequestFactory.INNER_HITS_NAME);
-        if (result == null) {
-            return List.of();
-        }
-        Map<String, MatchedEdition> unique = new LinkedHashMap<>();
-        for (Hit<co.elastic.clients.json.JsonData> inner : result.hits().hits()) {
-            SearchDocument document = inner.source() == null
-                    ? null
-                    : inner.source().to(SearchDocument.class);
-            if (document == null || document.getEditionId() == null) {
-                continue;
-            }
-            unique.putIfAbsent(
-                    document.getEditionId(),
-                    new MatchedEdition(document.getEditionId(), document.getEditionName())
-            );
-            if (unique.size() >= SearchRequestFactory.INNER_HITS_SIZE) {
-                break;
-            }
-        }
-        return new ArrayList<>(unique.values());
     }
 
     private boolean notBlank(String value) {

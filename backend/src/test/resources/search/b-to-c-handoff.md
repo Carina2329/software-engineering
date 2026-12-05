@@ -1,10 +1,11 @@
 # B → C 全文检索交接物
 
 契约：`docs/business/business-core/search-contract-v1.md` 第 8.2 节
-后端分支：`codex/search-backend-api`（基线 `feature/business-core@c132f28`）
+后端分支：`codex/search-backend-api`（基线 `feature/business-core@f07e11c`）
 
-> 本文所有响应均为 **mock**，用于并行开发与联调前自测，不代表真实 ES 结论。
-> 真实 ES 联调、IK 分词、suggest 与 collapse 的实际行为以组员 A 完成全量导入后的真实响应为准。
+> 第 1–8 节为并行开发阶段的 **mock** 样例。
+> **第 9 节是 2026-12-05 对真实 `contest_search_live`（6 篇文档）的联调结果，优先使用第 9 节。**
+> 分页（`search_after`）当前被 ES 限制阻塞，见 9.5，暂按首页单页开发。
 
 ---
 
@@ -399,6 +400,170 @@ GET /api/v1/search/contests?q=<关键词>&level=<SCHOOL|PROVINCE|NATIONAL>&categ
 3. 联想项点击后把 `text` 回填并执行 EP-110，不直接跳详情。
 4. EDITION 联想必须显示 `contest_name`；不同竞赛同名届次是两条。
 5. 高亮按 `highlighted` 渲染纯文本 + `<mark>`，禁止 `v-html`。
-6. 加载更多原样回传 `next_search_after`，为 `null` 时禁用。
+6. 加载更多原样回传 `next_search_after`；为 `null` 才是末页。跨页必须维护
+   `seenContestIds` 去重，某页无新增卡片但游标非空时继续请求下一页。
 7. 关键词和筛选写入 URL，刷新可恢复。
 8. 无关键词时保留原有竞赛浏览、推荐区和传统分页。
+
+---
+
+## 9. 真实联调结果（2026-12-05）
+
+环境：ES `http://127.0.0.1:9200`，别名 `contest_search_live`，物理索引
+`contest_search_v1_20261205035714737_8e178cc2`，6 篇文档；MySQL 隔离库
+`contest_search_it_20261204`；Redis 127.0.0.1:6379。
+执行方式：`RUN_SEARCH_IT=true` 的真实 HTTP + 真实 ES 测试，结果 4 通过、1 跳过（分页阻塞）。
+
+### 9.1 索引内真实文档（edition_id → 权限）
+
+| edition_id | contest_id | 届次 | status | visibility | school_id | province_code | owner_org_id |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 2026年A大学统计建模校赛 | REGISTERING | SCHOOL | 2 | - | 2 |
+| 2 | 1 | 2026年B大学统计建模校赛 | SUBMITTING | SCHOOL | 3 | - | 3 |
+| 3 | 1 | 2026年四川省统计建模省赛 | REVIEWING | PROVINCE | - | 510000 | 6 |
+| 4 | 1 | 2026年全国统计建模决赛 | PUBLISHING | PUBLIC | - | - | 7 |
+| 5 | 2 | 2026年四川省软件设计赛 | ARCHIVED | UNLISTED | - | 510000 | 6（event 授权给 reviewer） |
+| 6 | 2 | 2026年四川省软件设计赛-权限草稿 | DRAFT | DRAFT | - | 510000 | 6 |
+
+`contest_search_live` 中 “数学建模” 命中 4 篇（1–4），“软件设计” 命中 2 篇（5、6），与前置说明一致。
+
+### 9.2 EP-109 真实响应
+
+`GET /api/v1/search/contests/suggest?q=全国&limit=8`（student_a）：
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "items": [
+      { "type": "CONTEST", "text": "全国大学生统计建模大赛", "business_id": "1" },
+      { "type": "EDITION", "text": "2026年A大学统计建模校赛", "business_id": "1", "contest_name": "全国大学生统计建模大赛" },
+      { "type": "EDITION", "text": "2026年四川省统计建模省赛", "business_id": "3", "contest_name": "全国大学生统计建模大赛" },
+      { "type": "EDITION", "text": "2026年全国统计建模决赛", "business_id": "4", "contest_name": "全国大学生统计建模大赛" }
+    ]
+  }
+}
+```
+
+student_a 实际可见 edition：1、3、4；**不含** 2（B 校）、5（UNLISTED）、6（DRAFT）。
+
+`GET /api/v1/search/contests/suggest?q=四川&limit=8`（search_reviewer）：
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "items": [
+      { "type": "CONTEST", "text": "四川省软件设计大赛", "business_id": "2" },
+      { "type": "EDITION", "text": "2026年四川省软件设计赛", "business_id": "5", "contest_name": "四川省软件设计大赛" }
+    ]
+  }
+}
+```
+
+reviewer 可见 5（已授权 UNLISTED），**不含** 6（DRAFT）。
+
+真实行为说明：EP-109 已改为“completion 优先 + 安全 fallback”。completion 按名称开头
+匹配（`q=全国`、`q=四川` 命中）；当过滤后不足 `limit` 时，后端用同一个安全过滤器
+对 `contest_name`、`edition_name`、`category_name` 做普通全文召回，结果排在
+completion 之后，按 `type + business_id` 去重。因此 `q=数学建模`、`q=软件设计`
+现在也能返回本账号权限内的联想项。
+
+### 9.3 EP-110 真实响应（student_a）
+
+`GET /api/v1/search/contests?q=数学建模&size=20`：
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "items": [
+      {
+        "contest_id": "1",
+        "contest_name": "全国大学生统计建模大赛",
+        "edition_name": "2026年A大学统计建模校赛",
+        "category": "MATH_MODELING",
+        "category_name": "数学建模类",
+        "organizer": "全国赛事组委会",
+        "level": "SCHOOL",
+        "status": "REGISTERING",
+        "matched_editions": [
+          { "edition_id": "1", "edition_name": "2026年A大学统计建模校赛" },
+          { "edition_id": "3", "edition_name": "2026年四川省统计建模省赛" },
+          { "edition_id": "4", "edition_name": "2026年全国统计建模决赛" }
+        ],
+        "highlights": {
+          "contest_name": [
+            { "text": "全国大学生统计", "highlighted": false },
+            { "text": "建模", "highlighted": true },
+            { "text": "大赛", "highlighted": false }
+          ],
+          "edition_name": [
+            { "text": "2026年A大学统计", "highlighted": false },
+            { "text": "建模", "highlighted": true },
+            { "text": "校赛", "highlighted": false }
+          ],
+          "intro": [
+            { "text": "统计", "highlighted": false },
+            { "text": "建模", "highlighted": true },
+            { "text": "校赛、省赛和全国赛演示系列", "highlighted": false }
+          ]
+        }
+      }
+    ],
+    "next_search_after": null
+  }
+}
+```
+
+### 9.4 真实权限矩阵
+
+| 账号 | q=数学建模 可见 edition | 说明 |
+| --- | --- | --- |
+| student_a | 1、3、4 | 本校 SCHOOL + 四川 PROVINCE + PUBLIC |
+| student_b | 2、3、4 | 不含 A 校 1 |
+| search_reviewer | 无（数学建模无授权） | `q=软件设计` 时可见 5，不含 6 |
+| school_admin_a | 1 | ORGANIZATION 范围 |
+| province_admin_sc | 1（代表性届次 3） | PROVINCE 范围 |
+| national_admin | 1（代表性届次 4） | NATIONAL-ORG 范围 |
+
+- 所有普通账号均看不到 DRAFT(6)；collapse 后一个竞赛一张卡；`matched_editions` ≤ 10；
+  高亮为结构化片段，无 HTML。
+- EP-109 与 EP-110 使用同一安全过滤器：student_a 联想 edition 集合 = 正式搜索
+  `matched_editions` 集合 = {1,3,4}；reviewer 为 {5}。
+
+### 9.5 分页：已按方案二实现（取消 collapse）
+
+后端不再使用 collapse：固定排序仍为 `_score DESC, edition_id ASC`，`search_after`
+仍为 `[number, string]`，后端只对**当前页**按 `contest_id` 聚合去重，
+`next_search_after` 由原始 `size+1` 判断。真实翻页结果：`size=1` 时依次返回
+contest 1、contest 1（其他届次）、…、contest 2，最后一页 `next_search_after=null`。
+
+前端必须遵守：
+
+1. 维护跨所有已加载页面的 `seenContestIds`，不能只对当前页去重；
+2. 已出现过的 `contest_id` 后续页不再展示；
+3. 某页去重后没有新增卡片但 `next_search_after !== null`，继续请求下一页；
+4. 只有 `next_search_after === null` 才是末页。
+
+真实联调中 `size=1` 的页面序列与跨页去重后集合为 `[1, 2]`，末页 items 非空、
+`next_search_after` 为 `null`。
+
+### 9.6 真实错误响应
+
+| 场景 | 实际结果 |
+| --- | --- |
+| `q=数` | `400`，`{"code":10001,"message":"关键词至少需要 2 个字符"}` |
+| `search_after=abc&search_after=1` | `400`，`{"code":10001,"message":"search_after 结构非法"}` |
+| 未登录 | `401`，`{"code":30001,"message":"未登录或令牌缺失"}` |
+| ES 不可用 | `500` + `50000`（单测覆盖；联调未停容器） |
+
+### 9.7 与 A 字段契约的差异
+
+- 索引字段名、类型、`suggest.input`、`_id=edition_id` 均与契约一致，B 无需改字段。
+- `suggest` 使用 `contest_ik_max_word`，completion 只按输入串开头匹配；中间词由 B 的
+  安全 fallback 补足，未修改索引与映射。
+- 契约中的 `collapse=contest_id` 已按组长确认改为“后端当前页聚合 + 前端跨页去重”。

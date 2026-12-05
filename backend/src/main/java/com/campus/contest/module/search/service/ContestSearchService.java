@@ -5,7 +5,6 @@ import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.search.gateway.ContestSearchGateway;
-import com.campus.contest.module.search.gateway.ContestSearchGateway.MatchedEdition;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SearchHit;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SearchPage;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SearchRequestView;
@@ -66,8 +65,35 @@ public class ContestSearchService {
         int finalLimit = suggestLimit(limit);
         ContestAccessCriteria criteria = contestAuthorizationService.currentAccessCriteria();
         int candidateSize = Math.max(finalLimit * SUGGEST_OVER_FETCH_FACTOR, SUGGEST_MIN_CANDIDATES);
-        List<SuggestCandidate> candidates = searchGateway.suggest(keyword, candidateSize);
-        return new SearchSuggestVO(assembleSuggestions(candidates, criteria, finalLimit));
+        List<SuggestCandidate> completionCandidates = searchGateway.suggest(keyword, candidateSize);
+        List<SearchSuggestItemVO> items = assembleSuggestions(completionCandidates, criteria, finalLimit);
+        if (items.size() >= finalLimit) {
+            return new SearchSuggestVO(items);
+        }
+        // completion 优先；不足 limit 时用同一安全过滤器做全文 fallback，结果排在后面。
+        List<SuggestCandidate> fallbackCandidates = searchGateway.fallbackSuggest(
+                keyword,
+                candidateSize,
+                criteria
+        );
+        List<SuggestCandidate> merged = mergeCandidates(completionCandidates, fallbackCandidates);
+        return new SearchSuggestVO(assembleSuggestions(merged, criteria, finalLimit));
+    }
+
+    private List<SuggestCandidate> mergeCandidates(
+            List<SuggestCandidate> primary,
+            List<SuggestCandidate> secondary
+    ) {
+        Map<String, SuggestCandidate> unique = new LinkedHashMap<>();
+        for (List<SuggestCandidate> source : List.of(primary, secondary)) {
+            if (source == null) {
+                continue;
+            }
+            for (SuggestCandidate candidate : source) {
+                unique.putIfAbsent(candidate.type() + "#" + candidate.businessId(), candidate);
+            }
+        }
+        return new ArrayList<>(unique.values());
     }
 
     public SearchResultVO search(
@@ -92,8 +118,15 @@ public class ContestSearchService {
         boolean hasMore = hits.size() > finalSize;
         List<SearchHit> visibleHits = hasMore ? hits.subList(0, finalSize) : hits;
 
-        List<SearchItemVO> items = new ArrayList<>();
+        // 取消 collapse 后按当前页 contest_id 聚合，减少同页重复；
+        // 跨页重复由前端维护 seenContestIds 处理。
+        Map<String, List<SearchHit>> groupedByContest = new LinkedHashMap<>();
         for (SearchHit hit : visibleHits) {
+            groupedByContest.computeIfAbsent(hit.contestId(), key -> new ArrayList<>()).add(hit);
+        }
+        List<SearchItemVO> items = new ArrayList<>();
+        for (List<SearchHit> group : groupedByContest.values()) {
+            SearchHit hit = group.get(0);
             items.add(new SearchItemVO(
                     hit.contestId(),
                     hit.contestName(),
@@ -103,7 +136,7 @@ public class ContestSearchService {
                     hit.organizer(),
                     hit.level(),
                     hit.status(),
-                    matchedEditions(hit),
+                    matchedEditions(group),
                     highlights(hit.highlightFragments())
             ));
         }
@@ -237,18 +270,15 @@ public class ContestSearchService {
         return candidate.businessId().compareTo(existing.businessId()) < 0;
     }
 
-    private List<MatchedEditionVO> matchedEditions(SearchHit hit) {
-        if (hit.matchedEditions() == null || hit.matchedEditions().isEmpty()) {
-            return List.of();
-        }
+    private List<MatchedEditionVO> matchedEditions(List<SearchHit> group) {
         Map<String, MatchedEditionVO> unique = new LinkedHashMap<>();
-        for (MatchedEdition edition : hit.matchedEditions()) {
-            if (edition.editionId() == null) {
+        for (SearchHit hit : group) {
+            if (hit.editionId() == null) {
                 continue;
             }
             unique.putIfAbsent(
-                    edition.editionId(),
-                    new MatchedEditionVO(edition.editionId(), edition.editionName())
+                    hit.editionId(),
+                    new MatchedEditionVO(hit.editionId(), hit.editionName())
             );
             if (unique.size() >= MATCHED_EDITION_LIMIT) {
                 break;

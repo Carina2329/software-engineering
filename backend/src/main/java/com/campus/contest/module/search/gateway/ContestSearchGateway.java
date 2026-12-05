@@ -27,6 +27,16 @@ public interface ContestSearchGateway {
     List<String> filterVisibleEditions(List<String> editionIds, ContestAccessCriteria criteria);
 
     /**
+     * completion 过滤后不足 limit 时的安全 fallback：
+     * 在同一个安全过滤器下对竞赛名、届次名、分类名做普通全文召回。
+     */
+    List<SuggestCandidate> fallbackSuggest(
+            String keyword,
+            int candidateSize,
+            ContestAccessCriteria criteria
+    );
+
+    /**
      * 正式检索，内部按 size + 1 取数，由上层判断是否存在下一页。
      */
     SearchPage search(SearchRequestView request, ContestAccessCriteria criteria);

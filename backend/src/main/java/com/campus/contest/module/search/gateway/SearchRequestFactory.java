@@ -27,8 +27,6 @@ public class SearchRequestFactory {
     public static final String SUGGEST_NAME = "contest-suggest";
     public static final String SUGGEST_FIELD = "suggest";
     public static final String VISIBLE_IDS_AGGREGATION = "visible_ids";
-    public static final String INNER_HITS_NAME = "matched_editions";
-    public static final int INNER_HITS_SIZE = 10;
 
     /**
      * 冻结的字段权重与顺序，契约要求不得随请求变化。
@@ -39,6 +37,15 @@ public class SearchRequestFactory {
             "category_name^3",
             "organizer^2",
             "intro^1"
+    );
+
+    /**
+     * 联想 fallback 只匹配名称类字段，避免把简介中的词召回为联想项。
+     */
+    public static final List<String> FALLBACK_SUGGEST_FIELDS = List.of(
+            "contest_name^6",
+            "edition_name^4",
+            "category_name^3"
     );
 
     public static final char HIGHLIGHT_START = '\u0001';
@@ -98,6 +105,30 @@ public class SearchRequestFactory {
                                 .size(ids.size()))));
     }
 
+    /**
+     * EP-109 的安全 fallback：completion 过滤后不足 limit 时，
+     * 用同一安全过滤器做普通全文召回，字段只覆盖竞赛名、届次名、分类名。
+     */
+    public SearchRequest buildFallbackSuggestRequest(
+            String keyword,
+            int size,
+            ContestAccessCriteria criteria
+    ) {
+        Query security = securityQueryBuilder.build(criteria);
+        return SearchRequest.of(request -> request
+                .index(properties.getAlias())
+                .size(size)
+                .timeout(queryTimeout())
+                .source(source -> source.fetch(true))
+                .query(query -> query.bool(bool -> bool
+                        .must(must -> must.multiMatch(multi -> multi
+                                .query(keyword)
+                                .fields(FALLBACK_SUGGEST_FIELDS)
+                                .operator(Operator.Or)))
+                        .filter(security)))
+                .sort(List.of(scoreSort(), editionSort())));
+    }
+
     public SearchRequest build(SearchRequestView request, ContestAccessCriteria criteria) {
         Query security = securityQueryBuilder.build(criteria);
         List<Query> filters = new ArrayList<>();
@@ -122,13 +153,6 @@ public class SearchRequestFactory {
                                     .operator(Operator.Or)))
                             .filter(filters)))
                     .sort(List.of(scoreSort(), editionSort()))
-                    .collapse(collapse -> collapse
-                            .field("contest_id")
-                            .innerHits(inner -> inner
-                                    .name(INNER_HITS_NAME)
-                                    .size(INNER_HITS_SIZE)
-                                    .sort(List.of(scoreSort(), editionSort()))
-                                    .source(source -> source.fetch(true))))
                     .highlight(highlight -> highlight
                             .fields("contest_name", field -> field)
                             .fields("edition_name", field -> field)
