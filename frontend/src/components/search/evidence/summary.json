@@ -1,0 +1,51 @@
+{
+  "singleCharacterRequestDelta": 0,
+  "suggestionSnapshot": {
+    "expanded": "true",
+    "activeDescendant": "contest-search-option-0",
+    "items": [
+      "竞赛\n全国大学生统计建模大赛",
+      "届次\n2026年A大学统计建模校赛\n全国大学生统计建模大赛",
+      "届次\n2026年四川省统计建模省赛\n全国大学生统计建模大赛",
+      "届次\n2026年全国统计建模决赛\n全国大学生统计建模大赛"
+    ],
+    "editionContestNames": [
+      "全国大学生统计建模大赛",
+      "全国大学生统计建模大赛",
+      "全国大学生统计建模大赛"
+    ]
+  },
+  "selectedState": {
+    "input": "2026年A大学统计建模校赛",
+    "url": "http://127.0.0.1:5174/#/contests?q=2026%E5%B9%B4A%E5%A4%A7%E5%AD%A6%E7%BB%9F%E8%AE%A1%E5%BB%BA%E6%A8%A1%E6%A0%A1%E8%B5%9B",
+    "detailPath": false
+  },
+  "paginationState": {
+    "titles": [
+      "全国大学生统计建模大赛"
+    ],
+    "uniqueTitles": [
+      "全国大学生统计建模大赛"
+    ],
+    "searchUrls": [
+      "http://127.0.0.1:5174/api/v1/search/contests?q=2026%E5%B9%B4A%E5%A4%A7%E5%AD%A6%E7%BB%9F%E8%AE%A1%E5%BB%BA%E6%A8%A1%E6%A0%A1%E8%B5%9B&size=1",
+      "http://127.0.0.1:5174/api/v1/search/contests?q=2026&size=1",
+      "http://127.0.0.1:5174/api/v1/search/contests?q=2026&size=1&search_after=0.34715217&search_after=4",
+      "http://127.0.0.1:5174/api/v1/search/contests?q=2026&size=1&search_after=0.33020264&search_after=1"
+    ],
+    "terminalDisabled": true,
+    "markCount": 1,
+    "loadMoreClicks": 1
+  },
+  "searchUrl": "http://127.0.0.1:5174/#/contests?q=2026",
+  "restoredUrl": "http://127.0.0.1:5174/#/contests?q=2026",
+  "screenshots": {
+    "suggestionScreenshot": "C:\\Users\\Odeliaroav\\.codex\\worktrees\\search-frontend\\software-engineering\\.runtime-evidence\\real-final\\real-suggestions.png",
+    "responsive": [
+      "C:\\Users\\Odeliaroav\\.codex\\worktrees\\search-frontend\\software-engineering\\.runtime-evidence\\real-final\\real-search-375.png",
+      "C:\\Users\\Odeliaroav\\.codex\\worktrees\\search-frontend\\software-engineering\\.runtime-evidence\\real-final\\real-search-768.png",
+      "C:\\Users\\Odeliaroav\\.codex\\worktrees\\search-frontend\\software-engineering\\.runtime-evidence\\real-final\\real-search-1024.png",
+      "C:\\Users\\Odeliaroav\\.codex\\worktrees\\search-frontend\\software-engineering\\.runtime-evidence\\real-final\\real-search-1280.png"
+    ]
+  }
+}
