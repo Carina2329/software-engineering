@@ -1,0 +1,29 @@
+{
+  "testedAt": "2026-12-05T20:46:09.7148529+08:00",
+  "host": "谷",
+  "user": "谷\\mm315",
+  "commit": "7307d6a",
+  "backend": "http://127.0.0.1:8080",
+  "frontend": "http://127.0.0.1:5173",
+  "canalPort": 11111,
+  "elasticsearch": "http://127.0.0.1:9200",
+  "alias": "contest_search_acceptance_20261205",
+  "physicalIndex": "contest_search_v1_20261205124537923_6169bade",
+  "mysqlCount": 6,
+  "esCount": 6,
+  "checkpointPhase": "READY",
+  "checkpoint": "mysql-bin.000001:806330",
+  "pids": {
+    "searchSync": 35220,
+    "canal": 27100,
+    "frontend": 65596,
+    "backend": 31044
+  },
+  "ports": {
+    "backend8080": true,
+    "canal11111": true,
+    "frontend5173": true,
+    "mysql3306": true,
+    "es9200": true
+  }
+}
