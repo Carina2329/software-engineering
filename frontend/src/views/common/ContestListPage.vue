@@ -108,6 +108,7 @@ const loadMoreLoading = ref(false)
 const loadMoreError = ref('')
 let searchController: AbortController | null = null
 let searchSequence = 0
+let seenContestIds = new Set<string>()
 
 const normalizedQuery = computed(() => filters.query.trim())
 const isSearchMode = computed(() => appliedFilters.query.length >= 2)
@@ -251,6 +252,7 @@ function resetSearchState(): void {
   nextSearchAfter.value = null
   loadMoreLoading.value = false
   loadMoreError.value = ''
+  seenContestIds = new Set<string>()
 }
 
 async function executeSearch(reset: boolean): Promise<void> {
@@ -276,7 +278,12 @@ async function executeSearch(reset: boolean): Promise<void> {
         controller.signal,
       )
       if (sequence !== searchSequence || controller.signal.aborted) return
-      results.value = data.items
+      seenContestIds = new Set<string>()
+      results.value = data.items.filter((item) => {
+        if (seenContestIds.has(item.contest_id)) return false
+        seenContestIds.add(item.contest_id)
+        return true
+      })
       nextSearchAfter.value = data.next_search_after
     } catch (error) {
       if (sequence !== searchSequence || controller.signal.aborted) return
@@ -297,23 +304,41 @@ async function executeSearch(reset: boolean): Promise<void> {
   loadMoreLoading.value = true
   loadMoreError.value = ''
   try {
-    const data = await searchContests(
-      {
-        q: appliedFilters.query,
-        level: appliedFilters.level || undefined,
-        category: appliedFilters.category || undefined,
-        size: 20,
-        search_after: nextSearchAfter.value,
-      },
-      controller.signal,
-    )
-    if (sequence !== searchSequence || controller.signal.aborted) return
-    const knownContestIds = new Set(results.value.map((item) => item.contest_id))
-    results.value = [
-      ...results.value,
-      ...data.items.filter((item) => !knownContestIds.has(item.contest_id)),
-    ]
-    nextSearchAfter.value = data.next_search_after
+    let cursor: NextSearchAfter = nextSearchAfter.value
+    const visitedCursors = new Set<string>()
+
+    while (cursor !== null) {
+      const cursorKey = JSON.stringify(cursor)
+      if (visitedCursors.has(cursorKey)) break
+      visitedCursors.add(cursorKey)
+
+      const data = await searchContests(
+        {
+          q: appliedFilters.query,
+          level: appliedFilters.level || undefined,
+          category: appliedFilters.category || undefined,
+          size: 20,
+          search_after: cursor,
+        },
+        controller.signal,
+      )
+      if (sequence !== searchSequence || controller.signal.aborted) return
+
+      const unseen = data.items.filter((item) => {
+        if (seenContestIds.has(item.contest_id)) return false
+        seenContestIds.add(item.contest_id)
+        return true
+      })
+      if (unseen.length > 0) {
+        results.value = [...results.value, ...unseen]
+      }
+      nextSearchAfter.value = data.next_search_after
+      cursor = data.next_search_after
+
+      // 后端当前页按 contest_id 聚合后，后续页可能只含已展示过的竞赛。
+      // 只有游标为 null 才是末页，因此无新增时必须继续向后加载。
+      if (unseen.length > 0) break
+    }
   } catch (error) {
     if (sequence !== searchSequence || controller.signal.aborted) return
     loadMoreError.value = getSearchErrorMessage(error, '加载更多失败')
