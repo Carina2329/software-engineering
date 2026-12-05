@@ -50,7 +50,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @EnabledIfEnvironmentVariable(named = "RUN_SEARCH_IT", matches = "true")
 @SpringBootTest(classes = SearchRealIntegrationTest.ItApplication.class,
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                // 检索联调不依赖对象存储：强制本地存储，避免 SeaweedFS 未启动时 SeaweedStorage 初始化失败
+                "storage.type=local",
+                "storage.root=${java.io.tmpdir}/search-it-storage"
+        })
 class SearchRealIntegrationTest {
 
     private static final String KEYWORD_MODELING = "数学建模";

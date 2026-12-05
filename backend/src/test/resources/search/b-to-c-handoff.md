@@ -5,7 +5,7 @@
 
 > 第 1–8 节为并行开发阶段的 **mock** 样例。
 > **第 9 节是 2026-12-05 对真实 `contest_search_live`（6 篇文档）的联调结果，优先使用第 9 节。**
-> 分页（`search_after`）当前被 ES 限制阻塞，见 9.5，暂按首页单页开发。
+> 分页（`search_after`）已按方案二实现：后端当前页按 `contest_id` 聚合 + 前端跨页去重，见 9.5。
 
 ---
 
@@ -412,7 +412,8 @@ GET /api/v1/search/contests?q=<关键词>&level=<SCHOOL|PROVINCE|NATIONAL>&categ
 环境：ES `http://127.0.0.1:9200`，别名 `contest_search_live`，物理索引
 `contest_search_v1_20261205035714737_8e178cc2`，6 篇文档；MySQL 隔离库
 `contest_search_it_20261204`；Redis 127.0.0.1:6379。
-执行方式：`RUN_SEARCH_IT=true` 的真实 HTTP + 真实 ES 测试，结果 4 通过、1 跳过（分页阻塞）。
+执行方式：`RUN_SEARCH_IT=true` 的真实 HTTP + 真实 ES 测试，结果 5 通过、0 跳过。
+测试上下文已强制 `storage.type=local`，**不需要启动 SeaweedFS**；联调仅依赖 MySQL、Redis、ES 三项。
 
 ### 9.1 索引内真实文档（edition_id → 权限）
 
@@ -530,8 +531,8 @@ completion 之后，按 `type + business_id` 去重。因此 `q=数学建模`、
 | province_admin_sc | 1（代表性届次 3） | PROVINCE 范围 |
 | national_admin | 1（代表性届次 4） | NATIONAL-ORG 范围 |
 
-- 所有普通账号均看不到 DRAFT(6)；collapse 后一个竞赛一张卡；`matched_editions` ≤ 10；
-  高亮为结构化片段，无 HTML。
+- 所有普通账号均看不到 DRAFT(6)；后端当前页按 `contest_id` 聚合后一个竞赛一张卡
+  （前端跨页再去重，见 9.5）；`matched_editions` ≤ 10；高亮为结构化片段，无 HTML。
 - EP-109 与 EP-110 使用同一安全过滤器：student_a 联想 edition 集合 = 正式搜索
   `matched_editions` 集合 = {1,3,4}；reviewer 为 {5}。
 

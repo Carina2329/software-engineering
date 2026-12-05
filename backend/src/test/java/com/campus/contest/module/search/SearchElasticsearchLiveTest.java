@@ -9,6 +9,7 @@ import com.campus.contest.module.search.gateway.ContestSearchGateway.SearchHit;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SearchRequestView;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SuggestCandidate;
 import com.campus.contest.module.search.gateway.ElasticsearchContestSearchGateway;
+import com.campus.contest.module.search.gateway.SearchRequestFactory;
 import com.campus.contest.module.search.service.SearchSecurityQueryBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -42,7 +43,7 @@ class SearchElasticsearchLiveTest {
 
     @Test
     void suggestAndSearchReturnRealDocuments() {
-        List<SuggestCandidate> candidates = searchGateway.suggest("数学", 20);
+        List<SuggestCandidate> candidates = searchGateway.suggest("全国", 20);
         assertThat(candidates)
                 .as("需要组员 A 已导入真实中文索引数据")
                 .isNotEmpty();
@@ -57,7 +58,7 @@ class SearchElasticsearchLiveTest {
                 });
 
         List<SearchHit> hits = searchGateway.search(
-                new SearchRequestView("数学", null, null, 10, List.of()),
+                new SearchRequestView("全国", null, null, 10, List.of()),
                 globalManager()
         ).hits();
         assertThat(hits).isNotEmpty();
@@ -72,7 +73,7 @@ class SearchElasticsearchLiveTest {
 
     @Test
     void visibleFiltersUseSameSecurityCondition() {
-        List<SuggestCandidate> candidates = searchGateway.suggest("数学", 20);
+        List<SuggestCandidate> candidates = searchGateway.suggest("全国", 20);
         List<String> contestIds = candidates.stream()
                 .filter(candidate -> "CONTEST".equals(candidate.type()))
                 .map(SuggestCandidate::businessId)
@@ -105,6 +106,7 @@ class SearchElasticsearchLiveTest {
             SearchElasticsearchProperties.class,
             SearchElasticsearchConfig.class,
             SearchSecurityQueryBuilder.class,
+            SearchRequestFactory.class,
             ElasticsearchContestSearchGateway.class
     })
     static class TestApplication {
