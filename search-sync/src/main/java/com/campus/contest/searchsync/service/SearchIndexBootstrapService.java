@@ -12,9 +12,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class SearchIndexBootstrapService {
@@ -57,14 +55,40 @@ public final class SearchIndexBootstrapService {
     }
 
     public BootstrapResult rebuild() {
+        StagedBootstrap staged = stage();
+        try {
+            long sourceCountAfter = source.count();
+            if (staged.sourceCountBefore() != sourceCountAfter
+                    || sourceCountAfter != staged.elasticsearchCount()) {
+                throw new IllegalStateException(
+                        "MySQL changed or count mismatch: before=" + staged.sourceCountBefore()
+                                + ", after=" + sourceCountAfter
+                                + ", elasticsearch=" + staged.elasticsearchCount()
+                                + ". Re-run the full rebuild against a stable data set."
+                );
+            }
+            return activate(staged, sourceCountAfter);
+        } catch (RuntimeException exception) {
+            cleanupFailedIndex(staged.physicalIndex(), exception);
+            throw exception;
+        }
+    }
+
+    public StagedBootstrap stage() {
+        return stage(allocatePhysicalIndex());
+    }
+
+    public String allocatePhysicalIndex() {
+        return nextPhysicalIndex();
+    }
+
+    public StagedBootstrap stage(String physicalIndex) {
         if (!client.ping()) {
             throw new IllegalStateException("Elasticsearch is not reachable");
         }
 
         long sourceCountBefore = source.count();
         List<String> oldIndices = client.resolveAlias(alias);
-        String physicalIndex = nextPhysicalIndex();
-        boolean aliasSwitched = false;
         try {
             client.createIndex(physicalIndex, MappingDefinition.load());
             LoadStats stats = loadDocuments(physicalIndex);
@@ -78,33 +102,48 @@ public final class SearchIndexBootstrapService {
                                 + ", elasticsearch=" + elasticsearchCount
                 );
             }
-            if (sourceCountBefore != sourceCountAfter
-                    || sourceCountAfter != elasticsearchCount) {
-                throw new IllegalStateException(
-                        "MySQL changed or count mismatch: before=" + sourceCountBefore
-                                + ", after=" + sourceCountAfter
-                                + ", elasticsearch=" + elasticsearchCount
-                                + ". Re-run the full rebuild against a stable data set."
-                );
-            }
-
-            client.switchAlias(alias, physicalIndex, oldIndices);
-            aliasSwitched = true;
-            deletePreviousIndices(oldIndices, physicalIndex);
-            return new BootstrapResult(
+            return new StagedBootstrap(
                     physicalIndex,
                     alias,
+                    sourceCountBefore,
                     sourceCountAfter,
                     elasticsearchCount,
                     stats.batchCount,
                     oldIndices
             );
         } catch (RuntimeException exception) {
-            if (!aliasSwitched) {
-                cleanupFailedIndex(physicalIndex, exception);
-            }
+            cleanupFailedIndex(physicalIndex, exception);
             throw exception;
         }
+    }
+
+    public BootstrapResult activate(StagedBootstrap staged, long finalMysqlCount) {
+        if (!staged.alias().equals(alias)) {
+            throw new IllegalArgumentException("Staged bootstrap alias does not match this service");
+        }
+        client.refresh(staged.physicalIndex());
+        long elasticsearchCount = client.count(staged.physicalIndex());
+        if (finalMysqlCount != elasticsearchCount) {
+            throw new IllegalStateException(
+                    "Final convergence check failed: mysql=" + finalMysqlCount
+                            + ", elasticsearch=" + elasticsearchCount
+            );
+        }
+        try {
+            client.switchAlias(alias, staged.physicalIndex(), staged.previousIndices());
+        } catch (RuntimeException exception) {
+            cleanupFailedIndex(staged.physicalIndex(), exception);
+            throw exception;
+        }
+        deletePreviousIndices(staged.previousIndices(), staged.physicalIndex());
+        return new BootstrapResult(
+                staged.physicalIndex(),
+                alias,
+                finalMysqlCount,
+                elasticsearchCount,
+                staged.batchCount(),
+                staged.previousIndices()
+        );
     }
 
     private LoadStats loadDocuments(String physicalIndex) {

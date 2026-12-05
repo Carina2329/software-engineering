@@ -1,6 +1,7 @@
 package com.campus.contest.searchsync.config;
 
 import java.time.Duration;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +20,8 @@ public final class SyncSettings {
     private final Duration requestTimeout;
     private final int batchSize;
     private final boolean keepOldIndices;
+    private final SyncMode mode;
+    private final CanalSettings canal;
 
     public SyncSettings(
             String mysqlUrl,
@@ -32,6 +35,38 @@ public final class SyncSettings {
             Duration requestTimeout,
             int batchSize,
             boolean keepOldIndices
+    ) {
+        this(
+                mysqlUrl,
+                mysqlUsername,
+                mysqlPassword,
+                elasticsearchUris,
+                elasticsearchUsername,
+                elasticsearchPassword,
+                alias,
+                connectTimeout,
+                requestTimeout,
+                batchSize,
+                keepOldIndices,
+                SyncMode.BOOTSTRAP,
+                CanalSettings.defaults()
+        );
+    }
+
+    public SyncSettings(
+            String mysqlUrl,
+            String mysqlUsername,
+            String mysqlPassword,
+            List<String> elasticsearchUris,
+            String elasticsearchUsername,
+            String elasticsearchPassword,
+            String alias,
+            Duration connectTimeout,
+            Duration requestTimeout,
+            int batchSize,
+            boolean keepOldIndices,
+            SyncMode mode,
+            CanalSettings canal
     ) {
         this.mysqlUrl = requireText(mysqlUrl, "MYSQL_URL");
         this.mysqlUsername = requireText(mysqlUsername, "MYSQL_USERNAME");
@@ -57,6 +92,11 @@ public final class SyncSettings {
         }
         this.batchSize = batchSize;
         this.keepOldIndices = keepOldIndices;
+        this.mode = mode == null ? SyncMode.BOOTSTRAP : mode;
+        if (canal == null) {
+            throw new IllegalArgumentException("Canal settings must not be null");
+        }
+        this.canal = canal;
     }
 
     public static SyncSettings fromEnvironment(String[] args) {
@@ -74,6 +114,7 @@ public final class SyncSettings {
         boolean keepOldIndices = Boolean.parseBoolean(
                 cli.getOrDefault("keep-old-indices", "false")
         );
+        SyncMode mode = SyncMode.parse(cli.get("mode"));
         String uris = environment.get("SEARCH_ELASTICSEARCH_URIS");
         return new SyncSettings(
                 environment.get("MYSQL_URL"),
@@ -95,7 +136,46 @@ public final class SyncSettings {
                         "SEARCH_ES_SOCKET_TIMEOUT"
                 ),
                 batchSize,
-                keepOldIndices
+                keepOldIndices,
+                mode,
+                new CanalSettings(
+                        environment.getOrDefault("SEARCH_CANAL_HOST", "127.0.0.1"),
+                        parseInteger(
+                                environment.getOrDefault("SEARCH_CANAL_PORT", "11111"),
+                                "SEARCH_CANAL_PORT"
+                        ),
+                        environment.getOrDefault("SEARCH_CANAL_DESTINATION", "example"),
+                        environment.get("SEARCH_CANAL_USERNAME"),
+                        environment.get("SEARCH_CANAL_PASSWORD"),
+                        environment.getOrDefault(
+                                "SEARCH_CANAL_FILTER_REGEX",
+                                "contest_db\\.(contest|contest_edition|sys_dict_type|sys_dict_item)"
+                        ),
+                        parseInteger(
+                                environment.getOrDefault("SEARCH_CANAL_BATCH_SIZE", "100"),
+                                "SEARCH_CANAL_BATCH_SIZE"
+                        ),
+                        parseDuration(
+                                environment.getOrDefault("SEARCH_CANAL_IDLE_TIMEOUT", "1s"),
+                                "SEARCH_CANAL_IDLE_TIMEOUT"
+                        ),
+                        parseInteger(
+                                environment.getOrDefault("SEARCH_CANAL_MAX_RETRIES", "3"),
+                                "SEARCH_CANAL_MAX_RETRIES"
+                        ),
+                        parseDuration(
+                                environment.getOrDefault("SEARCH_CANAL_RETRY_BACKOFF", "1s"),
+                                "SEARCH_CANAL_RETRY_BACKOFF"
+                        ),
+                        Path.of(environment.getOrDefault(
+                                "SEARCH_CANAL_CHECKPOINT_FILE",
+                                "search-sync-state.json"
+                        )),
+                        parseInteger(
+                                environment.getOrDefault("SEARCH_CANAL_IDLE_EXIT_COUNT", "0"),
+                                "SEARCH_CANAL_IDLE_EXIT_COUNT"
+                        )
+                )
         );
     }
 
@@ -142,6 +222,14 @@ public final class SyncSettings {
             return Duration.ofSeconds(Long.parseLong(normalized));
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException(name + " must use ms or s duration", exception);
+        }
+    }
+
+    private static int parseInteger(String value, String name) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(name + " must be an integer", exception);
         }
     }
 
@@ -205,6 +293,14 @@ public final class SyncSettings {
 
     public boolean isKeepOldIndices() {
         return keepOldIndices;
+    }
+
+    public SyncMode getMode() {
+        return mode;
+    }
+
+    public CanalSettings getCanal() {
+        return canal;
     }
 
     public static final class HelpRequestedException extends RuntimeException {
