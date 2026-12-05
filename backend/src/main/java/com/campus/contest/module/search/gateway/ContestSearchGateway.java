@@ -50,9 +50,6 @@ public interface ContestSearchGateway {
     ) {
     }
 
-    record MatchedEdition(String editionId, String editionName) {
-    }
-
     record SearchRequestView(
             String keyword,
             String level,
@@ -73,7 +70,6 @@ public interface ContestSearchGateway {
             String level,
             String status,
             double score,
-            List<MatchedEdition> matchedEditions,
             Map<String, List<String>> highlightFragments
     ) {
     }

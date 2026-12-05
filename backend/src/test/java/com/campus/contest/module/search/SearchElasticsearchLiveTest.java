@@ -65,7 +65,6 @@ class SearchElasticsearchLiveTest {
         assertThat(hits).allSatisfy(hit -> {
             assertThat(hit.contestId()).isNotBlank();
             assertThat(hit.editionId()).isNotBlank();
-            assertThat(hit.matchedEditions()).hasSizeLessThanOrEqualTo(10);
         });
         assertThat(hits).anySatisfy(hit ->
                 assertThat(hit.highlightFragments()).isNotEmpty());

@@ -202,7 +202,6 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
                         document.getLevel(),
                         document.getStatus(),
                         hit.score() == null ? 0d : hit.score(),
-                        List.of(),
                         hit.highlight() == null ? Map.of() : hit.highlight()
                 ));
             }

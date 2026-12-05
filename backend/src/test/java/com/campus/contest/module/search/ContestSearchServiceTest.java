@@ -5,7 +5,6 @@ import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.search.gateway.ContestSearchGateway;
-import com.campus.contest.module.search.gateway.ContestSearchGateway.MatchedEdition;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SearchHit;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SearchPage;
 import com.campus.contest.module.search.gateway.ContestSearchGateway.SuggestCandidate;
@@ -199,7 +198,6 @@ class ContestSearchServiceTest {
                 "2001", "1001", "全国大学生数学建模竞赛", "2026 年数学建模竞赛",
                 "MATH_MODELING", "数学建模类", "中国工业与应用数学学会", "NATIONAL", "REGISTERING",
                 3.2,
-                List.of(new MatchedEdition("2001", "2026 年数学建模竞赛")),
                 Map.of(
                         "contest_name", List.of("全国大学生\u0001数学建模\u0002竞赛"),
                         "intro", List.of("面向高校学生的\u0001数学建模\u0002实践竞赛。")
@@ -424,7 +422,6 @@ class ContestSearchServiceTest {
                 editionId, contestId, "竞赛" + contestId, "届次" + editionId,
                 "MATH_MODELING", "数学建模类", "主办方", "NATIONAL", "REGISTERING",
                 score,
-                List.of(new MatchedEdition(editionId, "届次" + editionId)),
                 Map.of()
         );
     }
