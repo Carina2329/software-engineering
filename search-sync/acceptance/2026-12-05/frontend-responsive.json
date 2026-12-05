@@ -1,0 +1,62 @@
+[
+  {
+    "requestedCssWidth": 375,
+    "innerWidth": 375,
+    "innerHeight": 900,
+    "clientWidth": 360,
+    "bodyScrollWidth": 360,
+    "documentScrollWidth": 360,
+    "appScrollWidth": 360,
+    "pageScrollWidth": 360,
+    "horizontalOverflow": false,
+    "devicePixelRatio": 1,
+    "screenshot": "frontend-search-375.png",
+    "screenshotBytes": 51822,
+    "screenshotSha256": "741218114119359FEB655D63FAC7A99A2719CCB9B2692D43D235ADC2C52B348B"
+  },
+  {
+    "requestedCssWidth": 768,
+    "innerWidth": 768,
+    "innerHeight": 900,
+    "clientWidth": 768,
+    "bodyScrollWidth": 768,
+    "documentScrollWidth": 768,
+    "appScrollWidth": 768,
+    "pageScrollWidth": 768,
+    "horizontalOverflow": false,
+    "devicePixelRatio": 1,
+    "screenshot": "frontend-search-768.png",
+    "screenshotBytes": 58067,
+    "screenshotSha256": "4B3D12672063D8222A544E88B050699E338BA324D0AF614A38790F2645D82443"
+  },
+  {
+    "requestedCssWidth": 1024,
+    "innerWidth": 1024,
+    "innerHeight": 900,
+    "clientWidth": 1024,
+    "bodyScrollWidth": 1024,
+    "documentScrollWidth": 1024,
+    "appScrollWidth": 1024,
+    "pageScrollWidth": 1024,
+    "horizontalOverflow": false,
+    "devicePixelRatio": 1,
+    "screenshot": "frontend-search-1024.png",
+    "screenshotBytes": 58168,
+    "screenshotSha256": "24E54BCE39BDE57D1F3D43A1843923DA3A271B6F75675351A621C54030F66C90"
+  },
+  {
+    "requestedCssWidth": 1280,
+    "innerWidth": 1280,
+    "innerHeight": 900,
+    "clientWidth": 1280,
+    "bodyScrollWidth": 1280,
+    "documentScrollWidth": 1280,
+    "appScrollWidth": 1280,
+    "pageScrollWidth": 1280,
+    "horizontalOverflow": false,
+    "devicePixelRatio": 1,
+    "screenshot": "frontend-search-1280.png",
+    "screenshotBytes": 59110,
+    "screenshotSha256": "5C117C71C46C7DD248173B1CC4D82A956CE44B40002B6C281AF8D768BFB105D7"
+  }
+]
