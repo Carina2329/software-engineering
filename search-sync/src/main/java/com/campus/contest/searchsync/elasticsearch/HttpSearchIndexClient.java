@@ -21,7 +21,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class HttpSearchIndexClient implements SearchIndexClient {
+public final class HttpSearchIndexClient
+        implements SearchIndexClient, MutableSearchIndexClient {
 
     private static final String JSON = "application/json";
     private static final String NDJSON = "application/x-ndjson";
@@ -136,6 +137,24 @@ public final class HttpSearchIndexClient implements SearchIndexClient {
         );
         requireSuccess(response, "bulk index " + index);
         inspectBulkErrors(response.body());
+    }
+
+    @Override
+    public void upsertDocument(String index, ContestSearchDocument document) {
+        bulkIndex(index, List.of(document));
+    }
+
+    @Override
+    public void deleteDocument(String index, String editionId) {
+        Response response = request(
+                "DELETE",
+                "/" + encode(index) + "/_doc/" + encode(editionId),
+                null,
+                null
+        );
+        if (response.statusCode() != 404) {
+            requireSuccess(response, "delete document " + editionId + " from " + index);
+        }
     }
 
     @Override

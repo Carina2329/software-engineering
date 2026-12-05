@@ -11,8 +11,10 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
-public final class JdbcContestSearchSource implements ContestSearchSource {
+public final class JdbcContestSearchSource
+        implements ContestSearchSource, IncrementalContestSource {
 
     private static final String COUNT_SQL = """
             SELECT COUNT(*)
@@ -22,7 +24,7 @@ public final class JdbcContestSearchSource implements ContestSearchSource {
               AND c.deleted = 0
             """;
 
-    private static final String PAGE_SQL = """
+    private static final String DOCUMENT_SELECT = """
             SELECT
                 e.id AS edition_id,
                 e.contest_id,
@@ -55,11 +57,40 @@ public final class JdbcContestSearchSource implements ContestSearchSource {
               ON di.dict_type_id = dt.id
              AND di.item_value = c.category
              AND di.deleted = 0
+            """;
+
+    private static final String PAGE_SQL = DOCUMENT_SELECT + """
             WHERE e.deleted = 0
               AND c.deleted = 0
               AND e.id > ?
             ORDER BY e.id
             LIMIT ?
+            """;
+
+    private static final String EDITION_SQL = DOCUMENT_SELECT + """
+            WHERE e.deleted = 0
+              AND c.deleted = 0
+              AND e.id = ?
+            """;
+
+    private static final String CONTEST_EDITIONS_SQL = DOCUMENT_SELECT + """
+            WHERE e.deleted = 0
+              AND c.deleted = 0
+              AND e.contest_id = ?
+            ORDER BY e.id
+            """;
+
+    private static final String ALL_ACTIVE_EDITIONS_SQL = DOCUMENT_SELECT + """
+            WHERE e.deleted = 0
+              AND c.deleted = 0
+            ORDER BY e.id
+            """;
+
+    private static final String CONTEST_EDITION_IDS_SQL = """
+            SELECT id
+            FROM contest_edition
+            WHERE contest_id = ?
+            ORDER BY id
             """;
 
     private final String jdbcUrl;
@@ -99,6 +130,79 @@ public final class JdbcContestSearchSource implements ContestSearchSource {
             }
         } catch (SQLException exception) {
             throw new IllegalStateException("Failed to read MySQL contest editions", exception);
+        }
+    }
+
+    @Override
+    public Optional<ContestSearchRow> findEdition(long editionId) {
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement(EDITION_SQL)) {
+            statement.setLong(1, editionId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next()
+                        ? Optional.of(mapRow(resultSet))
+                        : Optional.empty();
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException(
+                    "Failed to read contest edition " + editionId,
+                    exception
+            );
+        }
+    }
+
+    @Override
+    public List<ContestSearchRow> findEditionsByContest(long contestId) {
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement(CONTEST_EDITIONS_SQL)) {
+            statement.setLong(1, contestId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<ContestSearchRow> rows = new ArrayList<>();
+                while (resultSet.next()) {
+                    rows.add(mapRow(resultSet));
+                }
+                return List.copyOf(rows);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException(
+                    "Failed to read editions for contest " + contestId,
+                    exception
+            );
+        }
+    }
+
+    @Override
+    public List<Long> findEditionIdsByContestIncludingDeleted(long contestId) {
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement(CONTEST_EDITION_IDS_SQL)) {
+            statement.setLong(1, contestId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<Long> editionIds = new ArrayList<>();
+                while (resultSet.next()) {
+                    editionIds.add(resultSet.getLong(1));
+                }
+                return List.copyOf(editionIds);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException(
+                    "Failed to read edition ids for contest " + contestId,
+                    exception
+            );
+        }
+    }
+
+    @Override
+    public List<ContestSearchRow> findAllActiveEditions() {
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement(ALL_ACTIVE_EDITIONS_SQL);
+             ResultSet resultSet = statement.executeQuery()) {
+            List<ContestSearchRow> rows = new ArrayList<>();
+            while (resultSet.next()) {
+                rows.add(mapRow(resultSet));
+            }
+            return List.copyOf(rows);
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to read active contest editions", exception);
         }
     }
 
