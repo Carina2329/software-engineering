@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
@@ -54,6 +54,7 @@ const saving = ref(false)
 const submitting = ref(false)
 const withdrawing = ref(false)
 const creating = ref(false)
+const uploadBusy = ref(false)
 const team = ref<TeamDetail | null>(null)
 const edition = ref<EditionDetail | null>(null)
 const policy = ref<StudentWorkPolicy | null>(null)
@@ -126,8 +127,31 @@ const historicalOnly = computed(() =>
 )
 
 onMounted(async () => {
+  window.addEventListener('beforeunload', handleBeforeUnload)
   await ensureCurrentMenus()
   await loadAll()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+})
+
+onBeforeRouteLeave(async () => {
+  if (uploadBusy.value) {
+    ElMessage.warning('请等待文件上传完成后再离开')
+    return false
+  }
+  if (!dirty.value) return true
+  try {
+    await ElMessageBox.confirm(
+      '当前作品有未保存修改，离开后这些修改会丢失。是否继续？',
+      '离开作品工作区',
+      { type: 'warning', confirmButtonText: '仍然离开', cancelButtonText: '继续编辑' },
+    )
+    return true
+  } catch {
+    return false
+  }
 })
 
 watch(form, () => {
@@ -199,6 +223,10 @@ function applyForm(detail: WorkSubmissionDetail): void {
 
 async function saveDraft(showSuccess = true): Promise<number | null> {
   if (!submission.value || !canEdit.value || saving.value) return null
+  if (uploadBusy.value) {
+    ElMessage.warning('请等待文件上传完成后再保存')
+    return null
+  }
   if (!editorRef.value?.validateForSave()) return null
   saving.value = true
   actionError.value = ''
@@ -227,6 +255,10 @@ async function saveDraft(showSuccess = true): Promise<number | null> {
 
 async function submit(): Promise<void> {
   if (!submission.value || !canSubmit.value || submitting.value) return
+  if (uploadBusy.value) {
+    ElMessage.warning('请等待文件上传完成后再提交')
+    return
+  }
   if (!editorRef.value?.validateForSubmit()) return
   try {
     await ElMessageBox.confirm(
@@ -377,6 +409,20 @@ function back(): void {
   void router.push(`/teams/${encodeURIComponent(teamId.value)}`)
 }
 
+function handleUploadBusy(value: boolean): void {
+  uploadBusy.value = value
+}
+
+function updateForm(value: WorkSubmissionForm): void {
+  Object.assign(form, value)
+}
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!dirty.value && !uploadBusy.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
 function emptyForm(): WorkSubmissionForm {
   return {
     work_title: '',
@@ -463,6 +509,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           v-if="activeDraft && canSubmit"
           type="primary"
           :loading="submitting"
+          :disabled="uploadBusy"
           @click="submit"
         >
           正式提交
@@ -564,7 +611,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         <WorkSubmissionEditor
           v-if="submission.status === 'DRAFT'"
           ref="editorRef"
-          v-model="form"
+          :model-value="form"
           :submission="submission"
           :policy="policy"
           :topics="topics"
@@ -575,6 +622,8 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           :upload-action="uploadFile"
           :remove-file-action="removeFile"
           :download-file-action="downloadFile"
+          @update:model-value="updateForm"
+          @uploading-change="handleUploadBusy"
           @save="saveDraft()"
         />
 
@@ -660,11 +709,29 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           <el-descriptions-item v-if="viewedVersion.single_topic_title_snapshot" label="统一主题">
             {{ viewedVersion.single_topic_title_snapshot }}
           </el-descriptions-item>
+          <el-descriptions-item
+            v-if="viewedVersion.single_topic_description_snapshot"
+            label="统一主题说明"
+          >
+            {{ viewedVersion.single_topic_description_snapshot }}
+          </el-descriptions-item>
           <el-descriptions-item v-if="viewedVersion.topic_name_snapshot" label="固定赛题">
-            {{ viewedVersion.topic_name_snapshot }}
+            {{ viewedVersion.topic_code_snapshot }} · {{ viewedVersion.topic_name_snapshot }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="viewedVersion.topic_description_snapshot" label="固定赛题说明">
+            {{ viewedVersion.topic_description_snapshot }}
           </el-descriptions-item>
           <el-descriptions-item v-if="viewedVersion.project_name" label="自拟项目">
             {{ viewedVersion.project_name }} · {{ viewedVersion.project_direction }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="viewedVersion.project_description" label="项目简介">
+            {{ viewedVersion.project_description }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="viewedVersion.tech_keywords" label="技术关键字">
+            {{ viewedVersion.tech_keywords }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="viewedVersion.innovation_summary" label="创新点简述">
+            {{ viewedVersion.innovation_summary }}
           </el-descriptions-item>
           <el-descriptions-item label="演示视频">{{ viewedVersion.demo_video_url || '未填写' }}</el-descriptions-item>
           <el-descriptions-item label="Git 仓库">{{ viewedVersion.git_repo_url || '未填写' }}</el-descriptions-item>

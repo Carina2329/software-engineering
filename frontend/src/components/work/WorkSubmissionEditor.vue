@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { UploadRequestOptions } from 'element-plus'
 import type { ContestTopicItem } from '../../types/contest'
@@ -34,6 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: WorkSubmissionForm]
   save: []
+  'uploading-change': [busy: boolean]
 }>()
 
 const draft = reactive<WorkSubmissionForm>({ ...props.modelValue })
@@ -81,9 +82,16 @@ const repoEnabled = computed(() => Boolean(props.policy?.git_repo_mode))
 
 const mainFile = computed(() => fileOf('MAIN_DOCUMENT'))
 const codeFile = computed(() => fileOf('CODE_ARCHIVE'))
-const controlsDisabled = computed(() => props.readOnly || props.saving)
+const operationBusy = computed(() => props.saving || uploadingType.value !== null)
+const controlsDisabled = computed(() =>
+  props.readOnly || props.saving || uploadingType.value !== null,
+)
 
 defineExpose({ validateForSave, validateForSubmit })
+
+onBeforeUnmount(() => {
+  if (uploadingType.value !== null) emit('uploading-change', false)
+})
 
 function fileOf(type: WorkFileType) {
   return props.submission.files.find((file) => file.file_type === type) ?? null
@@ -179,6 +187,7 @@ async function handleUpload(type: WorkFileType, options: UploadRequestOptions): 
     return
   }
   uploadingType.value = type
+  emit('uploading-change', true)
   uploadProgress[type] = 0
   materialError.value = ''
   try {
@@ -192,6 +201,7 @@ async function handleUpload(type: WorkFileType, options: UploadRequestOptions): 
     options.onError(error as never)
   } finally {
     uploadingType.value = null
+    emit('uploading-change', false)
   }
 }
 
@@ -388,7 +398,7 @@ function formatSize(size: number): string {
             <div><strong>{{ mainFile.file_name }}</strong><span>{{ formatSize(mainFile.size) }}</span></div>
             <div class="file-actions">
               <el-button @click="downloadFile(mainFile.file_id, mainFile.file_name)">下载</el-button>
-              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'MAIN_DOCUMENT'" @click="removeFile('MAIN_DOCUMENT')">移除</el-button>
+              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'MAIN_DOCUMENT'" :disabled="uploadingType !== null" @click="removeFile('MAIN_DOCUMENT')">移除</el-button>
             </div>
           </div>
           <el-upload
@@ -420,7 +430,7 @@ function formatSize(size: number): string {
             <div><strong>{{ codeFile.file_name }}</strong><span>{{ formatSize(codeFile.size) }}</span></div>
             <div class="file-actions">
               <el-button @click="downloadFile(codeFile.file_id, codeFile.file_name)">下载</el-button>
-              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'CODE_ARCHIVE'" @click="removeFile('CODE_ARCHIVE')">移除</el-button>
+              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'CODE_ARCHIVE'" :disabled="uploadingType !== null" @click="removeFile('CODE_ARCHIVE')">移除</el-button>
             </div>
           </div>
           <el-upload
@@ -488,7 +498,7 @@ function formatSize(size: number): string {
       <el-button
         type="primary"
         :loading="saving"
-        :disabled="saving || !dirty"
+        :disabled="operationBusy || !dirty"
         @click="emit('save')"
       >
         保存草稿
