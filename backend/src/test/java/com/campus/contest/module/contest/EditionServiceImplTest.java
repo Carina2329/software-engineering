@@ -31,6 +31,8 @@ import com.campus.contest.module.contest.vo.EditionPublishVO;
 import com.campus.contest.module.organization.entity.OrganizationDO;
 import com.campus.contest.module.organization.mapper.OrganizationMapper;
 import com.campus.contest.module.organization.model.EffectiveScope;
+import com.campus.contest.module.work.entity.EditionWorkPolicyDO;
+import com.campus.contest.module.work.mapper.EditionWorkPolicyMapper;
 import com.campus.contest.security.CurrentUserProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,6 +88,8 @@ class EditionServiceImplTest {
     @Mock
     private ContestTopicMapper topicMapper;
     @Mock
+    private EditionWorkPolicyMapper workPolicyMapper;
+    @Mock
     private OrganizationMapper organizationMapper;
     @Mock
     private ContestAuthorizationService authorizationService;
@@ -106,6 +110,7 @@ class EditionServiceImplTest {
                 schoolQuotaMapper,
                 trackMapper,
                 topicMapper,
+                workPolicyMapper,
                 organizationMapper,
                 authorizationService,
                 TestInfrastructure.passthroughIdempotencyService(),
@@ -124,6 +129,9 @@ class EditionServiceImplTest {
         lenient().when(organizationMapper.selectById(SCHOOL_ID))
                 .thenReturn(schoolOrganization());
         lenient().when(trackMapper.insert(any(ContestTrackDO.class))).thenReturn(1);
+        lenient().when(workPolicyMapper.insert(any(EditionWorkPolicyDO.class))).thenReturn(1);
+        lenient().when(workPolicyMapper.selectByEditionId(any()))
+                .thenReturn(EditionWorkPolicyDO.defaults(31L, OPERATOR_ID, LocalDateTime.now()));
         lenient().when(trackMapper.selectEnabledByEdition(any()))
                 .thenReturn(List.of(defaultTrack()));
         lenient().when(topicMapper.countEnabledByTrack(any())).thenReturn(0L);
@@ -245,6 +253,7 @@ class EditionServiceImplTest {
                 schoolQuotaMapper,
                 trackMapper,
                 topicMapper,
+                workPolicyMapper,
                 organizationMapper,
                 authorizationService,
                 new StrictIdempotencyService(),
@@ -621,6 +630,41 @@ class EditionServiceImplTest {
         assertThat(track.getVisible()).isEqualTo(0);
         assertThat(track.getStatus()).isEqualTo(1);
         assertThat(track.getOccupiedCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("创建届次时同步创建可编辑的默认作品材料配置")
+    void createEditionCreatesDefaultWorkPolicy() {
+        when(editionMapper.selectCount(any())).thenReturn(0L);
+        when(editionMapper.insert(any(ContestEditionDO.class))).thenAnswer(invocation -> {
+            ContestEditionDO entity = invocation.getArgument(0);
+            entity.setId(32L);
+            return 1;
+        });
+
+        service.create(1L, validCreateRequest("2026 年作品材料"), "create-work-policy");
+
+        ArgumentCaptor<EditionWorkPolicyDO> captor =
+                ArgumentCaptor.forClass(EditionWorkPolicyDO.class);
+        verify(workPolicyMapper).insert(captor.capture());
+        assertThat(captor.getValue().getEditionId()).isEqualTo(32L);
+        assertThat(captor.getValue().getMainMaterialMode()).isEqualTo("OPTIONAL");
+        assertThat(captor.getValue().getMainMaterialName()).isEqualTo("作品主文件");
+        assertThat(captor.getValue().getVersion()).isZero();
+    }
+
+    @Test
+    @DisplayName("缺少作品材料配置时届次不能发布")
+    void publishRejectsMissingWorkPolicy() {
+        ContestEditionDO draft = validEdition(31L, EditionStatus.DRAFT);
+        when(editionMapper.selectById(31L)).thenReturn(draft);
+        when(workPolicyMapper.selectByEditionId(31L)).thenReturn(null);
+
+        assertThatThrownBy(() ->
+                service.publish(31L, publishRequest(), "publish-no-work-policy")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(editionMapper, never()).updateById(any(ContestEditionDO.class));
     }
 
     @Test

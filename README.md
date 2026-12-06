@@ -39,6 +39,8 @@ mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content-foundation.sql
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content-backfill.sql
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content-cleanup.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-06-work-submission-foundation.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-06-work-submission-permissions-seed.sql
 
 # 3. 启动后端：用 IDEA 打开 backend/，运行 ContestApplication
 #    或命令行：cd backend && mvn spring-boot:run
@@ -71,6 +73,8 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-11-29-contest-track-content-pr
 mysql -uroot -proot123 contest_db < docs/sql/2026-11-29-contest-track-content-foundation.sql
 mysql -uroot -proot123 contest_db < docs/sql/2026-11-29-contest-track-content-backfill.sql
 mysql -uroot -proot123 contest_db < docs/sql/2026-11-29-contest-track-content-cleanup.sql
+mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-foundation.sql
+mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-permissions-seed.sql
 ```
 
 > 若旧库已经存在 `team` 数据，`2026-11-24-team-registration-foundation.sql` 会因非空断言失败。此时改用 `docs/sql/2026-11-29-team-registration-existing-data.sql` 完成带老数据的迁移，再执行报名组织权限种子。

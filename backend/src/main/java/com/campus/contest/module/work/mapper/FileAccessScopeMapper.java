@@ -4,6 +4,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.List;
+
 /**
  * 文件数据范围判定（只读）。
  *
@@ -23,6 +25,39 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface FileAccessScopeMapper {
 
+    /** 文件是否被正式提交或撤回后的作品版本引用。 */
+    @Select("""
+            SELECT COUNT(1)
+            FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            WHERE wf.file_id = #{fileId}
+              AND ws.status IN (1, 2)
+            """)
+    long countFormalReferences(@Param("fileId") Long fileId);
+
+    /** 文件关联的所有正式/撤回版本所属届次，用于管理员赛事范围判断。 */
+    @Select("""
+            SELECT DISTINCT ws.edition_id
+            FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            WHERE wf.file_id = #{fileId}
+              AND ws.status IN (1, 2)
+            ORDER BY ws.edition_id
+            """)
+    List<Long> selectFormalEditionIds(@Param("fileId") Long fileId);
+
+    /**
+     * 文件是否被当前仍在编辑的作品草稿引用。草稿只有上传队长可见。
+     */
+    @Select("""
+            SELECT COUNT(1)
+            FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            WHERE wf.file_id = #{fileId}
+              AND ws.status = 0
+            """)
+    long countDraftReferences(@Param("fileId") Long fileId);
+
     /**
      * TEAM：文件所属作品版本对应的队伍里是否有当前用户的“有效在队”记录。
      *
@@ -37,6 +72,7 @@ public interface FileAccessScopeMapper {
             JOIN team_member tm ON tm.team_id = t.id AND tm.deleted = 0 AND tm.status = 1
             WHERE wf.file_id = #{fileId}
               AND tm.user_id = #{userId}
+              AND ws.status IN (1, 2)
             """)
     long countTeamAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 
@@ -48,6 +84,7 @@ public interface FileAccessScopeMapper {
             JOIN team t ON t.id = ws.team_id AND t.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND t.teacher_id = #{userId}
+              AND ws.status IN (1, 2)
             """)
     long countGuidedAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 
@@ -55,9 +92,11 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
             JOIN review_assignment ra ON ra.submission_id = wf.submission_id AND ra.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND ra.reviewer_id = #{userId}
+              AND ws.status = 1
             """)
     long countAssignedAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 }

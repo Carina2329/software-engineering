@@ -37,6 +37,7 @@ class FileAccessScopeMapperSqlTest {
 
         // 上下游链路仍然要求作品版本未删除
         assertThat(sql).contains("join work_submission ws on ws.id = wf.submission_id and ws.deleted = 0");
+        assertThat(sql).contains("ws.status in (1, 2)");
 
         // 只允许对当前用户命中的单条记录计数，不允许出现放宽条件的 OR
         assertThat(sql).contains("wf.file_id = #{fileid}");
@@ -53,6 +54,7 @@ class FileAccessScopeMapperSqlTest {
         assertThat(sql).contains("t.deleted = 0");
         assertThat(sql).contains("t.teacher_id = #{userid}");
         assertThat(sql).contains("ws.deleted = 0");
+        assertThat(sql).contains("ws.status in (1, 2)");
     }
 
     @Test
@@ -63,6 +65,27 @@ class FileAccessScopeMapperSqlTest {
         assertThat(sql).contains("join review_assignment ra");
         assertThat(sql).contains("ra.deleted = 0");
         assertThat(sql).contains("ra.reviewer_id = #{userid}");
+        assertThat(sql).contains("ws.status = 1");
+    }
+
+    @Test
+    @DisplayName("正式引用查询只计算 SUBMITTED 和 WITHDRAWN")
+    void formalReferenceSqlOnlyMatchesSubmittedOrWithdrawn() throws Exception {
+        String sql = sqlOf("countFormalReferences", Long.class);
+
+        assertThat(sql).contains("join work_submission ws");
+        assertThat(sql).contains("ws.deleted = 0");
+        assertThat(sql).contains("ws.status in (1, 2)");
+    }
+
+    @Test
+    @DisplayName("DRAFT 引用查询只命中未删除草稿")
+    void draftReferenceSqlOnlyMatchesActiveDraft() throws Exception {
+        String sql = sqlOf("countDraftReferences", Long.class);
+
+        assertThat(sql).contains("join work_submission ws");
+        assertThat(sql).contains("ws.deleted = 0");
+        assertThat(sql).contains("ws.status = 0");
     }
 
     private String sqlOf(String methodName) throws Exception {
@@ -71,6 +94,15 @@ class FileAccessScopeMapperSqlTest {
         assertThat(select)
                 .as("%s 必须保留 @Select 注解，SQL 不允许改成 XML 后失去契约测试", methodName)
                 .isNotNull();
+        return String.join("\n", select.value())
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
+    }
+
+    private String sqlOf(String methodName, Class<?> parameterType) throws Exception {
+        Method method = FileAccessScopeMapper.class.getMethod(methodName, parameterType);
+        Select select = method.getAnnotation(Select.class);
+        assertThat(select).isNotNull();
         return String.join("\n", select.value())
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("\\s+", " ");

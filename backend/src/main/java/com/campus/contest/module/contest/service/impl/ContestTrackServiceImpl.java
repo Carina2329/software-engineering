@@ -27,6 +27,7 @@ import com.campus.contest.module.contest.vo.ContestTopicVO;
 import com.campus.contest.module.contest.vo.ContestTopicVersionVO;
 import com.campus.contest.module.contest.vo.ContestTrackVersionVO;
 import com.campus.contest.module.contest.vo.ContestTrackVO;
+import com.campus.contest.module.work.mapper.WorkSubmissionMapper;
 import com.campus.contest.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -54,6 +55,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
     private final ContestTeamMapper teamMapper;
     private final ContestEditionMapper editionMapper;
     private final ContestAccessMapper accessMapper;
+    private final WorkSubmissionMapper workSubmissionMapper;
     private final ContestAuthorizationService authorizationService;
     private final IdempotencyService idempotencyService;
     private final CurrentUserProvider currentUserProvider;
@@ -243,6 +245,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
     ) {
         return transactionTemplate.execute(status -> {
             requireNoSubmittedRegistration(editionId);
+            requireNoWorkData(editionId);
             if (Integer.valueOf(1).equals(values.visible())) {
                 ensureVisibleNameAvailable(editionId, values.trackName(), null);
             }
@@ -295,6 +298,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             if (!Objects.equals(lockedExisting.getVersion(), request.getVersion())) {
                 throw versionConflict();
             }
+            requireWorkContentEditable(lockedExisting.getEditionId(), request);
             boolean hasSubmittedRegistration = hasSubmittedRegistration(lockedExisting.getEditionId());
             TrackValues values = mergeTrackValues(lockedExisting, request);
             if (hasSubmittedRegistration
@@ -372,6 +376,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 throw notFound("赛道不存在");
             }
             requireNoSubmittedRegistration(lockedTrack.getEditionId());
+            requireNoWorkData(lockedTrack.getEditionId());
             if (!TrackTopicMode.PRESET_TOPICS.name().equals(lockedTrack.getTopicMode())
                     || !Integer.valueOf(1).equals(lockedTrack.getStatus())) {
                 throw invalidState("只有启用的 PRESET_TOPICS 赛道可以配置固定赛题");
@@ -421,6 +426,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
             if (!Objects.equals(existing.getVersion(), request.getVersion())) {
                 throw versionConflict();
             }
+            requireNoWorkData(lockedTrack.getEditionId());
             boolean hasSubmittedRegistration = hasSubmittedRegistration(lockedTrack.getEditionId());
             if (hasSubmittedRegistration
                     && request.getStatus() != null
@@ -611,6 +617,24 @@ public class ContestTrackServiceImpl implements ContestTrackService {
     private void requireNoSubmittedRegistration(Long editionId) {
         if (hasSubmittedRegistration(editionId)) {
             throw invalidState("报名提交后不能新增赛道或固定赛题");
+        }
+    }
+
+    private void requireNoWorkData(Long editionId) {
+        if (workSubmissionMapper.countByEdition(editionId) > 0) {
+            throw invalidState("该届次已有作品数据，赛道和固定赛题配置已冻结");
+        }
+    }
+
+    private void requireWorkContentEditable(
+            Long editionId,
+            ContestTrackUpdateRequest request
+    ) {
+        if (workSubmissionMapper.countByEdition(editionId) > 0
+                && (request.getTopicMode() != null
+                || request.getSingleTopicTitle() != null
+                || request.getSingleTopicDescription() != null)) {
+            throw invalidState("该届次已有作品数据，赛道内容配置已冻结");
         }
     }
 
