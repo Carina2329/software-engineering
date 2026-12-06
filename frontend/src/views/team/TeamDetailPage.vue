@@ -20,6 +20,11 @@ const memberEditorRef = ref<{ validate: () => boolean }>()
 const canEdit = computed(() => Boolean(detail.value && editableTeamStatuses.includes(detail.value.status) && hasPermission('team:update')))
 const canSubmit = computed(() => Boolean(detail.value?.can_register && canEdit.value && hasPermission('team:registration:submit')))
 const canWithdraw = computed(() => Boolean(detail.value && ['PENDING_TEACHER', 'PENDING_ADMIN'].includes(detail.value.status) && detail.value.current_registration_version !== null && hasPermission('team:registration:submit')))
+const canOpenWork = computed(() => Boolean(
+  detail.value?.status === 'APPROVED'
+  && detail.value.current_registration_status === 'APPROVED'
+  && hasPermission('submission:create'),
+))
 async function loadAll(): Promise<void> {
   if (!teamId.value) return
   loading.value = true
@@ -74,7 +79,7 @@ onMounted(async () => {
 </script>
 <template>
   <div v-loading="loading" class="team-detail-page">
-    <section class="detail-hero"><div><span class="eyebrow">TEAM REGISTRATION</span><h1>{{ detail?.team_name || '队伍详情' }}</h1><p v-if="detail"><code>{{ detail.team_code }}</code> · {{ detail.member_count }} 人 <el-tag :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">{{ TEAM_STATUS_LABELS[detail.status] }}</el-tag></p></div><div class="hero-actions page-actions"><el-button class="back page-nav-button" @click="back">返回队伍列表</el-button><el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button></div></section>
+    <section class="detail-hero"><div><span class="eyebrow">TEAM REGISTRATION</span><h1>{{ detail?.team_name || '队伍详情' }}</h1><p v-if="detail"><code>{{ detail.team_code }}</code> · {{ detail.member_count }} 人 <el-tag :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">{{ TEAM_STATUS_LABELS[detail.status] }}</el-tag></p></div><div class="hero-actions page-actions"><el-button class="back page-nav-button" @click="back">返回队伍列表</el-button><el-button v-if="canOpenWork" type="primary" @click="router.push(`/teams/${detail?.id}/work`)">作品工作区</el-button><el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button></div></section>
     <template v-if="detail">
       <RegistrationTimeline :detail="detail" />
       <el-alert v-if="detail.current_track_name" type="info" :closable="false" show-icon
