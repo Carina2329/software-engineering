@@ -44,6 +44,7 @@ import type { OrganizationItem, SchoolItem } from '../../types/organization'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 import SchoolQuotaEditor from '../../components/team/SchoolQuotaEditor.vue'
 import TrackEditor from '../../components/contest/TrackEditor.vue'
+import WorkMaterialPolicyEditor from '../../components/contest/WorkMaterialPolicyEditor.vue'
 import type { SchoolQuotaItem } from '../../types/team'
 
 interface EditionForm {
@@ -699,7 +700,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
     <el-drawer
       v-model="editorVisible"
       :title="editorMode === 'create' ? '创建草稿届次' : '届次配置'"
-      size="760px"
+      size="min(760px, 100vw)"
       destroy-on-close
     >
       <div v-if="selectedEdition" class="edition-state-strip">
@@ -963,6 +964,14 @@ function editionToForm(detail: EditionDetail): EditionForm {
         </section>
 
       </el-form>
+
+      <section v-if="selectedEdition" class="form-section policy-section">
+        <WorkMaterialPolicyEditor
+          :key="selectedEdition.id"
+          :edition-id="selectedEdition.id"
+          :read-only="!editable"
+        />
+      </section>
 
       <section v-if="selectedEdition" class="milestone-section">
         <div class="section-heading-row">

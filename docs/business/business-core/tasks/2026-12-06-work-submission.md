@@ -7,7 +7,7 @@
 | 负责人 | 段欣懿，唯一负责人 |
 | 公共基线 | `feature/business-core@9715170` |
 | 任务卡分支 | `codex/work-submission-foundation` |
-| 当前状态 | PR 1 后端与数据库已实现，待集成审查 |
+| 当前状态 | PR 1 已合并；PR 2 管理员材料配置页待集成审查 |
 | 实施方式 | 单一负责人顺序开发，按阶段拆分 PR |
 
 ## 一、目标
@@ -345,7 +345,7 @@ GET /editions/{edition_id}/work-policy/manage
 ### 管理员保存
 
 ```text
-PUT /editions/{edition_id}/work-policy
+PATCH /editions/{edition_id}/work-policy
 ```
 
 - `edition:update`；
@@ -787,3 +787,12 @@ codex/work-submission-readonly-ui
 - 草稿文件仅上传队长可下载，教师和管理员不能通过已知 `file_id` 绕过。
 - 复审补齐学校、省级、国家级和赛事管理员的正式作品查看与下载范围；同一文件跨正式版本和草稿复用时不阻断历史正式附件。
 - 本阶段不包含管理员材料配置页、学生作品工作区和只读页面。
+
+## 二十五、PR 2 实施记录
+
+- 分支：`codex/work-material-policy-admin-ui`
+- 在现有届次编辑器增加“作品材料要求”区，复用 `StatusTag` 与 `PageState`。
+- 支持主作品文件、代码压缩包、演示视频链接、Git 仓库四类材料，以及 `DISABLED / OPTIONAL / REQUIRED` 三态。
+- 支持配置冻结提示、只读状态、字段校验、保存防重复、加载失败重试和静默保存状态。
+- 完成 375、768、1024、1280 四宽度检查；届次抽屉宽度改为不超过视口。
+- 不包含学生作品工作区和教师/管理员只读页面。

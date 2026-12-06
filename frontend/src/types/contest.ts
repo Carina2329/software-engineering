@@ -16,6 +16,8 @@ export type ContestTrackTopicMode =
   | 'PRESET_TOPICS'
   | 'SELF_PROPOSED'
 
+export type WorkMaterialMode = 'DISABLED' | 'OPTIONAL' | 'REQUIRED'
+
 export type EditionVisibility = 'DRAFT' | 'UNLISTED' | 'SCHOOL' | 'PROVINCE' | 'PUBLIC'
 
 export type EntryMode = 'OPEN' | 'INVITED' | 'QUALIFIED'
@@ -219,6 +221,38 @@ export interface EditionSchoolQuota {
   used_teams: number
 }
 
+export interface EditionWorkPolicy {
+  edition_id: string
+  main_material_mode: WorkMaterialMode
+  main_material_name: string | null
+  main_material_extensions: string | null
+  main_material_max_mb: number | null
+  code_archive_mode: WorkMaterialMode
+  code_archive_extensions: string | null
+  code_archive_max_mb: number | null
+  demo_video_mode: WorkMaterialMode
+  demo_video_max_length: number | null
+  git_repo_mode: WorkMaterialMode
+  git_repo_max_length: number | null
+  version: number
+  config_frozen: boolean
+}
+
+export interface EditionWorkPolicyUpdateRequest {
+  version: number
+  main_material_mode: WorkMaterialMode
+  main_material_name?: string | null
+  main_material_extensions?: string | null
+  main_material_max_mb?: number | null
+  code_archive_mode: WorkMaterialMode
+  code_archive_extensions?: string | null
+  code_archive_max_mb?: number | null
+  demo_video_mode: WorkMaterialMode
+  demo_video_max_length?: number | null
+  git_repo_mode: WorkMaterialMode
+  git_repo_max_length?: number | null
+}
+
 export interface EditionCreateRequest {
   edition_name: string
   year: number
@@ -369,6 +403,16 @@ export const MILESTONE_NODE_OPTIONS: Array<{
   { value: 'WORK_END', label: '作品结束' },
   { value: 'REVIEW', label: '评审' },
   { value: 'PUBLISH', label: '公示' },
+]
+
+export const WORK_MATERIAL_MODE_OPTIONS: Array<{
+  value: WorkMaterialMode
+  label: string
+  description: string
+}> = [
+  { value: 'DISABLED', label: '关闭', description: '学生页面不显示，也不允许提交该材料' },
+  { value: 'OPTIONAL', label: '选填', description: '学生可见，可以填写或上传，但不强制完成' },
+  { value: 'REQUIRED', label: '必填', description: '学生可见，正式提交作品前必须完成' },
 ]
 
 export const formatContestDateTime = (value: string | null | undefined): string => {

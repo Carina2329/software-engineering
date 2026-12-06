@@ -20,6 +20,8 @@ import type {
   EditionListQuery,
   EditionPublishResult,
   EditionUpdateRequest,
+  EditionWorkPolicy,
+  EditionWorkPolicyUpdateRequest,
   Milestone,
   MilestoneCreateRequest,
   MilestoneCreateResult,
@@ -95,6 +97,22 @@ export const publishContestEdition = (
   post(
     `/editions/${editionId}/publish`,
     { version },
+    idempotencyConfig(idempotencyKey),
+  )
+
+export const getEditionWorkPolicyForManage = (
+  editionId: string,
+): Promise<EditionWorkPolicy> =>
+  get(`/editions/${encodeURIComponent(editionId)}/work-policy/manage`)
+
+export const updateEditionWorkPolicy = (
+  editionId: string,
+  payload: EditionWorkPolicyUpdateRequest,
+  idempotencyKey: string,
+): Promise<EditionWorkPolicy> =>
+  patch(
+    `/editions/${encodeURIComponent(editionId)}/work-policy`,
+    payload,
     idempotencyConfig(idempotencyKey),
   )
 
