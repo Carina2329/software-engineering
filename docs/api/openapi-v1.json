@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI学科竞赛全流程智能服务平台接口",
-    "version": "1.7.1",
-    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。",
+    "version": "1.8.0",
+    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。",
     "contact": {
       "name": "第6组",
       "email": "group6@example.edu"
@@ -20,6 +20,17 @@
     }
   ],
   "x-changelog": [
+    {
+      "version": "1.8.0",
+      "date": "2026-12-06",
+      "changes": [
+        "EP-036～EP-041 改为报名归属的草稿、版本、提交、撤回和附件契约。",
+        "新增 EP-109～EP-111 作品材料配置，EP-112 移除附件，EP-113 撤回作品。",
+        "材料使用 DISABLED / OPTIONAL / REQUIRED；届次有作品数据后配置冻结。",
+        "DRAFT 文件仅上传队长可下载，教师和管理员也不能绕过。",
+        "EP-040 不再触发 AI 预审，重复提交返回当前作品版本。"
+      ]
+    },
     {
       "version": "1.6.4",
       "date": "2026-11-27",
@@ -596,7 +607,7 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "required": false,
+            "required": true,
             "description": "客户端生成的请求唯一键；重试时必须复用。",
             "schema": {
               "type": "string",
@@ -4030,6 +4041,279 @@
         ]
       }
     },
+    "/editions/{edition_id}/work-policy": {
+      "get": {
+        "tags": [
+          "作品与预审"
+        ],
+        "summary": "学生读取届次作品材料要求",
+        "description": "仅返回非 DISABLED 材料；DISABLED 材料的模式和关联字段从响应中省略。",
+        "operationId": "ep_109",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionWorkPolicyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-109",
+        "x-permission": "登录用户",
+        "x-data-scope": "届次可见范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "edition_work_policy",
+          "contest_edition",
+          "work_submission"
+        ]
+      },
+      "patch": {
+        "tags": [
+          "作品与预审"
+        ],
+        "summary": "修改届次作品材料要求",
+        "description": "整体替换四类材料配置，区分 DISABLED / OPTIONAL / REQUIRED。届次存在任一作品数据后冻结。",
+        "operationId": "ep_111",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version",
+                  "main_material_mode",
+                  "code_archive_mode",
+                  "demo_video_mode",
+                  "git_repo_mode"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "main_material_mode": {
+                    "type": "string",
+                    "enum": [
+                      "DISABLED",
+                      "OPTIONAL",
+                      "REQUIRED"
+                    ]
+                  },
+                  "main_material_name": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "main_material_extensions": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "main_material_max_mb": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "code_archive_mode": {
+                    "type": "string",
+                    "enum": [
+                      "DISABLED",
+                      "OPTIONAL",
+                      "REQUIRED"
+                    ]
+                  },
+                  "code_archive_extensions": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "code_archive_max_mb": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "demo_video_mode": {
+                    "type": "string",
+                    "enum": [
+                      "DISABLED",
+                      "OPTIONAL",
+                      "REQUIRED"
+                    ]
+                  },
+                  "demo_video_max_length": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "git_repo_mode": {
+                    "type": "string",
+                    "enum": [
+                      "DISABLED",
+                      "OPTIONAL",
+                      "REQUIRED"
+                    ]
+                  },
+                  "git_repo_max_length": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "保存成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionWorkPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-111",
+        "x-permission": "edition:update",
+        "x-data-scope": "届次管理范围",
+        "x-idempotency": "是，使用 Idempotency-Key",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "edition_work_policy",
+          "work_submission",
+          "sys_oper_log"
+        ]
+      }
+    },
+    "/editions/{edition_id}/work-policy/manage": {
+      "get": {
+        "tags": [
+          "作品与预审"
+        ],
+        "summary": "管理员读取届次作品材料要求",
+        "description": "返回完整四类配置，包括 DISABLED 项和冻结状态。",
+        "operationId": "ep_110",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionWorkPolicyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-110",
+        "x-permission": "edition:update",
+        "x-data-scope": "届次管理范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "edition_work_policy",
+          "work_submission"
+        ]
+      }
+    },
     "/editions/{edition_id}/teams": {
       "get": {
         "tags": [
@@ -5494,7 +5778,7 @@
           "作品与预审"
         ],
         "summary": "查询作品提交版本",
-        "description": "按队伍、状态和时间筛选作品版本。盲评场景不得返回队伍身份字段。",
+        "description": "按状态和关键字筛选当前届次作品版本。队长查看本队全部版本；教师、管理员只返回 SUBMITTED / WITHDRAWN，后端过滤，不能只靠前端隐藏。",
         "operationId": "ep_036",
         "security": [
           {
@@ -5535,25 +5819,6 @@
             }
           },
           {
-            "name": "sort",
-            "in": "query",
-            "required": false,
-            "description": "排序字段，前缀 - 表示降序；字段必须在白名单内",
-            "schema": {
-              "type": "string",
-              "example": "-created_at"
-            }
-          },
-          {
-            "name": "team_id",
-            "in": "query",
-            "required": false,
-            "description": "队伍 ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -5563,8 +5828,18 @@
               "enum": [
                 "DRAFT",
                 "SUBMITTED",
-                "LOCKED"
+                "WITHDRAWN"
               ]
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "description": "按队伍名称、队伍编码或作品标题模糊筛选",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
             }
           }
         ],
@@ -5613,7 +5888,11 @@
                               },
                               "team_id": {
                                 "type": "string",
-                                "description": "队伍 ID；盲评时隐藏"
+                                "description": "队伍 ID"
+                              },
+                              "registration_id": {
+                                "type": "string",
+                                "description": "报名轮次 ID"
                               },
                               "version_no": {
                                 "type": "integer",
@@ -5621,11 +5900,29 @@
                               },
                               "status": {
                                 "type": "string",
-                                "description": "状态"
+                                "description": "DRAFT / SUBMITTED / WITHDRAWN"
+                              },
+                              "work_title": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "track_name": {
+                                "type": "string",
+                                "description": "报名赛道名称快照",
+                                "nullable": true
+                              },
+                              "content_summary": {
+                                "type": "string",
+                                "description": "统一主题、固定赛题或自拟项目摘要",
+                                "nullable": true
                               },
                               "submit_time": {
                                 "type": "string",
                                 "description": "提交时间"
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "format": "date-time"
                               }
                             }
                           }
@@ -5676,8 +5973,8 @@
         },
         "x-endpoint-id": "EP-036",
         "x-permission": "submission:list",
-        "x-data-scope": "TEAM / GUIDED / ASSIGNED / ALL",
-        "x-idempotency": "是",
+        "x-data-scope": "TEAM / GUIDED / ALL；ASSIGNED 留到评审模块",
+        "x-idempotency": "否（只读）",
         "x-rate-limit": "常规接口限流",
         "x-audit": false,
         "x-tables": [
@@ -5691,8 +5988,8 @@
         "tags": [
           "作品与预审"
         ],
-        "summary": "创建作品提交版本",
-        "description": "通过终审且处于可提交状态的队伍创建作品新版本；作品模块基于报名赛道快照继续确定固定赛题或自拟项目，版本号由服务端递增生成。",
+        "summary": "创建作品草稿",
+        "description": "只有当前报名 APPROVED、报名仍是队伍当前轮次且作品窗口开放时，队长才能创建草稿。赛道由报名轮次决定，请求不得传 track_id；同一报名最多一个 DRAFT。",
         "operationId": "ep_037",
         "security": [
           {
@@ -5760,6 +6057,11 @@
                           "type": "string",
                           "description": "提交状态",
                           "example": "DRAFT"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "description": "草稿乐观锁版本，后续保存和提交必须回传",
+                          "example": 0
                         }
                       }
                     },
@@ -5809,9 +6111,54 @@
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
+                  "work_title": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "作品标题"
+                  },
                   "summary": {
                     "type": "string",
-                    "description": "提交说明，不超过 500 字"
+                    "maxLength": 500,
+                    "description": "作品说明"
+                  },
+                  "topic_id": {
+                    "type": "string",
+                    "description": "PRESET_TOPICS 赛道的固定赛题 ID；其他内容模式不传"
+                  },
+                  "project_name": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "SELF_PROPOSED 项目名称"
+                  },
+                  "project_direction": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "SELF_PROPOSED 项目方向"
+                  },
+                  "project_description": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "SELF_PROPOSED 项目简介"
+                  },
+                  "tech_keywords": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "description": "可选技术关键字"
+                  },
+                  "innovation_summary": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "可选创新点简述"
+                  },
+                  "demo_video_url": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "演示视频 HTTP/HTTPS URL"
+                  },
+                  "git_repo_url": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Git 仓库 HTTP/HTTPS URL"
                   }
                 }
               }
@@ -5826,7 +6173,7 @@
           "作品与预审"
         ],
         "summary": "查询作品版本详情",
-        "description": "返回作品版本、附件和 AI 预审摘要；报告正文按角色另行鉴权。",
+        "description": "队长可查看本队全部版本；教师和管理员只能查看 SUBMITTED / WITHDRAWN。DRAFT 对非上传队长统一返回 404，不返回团队身份或附件摘要。",
         "operationId": "ep_038",
         "security": [
           {
@@ -5877,11 +6224,15 @@
                         },
                         "team_id": {
                           "type": "string",
-                          "description": "队伍 ID；盲评时隐藏"
+                          "description": "队伍 ID"
                         },
                         "edition_id": {
                           "type": "string",
                           "description": "届次 ID"
+                        },
+                        "registration_id": {
+                          "type": "string",
+                          "description": "作品所属终审通过报名轮次"
                         },
                         "version_no": {
                           "type": "integer",
@@ -5889,11 +6240,85 @@
                         },
                         "status": {
                           "type": "string",
-                          "description": "状态"
+                          "description": "DRAFT / SUBMITTED / WITHDRAWN"
+                        },
+                        "work_title": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "summary": {
                           "type": "string",
-                          "description": "提交说明"
+                          "description": "作品说明",
+                          "nullable": true
+                        },
+                        "track_id_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "track_name_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_mode_snapshot": {
+                          "type": "string",
+                          "enum": [
+                            "NO_TOPIC",
+                            "SINGLE_TOPIC",
+                            "PRESET_TOPICS",
+                            "SELF_PROPOSED"
+                          ]
+                        },
+                        "single_topic_title_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "single_topic_description_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_id": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_code_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_name_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_description_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "project_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "project_direction": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "project_description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "tech_keywords": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "innovation_summary": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "demo_video_url": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "git_repo_url": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "submit_time": {
                           "type": "string",
@@ -5907,20 +6332,54 @@
                           "format": "date-time",
                           "nullable": true
                         },
+                        "withdrawn_at": {
+                          "type": "string",
+                          "description": "撤回时间",
+                          "format": "date-time",
+                          "nullable": true
+                        },
                         "files": {
                           "type": "array",
-                          "description": "附件摘要",
+                          "description": "当前版本附件摘要",
                           "items": {
-                            "type": "string"
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "file_id": {
+                                "type": "string"
+                              },
+                              "file_type": {
+                                "type": "string",
+                                "enum": [
+                                  "MAIN_DOCUMENT",
+                                  "CODE_ARCHIVE"
+                                ]
+                              },
+                              "file_name": {
+                                "type": "string"
+                              },
+                              "mime_type": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "size": {
+                                "type": "integer"
+                              }
+                            }
                           }
-                        },
-                        "latest_precheck": {
-                          "type": "object",
-                          "description": "最近一次预审摘要"
                         },
                         "version": {
                           "type": "integer",
-                          "description": "版本号"
+                          "description": "乐观锁版本"
+                        },
+                        "can_edit": {
+                          "type": "boolean"
+                        },
+                        "can_submit": {
+                          "type": "boolean"
+                        },
+                        "can_withdraw": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -5949,15 +6408,14 @@
         },
         "x-endpoint-id": "EP-038",
         "x-permission": "submission:view",
-        "x-data-scope": "TEAM / GUIDED / ASSIGNED / ALL",
+        "x-data-scope": "TEAM / GUIDED / ALL；ASSIGNED 留到评审模块",
         "x-idempotency": "是",
         "x-rate-limit": "常规接口限流",
         "x-audit": false,
         "x-tables": [
           "work_submission",
           "work_file",
-          "file",
-          "ai_precheck"
+          "file"
         ]
       },
       "patch": {
@@ -5965,7 +6423,7 @@
           "作品与预审"
         ],
         "summary": "修改草稿作品",
-        "description": "仅草稿且未到截止时间时可修改提交说明。",
+        "description": "仅 DRAFT 且未超过 work_deadline 时允许保存。每次保存只增加乐观锁 version，不改变 version_no；PRESET_TOPICS 首次正式提交前可修改固定赛题。",
         "operationId": "ep_039",
         "security": [
           {
@@ -6025,9 +6483,17 @@
                           "type": "string",
                           "description": "提交版本 ID"
                         },
+                        "status": {
+                          "type": "string",
+                          "example": "DRAFT"
+                        },
                         "version": {
                           "type": "integer",
-                          "description": "新版本号"
+                          "description": "保存后的乐观锁版本"
+                        },
+                        "version_no": {
+                          "type": "integer",
+                          "description": "同一报名内的作品版本序号，保存草稿时不变"
                         }
                       }
                     },
@@ -6060,7 +6526,7 @@
         "x-endpoint-id": "EP-039",
         "x-permission": "submission:update",
         "x-data-scope": "TEAM",
-        "x-idempotency": "是，相同版本与内容只生效一次",
+        "x-idempotency": "是，使用 Idempotency-Key；相同版本与内容只生效一次",
         "x-rate-limit": "常规接口限流",
         "x-audit": true,
         "x-tables": [
@@ -6074,19 +6540,57 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "properties": {
-                  "summary": {
-                    "type": "string",
-                    "description": "提交说明，不超过 500 字"
-                  },
-                  "version": {
-                    "type": "integer",
-                    "description": "乐观锁版本号"
-                  }
-                },
                 "required": [
                   "version"
-                ]
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "乐观锁版本号"
+                  },
+                  "work_title": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "作品说明"
+                  },
+                  "topic_id": {
+                    "type": "string",
+                    "description": "PRESET_TOPICS 固定赛题；锁题后传其他值返回 409"
+                  },
+                  "project_name": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "project_direction": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "project_description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "tech_keywords": {
+                    "type": "string",
+                    "maxLength": 512
+                  },
+                  "innovation_summary": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "demo_video_url": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "git_repo_url": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
               }
             }
           }
@@ -6098,8 +6602,8 @@
         "tags": [
           "作品与预审"
         ],
-        "summary": "提交作品并触发预审",
-        "description": "把草稿版本转为已提交，校验附件与截止时间，并投递异步 AI 预审任务。",
+        "summary": "正式提交作品",
+        "description": "只接收乐观锁 version，不接收作品标题、说明、赛题或项目内容。前端如存在未保存修改，应先调用 EP-039 保存。提交成功后 DRAFT 转 SUBMITTED 并锁定内容和附件，不创建 AI 预审任务。",
         "operationId": "ep_040",
         "security": [
           {
@@ -6129,8 +6633,8 @@
           }
         ],
         "responses": {
-          "202": {
-            "description": "成功",
+          "200": {
+            "description": "提交成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6155,18 +6659,22 @@
                       "type": "object",
                       "additionalProperties": false,
                       "properties": {
-                        "submission_id": {
+                        "id": {
                           "type": "string",
                           "description": "提交版本 ID"
                         },
                         "status": {
                           "type": "string",
-                          "description": "提交状态",
+                          "description": "固定为 SUBMITTED",
                           "example": "SUBMITTED"
                         },
-                        "precheck_id": {
-                          "type": "string",
-                          "description": "预审任务 ID"
+                        "version": {
+                          "type": "integer",
+                          "description": "提交后的乐观锁版本"
+                        },
+                        "version_no": {
+                          "type": "integer",
+                          "description": "报名内版本序号"
                         }
                       }
                     },
@@ -6199,13 +6707,13 @@
         "x-endpoint-id": "EP-040",
         "x-permission": "submission:submit",
         "x-data-scope": "TEAM",
-        "x-idempotency": "是，重复提交返回同一预审任务",
+        "x-idempotency": "是，重复提交返回当前作品版本",
         "x-rate-limit": "常规接口限流",
         "x-audit": true,
         "x-tables": [
           "work_submission",
           "work_file",
-          "ai_precheck",
+          "work_content_lock",
           "sys_oper_log"
         ],
         "requestBody": {
@@ -6230,13 +6738,13 @@
         }
       }
     },
-    "/submissions/{submission_id}/files": {
-      "post": {
+    "/submissions/{submission_id}/files/{file_type}": {
+      "put": {
         "tags": [
           "作品与预审"
         ],
-        "summary": "关联作品附件",
-        "description": "将已上传文件关联到作品版本；文件类型在同一提交版本内唯一。",
+        "summary": "设置或替换作品附件",
+        "description": "仅 DRAFT 可操作；按 file_type 整体替换。文件必须已完成上传、属于当前队长，并通过服务端扩展名、大小和文件头校验。相同文件重复设置幂等。",
         "operationId": "ep_041",
         "security": [
           {
@@ -6254,6 +6762,19 @@
             }
           },
           {
+            "name": "file_type",
+            "in": "path",
+            "required": true,
+            "description": "MAIN_DOCUMENT 或 CODE_ARCHIVE",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MAIN_DOCUMENT",
+                "CODE_ARCHIVE"
+              ]
+            }
+          },
+          {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
@@ -6266,8 +6787,8 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": "成功",
+          "200": {
+            "description": "设置成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6294,15 +6815,19 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "description": "附件关系 ID"
+                          "description": "提交版本 ID"
                         },
-                        "file_id": {
+                        "status": {
                           "type": "string",
-                          "description": "文件 ID"
+                          "example": "DRAFT"
                         },
-                        "file_type": {
-                          "type": "string",
-                          "description": "附件用途"
+                        "version": {
+                          "type": "integer",
+                          "description": "附件设置后的乐观锁版本"
+                        },
+                        "version_no": {
+                          "type": "integer",
+                          "description": "报名内版本序号"
                         }
                       }
                     },
@@ -6335,7 +6860,7 @@
         "x-endpoint-id": "EP-041",
         "x-permission": "submission:file:add",
         "x-data-scope": "TEAM",
-        "x-idempotency": "是，(submission_id, file_type, file_id) 幂等",
+        "x-idempotency": "是，(submission_id, file_type, file_id, version) 幂等",
         "x-rate-limit": "常规接口限流",
         "x-audit": true,
         "x-tables": [
@@ -6356,31 +6881,211 @@
                     "type": "string",
                     "description": "文件 ID"
                   },
-                  "file_type": {
-                    "type": "string",
-                    "description": "附件用途",
-                    "enum": [
-                      "PROPOSAL",
-                      "CODE",
-                      "VIDEO",
-                      "REPO"
-                    ]
-                  },
-                  "sort_no": {
+                  "version": {
                     "type": "integer",
-                    "description": "排序号",
                     "minimum": 0,
-                    "maximum": 255
+                    "description": "作品乐观锁版本"
                   }
                 },
                 "required": [
                   "file_id",
-                  "file_type"
+                  "version"
                 ]
               }
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "作品与预审"
+        ],
+        "summary": "移除作品附件",
+        "description": "仅 DRAFT 可用；重复移除返回当前成功状态并写审计。",
+        "operationId": "ep_112",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MAIN_DOCUMENT",
+                "CODE_ARCHIVE"
+              ]
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "description": "作品乐观锁版本",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "移除成功或已不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSubmissionVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-112",
+        "x-permission": "submission:file:add",
+        "x-data-scope": "TEAM",
+        "x-idempotency": "是，使用 Idempotency-Key；重复移除不重复写业务变化",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "work_file",
+          "work_submission",
+          "sys_oper_log"
+        ]
+      }
+    },
+    "/submissions/{submission_id}/withdraw": {
+      "post": {
+        "tags": [
+          "作品与预审"
+        ],
+        "summary": "撤回已提交作品",
+        "description": "仅 SUBMITTED 且未超过 work_deadline 时可撤回。撤回后当前版本转 WITHDRAWN，固定赛题锁不解除；创建新草稿时 version_no 递增。",
+        "operationId": "ep_113",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "撤回成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSubmissionVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-113",
+        "x-permission": "submission:submit",
+        "x-data-scope": "TEAM",
+        "x-idempotency": "是，使用 Idempotency-Key",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "work_submission",
+          "work_content_lock",
+          "team_registration",
+          "sys_oper_log"
+        ]
       }
     },
     "/submissions/{submission_id}/prechecks": {
@@ -13929,6 +14634,147 @@
       }
     },
     "schemas": {
+      "WorkSubmissionVersionResponse": {
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "trace_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 0
+          },
+          "message": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED",
+                  "WITHDRAWN"
+                ]
+              },
+              "version": {
+                "type": "integer"
+              },
+              "version_no": {
+                "type": "integer"
+              }
+            }
+          },
+          "trace_id": {
+            "type": "string"
+          }
+        }
+      },
+      "EditionWorkPolicyResponse": {
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "trace_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 0
+          },
+          "message": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "edition_id",
+              "version",
+              "config_frozen"
+            ],
+            "properties": {
+              "edition_id": {
+                "type": "string"
+              },
+              "main_material_mode": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "main_material_name": {
+                "type": "string"
+              },
+              "main_material_extensions": {
+                "type": "string"
+              },
+              "main_material_max_mb": {
+                "type": "integer"
+              },
+              "code_archive_mode": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "code_archive_extensions": {
+                "type": "string"
+              },
+              "code_archive_max_mb": {
+                "type": "integer"
+              },
+              "demo_video_mode": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "demo_video_max_length": {
+                "type": "integer"
+              },
+              "git_repo_mode": {
+                "type": "string",
+                "enum": [
+                  "DISABLED",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "git_repo_max_length": {
+                "type": "integer"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "config_frozen": {
+                "type": "boolean"
+              }
+            }
+          },
+          "trace_id": {
+            "type": "string"
+          }
+        }
+      },
       "ErrorEnvelope": {
         "type": "object",
         "required": [
@@ -15355,8 +16201,8 @@
   "x-project": "AI学科竞赛全流程智能服务平台",
   "x-group": "第6组",
   "x-contract-source": "docs/api/openapi-v1.json",
-  "x-database-tables": 27,
-  "x-endpoint-count": 93,
+  "x-database-tables": 29,
+  "x-endpoint-count": 103,
   "x-business-baseline": {
     "version": "1.4.1",
     "date": "2026-11-19",

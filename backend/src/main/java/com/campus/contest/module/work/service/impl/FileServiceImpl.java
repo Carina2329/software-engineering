@@ -6,11 +6,15 @@ import com.campus.contest.common.BizException;
 import com.campus.contest.module.work.dto.FileUploadResult;
 import com.campus.contest.module.work.entity.FileDO;
 import com.campus.contest.module.work.mapper.FileMapper;
+import com.campus.contest.module.work.mapper.WorkFileMapper;
 import com.campus.contest.module.work.service.FileService;
+import com.campus.contest.security.AuthenticatedUser;
 import com.campus.contest.security.CurrentUserProvider;
 import com.campus.contest.storage.StorageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -31,10 +35,61 @@ public class FileServiceImpl extends ServiceImpl<FileMapper, FileDO> implements 
     private final StorageService storageService;
     /** 上传人取当前登录用户，禁止再用固定的演示账号 */
     private final CurrentUserProvider currentUserProvider;
+    private final WorkFileMapper workFileMapper;
 
-    public FileServiceImpl(StorageService storageService, CurrentUserProvider currentUserProvider) {
+    public FileServiceImpl(
+            StorageService storageService,
+            CurrentUserProvider currentUserProvider,
+            WorkFileMapper workFileMapper
+    ) {
         this.storageService = storageService;
         this.currentUserProvider = currentUserProvider;
+        this.workFileMapper = workFileMapper;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteUnreferenced(Long fileId) {
+        FileDO file = fileId == null ? null : getById(fileId);
+        Long operatorId = currentUserProvider.requireUserId();
+        if (file == null
+                || Integer.valueOf(1).equals(file.getDeleted())
+                || (!Objects.equals(operatorId, file.getUploaderId()) && !isAdminOrAllScope())) {
+            throw notFound();
+        }
+        if (workFileMapper.countByFileId(fileId) > 0) {
+            throw new BizException(
+                    com.campus.contest.common.ErrorCode.BUSINESS_CONFLICT.getCode(),
+                    "文件已被作品版本引用，不能删除"
+            );
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int updated = getBaseMapper().update(
+                null,
+                Wrappers.<FileDO>lambdaUpdate()
+                        .eq(FileDO::getId, fileId)
+                        .eq(FileDO::getDeleted, 0)
+                        .set(FileDO::getDeleted, 1)
+                        .set(FileDO::getDeletedAt, now)
+                        .set(FileDO::getUpdatedAt, now)
+                        .set(FileDO::getUpdatedBy, operatorId)
+                        .set(FileDO::getVersion, file.getVersion() == null
+                                ? 1 : file.getVersion() + 1)
+        );
+        if (updated != 1) {
+            throw new BizException(
+                    com.campus.contest.common.ErrorCode.BUSINESS_CONFLICT.getCode(),
+                    "文件状态已变化，请刷新后重试"
+            );
+        }
+        try {
+            storageService.delete(file.getStoragePath());
+        } catch (Exception exception) {
+            throw new BizException(
+                    com.campus.contest.common.ErrorCode.INTERNAL_ERROR.getCode(),
+                    "文件存储清理失败"
+            );
+        }
     }
 
     @Override
@@ -118,5 +173,23 @@ public class FileServiceImpl extends ServiceImpl<FileMapper, FileDO> implements 
             sb.append(String.format("%02x", b));
         }
         return sb.toString();
+    }
+
+    private boolean isAdminOrAllScope() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof AuthenticatedUser principal)) {
+            return false;
+        }
+        return principal.roleCodes().contains("ADMIN")
+                || principal.dataScopes().contains("ALL");
+    }
+
+    private BizException notFound() {
+        return new BizException(
+                com.campus.contest.common.ErrorCode.RESOURCE_NOT_FOUND.getCode(),
+                "资源不存在或对当前用户不可见"
+        );
     }
 }

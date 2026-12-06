@@ -46,6 +46,8 @@ class FileAccessGuardImplTest {
     @BeforeEach
     void setUp() {
         guard = new FileAccessGuardImpl(fileAccessScopeMapper);
+        lenient().when(fileAccessScopeMapper.countDraftReferences(anyLong())).thenReturn(0L);
+        lenient().when(fileAccessScopeMapper.countWorkReferences(anyLong())).thenReturn(0L);
         lenient().when(fileAccessScopeMapper.countTeamAccess(anyLong(), anyLong())).thenReturn(0L);
         lenient().when(fileAccessScopeMapper.countGuidedAccess(anyLong(), anyLong())).thenReturn(0L);
         lenient().when(fileAccessScopeMapper.countAssignedAccess(anyLong(), anyLong())).thenReturn(0L);
@@ -88,6 +90,50 @@ class FileAccessGuardImplTest {
     }
 
     @Test
+    @DisplayName("即使管理员知道 file_id，也不能下载学生仍在编辑的草稿文件")
+    void adminCannotAccessDraftFile() {
+        login(ADMIN_ID, Set.of("ADMIN"), Set.of("ALL"));
+        when(fileAccessScopeMapper.countDraftReferences(FILE_ID)).thenReturn(1L);
+
+        assertThatThrownBy(() -> guard.requireDownloadable(file(STUDENT_B)))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+        verify(fileAccessScopeMapper, never()).countTeamAccess(anyLong(), anyLong());
+    }
+
+    @Test
+    @DisplayName("指导教师知道 file_id 时仍不能下载草稿文件")
+    void teacherCannotAccessDraftFile() {
+        login(5L, Set.of("TEACHER"), Set.of("GUIDED"));
+        when(fileAccessScopeMapper.countDraftReferences(FILE_ID)).thenReturn(1L);
+
+        assertThatThrownBy(() -> guard.requireDownloadable(file(STUDENT_B)))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+        verify(fileAccessScopeMapper, never()).countGuidedAccess(anyLong(), anyLong());
+    }
+
+    @Test
+    @DisplayName("上传队长可以下载自己草稿中的附件")
+    void draftUploaderCanAccessOwnDraftFile() {
+        login(STUDENT_B, Set.of("STUDENT"), Set.of("SELF"));
+        when(fileAccessScopeMapper.countDraftReferences(FILE_ID)).thenReturn(1L);
+
+        assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("管理员可以下载已正式提交作品引用的文件")
+    void adminCanAccessSubmittedWorkFile() {
+        login(ADMIN_ID, Set.of("ADMIN"), Set.of("ALL"));
+        when(fileAccessScopeMapper.countWorkReferences(FILE_ID)).thenReturn(1L);
+
+        assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     @DisplayName("只有 ALL 数据范围、没有 ADMIN 角色的用户同样可以访问")
     void allScopeCanAccessAnyFile() {
         login(4L, Set.of("TEACHER"), Set.of("ALL"));
@@ -100,6 +146,7 @@ class FileAccessGuardImplTest {
     @DisplayName("TEAM 范围：同队队员可以访问队友上传的文件")
     void teamMemberCanAccessTeammateFile() {
         login(STUDENT_A, Set.of("STUDENT"), Set.of("SELF", "TEAM"));
+        when(fileAccessScopeMapper.countWorkReferences(FILE_ID)).thenReturn(1L);
         when(fileAccessScopeMapper.countTeamAccess(FILE_ID, STUDENT_A)).thenReturn(1L);
 
         assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))
@@ -110,6 +157,7 @@ class FileAccessGuardImplTest {
     @DisplayName("TEAM 范围：不在同一支队伍仍然返回 404")
     void teamScopeWithoutMembershipGetsNotFound() {
         login(STUDENT_A, Set.of("STUDENT"), Set.of("SELF", "TEAM"));
+        when(fileAccessScopeMapper.countWorkReferences(FILE_ID)).thenReturn(1L);
         when(fileAccessScopeMapper.countTeamAccess(FILE_ID, STUDENT_A)).thenReturn(0L);
 
         assertThatThrownBy(() -> guard.requireDownloadable(file(STUDENT_B)))
@@ -121,6 +169,7 @@ class FileAccessGuardImplTest {
     @DisplayName("GUIDED 范围：指导教师可以访问所指导队伍的文件")
     void guidingTeacherCanAccessTeamFile() {
         login(5L, Set.of("TEACHER"), Set.of("GUIDED"));
+        when(fileAccessScopeMapper.countWorkReferences(FILE_ID)).thenReturn(1L);
         when(fileAccessScopeMapper.countGuidedAccess(FILE_ID, 5L)).thenReturn(1L);
 
         assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))
@@ -131,6 +180,7 @@ class FileAccessGuardImplTest {
     @DisplayName("ASSIGNED 范围：该作品版本的指派评委可以访问文件")
     void assignedReviewerCanAccessReviewedFile() {
         login(6L, Set.of("REVIEWER"), Set.of("ASSIGNED"));
+        when(fileAccessScopeMapper.countWorkReferences(FILE_ID)).thenReturn(1L);
         when(fileAccessScopeMapper.countAssignedAccess(FILE_ID, 6L)).thenReturn(1L);
 
         assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))

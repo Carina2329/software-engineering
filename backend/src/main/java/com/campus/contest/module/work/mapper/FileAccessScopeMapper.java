@@ -24,6 +24,29 @@ import org.apache.ibatis.annotations.Select;
 public interface FileAccessScopeMapper {
 
     /**
+     * 文件是否仍被任意未删除作品版本引用。用于区分上传中心普通文件和历史作品文件。
+     */
+    @Select("""
+            SELECT COUNT(1)
+            FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            WHERE wf.file_id = #{fileId}
+            """)
+    long countWorkReferences(@Param("fileId") Long fileId);
+
+    /**
+     * 文件是否被当前仍在编辑的作品草稿引用。草稿只有上传队长可见。
+     */
+    @Select("""
+            SELECT COUNT(1)
+            FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            WHERE wf.file_id = #{fileId}
+              AND ws.status = 0
+            """)
+    long countDraftReferences(@Param("fileId") Long fileId);
+
+    /**
      * TEAM：文件所属作品版本对应的队伍里是否有当前用户的“有效在队”记录。
      *
      * 先 join team 判队伍未删除，再要求成员记录未删除且 status = 1，
@@ -37,6 +60,7 @@ public interface FileAccessScopeMapper {
             JOIN team_member tm ON tm.team_id = t.id AND tm.deleted = 0 AND tm.status = 1
             WHERE wf.file_id = #{fileId}
               AND tm.user_id = #{userId}
+              AND ws.status IN (1, 2)
             """)
     long countTeamAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 
@@ -48,6 +72,7 @@ public interface FileAccessScopeMapper {
             JOIN team t ON t.id = ws.team_id AND t.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND t.teacher_id = #{userId}
+              AND ws.status IN (1, 2)
             """)
     long countGuidedAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 
@@ -55,9 +80,11 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
             JOIN review_assignment ra ON ra.submission_id = wf.submission_id AND ra.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND ra.reviewer_id = #{userId}
+              AND ws.status = 1
             """)
     long countAssignedAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 }

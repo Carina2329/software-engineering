@@ -61,8 +61,9 @@ class LegacyTopicContractCleanupTest {
             String source = Files.readString(path, StandardCharsets.UTF_8);
             return source.contains("team_topic_application")
                     || source.contains("topic-selection")
-                    || source.contains("getTopicId")
-                    || source.contains("setTopicId");
+                    || source.contains("team.getTopicId")
+                    || source.contains("team.setTopicId")
+                    || source.contains("topicChangeLimit");
         } catch (Exception exception) {
             throw new IllegalStateException("Cannot read " + path, exception);
         }

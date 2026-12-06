@@ -22,6 +22,7 @@ import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.contest.service.impl.ContestTrackServiceImpl;
 import com.campus.contest.module.contest.vo.ContestTopicVO;
+import com.campus.contest.module.work.mapper.WorkSubmissionMapper;
 import com.campus.contest.security.CurrentUserProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -63,6 +64,8 @@ class ContestTrackServiceImplTest {
     @Mock
     private ContestAccessMapper accessMapper;
     @Mock
+    private WorkSubmissionMapper workSubmissionMapper;
+    @Mock
     private ContestAuthorizationService authorizationService;
     @Mock
     private CurrentUserProvider currentUserProvider;
@@ -86,6 +89,7 @@ class ContestTrackServiceImplTest {
                 teamMapper,
                 editionMapper,
                 accessMapper,
+                workSubmissionMapper,
                 authorizationService,
                 TestInfrastructure.passthroughIdempotencyService(),
                 currentUserProvider,
@@ -101,6 +105,7 @@ class ContestTrackServiceImplTest {
         lenient().when(trackMapper.selectByIdForUpdate(any()))
                 .thenAnswer(invocation -> trackMapper.selectById(invocation.getArgument(0)));
         lenient().when(teamMapper.selectFirstRegistrationIdForUpdate(any())).thenReturn(null);
+        lenient().when(workSubmissionMapper.countByEdition(any())).thenReturn(0L);
         lenient().when(authorizationService.currentAccessCriteria())
                 .thenReturn(new ContestAccessCriteria());
     }
@@ -274,6 +279,65 @@ class ContestTrackServiceImplTest {
                         assertThat(error.getCode())
                                 .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
         verify(trackMapper, never()).insert(any(ContestTrackDO.class));
+    }
+
+    @Test
+    @DisplayName("已有作品数据后禁止新增赛道")
+    void rejectsNewTrackAfterWorkDataExists() {
+        when(workSubmissionMapper.countByEdition(EDITION_ID)).thenReturn(1L);
+
+        assertThatThrownBy(() ->
+                createTrack("作品后新赛道", "NO_TOPIC", null, "key-work-frozen-create")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode())
+                        .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
+        verify(trackMapper, never()).insert(any(ContestTrackDO.class));
+    }
+
+    @Test
+    @DisplayName("已有作品数据后内容配置冻结，但赛道名额仍可调整")
+    void freezesTrackContentButAllowsQuotaAfterWorkDataExists() {
+        ContestTrackDO track = track(613L, 1, "NO_TOPIC");
+        track.setMaxTeams(10);
+        when(trackMapper.selectById(613L)).thenReturn(track);
+        when(workSubmissionMapper.countByEdition(EDITION_ID)).thenReturn(1L);
+
+        ContestTrackUpdateRequest contentChange = new ContestTrackUpdateRequest();
+        contentChange.setVersion(0);
+        contentChange.setTopicMode("SELF_PROPOSED");
+        assertThatThrownBy(() ->
+                service.updateTrack(613L, contentChange, "key-work-frozen-content")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode())
+                        .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
+
+        ContestTrackUpdateRequest quotaChange = new ContestTrackUpdateRequest();
+        quotaChange.setVersion(0);
+        quotaChange.setMaxTeams(12);
+        assertThat(service.updateTrack(
+                613L, quotaChange, "key-work-quota"
+        ).version()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("已有作品数据后禁止修改固定赛题内容")
+    void rejectsTopicUpdateAfterWorkDataExists() {
+        ContestTrackDO preset = track(614L, 1, "PRESET_TOPICS");
+        when(trackMapper.selectById(614L)).thenReturn(preset);
+        ContestTopicDO existingTopic = topic(714L);
+        existingTopic.setTrackId(614L);
+        when(topicMapper.selectById(714L)).thenReturn(existingTopic);
+        when(workSubmissionMapper.countByEdition(EDITION_ID)).thenReturn(1L);
+        ContestTopicUpdateRequest request = new ContestTopicUpdateRequest();
+        request.setVersion(0);
+        request.setTopicName("作品后改名");
+
+        assertThatThrownBy(() ->
+                service.updateTopic(714L, request, "key-work-topic-frozen")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode())
+                        .isEqualTo(ErrorCode.INVALID_STATE_TRANSITION.getCode()));
+        verify(topicMapper, never()).update(any(), any());
     }
 
     @Test

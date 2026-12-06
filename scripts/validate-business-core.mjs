@@ -11,10 +11,10 @@ const assert = (condition, message) => {
 }
 
 const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
-assert(openapi.info.version === '1.4.4', 'OpenAPI version must be 1.4.4')
+assert(openapi.info.version === '1.8.0', 'OpenAPI version must be 1.8.0')
 assert(openapi['x-business-baseline']?.source_branch === 'develop@63c2a14', 'business baseline must use PR12 develop')
-assert(openapi['x-database-tables'] === 27, 'OpenAPI database table count must be 27')
-assert(openapi['x-endpoint-count'] === 93, 'OpenAPI endpoint count must be 93')
+assert(openapi['x-database-tables'] === 29, 'OpenAPI database table count must be 29')
+assert(openapi['x-endpoint-count'] === 103, 'OpenAPI endpoint count must be 103')
 
 const operationIds = new Set()
 const endpointIds = new Set()
@@ -212,7 +212,8 @@ assert(
 )
 
 const summary = read('docs/api/接口汇总.md')
-assert(summary.includes('文档版本：v1.4.4'), 'interface summary version is not v1.4.4')
+assert(summary.includes('文档版本：1.8.0'), 'interface summary version is not 1.8.0')
+assert(summary.includes('接口数量：103'), 'interface summary operation count is not 103')
 assert(summary.includes('archive/接口汇总-v1.4.0.md'), 'v1.4.0 archive link is missing')
 assert(summary.includes('archive/接口汇总-v1.3.1.md'), 'v1.3.1 archive link is missing')
 assert(summary.includes('archive/接口汇总-v1.3.0.md'), 'v1.3.0 archive link is missing')
