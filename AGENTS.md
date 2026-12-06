@@ -52,9 +52,10 @@
 - 竞赛与届次：竞赛系列、具体比赛实例、主办组织、级别、可见范围、赛程、固定/范围人数、教师指导上限、发布和查看。
 - 报名组织：队长代办制契约、后端、前端和真实联调已完成并进入公共基线。
 - 赛道与内容配置：正式任务 `BIZ-CONTEST-TRACK-CONTENT-001` 已冻结，由一名组员使用 AI 辅助在三天内完成赛道、四种内容模式、固定赛题、报名赛道和双名额事务；作品模块只冻结衔接契约，不纳入本任务实现。
+- 作品提交：正式任务 `BIZ-WORK-SUBMISSION-001` 已冻结，由段欣懿独立负责草稿持久化、作品版本、材料配置、文件关联、正式提交、撤回重提、教师和管理员只读查看；AI 预审不属于本任务。
 - 实时推荐：基于真实竞赛分类的相似竞赛推荐，包含竞赛学科分类、行为事件流、实时特征和竞赛中心推荐区；契约与任务卡冻结后由真实组员认领。
 
-本阶段仍不实现独立选题审核、固定赛题队伍名额、作品提交、评审、公示、通知、AI 或静态空壳页面。报名组织只按已冻结的队长代办制契约开发，不恢复邀请制。
+本阶段仍不实现独立选题审核、固定赛题队伍名额、AI 作品预审、原创性初检、评审、公示、通知或静态空壳页面。作品提交只按 `BIZ-WORK-SUBMISSION-001` 冻结范围实现。报名组织只按已冻结的队长代办制契约开发，不恢复邀请制。
 
 ## 公共文件边界
 
@@ -133,6 +134,7 @@
 - 不得新增 `sys_permission_resource` 或 `sys_role_permission`。
 - 报名组织只使用 `team`、`team_member`、`team_registration`、`team_registration_attachment`、`team_teacher_application`、`edition_entry_grant` 和 `edition_school_quota`。
 - 赛道与内容配置只使用 `contest_track`、`contest_topic`，并通过 `team_registration` 保存报名赛道快照；固定赛题不单独占用队伍名额。
+- 作品提交只使用 `work_submission`、`work_file`、`edition_work_policy`、`work_content_lock` 和现有 `file`，复用 SeaweedFS 与统一文件权限，不新增第二套文件中心。
 - 学校名额和教师容量使用 MySQL 事务与约束，不使用 Redis 抢占。
 - 不创建 `team_invitation`，不实现队员账号、邀请或申请入队。
 - 图片验证码、邮件 OTP、会话、Refresh Token、幂等记录和限流保存在 Redis。
