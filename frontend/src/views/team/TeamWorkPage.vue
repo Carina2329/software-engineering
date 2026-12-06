@@ -54,7 +54,7 @@ const saving = ref(false)
 const submitting = ref(false)
 const withdrawing = ref(false)
 const creating = ref(false)
-const uploadBusy = ref(false)
+const fileOperationBusy = ref(false)
 const team = ref<TeamDetail | null>(null)
 const edition = ref<EditionDetail | null>(null)
 const policy = ref<StudentWorkPolicy | null>(null)
@@ -137,8 +137,8 @@ onBeforeUnmount(() => {
 })
 
 onBeforeRouteLeave(async () => {
-  if (uploadBusy.value) {
-    ElMessage.warning('请等待文件上传完成后再离开')
+  if (fileOperationBusy.value) {
+    ElMessage.warning('请等待附件操作完成后再离开')
     return false
   }
   if (!dirty.value) return true
@@ -223,7 +223,7 @@ function applyForm(detail: WorkSubmissionDetail): void {
 
 async function saveDraft(showSuccess = true): Promise<number | null> {
   if (!submission.value || !canEdit.value || saving.value) return null
-  if (uploadBusy.value) {
+  if (fileOperationBusy.value) {
     ElMessage.warning('请等待文件上传完成后再保存')
     return null
   }
@@ -255,8 +255,8 @@ async function saveDraft(showSuccess = true): Promise<number | null> {
 
 async function submit(): Promise<void> {
   if (!submission.value || !canSubmit.value || submitting.value) return
-  if (uploadBusy.value) {
-    ElMessage.warning('请等待文件上传完成后再提交')
+  if (fileOperationBusy.value) {
+    ElMessage.warning('请等待附件操作完成后再提交')
     return
   }
   if (!editorRef.value?.validateForSubmit()) return
@@ -350,7 +350,7 @@ async function uploadFile(
   onProgress: (percent: number) => void,
 ): Promise<void> {
   if (!submission.value || !canEdit.value) throw new Error('当前草稿不可编辑')
-  if (saving.value || submitting.value || uploadBusy.value) {
+  if (saving.value || submitting.value) {
     throw new Error('其他作品操作正在进行中，请稍后再上传')
   }
   let fileId: string
@@ -377,7 +377,7 @@ async function uploadFile(
 
 async function removeFile(type: WorkFileType): Promise<void> {
   if (!submission.value || !canEdit.value) throw new Error('当前草稿不可编辑')
-  if (saving.value || submitting.value || uploadBusy.value) {
+  if (saving.value || submitting.value) {
     throw new Error('其他作品操作正在进行中，请稍后再移除附件')
   }
   await removeWorkSubmissionFile(
@@ -415,8 +415,8 @@ function back(): void {
   void router.push(`/teams/${encodeURIComponent(teamId.value)}`)
 }
 
-function handleUploadBusy(value: boolean): void {
-  uploadBusy.value = value
+function handleFileOperationBusy(value: boolean): void {
+  fileOperationBusy.value = value
 }
 
 function updateForm(value: WorkSubmissionForm): void {
@@ -424,7 +424,7 @@ function updateForm(value: WorkSubmissionForm): void {
 }
 
 function handleBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!dirty.value && !uploadBusy.value) return
+  if (!dirty.value && !fileOperationBusy.value) return
   event.preventDefault()
   event.returnValue = ''
 }
@@ -515,7 +515,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           v-if="activeDraft && canSubmit"
           type="primary"
           :loading="submitting"
-          :disabled="uploadBusy"
+          :disabled="fileOperationBusy"
           @click="submit"
         >
           正式提交
@@ -630,7 +630,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           :remove-file-action="removeFile"
           :download-file-action="downloadFile"
           @update:model-value="updateForm"
-          @uploading-change="handleUploadBusy"
+          @file-operation-busy="handleFileOperationBusy"
           @save="saveDraft()"
         />
 

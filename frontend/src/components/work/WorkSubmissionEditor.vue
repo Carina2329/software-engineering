@@ -35,7 +35,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: WorkSubmissionForm]
   save: []
-  'uploading-change': [busy: boolean]
+  'file-operation-busy': [busy: boolean]
 }>()
 
 const draft = reactive<WorkSubmissionForm>({ ...props.modelValue })
@@ -92,11 +92,18 @@ const operationBusy = computed(() =>
 const controlsDisabled = computed(() =>
   props.readOnly || operationBusy.value,
 )
+const fileOperationBusy = computed(() =>
+  uploadingType.value !== null || removingType.value !== null,
+)
 
 defineExpose({ validateForSave, validateForSubmit })
 
 onBeforeUnmount(() => {
-  if (uploadingType.value !== null) emit('uploading-change', false)
+  if (fileOperationBusy.value) emit('file-operation-busy', false)
+})
+
+watch(fileOperationBusy, (busy) => {
+  emit('file-operation-busy', busy)
 })
 
 function fileOf(type: WorkFileType) {
@@ -193,7 +200,6 @@ async function handleUpload(type: WorkFileType, options: UploadRequestOptions): 
     return
   }
   uploadingType.value = type
-  emit('uploading-change', true)
   uploadProgress[type] = 0
   materialError.value = ''
   try {
@@ -207,7 +213,6 @@ async function handleUpload(type: WorkFileType, options: UploadRequestOptions): 
     options.onError(error as never)
   } finally {
     uploadingType.value = null
-    emit('uploading-change', false)
   }
 }
 
