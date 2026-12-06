@@ -96,6 +96,21 @@ watch(form, () => {
   saveError.value = ''
 }, { deep: true })
 
+watch(() => form.mainMaterialMode, () => {
+  errors.mainMaterialName = ''
+  errors.mainMaterialExtensions = ''
+  errors.mainMaterialMaxMb = ''
+})
+watch(() => form.mainMaterialName, () => { errors.mainMaterialName = '' })
+watch(() => form.mainMaterialExtensions, () => { errors.mainMaterialExtensions = '' })
+watch(() => form.mainMaterialMaxMb, () => { errors.mainMaterialMaxMb = '' })
+watch(() => form.codeArchiveMode, () => { errors.codeArchiveMaxMb = '' })
+watch(() => form.codeArchiveMaxMb, () => { errors.codeArchiveMaxMb = '' })
+watch(() => form.demoVideoMode, () => { errors.demoVideoMaxLength = '' })
+watch(() => form.demoVideoMaxLength, () => { errors.demoVideoMaxLength = '' })
+watch(() => form.gitRepoMode, () => { errors.gitRepoMaxLength = '' })
+watch(() => form.gitRepoMaxLength, () => { errors.gitRepoMaxLength = '' })
+
 async function load(): Promise<void> {
   if (!props.editionId) return
   loading.value = true
@@ -295,20 +310,6 @@ function serialize(value: PolicyForm): string {
             :label="policyStateLabel"
             :tone="policyStateTone"
           />
-          <StatusTag
-            v-if="editable"
-            :label="dirty ? '有未保存修改' : '已保存'"
-            :tone="dirty ? 'warning' : 'info'"
-          />
-          <el-button
-            v-if="editable"
-            type="primary"
-            :loading="saving"
-            :disabled="saving || !dirty"
-            @click="save"
-          >
-            保存材料要求
-          </el-button>
         </div>
       </header>
 
@@ -514,6 +515,27 @@ function serialize(value: PolicyForm): string {
           </section>
         </div>
       </el-form>
+
+      <div v-if="editable" class="policy-form-actions">
+        <div class="policy-form-actions__copy">
+          <strong>只保存作品材料要求</strong>
+          <span>这里不会保存抽屉中的届次时间、人数或赛道配置。</span>
+        </div>
+        <div class="policy-form-actions__buttons">
+          <StatusTag
+            :label="dirty ? '有未保存修改' : '已保存'"
+            :tone="dirty ? 'warning' : 'info'"
+          />
+          <el-button
+            type="primary"
+            :loading="saving"
+            :disabled="saving || !dirty"
+            @click="save"
+          >
+            保存材料要求
+          </el-button>
+        </div>
+      </div>
     </template>
   </section>
 </template>
@@ -568,6 +590,44 @@ function serialize(value: PolicyForm): string {
 }
 
 .policy-heading__actions :deep(.el-button) {
+  min-height: 44px;
+}
+
+.policy-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+
+.policy-form-actions__copy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.policy-form-actions__copy strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.policy-form-actions__copy span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.policy-form-actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.policy-form-actions__buttons :deep(.el-button) {
   min-height: 44px;
 }
 
@@ -685,6 +745,19 @@ function serialize(value: PolicyForm): string {
   }
 
   .policy-heading__actions :deep(.el-button) {
+    flex: 1 1 100%;
+  }
+
+  .policy-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .policy-form-actions__buttons {
+    justify-content: flex-start;
+  }
+
+  .policy-form-actions__buttons :deep(.el-button) {
     flex: 1 1 100%;
   }
 

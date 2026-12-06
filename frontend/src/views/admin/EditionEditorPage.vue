@@ -1035,7 +1035,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
             校验并发布
           </el-button>
           <el-button v-if="editable" type="primary" :loading="saving" @click="saveEdition">
-            保存配置
+            保存届次配置
           </el-button>
         </div>
       </template>
