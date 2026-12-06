@@ -222,6 +222,16 @@ const router = createRouter({
       },
     },
     {
+      path: '/teams/:teamId/work',
+      name: 'team-work',
+      component: () => import('../views/team/TeamWorkPage.vue'),
+      meta: {
+        requiresAuth: true,
+        permissions: ['submission:create'],
+        title: '作品提交',
+      },
+    },
+    {
       path: '/teams/:teamId',
       name: 'team-detail',
       component: () => import('../views/team/TeamDetailPage.vue'),
