@@ -2,6 +2,7 @@ package com.campus.contest.module.work.service.impl;
 
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
+import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.work.entity.FileDO;
 import com.campus.contest.module.work.mapper.FileAccessScopeMapper;
 import com.campus.contest.module.work.service.FileAccessGuard;
@@ -19,13 +20,12 @@ import java.util.Objects;
  *
  * OpenAPI 给 EP-050 标注的数据范围是 SELF / TEAM / GUIDED / ASSIGNED / ALL，判定顺序：
  * 1. 未认证 → 401；
- * 2. 如果文件被 DRAFT 引用，只有上传队长可以下载；管理员和 ALL 也不能绕过；
+ * 2. 文件只被 DRAFT 引用时，只有上传队长可以下载；管理员和 ALL 也不能绕过；
  * 3. SELF：当前用户就是上传人 → 允许；
- * 4. 无作品引用时，ALL 数据范围或 ADMIN 角色可以按原文件中心规则访问；
- * 5. TEAM：当前用户是该文件所属正式/撤回版本的队员 → 允许；
- * 6. GUIDED：当前用户是该文件所属队伍的指导教师 → 允许；
- * 7. ASSIGNED：当前用户是该 SUBMITTED 版本的指派评委 → 允许；
- * 8. 其他情况 → 404，不泄露文件是否存在，也不返回他人文件名。
+ * 4. 无正式/撤回引用时，ALL 数据范围或 ADMIN 角色可以按原文件中心规则访问；
+ * 5. 正式/撤回文件按赛事管理范围、TEAM、GUIDED、ASSIGNED 判断；
+ * 6. 同一文件同时被正式版本和草稿引用时，以正式版本权限为准；
+ * 7. 其他情况 → 404，不泄露文件是否存在，也不返回他人文件名。
  *
  * 只有当前用户确实拥有对应数据范围时才会去查库，避免多打一次 SQL 也避免越权。
  */
@@ -41,6 +41,7 @@ public class FileAccessGuardImpl implements FileAccessGuard {
     private static final String SCOPE_ASSIGNED = "ASSIGNED";
 
     private final FileAccessScopeMapper fileAccessScopeMapper;
+    private final ContestAuthorizationService contestAuthorizationService;
 
     @Override
     public void requireDownloadable(FileDO file) {
@@ -52,7 +53,9 @@ public class FileAccessGuardImpl implements FileAccessGuard {
             throw new BizException(ErrorCode.UNAUTHENTICATED.getCode(), "未登录或令牌缺失");
         }
         Long userId = current.userId();
-        if (fileAccessScopeMapper.countDraftReferences(file.getId()) > 0) {
+        long draftReferences = fileAccessScopeMapper.countDraftReferences(file.getId());
+        long formalReferences = fileAccessScopeMapper.countFormalReferences(file.getId());
+        if (draftReferences > 0 && formalReferences == 0) {
             if (Objects.equals(userId, file.getUploaderId())) {
                 return;
             }
@@ -62,13 +65,16 @@ public class FileAccessGuardImpl implements FileAccessGuard {
         if (Objects.equals(userId, file.getUploaderId())) {
             return;
         }
-        if (fileAccessScopeMapper.countWorkReferences(file.getId()) == 0) {
+        if (formalReferences == 0) {
             if (isAdminOrAll(current)) {
                 return;
             }
             throw notFound();
         }
-        if (current.roleCodes().contains(ADMIN_ROLE) || current.dataScopes().contains(SCOPE_ALL)) {
+        if (isAdminOrAll(current)) {
+            return;
+        }
+        if (canManageFormalWork(file.getId())) {
             return;
         }
         if (hasScope(current, SCOPE_TEAM) && fileAccessScopeMapper.countTeamAccess(file.getId(), userId) > 0) {
@@ -89,6 +95,21 @@ public class FileAccessGuardImpl implements FileAccessGuard {
     private boolean isAdminOrAll(AuthenticatedUser current) {
         return current.roleCodes().contains(ADMIN_ROLE)
                 || current.dataScopes().contains(SCOPE_ALL);
+    }
+
+    private boolean canManageFormalWork(Long fileId) {
+        for (Long editionId : fileAccessScopeMapper.selectFormalEditionIds(fileId)) {
+            try {
+                contestAuthorizationService.requireEventManageable(editionId);
+                return true;
+            } catch (BizException exception) {
+                if (!Integer.valueOf(ErrorCode.DATA_FORBIDDEN.getCode())
+                        .equals(exception.getCode())) {
+                    throw exception;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean hasScope(AuthenticatedUser current, String scope) {

@@ -87,6 +87,26 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id
 FROM sys_role r
 JOIN sys_menu m ON m.perms IN ('submission:list', 'submission:view')
-WHERE r.role_code IN ('TEACHER', 'ADMIN')
+WHERE r.role_code IN (
+    'TEACHER',
+    'ADMIN',
+    'SCHOOL_ADMIN',
+    'PROVINCE_ADMIN',
+    'NATIONAL_ADMIN',
+    'EVENT_MANAGER'
+  )
   AND r.deleted = 0
   AND m.deleted = 0;
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id
+FROM sys_role r
+JOIN sys_menu m ON m.perms = 'file:download' AND m.deleted = 0
+WHERE r.role_code IN (
+    'TEACHER',
+    'SCHOOL_ADMIN',
+    'PROVINCE_ADMIN',
+    'NATIONAL_ADMIN',
+    'EVENT_MANAGER'
+  )
+  AND r.deleted = 0;

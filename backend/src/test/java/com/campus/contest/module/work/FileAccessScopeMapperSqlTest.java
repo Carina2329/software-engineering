@@ -69,6 +69,16 @@ class FileAccessScopeMapperSqlTest {
     }
 
     @Test
+    @DisplayName("正式引用查询只计算 SUBMITTED 和 WITHDRAWN")
+    void formalReferenceSqlOnlyMatchesSubmittedOrWithdrawn() throws Exception {
+        String sql = sqlOf("countFormalReferences", Long.class);
+
+        assertThat(sql).contains("join work_submission ws");
+        assertThat(sql).contains("ws.deleted = 0");
+        assertThat(sql).contains("ws.status in (1, 2)");
+    }
+
+    @Test
     @DisplayName("DRAFT 引用查询只命中未删除草稿")
     void draftReferenceSqlOnlyMatchesActiveDraft() throws Exception {
         String sql = sqlOf("countDraftReferences", Long.class);

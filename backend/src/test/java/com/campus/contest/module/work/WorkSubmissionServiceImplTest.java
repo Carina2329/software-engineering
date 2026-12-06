@@ -10,6 +10,7 @@ import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.mapper.ContestTopicMapper;
 import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
+import com.campus.contest.module.system.dto.AuthorizationSnapshot;
 import com.campus.contest.module.system.service.AuthorizationSnapshotService;
 import com.campus.contest.module.team.entity.TeamDO;
 import com.campus.contest.module.team.entity.TeamRegistrationDO;
@@ -17,8 +18,10 @@ import com.campus.contest.module.team.enums.TeamStatus;
 import com.campus.contest.module.team.mapper.TeamMapper;
 import com.campus.contest.module.team.mapper.TeamRegistrationMapper;
 import com.campus.contest.module.team.service.TeamAuthorizationService;
+import com.campus.contest.module.team.service.TeamReadScope;
 import com.campus.contest.module.work.dto.WorkFileSetRequest;
 import com.campus.contest.module.work.dto.WorkSubmissionCreateRequest;
+import com.campus.contest.module.work.dto.WorkSubmissionPageQuery;
 import com.campus.contest.module.work.entity.EditionWorkPolicyDO;
 import com.campus.contest.module.work.entity.FileDO;
 import com.campus.contest.module.work.entity.WorkFileDO;
@@ -45,6 +48,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -226,6 +231,43 @@ class WorkSubmissionServiceImplTest {
         verify(workFileMapper, never()).insert(any(WorkFileDO.class));
         verify(workFileMapper, never()).update(any(), any());
         verify(submissionMapper, never()).touch(any(), any(), any(), any());
+    }
+
+    @Test
+    void scopedSchoolAdminCanListSubmittedWorksWithinManagedEdition() {
+        Long adminId = 8L;
+        ContestEditionDO edition = edition();
+        WorkSubmissionDO submitted = submission();
+        submitted.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
+        when(currentUserProvider.requireUserId()).thenReturn(adminId);
+        when(teamAuthorizationService.requireEditionForList(EDITION_ID)).thenReturn(edition);
+        when(authorizationSnapshotService.loadRequired(adminId)).thenReturn(
+                new AuthorizationSnapshot(
+                        adminId,
+                        "school-admin",
+                        1,
+                        Set.of("SCHOOL_ADMIN"),
+                        Set.of("submission:list", "submission:view"),
+                        Set.of("ORGANIZATION")
+                )
+        );
+        when(teamAuthorizationService.currentReadScope()).thenReturn(
+                new TeamReadScope(
+                        false,
+                        adminId,
+                        Set.of(100L),
+                        Set.of(),
+                        Set.of()
+                )
+        );
+        when(submissionMapper.selectByEdition(EDITION_ID)).thenReturn(List.of(submitted));
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+
+        var page = service.list(EDITION_ID, new WorkSubmissionPageQuery());
+
+        assertThat(page.items()).singleElement().satisfies(item ->
+                assertThat(item.status()).isEqualTo("SUBMITTED"));
+        verify(contestAuthorizationService).requireContestEventManageable(edition);
     }
 
     private TeamDO team() {

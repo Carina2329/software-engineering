@@ -82,7 +82,13 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
     private static final int UPLOAD_COMPLETED = 3;
-    private static final Set<String> ADMIN_ROLES = Set.of("ADMIN");
+    private static final Set<String> ADMIN_ROLES = Set.of(
+            "ADMIN",
+            "SCHOOL_ADMIN",
+            "PROVINCE_ADMIN",
+            "NATIONAL_ADMIN",
+            "EVENT_MANAGER"
+    );
     private static final Set<String> TEACHER_ROLES = Set.of("TEACHER");
 
     private final WorkSubmissionMapper submissionMapper;
@@ -1066,11 +1072,12 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
             return false;
         }
         if (snapshot.roleCodes() != null
-                && snapshot.roleCodes().containsAll(TEACHER_ROLES)
+                && snapshot.roleCodes().stream().anyMatch(TEACHER_ROLES::contains)
                 && Objects.equals(userId, team.getTeacherId())) {
             return true;
         }
-        if (snapshot.roleCodes() != null && snapshot.roleCodes().containsAll(ADMIN_ROLES)) {
+        if (snapshot.roleCodes() != null
+                && snapshot.roleCodes().stream().anyMatch(ADMIN_ROLES::contains)) {
             try {
                 contestAuthorizationService.requireContestEventManageable(edition);
                 return true;

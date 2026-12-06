@@ -32,6 +32,19 @@ WHERE menu_id IN (
   )
 );
 
+DELETE srm
+FROM sys_role_menu srm
+JOIN sys_role r ON r.id = srm.role_id
+JOIN sys_menu m ON m.id = srm.menu_id
+WHERE m.perms = 'file:download'
+  AND r.role_code IN (
+    'TEACHER',
+    'SCHOOL_ADMIN',
+    'PROVINCE_ADMIN',
+    'NATIONAL_ADMIN',
+    'EVENT_MANAGER'
+  );
+
 DELETE FROM sys_menu
 WHERE perms IN (
   'submission:list',

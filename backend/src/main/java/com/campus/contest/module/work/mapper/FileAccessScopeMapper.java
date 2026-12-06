@@ -4,6 +4,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.List;
+
 /**
  * 文件数据范围判定（只读）。
  *
@@ -23,16 +25,26 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface FileAccessScopeMapper {
 
-    /**
-     * 文件是否仍被任意未删除作品版本引用。用于区分上传中心普通文件和历史作品文件。
-     */
+    /** 文件是否被正式提交或撤回后的作品版本引用。 */
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
             JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
             WHERE wf.file_id = #{fileId}
+              AND ws.status IN (1, 2)
             """)
-    long countWorkReferences(@Param("fileId") Long fileId);
+    long countFormalReferences(@Param("fileId") Long fileId);
+
+    /** 文件关联的所有正式/撤回版本所属届次，用于管理员赛事范围判断。 */
+    @Select("""
+            SELECT DISTINCT ws.edition_id
+            FROM work_file wf
+            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            WHERE wf.file_id = #{fileId}
+              AND ws.status IN (1, 2)
+            ORDER BY ws.edition_id
+            """)
+    List<Long> selectFormalEditionIds(@Param("fileId") Long fileId);
 
     /**
      * 文件是否被当前仍在编辑的作品草稿引用。草稿只有上传队长可见。
