@@ -20,6 +20,7 @@ const props = defineProps<{
   topics: ContestTopicItem[]
   readOnly: boolean
   saving: boolean
+  submitting: boolean
   dirty: boolean
   saveError: string
   uploadAction: (
@@ -82,9 +83,14 @@ const repoEnabled = computed(() => Boolean(props.policy?.git_repo_mode))
 
 const mainFile = computed(() => fileOf('MAIN_DOCUMENT'))
 const codeFile = computed(() => fileOf('CODE_ARCHIVE'))
-const operationBusy = computed(() => props.saving || uploadingType.value !== null)
+const operationBusy = computed(() =>
+  props.saving
+  || props.submitting
+  || uploadingType.value !== null
+  || removingType.value !== null,
+)
 const controlsDisabled = computed(() =>
-  props.readOnly || props.saving || uploadingType.value !== null,
+  props.readOnly || operationBusy.value,
 )
 
 defineExpose({ validateForSave, validateForSubmit })
@@ -161,7 +167,7 @@ function clearFieldErrors(): void {
 }
 
 async function beforeUpload(type: WorkFileType, file: File): Promise<boolean> {
-  if (props.readOnly) return false
+  if (props.readOnly || operationBusy.value) return false
   const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
   const extensions = type === 'MAIN_DOCUMENT'
     ? (props.policy?.main_material_extensions ?? 'pdf,doc,docx')
@@ -214,7 +220,7 @@ function handleCodeUpload(options: UploadRequestOptions): Promise<void> {
 }
 
 async function removeFile(type: WorkFileType): Promise<void> {
-  if (props.readOnly || removingType.value) return
+  if (props.readOnly || removingType.value || operationBusy.value) return
   removingType.value = type
   materialError.value = ''
   try {
@@ -398,7 +404,7 @@ function formatSize(size: number): string {
             <div><strong>{{ mainFile.file_name }}</strong><span>{{ formatSize(mainFile.size) }}</span></div>
             <div class="file-actions">
               <el-button @click="downloadFile(mainFile.file_id, mainFile.file_name)">下载</el-button>
-              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'MAIN_DOCUMENT'" :disabled="uploadingType !== null" @click="removeFile('MAIN_DOCUMENT')">移除</el-button>
+              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'MAIN_DOCUMENT'" :disabled="operationBusy" @click="removeFile('MAIN_DOCUMENT')">移除</el-button>
             </div>
           </div>
           <el-upload
@@ -406,9 +412,14 @@ function formatSize(size: number): string {
             :show-file-list="false"
             :accept="extensionAccept('MAIN_DOCUMENT')"
             :http-request="handleMainUpload"
-            :disabled="uploadingType !== null"
+            :disabled="operationBusy"
           >
-            <el-button type="primary" plain :loading="uploadingType === 'MAIN_DOCUMENT'">
+            <el-button
+              type="primary"
+              plain
+              :loading="uploadingType === 'MAIN_DOCUMENT'"
+              :disabled="operationBusy"
+            >
               {{ mainFile ? '替换文件' : '上传文件' }}
             </el-button>
           </el-upload>
@@ -430,7 +441,7 @@ function formatSize(size: number): string {
             <div><strong>{{ codeFile.file_name }}</strong><span>{{ formatSize(codeFile.size) }}</span></div>
             <div class="file-actions">
               <el-button @click="downloadFile(codeFile.file_id, codeFile.file_name)">下载</el-button>
-              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'CODE_ARCHIVE'" :disabled="uploadingType !== null" @click="removeFile('CODE_ARCHIVE')">移除</el-button>
+              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'CODE_ARCHIVE'" :disabled="operationBusy" @click="removeFile('CODE_ARCHIVE')">移除</el-button>
             </div>
           </div>
           <el-upload
@@ -438,9 +449,14 @@ function formatSize(size: number): string {
             :show-file-list="false"
             :accept="extensionAccept('CODE_ARCHIVE')"
             :http-request="handleCodeUpload"
-            :disabled="uploadingType !== null"
+            :disabled="operationBusy"
           >
-            <el-button type="primary" plain :loading="uploadingType === 'CODE_ARCHIVE'">
+            <el-button
+              type="primary"
+              plain
+              :loading="uploadingType === 'CODE_ARCHIVE'"
+              :disabled="operationBusy"
+            >
               {{ codeFile ? '替换文件' : '上传文件' }}
             </el-button>
           </el-upload>

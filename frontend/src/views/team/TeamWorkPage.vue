@@ -350,6 +350,9 @@ async function uploadFile(
   onProgress: (percent: number) => void,
 ): Promise<void> {
   if (!submission.value || !canEdit.value) throw new Error('当前草稿不可编辑')
+  if (saving.value || submitting.value || uploadBusy.value) {
+    throw new Error('其他作品操作正在进行中，请稍后再上传')
+  }
   let fileId: string
   try {
     fileId = await uploadWorkFile(file, onProgress)
@@ -374,6 +377,9 @@ async function uploadFile(
 
 async function removeFile(type: WorkFileType): Promise<void> {
   if (!submission.value || !canEdit.value) throw new Error('当前草稿不可编辑')
+  if (saving.value || submitting.value || uploadBusy.value) {
+    throw new Error('其他作品操作正在进行中，请稍后再移除附件')
+  }
   await removeWorkSubmissionFile(
     submission.value.id,
     type,
@@ -617,6 +623,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           :topics="topics"
           :read-only="!canEdit"
           :saving="saving"
+          :submitting="submitting"
           :dirty="dirty"
           :save-error="actionError"
           :upload-action="uploadFile"
