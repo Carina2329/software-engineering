@@ -18,6 +18,7 @@ const emit = defineEmits<{
 }>()
 
 const contestHighlight = computed<HighlightSegment[]>(() =>
+  // ES 的高亮结果可能为空；比赛名称本身仍然必须展示。
   props.item.highlights.contest_name.length > 0
     ? props.item.highlights.contest_name
     : [{ text: props.item.contest_name, highlighted: false }],
@@ -28,6 +29,7 @@ const introHighlight = computed<HighlightSegment[]>(
 )
 
 function statusTone(status: EditionStatus): 'success' | 'warning' | 'info' | 'primary' {
+  // 这里只决定标签颜色，不改变真实状态值。
   if (status === 'REGISTERING') return 'success'
   if (status === 'SUBMITTING' || status === 'REVIEWING') return 'primary'
   if (status === 'PUBLISHING') return 'warning'
@@ -65,6 +67,7 @@ function statusTone(status: EditionStatus): 'success' | 'warning' | 'info' | 'pr
       <HighlightedText :segments="introHighlight" />
     </p>
 
+    <!-- 一张竞赛卡可能命中多个届次，按钮只负责把 edition_id 交给父页面。 -->
     <div v-if="item.matched_editions.length" class="matched-editions">
       <p>命中届次</p>
       <div class="matched-edition-list">

@@ -7,6 +7,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * search-sync 的完整运行配置。
+ *
+ * <p>配置由环境变量和命令行参数组成。这里集中做“必填、范围、格式”校验，
+ * 后面的同步代码可以假定拿到的 URL、alias、batch size、checkpoint 路径都合法。</p>
+ */
 public final class SyncSettings {
 
     private final String mysqlUrl;
@@ -99,10 +105,20 @@ public final class SyncSettings {
         this.canal = canal;
     }
 
+    /**
+     * 从进程环境变量和 CLI 参数创建配置。
+     *
+     * <p>密码只从环境读取，不接受源码常量，避免凭据进入 Git。</p>
+     */
     public static SyncSettings fromEnvironment(String[] args) {
         return from(args, System.getenv());
     }
 
+    /**
+     * 可测试版本：环境变量以 Map 传入，不依赖真实进程环境。
+     *
+     * <p>缺省值只表示开发环境默认，生产部署仍应显式提供连接信息和密钥。</p>
+     */
     static SyncSettings from(String[] args, Map<String, String> environment) {
         Map<String, String> cli = parseArguments(args);
         int batchSize;
@@ -179,6 +195,7 @@ public final class SyncSettings {
         );
     }
 
+    /** 支持 --name=value 和 --name value 两种 CLI 写法。 */
     private static Map<String, String> parseArguments(String[] args) {
         if (args == null) {
             return Map.of();
@@ -206,6 +223,7 @@ public final class SyncSettings {
         return result;
     }
 
+    /** 解析带 ms/s 后缀的时长；无后缀时按秒处理。 */
     private static Duration parseDuration(String value, String name) {
         String normalized = value == null ? "" : value.trim().toLowerCase();
         try {
@@ -225,6 +243,7 @@ public final class SyncSettings {
         }
     }
 
+    /** 解析整数，并在错误信息中包含变量名，便于启动时定位配置。 */
     private static int parseInteger(String value, String name) {
         try {
             return Integer.parseInt(value);
@@ -233,6 +252,7 @@ public final class SyncSettings {
         }
     }
 
+    /** 必填文本去空白后不能为空。 */
     private static String requireText(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
@@ -240,10 +260,12 @@ public final class SyncSettings {
         return value.trim();
     }
 
+    /** 可选用户名/密码为空时统一成 null。 */
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
 
+    /** 超时必须大于 0，防止客户端立即失败。 */
     private static Duration requirePositive(Duration value, String name) {
         if (value == null || value.isZero() || value.isNegative()) {
             throw new IllegalArgumentException(name + " must be positive");

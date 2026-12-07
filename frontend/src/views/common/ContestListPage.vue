@@ -68,6 +68,8 @@ const filters = reactive<SearchFilters>({
   level: '',
   category: '',
 })
+// appliedFilters 是“本轮已经提交”的条件；filters 是输入框当前内容。
+// 两者分开，避免用户只输入一个字符时就把普通浏览切为全文搜索。
 const appliedFilters = reactive<SearchFilters>({
   query: '',
   level: '',
@@ -95,6 +97,10 @@ const selectedEditions = ref<EditionItem[]>([])
 const suggestions = ref<SearchSuggestion[]>([])
 const suggestionLoading = ref(false)
 const suggestionError = ref('')
+// 防抖、取消和序号共同解决三类问题：
+// 1. 每次输入都请求会造成请求风暴；
+// 2. 旧请求继续执行会浪费网络；
+// 3. 旧响应晚到可能覆盖新关键词的状态。
 let suggestionSequence = 0
 let suggestionTimer: ReturnType<typeof setTimeout> | null = null
 let suggestionController: AbortController | null = null
@@ -106,8 +112,10 @@ const results = ref<SearchResultItem[]>([])
 const nextSearchAfter = ref<NextSearchAfter>(null)
 const loadMoreLoading = ref(false)
 const loadMoreError = ref('')
+// 正式搜索同样需要取消旧请求和拒绝过期响应。
 let searchController: AbortController | null = null
 let searchSequence = 0
+// 后端只保证当前页按 contest_id 聚合；同一个竞赛可能跨页再次出现。
 let seenContestIds = new Set<string>()
 
 const normalizedQuery = computed(() => filters.query.trim())
@@ -145,6 +153,7 @@ const panelBusy = computed(
   () => browseLoading.value || searchLoading.value || loadMoreLoading.value,
 )
 const canLoadMore = computed(
+  // null 是唯一的“没有更多”信号。非 null 时按钮可加载下一页。
   () =>
     nextSearchAfter.value !== null
     && !searchLoading.value
@@ -160,6 +169,12 @@ function isContestLevel(value: string): value is ContestLevel {
   return value === 'SCHOOL' || value === 'PROVINCE' || value === 'NATIONAL'
 }
 
+/**
+ * 取消所有待执行/执行中的联想：
+ * - 清定时器，阻止尚未触发的防抖任务；
+ * - abort 正在进行的 XHR；
+ * - sequence 自增，使已经拿到响应的旧 Promise 也失效。
+ */
 function cancelSuggestions(): void {
   suggestionSequence += 1
   if (suggestionTimer) {
@@ -183,6 +198,7 @@ async function fetchSuggestions(query: string, sequence: number): Promise<void> 
       { q: query, limit: 8 },
       controller.signal,
     )
+    // 即使浏览器没有及时取消旧 XHR，只要序号或当前输入已变化，也不能写状态。
     if (
       sequence !== suggestionSequence
       || controller.signal.aborted
@@ -207,6 +223,7 @@ function scheduleSuggestions(value: string): void {
   const query = value.trim()
   if (query.length < 2) return
 
+  // 300ms 内的连续输入只保留最后一次，减少联想请求数量。
   const sequence = suggestionSequence
   suggestionTimer = setTimeout(() => {
     suggestionTimer = null
@@ -222,12 +239,14 @@ function retrySuggestions(): void {
 }
 
 function handleSuggestionSelect(item: SearchSuggestion): void {
+  // 契约要求选中联想后回填并执行正式搜索，不直接跳详情。
   filters.query = item.text
   cancelSuggestions()
   void applyFilters()
 }
 
 async function syncUrl(): Promise<void> {
+  // 使用 appliedFilters 而不是未提交的 filters，保证刷新能恢复上一轮有效搜索。
   const query = { ...route.query }
   if (appliedFilters.query) query.q = appliedFilters.query
   else delete query.q
@@ -242,6 +261,7 @@ async function syncUrl(): Promise<void> {
 }
 
 function resetSearchState(): void {
+  // 新搜索开始时清空游标和跨页集合，旧分页状态不能带到新关键词。
   searchSequence += 1
   searchController?.abort()
   searchController = null
@@ -257,6 +277,7 @@ function resetSearchState(): void {
 
 async function executeSearch(reset: boolean): Promise<void> {
   if (reset) {
+    // reset=true：关键词/筛选发生实质变化，从第一页重新开始。
     if (searchLoading.value) return
     searchSequence += 1
     searchController?.abort()
@@ -278,6 +299,7 @@ async function executeSearch(reset: boolean): Promise<void> {
         controller.signal,
       )
       if (sequence !== searchSequence || controller.signal.aborted) return
+      // 当前页先做一次去重，处理同一 contest_id 的多条 ES 命中。
       seenContestIds = new Set<string>()
       results.value = data.items.filter((item) => {
         if (seenContestIds.has(item.contest_id)) return false
@@ -297,6 +319,7 @@ async function executeSearch(reset: boolean): Promise<void> {
     return
   }
 
+  // reset=false：只沿 next_search_after 向后追加，不重新请求第一页。
   if (!canLoadMore.value || nextSearchAfter.value === null) return
   const sequence = searchSequence
   const controller = new AbortController()
@@ -305,6 +328,7 @@ async function executeSearch(reset: boolean): Promise<void> {
   loadMoreError.value = ''
   try {
     let cursor: NextSearchAfter = nextSearchAfter.value
+    // 防止服务端异常返回相同游标导致无限循环。
     const visitedCursors = new Set<string>()
 
     while (cursor !== null) {
@@ -337,6 +361,8 @@ async function executeSearch(reset: boolean): Promise<void> {
 
       // 后端当前页按 contest_id 聚合后，后续页可能只含已展示过的竞赛。
       // 只有游标为 null 才是末页，因此无新增时必须继续向后加载。
+      // 当前页可能全是前面已经展示过的竞赛；此时继续取下一页。
+      // 只有 unseen 非空才结束本次“加载更多”操作。
       if (unseen.length > 0) break
     }
   } catch (error) {
@@ -350,6 +376,7 @@ async function executeSearch(reset: boolean): Promise<void> {
 }
 
 async function loadContests(): Promise<void> {
+  // 没有有效关键词时走原有普通浏览接口，保留推荐区和传统页码分页。
   if (browseLoading.value) return
   browseLoading.value = true
   browseError.value = ''
@@ -397,6 +424,7 @@ async function loadCategories(): Promise<void> {
 async function applyFilters(): Promise<void> {
   const query = normalizedQuery.value
   if (query.length === 1) {
+    // 单字符只提示，不发联想或正式搜索请求。
     cancelSuggestions()
     return
   }
@@ -472,6 +500,7 @@ function openRecommendedEdition(recommendation: RecommendedEdition): void {
 }
 
 function hydrateFromUrl(): void {
+  // 刷新页面时从 URL 恢复关键词、级别和分类，并直接重放正式搜索。
   const q = routeValue(route.query.q).trim()
   const levelValue = routeValue(route.query.level)
   const categoryValue = routeValue(route.query.category)
@@ -495,6 +524,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  // 页面离开后组件已经不存在，必须阻止定时器和在途请求继续写响应式状态。
   cancelSuggestions()
   searchSequence += 1
   searchController?.abort()

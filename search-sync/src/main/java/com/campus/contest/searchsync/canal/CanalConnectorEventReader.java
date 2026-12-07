@@ -42,6 +42,7 @@ public final class CanalConnectorEventReader implements CanalEventReader {
     }
 
     @Override
+    /** 同一实例只连接一次；重复调用不会创建第二个 Canal 会话。 */
     public void connect() {
         if (connected) {
             return;
@@ -53,11 +54,18 @@ public final class CanalConnectorEventReader implements CanalEventReader {
     }
 
     @Override
+    /** checkValid 由 Canal 客户端检查底层 socket 和连接状态。 */
     public boolean isConnected() {
         return connected && connector != null && connector.checkValid();
     }
 
     @Override
+    /**
+     * 取一批未 ACK 消息。
+     *
+     * <p>Canal 的 batchId 是整条 Message 的确认单位。一条 Message 中即使有
+     * 多张表、多个 RowData，也要整批处理成功后再 ACK。</p>
+     */
     public Optional<CanalBatch> getWithoutAck(Duration timeout) {
         requireConnected();
         Message message = connector.getWithoutAck(
@@ -102,6 +110,12 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         }
     }
 
+    /**
+     * 将 Canal protobuf 消息展开成便于测试的业务事件。
+     *
+     * <p>这里只处理 ROWDATA，跳过事务开始、结束和 DDL。后续同步只使用主键
+     * 回查 MySQL，因此 before/after 不能直接当作完整 ES 文档。</p>
+     */
     private List<CanalMutation> mapMutations(Message message) {
         List<CanalMutation> mutations = new ArrayList<>();
         for (CanalEntry.Entry entry : message.getEntries()) {
@@ -150,6 +164,7 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         return List.copyOf(mutations);
     }
 
+    /** 保留列名和值的映射，并把 isNull 列还原成 Java null。 */
     private Map<String, String> columns(List<CanalEntry.Column> columns) {
         Map<String, String> values = new LinkedHashMap<>();
         for (CanalEntry.Column column : columns) {
@@ -158,6 +173,10 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         return values;
     }
 
+    /**
+     * 生成稳定事件标识：binlog 文件、偏移、表、类型和业务主键。
+     * 它用于日志和 checkpoint 审计，文档幂等仍由 edition_id 保证。
+     */
     private String eventId(
             String file,
             long offset,
@@ -170,6 +189,7 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         return file + ":" + offset + ":" + table + ":" + eventType + ":" + businessKey;
     }
 
+    /** 所有被监听表都有 id 主键；DELETE 没有 after 时从 before 取。 */
     private String businessKey(
             String table,
             Map<String, String> before,

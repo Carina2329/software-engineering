@@ -21,6 +21,13 @@ import java.util.List;
 @Configuration
 public class SearchElasticsearchConfig {
 
+    /**
+     * 创建 ES 传输层。
+     *
+     * <p>底层使用 RestClient，JacksonJsonpMapper 负责 Java API Client 的 JSON
+     * 编解码。这里关闭未知字段报错，是为了兼容 ES 文档后续增加非搜索字段的
+     * 小版本演进；真正能写入哪些字段仍由 mapping strict 控制。</p>
+     */
     @Bean(destroyMethod = "close")
     public ElasticsearchTransport searchElasticsearchTransport(
             SearchElasticsearchProperties properties
@@ -38,6 +45,7 @@ public class SearchElasticsearchConfig {
         return new RestClientTransport(restClient, new JacksonJsonpMapper(objectMapper));
     }
 
+    /** 在共享 Transport 上创建类型安全 ElasticsearchClient，供 Gateway 注入。 */
     @Bean
     public ElasticsearchClient searchElasticsearchClient(ElasticsearchTransport transport) {
         return new ElasticsearchClient(transport);

@@ -3,6 +3,13 @@ package com.campus.contest.searchsync.config;
 import java.nio.file.Path;
 import java.time.Duration;
 
+/**
+ * search-sync 连接 Canal 的参数。
+ *
+ * <p>destination 表示 Canal Server 上的一组 instance；filterRegex 决定只监听
+ * 哪些库表。checkpointFile 是 search-sync 自己的业务状态文件，不等同于 Canal
+ * Server 内部的 ACK 元数据。</p>
+ */
 public record CanalSettings(
         String host,
         int port,
@@ -19,6 +26,7 @@ public record CanalSettings(
 ) {
 
     public CanalSettings {
+        // canonical constructor 中一次性校验所有连接参数，非法配置在启动阶段失败。
         host = requireText(host, "SEARCH_CANAL_HOST");
         if (port < 1 || port > 65535) {
             throw new IllegalArgumentException("SEARCH_CANAL_PORT must be between 1 and 65535");
@@ -54,6 +62,7 @@ public record CanalSettings(
         }
     }
 
+    /** 本地开发默认值；生产环境应通过环境变量覆盖。 */
     public static CanalSettings defaults() {
         return new CanalSettings(
                 "127.0.0.1",

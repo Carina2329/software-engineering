@@ -41,6 +41,15 @@ public interface ContestSearchGateway {
      */
     SearchPage search(SearchRequestView request, ContestAccessCriteria criteria);
 
+    /**
+     * completion/fallback 的内部候选。
+     *
+     * @param type        CONTEST 或 EDITION
+     * @param businessId  对应 contest_id 或 edition_id
+     * @param text        展示文本
+     * @param contestName 仅 EDITION 使用，帮助前端区分同名届次
+     * @param score       保留候选原有评分
+     */
     record SuggestCandidate(
             String type,
             String businessId,
@@ -50,6 +59,10 @@ public interface ContestSearchGateway {
     ) {
     }
 
+    /**
+     * 业务层传给数据访问层的正式搜索参数。
+     * searchAfter 已经完成参数校验和类型转换。
+     */
     record SearchRequestView(
             String keyword,
             String level,
@@ -59,6 +72,12 @@ public interface ContestSearchGateway {
     ) {
     }
 
+    /**
+     * 一条 ES 文档命中在搜索模块中的中间结构。
+     *
+     * <p>它保留 editionId 和 contestId 两个业务身份。正式结果按 contestId
+     * 聚合，但 matched_editions 和 search_after 都需要 editionId。</p>
+     */
     record SearchHit(
             String editionId,
             String contestId,

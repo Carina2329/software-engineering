@@ -8,6 +8,8 @@
     <artifactId>search-sync</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>search-sync</name>
+    <!-- Standalone executable worker: consumes MySQL changes through Canal and
+         maintains a derived Elasticsearch index. -->
     <description>Full and incremental synchronization from MySQL to Elasticsearch</description>
 
     <properties>
