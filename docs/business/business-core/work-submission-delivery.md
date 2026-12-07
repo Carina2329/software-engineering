@@ -33,7 +33,13 @@
 
 ## 迁移注意
 
-正式 `contest_db` 仍有一条 2026-11-08 的旧作品和文件记录，自动迁移已按预检安全中止。未确认旧数据处置方式前，不得直接执行清理或强制迁移。
+正式 `contest_db` 已完成迁移。清理前已备份早期联调空壳作品、旧文件元数据和 README 对象，备份目录为：
+
+```text
+D:\codex\se\contest-db-work-legacy-backup-20261108
+```
+
+正式库已具备四张作品表、11 条届次材料配置和作品权限。旧文件元数据已软删除，团队、成员和用户数据未删除。
 
 隔离验收库：`contest_db_work_e2e`。  
 页面证据目录：`D:\codex\se\work-submission-final-evidence`
