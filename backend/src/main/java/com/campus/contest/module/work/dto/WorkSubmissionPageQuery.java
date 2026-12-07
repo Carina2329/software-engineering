@@ -9,4 +9,5 @@ public class WorkSubmissionPageQuery {
     private Integer size;
     private String status;
     private String keyword;
+    private String teamId;
 }

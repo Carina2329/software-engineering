@@ -2,6 +2,7 @@
 import { CONTEST_TRACK_TOPIC_MODE_LABELS } from '../../types/contest'
 import type { WorkSubmissionDetail } from '../../types/work'
 import {
+  WORK_MATERIAL_LABELS,
   WORK_SUBMISSION_STATUS_LABELS,
   WORK_SUBMISSION_STATUS_TONES,
 } from '../../types/work'
@@ -140,19 +141,20 @@ function externalUrl(value: string | null | undefined): string | null {
     </section>
 
     <section class="detail-section">
-      <h3>报名材料</h3>
+      <h3>作品附件</h3>
       <div v-if="detail.files.length" class="file-list">
         <el-button
           v-for="file in detail.files"
           :key="file.file_id"
           plain
           :loading="downloadingFileId === file.file_id"
+          :disabled="Boolean(downloadingFileId)"
           @click="emit('download', file.file_id, file.file_name)"
         >
-          下载 {{ file.file_name }}
+          下载 {{ WORK_MATERIAL_LABELS[file.file_type] }}：{{ file.file_name }}
         </el-button>
       </div>
-      <p v-else class="empty-files">本版本没有关联附件</p>
+      <p v-else class="empty-files">本版本没有关联的作品附件</p>
     </section>
   </article>
 </template>

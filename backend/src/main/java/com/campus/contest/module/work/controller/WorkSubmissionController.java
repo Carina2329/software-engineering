@@ -40,8 +40,10 @@ public class WorkSubmissionController {
     @PreAuthorize("hasAuthority('submission:list')")
     public Result<WorkSubmissionPageVO> list(
             @PathVariable("edition_id") Long editionId,
-            @Valid @ModelAttribute WorkSubmissionPageQuery query
+            @Valid @ModelAttribute WorkSubmissionPageQuery query,
+            @RequestParam(value = "team_id", required = false) String teamId
     ) {
+        query.setTeamId(teamId);
         return Result.ok(submissionService.list(editionId, query));
     }
 

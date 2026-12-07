@@ -120,12 +120,19 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         TeamReadScope scope = teamAuthorizationService.currentReadScope();
         WorkSubmissionStatus statusFilter = parseOptionalStatus(query == null ? null : query.getStatus());
         String keyword = query == null ? null : normalizeKeyword(query.getKeyword());
+        Long teamIdFilter = parseOptionalId(
+                query == null ? null : query.getTeamId(),
+                "team_id"
+        );
         int page = normalizePage(query == null ? null : query.getPage());
         int size = normalizeSize(query == null ? null : query.getSize());
 
         List<WorkSubmissionDO> rows = submissionMapper.selectByEdition(editionId);
         List<WorkSubmissionItemVO> filtered = new ArrayList<>();
         for (WorkSubmissionDO row : rows) {
+            if (teamIdFilter != null && !Objects.equals(teamIdFilter, row.getTeamId())) {
+                continue;
+            }
             TeamDO team = teamMapper.selectById(row.getTeamId());
             if (team == null || !canRead(team, edition, row, userId, snapshot, scope)) {
                 continue;

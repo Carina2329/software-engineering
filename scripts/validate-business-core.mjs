@@ -11,7 +11,7 @@ const assert = (condition, message) => {
 }
 
 const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
-assert(openapi.info.version === '1.8.0', 'OpenAPI version must be 1.8.0')
+assert(openapi.info.version === '1.8.1', 'OpenAPI version must be 1.8.1')
 assert(openapi['x-business-baseline']?.source_branch === 'develop@63c2a14', 'business baseline must use PR12 develop')
 assert(openapi['x-database-tables'] === 29, 'OpenAPI database table count must be 29')
 assert(openapi['x-endpoint-count'] === 103, 'OpenAPI endpoint count must be 103')
@@ -69,6 +69,13 @@ for (const field of ['school_id', 'school_name', 'province_code', 'school_verifi
 
 const contestCreate = openapi.paths['/contests'].post.requestBody.content['application/json'].schema
 assert(contestCreate.properties.series_code, 'contest series_code is missing')
+
+const submissionListParameters =
+  openapi.paths['/editions/{edition_id}/submissions'].get.parameters
+assert(
+  submissionListParameters.some((parameter) => parameter.name === 'team_id' && parameter.in === 'query'),
+  'EP-036 optional team_id filter is missing',
+)
 
 const editionCreate = openapi.paths['/contests/{contest_id}/editions'].post.requestBody.content['application/json'].schema.properties
 assert(editionCreate.team_size_mode?.enum?.join(',') === 'FIXED,RANGE', 'team_size_mode enum is missing')
@@ -212,7 +219,7 @@ assert(
 )
 
 const summary = read('docs/api/接口汇总.md')
-assert(summary.includes('文档版本：1.8.0'), 'interface summary version is not 1.8.0')
+assert(summary.includes('文档版本：1.8.1'), 'interface summary version is not 1.8.1')
 assert(summary.includes('接口数量：103'), 'interface summary operation count is not 103')
 assert(summary.includes('archive/接口汇总-v1.4.0.md'), 'v1.4.0 archive link is missing')
 assert(summary.includes('archive/接口汇总-v1.3.1.md'), 'v1.3.1 archive link is missing')

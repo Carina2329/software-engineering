@@ -50,6 +50,7 @@ const detailError = ref('')
 const detail = ref<WorkSubmissionDetail | null>(null)
 const selectedId = ref('')
 const downloadingFileId = ref<string | null>(null)
+let detailRequestSequence = 0
 
 const hasFormalVersion = computed(() => versions.value.length > 0)
 
@@ -92,7 +93,11 @@ async function loadTeamVersions(editionId: string): Promise<WorkSubmissionItem[]
   const items: WorkSubmissionItem[] = []
   let page = 1
   do {
-    const result = await listWorkSubmissions(editionId, { page, size: 100 })
+    const result = await listWorkSubmissions(editionId, {
+      page,
+      size: 100,
+      team_id: teamId.value,
+    })
     items.push(...result.items)
     if (!result.has_more) break
     page += 1
@@ -106,6 +111,7 @@ async function loadTeamVersions(editionId: string): Promise<WorkSubmissionItem[]
 }
 
 async function viewVersion(id: string): Promise<void> {
+  const requestSequence = ++detailRequestSequence
   selectedId.value = id
   detailVisible.value = true
   detailLoading.value = true
@@ -113,15 +119,19 @@ async function viewVersion(id: string): Promise<void> {
   detail.value = null
   try {
     const result = await getWorkSubmission(id)
+    if (requestSequence !== detailRequestSequence) return
     if (result.team_id !== teamId.value || !FORMAL_STATUSES.has(result.status)) {
       detailError.value = '作品不存在或对当前用户不可见'
       return
     }
     detail.value = result
   } catch (error) {
+    if (requestSequence !== detailRequestSequence) return
     detailError.value = getWorkErrorMessage(error, '作品版本详情加载失败')
   } finally {
-    detailLoading.value = false
+    if (requestSequence === detailRequestSequence) {
+      detailLoading.value = false
+    }
   }
 }
 
