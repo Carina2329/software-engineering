@@ -1,0 +1,261 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import PageHeader from '../../components/common/PageHeader.vue'
+import PageState from '../../components/common/PageState.vue'
+import StatusTag from '../../components/common/StatusTag.vue'
+import WorkVersionDetail from '../../components/work/WorkVersionDetail.vue'
+import WorkVersionHistory from '../../components/work/WorkVersionHistory.vue'
+import { getTeam, getTeamErrorMessage } from '../../api/team'
+import {
+  downloadWorkFile,
+  getWorkErrorMessage,
+  getWorkSubmission,
+  listWorkSubmissions,
+} from '../../api/work'
+import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import { useAuthStore } from '../../stores/auth'
+import type { TeamDetail } from '../../types/team'
+import type { WorkSubmissionDetail, WorkSubmissionItem } from '../../types/work'
+
+const ADMIN_ROLES = [
+  'ADMIN',
+  'SCHOOL_ADMIN',
+  'PROVINCE_ADMIN',
+  'NATIONAL_ADMIN',
+  'EVENT_MANAGER',
+]
+const FORMAL_STATUSES = new Set(['SUBMITTED', 'WITHDRAWN'])
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+const teamId = computed(() => String(route.params.teamId ?? ''))
+const isTeacher = computed(() => auth.hasRole('TEACHER'))
+const isAdmin = computed(() => ADMIN_ROLES.some((role) => auth.hasRole(role)))
+const canViewReadonly = computed(() =>
+  isTeacher.value || isAdmin.value,
+)
+const reviewerLabel = computed(() => (isTeacher.value ? '教师只读' : '管理员只读'))
+
+const loading = ref(false)
+const loadError = ref('')
+const team = ref<TeamDetail | null>(null)
+const versions = ref<WorkSubmissionItem[]>([])
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detailError = ref('')
+const detail = ref<WorkSubmissionDetail | null>(null)
+const selectedId = ref('')
+const downloadingFileId = ref<string | null>(null)
+
+const hasFormalVersion = computed(() => versions.value.length > 0)
+
+onMounted(async () => {
+  await ensureCurrentMenus()
+  if (!canViewReadonly.value || !hasPermission('submission:list') || !hasPermission('submission:view')) {
+    return
+  }
+  await loadAll()
+})
+
+async function loadAll(): Promise<void> {
+  if (!teamId.value || !canViewReadonly.value) return
+  loading.value = true
+  loadError.value = ''
+  let teamData: TeamDetail
+  try {
+    teamData = await getTeam(teamId.value)
+  } catch (error) {
+    loadError.value = getTeamErrorMessage(error, '队伍详情加载失败')
+    loading.value = false
+    return
+  }
+  try {
+    if (teamData.status !== 'APPROVED' || teamData.current_registration_status !== 'APPROVED') {
+      team.value = teamData
+      versions.value = []
+      return
+    }
+    team.value = teamData
+    versions.value = await loadTeamVersions(teamData.edition_id)
+  } catch (error) {
+    loadError.value = getWorkErrorMessage(error, '作品版本加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadTeamVersions(editionId: string): Promise<WorkSubmissionItem[]> {
+  const items: WorkSubmissionItem[] = []
+  let page = 1
+  do {
+    const result = await listWorkSubmissions(editionId, { page, size: 100 })
+    items.push(...result.items)
+    if (!result.has_more) break
+    page += 1
+  } while (true)
+
+  const unique = new Map<string, WorkSubmissionItem>()
+  items
+    .filter((item) => item.team_id === teamId.value && FORMAL_STATUSES.has(item.status))
+    .forEach((item) => unique.set(item.id, item))
+  return [...unique.values()].sort((left, right) => right.version_no - left.version_no)
+}
+
+async function viewVersion(id: string): Promise<void> {
+  selectedId.value = id
+  detailVisible.value = true
+  detailLoading.value = true
+  detailError.value = ''
+  detail.value = null
+  try {
+    const result = await getWorkSubmission(id)
+    if (result.team_id !== teamId.value || !FORMAL_STATUSES.has(result.status)) {
+      detailError.value = '作品不存在或对当前用户不可见'
+      return
+    }
+    detail.value = result
+  } catch (error) {
+    detailError.value = getWorkErrorMessage(error, '作品版本详情加载失败')
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+async function downloadFile(fileId: string, fileName: string): Promise<void> {
+  if (downloadingFileId.value) return
+  downloadingFileId.value = fileId
+  try {
+    await downloadWorkFile(fileId, fileName)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '文件下载失败')
+  } finally {
+    downloadingFileId.value = null
+  }
+}
+
+function back(): void {
+  void router.push(`/teams/${encodeURIComponent(teamId.value)}`)
+}
+</script>
+
+<template>
+  <main class="readonly-work-page">
+    <PageHeader
+      title="作品版本"
+      :subtitle="team ? `${team.team_name} · ${team.team_code}` : '查看正式提交和撤回的作品版本'"
+      eyebrow="WORK REVIEW"
+      back-label="返回队伍详情"
+      show-back
+      sticky
+      @back="back"
+    >
+      <StatusTag v-if="canViewReadonly" :label="reviewerLabel" tone="info" />
+    </PageHeader>
+
+    <PageState
+      v-if="loading"
+      state="loading"
+      loading-text="正在加载队伍作品版本"
+    />
+
+    <PageState
+      v-else-if="loadError"
+      state="error"
+      title="作品版本加载失败"
+      :description="loadError"
+      @retry="loadAll"
+    />
+
+    <PageState
+      v-else-if="!canViewReadonly || !hasPermission('submission:list') || !hasPermission('submission:view')"
+      state="forbidden"
+      title="仅教师和管理员可查看"
+      description="学生请从队伍详情进入作品工作区查看自己的草稿和历史版本。"
+    >
+      <template #actions>
+        <el-button @click="back">返回队伍详情</el-button>
+      </template>
+    </PageState>
+
+    <PageState
+      v-else-if="team && (team.status !== 'APPROVED' || team.current_registration_status !== 'APPROVED')"
+      state="empty"
+      title="报名尚未终审通过"
+      description="报名终审通过并进入作品阶段后，才能查看正式提交和撤回的作品版本。"
+    />
+
+    <template v-else>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="只读查看"
+        description="此处只展示正式提交和已撤回版本。草稿不会向教师或管理员开放，版本内容与审核范围内的附件保持只读。"
+      />
+
+      <WorkVersionHistory
+        v-if="hasFormalVersion"
+        :items="versions"
+        :current-id="null"
+        title="正式版本记录"
+        description="按版本号倒序展示，历史快照不会随新版本变化。"
+        empty-title="暂无可查看的正式版本"
+        empty-description="队伍尚未正式提交作品，提交后这里会出现版本记录。"
+        @view="viewVersion"
+      />
+
+      <PageState
+        v-else
+        state="empty"
+        title="暂无可查看的正式版本"
+        description="队伍尚未正式提交作品，提交后这里会出现版本记录。"
+      />
+    </template>
+
+    <el-drawer
+      v-model="detailVisible"
+      title="作品版本详情"
+      size="min(760px, 94vw)"
+      destroy-on-close
+    >
+      <PageState
+        v-if="detailLoading"
+        state="loading"
+        loading-text="正在加载作品版本详情"
+      />
+      <PageState
+        v-else-if="detailError"
+        state="error"
+        title="作品版本不可见"
+        :description="detailError"
+        @retry="selectedId && viewVersion(selectedId)"
+      />
+      <WorkVersionDetail
+        v-else-if="detail"
+        :detail="detail"
+        :downloading-file-id="downloadingFileId"
+        @download="downloadFile"
+      />
+    </el-drawer>
+  </main>
+</template>
+
+<style scoped>
+.readonly-work-page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+@media (max-width: 760px) {
+  .readonly-work-page {
+    padding: var(--space-4);
+  }
+}
+</style>

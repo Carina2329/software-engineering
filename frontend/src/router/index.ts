@@ -232,6 +232,16 @@ const router = createRouter({
       },
     },
     {
+      path: '/teams/:teamId/work-history',
+      name: 'team-work-history',
+      component: () => import('../views/team/TeamWorkReadonlyPage.vue'),
+      meta: {
+        requiresAuth: true,
+        permissions: ['submission:list', 'submission:view'],
+        title: '作品版本',
+      },
+    },
+    {
       path: '/teams/:teamId',
       name: 'team-detail',
       component: () => import('../views/team/TeamDetailPage.vue'),
