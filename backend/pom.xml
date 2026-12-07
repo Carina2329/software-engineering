@@ -67,7 +67,8 @@
             <groupId>org.springframework.kafka</groupId>
             <artifactId>spring-kafka</artifactId>
         </dependency>
-        <!-- Elasticsearch Java API Client（版本由 Spring Boot BOM 管理） -->
+        <!-- Search requests use the official typed ES client. Spring Boot BOM
+             keeps the client compatible with the project's ES baseline. -->
         <dependency>
             <groupId>co.elastic.clients</groupId>
             <artifactId>elasticsearch-java</artifactId>

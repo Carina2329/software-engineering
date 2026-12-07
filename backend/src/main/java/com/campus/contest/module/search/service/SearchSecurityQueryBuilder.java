@@ -31,6 +31,13 @@ public class SearchSecurityQueryBuilder {
             .map(Enum::name)
             .toList();
 
+    /**
+     * 生成 EP-109 与 EP-110 共用的数据安全条件。
+     *
+     * <p>返回值只描述“当前主体能看哪些文档”，不负责关键词匹配。正式搜索把
+     * 它放进 bool.filter，联想的二次过滤也使用同一方法，避免两条接口慢慢形成
+     * 两套不同的权限规则。</p>
+     */
     public Query build(ContestAccessCriteria criteria) {
         if (criteria.isManager()) {
             return managerScopeQuery(criteria);
@@ -38,6 +45,12 @@ public class SearchSecurityQueryBuilder {
         return ordinaryUserQuery(criteria);
     }
 
+    /**
+     * 普通用户必须同时满足状态白名单和至少一个可见范围。
+     *
+     * <p>学校或省份缺失时只跳过相应分支；PUBLIC 始终保留。UNLISTED 同时限制
+     * visibility 和 edition_id，不能把所有 UNLISTED 数据当成公开数据。</p>
+     */
     private Query ordinaryUserQuery(ContestAccessCriteria criteria) {
         List<Query> visibilityClauses = new ArrayList<>();
         visibilityClauses.add(term(FIELD_VISIBILITY, "PUBLIC"));
@@ -65,6 +78,10 @@ public class SearchSecurityQueryBuilder {
         ));
     }
 
+    /**
+     * 管理员使用现有 EffectiveScope：全局管理员不加范围；组织、省份和赛事授权
+     * 三者取并集。非全局管理员如果三种范围都为空，必须 match_none。
+     */
     private Query managerScopeQuery(ContestAccessCriteria criteria) {
         if (criteria.isGlobal()) {
             return Query.of(query -> query.matchAll(matchAll -> matchAll));
@@ -94,6 +111,7 @@ public class SearchSecurityQueryBuilder {
         return anyOf(scopeClauses);
     }
 
+    /** 明确要求 should 子句至少命中一个，保证权限组合语义稳定。 */
     private Query anyOf(List<Query> clauses) {
         return Query.of(query -> query.bool(bool -> bool
                 .should(clauses)
@@ -101,6 +119,7 @@ public class SearchSecurityQueryBuilder {
         ));
     }
 
+    /** 构造 keyword 字段的精确匹配。 */
     private Query term(String field, String value) {
         return Query.of(query -> query.term(term -> term
                 .field(field)
@@ -108,6 +127,7 @@ public class SearchSecurityQueryBuilder {
         ));
     }
 
+    /** 构造 keyword 字段的多值精确匹配。 */
     private Query terms(String field, List<String> values) {
         return Query.of(query -> query.terms(term -> term
                 .field(field)
@@ -117,6 +137,10 @@ public class SearchSecurityQueryBuilder {
         ));
     }
 
+    /**
+     * ES 中的业务 ID 一律保存成 keyword 字符串，这里同步转换查询值，
+     * 避免 Long 和 String 类型不一致导致筛不中。
+     */
     private List<String> stringValues(List<Long> values) {
         return values.stream().map(String::valueOf).toList();
     }

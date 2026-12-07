@@ -33,6 +33,13 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
     private final SearchRequestFactory searchRequestFactory;
 
     @Override
+    /**
+     * 执行 completion suggester 并把命中文档展开成候选。
+     *
+     * <p>一篇 ES 文档同时代表一个竞赛名称来源和一个届次名称来源，所以可能产生
+     * 一个 CONTEST 候选和一个 EDITION 候选。这里只生成候选，不执行最终权限和
+     * 去重；这些工作由业务层统一完成。</p>
+     */
     public List<SuggestCandidate> suggest(String prefix, int candidateSize) {
         try {
             SearchResponse<Void> response = elasticsearchClient.search(
@@ -91,6 +98,7 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
         }
     }
 
+    /** 批量加载 completion 候选文档，使用 id 到文档的 Map 恢复候选对应关系。 */
     private Map<String, SearchDocument> loadDocuments(List<String> ids) throws IOException {
         SearchResponse<SearchDocument> response = elasticsearchClient.search(
                 searchRequestFactory.buildLoadDocumentsRequest(ids),
@@ -105,6 +113,7 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
         return documents;
     }
 
+    /** completion option 本身带评分；查不到评分时返回 0。 */
     private double scoreOf(List<Suggestion<Void>> suggestions, String documentId) {
         for (Suggestion<Void> suggestion : suggestions) {
             if (!suggestion.isCompletion()) {
@@ -120,6 +129,10 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
     }
 
     @Override
+    /**
+     * completion 候选不足时，使用名称字段执行普通全文召回。
+     * 该请求在 factory 中已经包含统一安全 filter。
+     */
     public List<SuggestCandidate> fallbackSuggest(
             String keyword,
             int candidateSize,
@@ -163,6 +176,7 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
     }
 
     @Override
+    /** 按统一安全条件过滤竞赛候选。 */
     public List<String> filterVisibleContests(
             List<String> contestIds,
             ContestAccessCriteria criteria
@@ -171,6 +185,7 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
     }
 
     @Override
+    /** 按统一安全条件过滤届次候选。 */
     public List<String> filterVisibleEditions(
             List<String> editionIds,
             ContestAccessCriteria criteria
@@ -179,6 +194,10 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
     }
 
     @Override
+    /**
+     * 执行正式搜索，把 ES Hit 转成搜索模块的 SearchHit。
+     * 此方法保留原始评分和高亮片段，结果聚合由 ContestSearchService 完成。
+     */
     public SearchPage search(SearchRequestView request, ContestAccessCriteria criteria) {
         try {
             SearchResponse<SearchDocument> response = elasticsearchClient.search(
@@ -211,6 +230,12 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
         }
     }
 
+    /**
+     * 执行候选 ID 的安全过滤。
+     *
+     * <p>请求使用 terms 聚合返回可见 ID，不使用普通 hits，是因为一个 contest_id
+     * 可能对应多篇 edition 文档。聚合能稳定回答“这个业务键至少有一篇可见文档吗”。</p>
+     */
     private List<String> filterVisible(
             List<String> ids,
             String field,
@@ -238,10 +263,15 @@ public class ElasticsearchContestSearchGateway implements ContestSearchGateway {
         }
     }
 
+    /** 避免用空白文本生成没有意义的联想项。 */
     private boolean notBlank(String value) {
         return value != null && !value.isBlank();
     }
 
+    /**
+     * ES 地址、状态码和堆栈不返回给前端，只转换成统一内部错误。
+     * 原始异常通过 cause 保留，供服务端日志排查。
+     */
     private BizException unavailable(Exception cause) {
         BizException exception = new BizException(
                 ErrorCode.INTERNAL_ERROR.getCode(),

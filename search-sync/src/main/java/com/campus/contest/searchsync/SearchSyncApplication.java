@@ -34,6 +34,10 @@ public final class SearchSyncApplication {
     private SearchSyncApplication() {
     }
 
+    /**
+     * 程序入口：先解析配置，再构造全量、增量、ES、MySQL 和文档映射对象，
+     * 最后按 --mode 选择执行路径。
+     */
     public static void main(String[] args) throws Exception {
         SyncSettings settings;
         try {
@@ -73,6 +77,7 @@ public final class SearchSyncApplication {
         }
     }
 
+    /** 只做一次全量重建，适合尚未需要实时增量的首次建库。 */
     private static void runBootstrap(
             SearchIndexBootstrapService service,
             HttpSearchIndexClient client
@@ -83,6 +88,12 @@ public final class SearchSyncApplication {
         printResult(service.rebuild());
     }
 
+    /**
+     * 从已有 READY checkpoint 恢复增量。
+     *
+     * <p>启动前检查状态阶段、ES 可达、目标物理索引存在、checkpoint binlog
+     * 文件仍可回放，任何一项不满足都拒绝继续，避免静默漏数据。</p>
+     */
     private static void runIncremental(
             SyncSettings settings,
             JdbcContestSearchSource source,
@@ -129,6 +140,13 @@ public final class SearchSyncApplication {
         }
     }
 
+    /**
+     * 首次建索引时最安全的流程：先建立 Canal 订阅并压住未 ACK 消息，
+     * 再记录 binlog 位点、全量导入、补消费、校验数量、切换 alias、进入实时循环。
+     *
+     * <p>先订阅再全量是为了让全量扫描期间发生的数据库变化仍保留在 Canal
+     * 未 ACK 窗口中，全量结束后可以继续回放。</p>
+     */
     private static void runBootstrapThenIncremental(
             SyncSettings settings,
             JdbcContestSearchSource source,
@@ -207,6 +225,7 @@ public final class SearchSyncApplication {
         }
     }
 
+    /** 组装一个增量服务，把配置、reader、planner、ES client 和状态存储连接起来。 */
     private static CanalIncrementalSyncService incrementalService(
             SyncSettings settings,
             JdbcContestSearchSource source,
@@ -232,6 +251,12 @@ public final class SearchSyncApplication {
         );
     }
 
+    /**
+     * 全量导入后持续消费 Canal，直到连续两次无事件且 MySQL/ES 数量相等。
+     *
+     * <p>数量只是收敛判据的第一层；每条事件自身仍然按主键 upsert/delete，
+     * 不能仅因为数量相等就跳过增量事件。</p>
+     */
     private static void processUntilConverged(
             CanalIncrementalSyncService service,
             JdbcContestSearchSource source,
@@ -266,6 +291,10 @@ public final class SearchSyncApplication {
         }
     }
 
+    /**
+     * 常驻增量循环。idleExitCount=0 时永不主动退出；
+     * 大于 0 时仅用于测试或一次性验证。
+     */
     private static void runLiveLoop(
             CanalIncrementalSyncService service,
             int idleExitCount
@@ -288,10 +317,12 @@ public final class SearchSyncApplication {
         }
     }
 
+    /** 创建原子 JSON checkpoint 存储。 */
     private static SyncStateStore stateStore(SyncSettings settings) {
         return new AtomicJsonSyncStateStore(settings.getCanal().checkpointFile());
     }
 
+    /** 将 BootstrapResult 以格式化 JSON 输出，便于脚本和人工查看。 */
     private static void printResult(BootstrapResult result) {
         try {
             System.out.println(

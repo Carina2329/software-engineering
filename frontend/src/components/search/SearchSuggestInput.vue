@@ -26,15 +26,19 @@ const emit = defineEmits<{
 }>()
 
 const inputRef = ref<HTMLInputElement | null>(null)
+// focused/dismissed 共同控制弹层是否显示；按 Esc、点击外部或提交后 dismissed=true。
 const focused = ref(false)
 const dismissed = ref(false)
+// 中文输入法 composition 期间不触发联想，等 compositionend 再发最终文本。
 const composing = ref(false)
+// 键盘上下键当前指向的候选；-1 表示没有活动项。
 const activeIndex = ref(-1)
 const inputId = 'contest-search-input'
 const listboxId = 'contest-search-suggestions'
 const hintId = 'contest-search-hint'
 
 const hasSuggestions = computed(() => props.suggestions.length > 0)
+// loading 和 error 也需要展开弹层，否则用户看不到加载或重试状态。
 const expanded = computed(
   () =>
     focused.value
@@ -45,6 +49,7 @@ const expanded = computed(
 watch(
   () => props.suggestions,
   () => {
+    // 新候选到达后默认选择第一项，并清除之前的关闭状态。
     activeIndex.value = props.suggestions.length > 0 ? 0 : -1
     dismissed.value = false
   },
@@ -55,6 +60,7 @@ function optionId(index: number): string {
 }
 
 function emitInput(value: string): void {
+  // modelValue 始终更新；composition 期间暂不请求联想。
   emit('update:modelValue', value)
   if (!composing.value) emit('input', value)
 }
@@ -83,6 +89,7 @@ function handleBlur(): void {
 
 function moveActive(offset: number): void {
   if (props.suggestions.length === 0) return
+  // 使用取模实现首尾循环，上下键不会越界。
   const current = activeIndex.value < 0 ? -1 : activeIndex.value
   activeIndex.value =
     (current + offset + props.suggestions.length) % props.suggestions.length
@@ -97,6 +104,7 @@ function selectItem(item: SearchSuggestion): void {
 function handleEnter(): void {
   const item = props.suggestions[activeIndex.value]
   if (expanded.value && item) {
+    // Enter 优先选择当前联想；没有活动候选时才执行普通搜索。
     selectItem(item)
     return
   }
@@ -105,6 +113,7 @@ function handleEnter(): void {
 }
 
 function handleClear(): void {
+  // 清空后关闭弹层并把焦点留在输入框，方便继续打字。
   dismissed.value = true
   activeIndex.value = -1
   emitInput('')
@@ -115,6 +124,7 @@ function handleClear(): void {
 <template>
   <div class="search-suggest">
     <div class="search-input-shell" :class="{ disabled }">
+      <!-- role=combobox + aria-activedescendant 让读屏软件能知道当前键盘选中项。 -->
       <input
         :id="inputId"
         ref="inputRef"
@@ -157,6 +167,7 @@ function handleClear(): void {
       {{ hint }}
     </p>
 
+    <!-- mousedown.prevent 防止点击候选前 input 先 blur，导致 click 选不中。 -->
     <div
       v-if="expanded"
       class="suggestion-popover"

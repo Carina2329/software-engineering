@@ -1,11 +1,13 @@
 #################################################
 ## MySQL server id for this Canal client
+# A dedicated slave id identifies this replication consumer to MySQL.
 canal.instance.mysql.slaveId=__CANAL_SLAVE_ID__
 
 ## Disable GTID because the development MySQL instance does not enable it.
 canal.instance.gtidon=false
 
 ## MySQL connection
+# Address, credentials and start position are rendered at container start.
 canal.instance.master.address=__CANAL_MYSQL_ADDRESS__
 canal.instance.master.journal.name=
 canal.instance.master.position=
@@ -23,9 +25,11 @@ canal.instance.connectionCharset=UTF-8
 canal.instance.enableDruid=false
 
 ## Search synchronization source tables
+# Keep this allow-list aligned with search-sync's client-side filter.
 canal.instance.filter.regex=contest_db\\.(contest|contest_edition|sys_dict_type|sys_dict_item)
 canal.instance.filter.black.regex=mysql\\.%.*,information_schema\\.%.*,performance_schema\\.%.*,sys\\.%.*
 
 ## TCP mode is used by the future search-sync service.
+# The Java client consumes events over Canal TCP, not Kafka/RabbitMQ MQ mode.
 canal.mq.topic=contest-search
 canal.mq.partition=0

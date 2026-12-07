@@ -49,12 +49,14 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /** 请求 ES 根路径，确认至少有一个节点可连接。 */
     public boolean ping() {
         Response response = request("GET", "/", null, null);
         return response.statusCode() >= 200 && response.statusCode() < 300;
     }
 
     @Override
+    /** HEAD 索引；404 表示不存在，其他非 2xx 视为错误。 */
     public boolean indexExists(String index) {
         Response response = request("HEAD", path(index), null, null);
         if (response.statusCode() == 404) {
@@ -65,6 +67,7 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /** 查询 alias 指向的全部物理索引；alias 不存在时返回空列表。 */
     public List<String> resolveAlias(String alias) {
         Response response = request(
                 "GET",
@@ -88,6 +91,7 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /** 用冻结 mapping JSON 创建版本化物理索引。 */
     public void createIndex(String index, String definitionJson) {
         requireSuccess(
                 request("PUT", path(index), definitionJson, JSON),
@@ -110,6 +114,10 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /**
+     * 使用 NDJSON 批量写入文档，每条文档的 _id 都是 edition_id。
+     * HTTP 200 仍可能包含逐条 item error，因此必须检查 errors 字段。
+     */
     public void bulkIndex(String index, List<ContestSearchDocument> documents) {
         if (documents.isEmpty()) {
             return;
@@ -140,11 +148,13 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /** 单文档增量写入复用 bulk，保证全量和增量使用同一写入口。 */
     public void upsertDocument(String index, ContestSearchDocument document) {
         bulkIndex(index, List.of(document));
     }
 
     @Override
+    /** 删除不存在文档视为成功，便于失败批次安全重放。 */
     public void deleteDocument(String index, String editionId) {
         Response response = request(
                 "DELETE",
@@ -158,6 +168,7 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /** 强制刷新，使紧随其后的 count 能反映刚写入的文档。 */
     public void refresh(String index) {
         requireSuccess(
                 request("POST", "/" + encode(index) + "/_refresh", null, JSON),
@@ -166,6 +177,7 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /** 获取物理索引文档数，用于全量收敛和 alias 切换前校验。 */
     public long count(String index) {
         Response response = request(
                 "GET",
@@ -182,6 +194,10 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /**
+     * 在一个 _aliases actions 请求中移除旧索引并添加新索引。
+     * alias 切换应尽量原子完成，避免查询端同时看到新旧两个索引。
+     */
     public void switchAlias(String alias, String newIndex, List<String> oldIndices) {
         ObjectNode payload = mapper.createObjectNode();
         ArrayNode actions = payload.putArray("actions");
@@ -204,6 +220,7 @@ public final class HttpSearchIndexClient
     }
 
     @Override
+    /** 删除版本化物理索引；404 表示此前已删除。 */
     public void deleteIndex(String index) {
         Response response = request("DELETE", path(index), null, null);
         if (response.statusCode() != 404) {
@@ -211,6 +228,7 @@ public final class HttpSearchIndexClient
         }
     }
 
+    /** bulk 响应逐项检查，最多收集 5 条错误用于快速排障。 */
     private void inspectBulkErrors(String body) {
         try {
             JsonNode root = mapper.readTree(body);
@@ -239,6 +257,10 @@ public final class HttpSearchIndexClient
         }
     }
 
+    /**
+     * 统一 HTTP 调用：按配置的多个 URI 依次尝试，设置认证、Content-Type、
+     * body 和请求超时。所有索引操作最终都走这里。
+     */
     private Response request(
             String method,
             String path,
@@ -285,6 +307,7 @@ public final class HttpSearchIndexClient
         throw new IllegalStateException("No Elasticsearch URI is configured");
     }
 
+    /** 非 2xx 转成带动作名和截断响应体的异常，避免日志无限增长。 */
     private void requireSuccess(Response response, String action) {
         if (response.statusCode() >= 200 && response.statusCode() < 300) {
             return;
@@ -315,6 +338,7 @@ public final class HttpSearchIndexClient
         }
     }
 
+    /** ES 基础认证可选；未配置用户名时不发送 Authorization。 */
     private String basicAuthorization(String username, String password) {
         if (username == null) {
             return null;

@@ -23,6 +23,10 @@ public final class JdbcBinlogPositionReader implements BinlogPositionReader {
     }
 
     @Override
+    /**
+     * 读取 SHOW MASTER STATUS。
+     * 没有结果通常表示 MySQL binary logging 未开启，直接失败而不是继续运行。
+     */
     public BinlogPosition current() {
         try (Connection connection = connection();
              Statement statement = connection.createStatement()) {
@@ -43,6 +47,10 @@ public final class JdbcBinlogPositionReader implements BinlogPositionReader {
     }
 
     @Override
+    /**
+     * 读取 SHOW BINARY LOGS 并检查 checkpoint 文件是否仍存在。
+     * 文件被 binlog 过期策略删除时只能重新全量。
+     */
     public void requireAvailable(BinlogPosition position) {
         Set<String> availableFiles = new HashSet<>();
         try (Connection connection = connection();

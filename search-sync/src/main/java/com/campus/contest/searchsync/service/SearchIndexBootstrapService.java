@@ -54,6 +54,10 @@ public final class SearchIndexBootstrapService {
         this.keepOldIndices = keepOldIndices;
     }
 
+    /**
+     * 不连接 Canal 的一次性全量重建。
+     * 它会先 stage，再确认 MySQL 数量在导入前后稳定且与 ES 一致，最后切 alias。
+     */
     public BootstrapResult rebuild() {
         StagedBootstrap staged = stage();
         try {
@@ -74,14 +78,24 @@ public final class SearchIndexBootstrapService {
         }
     }
 
+    /** 自动分配新的物理索引名并执行暂存导入。 */
     public StagedBootstrap stage() {
         return stage(allocatePhysicalIndex());
     }
 
+    /**
+     * 生成类似 contest_search_v1_时间_随机后缀 的物理索引名。
+     * 随机后缀避免同一毫秒并发重建时发生名称冲突。
+     */
     public String allocatePhysicalIndex() {
         return nextPhysicalIndex();
     }
 
+    /**
+     * 在指定物理索引中完成全量导入，但不切换 alias。
+     *
+     * <p>此阶段业务查询仍然访问旧 alias；新索引处于“暂存”状态，失败时可安全删除。</p>
+     */
     public StagedBootstrap stage(String physicalIndex) {
         if (!client.ping()) {
             throw new IllegalStateException("Elasticsearch is not reachable");
@@ -117,6 +131,12 @@ public final class SearchIndexBootstrapService {
         }
     }
 
+    /**
+     * 激活暂存索引。
+     *
+     * <p>先再次 refresh 和比较最终 MySQL/ES 数量，再切 alias；只有 alias 切换成功
+     * 才删除旧索引。切 alias 失败会清理新索引，不破坏旧查询入口。</p>
+     */
     public BootstrapResult activate(StagedBootstrap staged, long finalMysqlCount) {
         if (!staged.alias().equals(alias)) {
             throw new IllegalArgumentException("Staged bootstrap alias does not match this service");
@@ -146,6 +166,10 @@ public final class SearchIndexBootstrapService {
         );
     }
 
+    /**
+     * keyset 分批读取 MySQL 并 bulk 写入 ES。
+     * lastEditionId 只取上一批最后一条，保证下一页严格向后推进。
+     */
     private LoadStats loadDocuments(String physicalIndex) {
         long lastEditionId = 0L;
         long documentCount = 0L;
@@ -172,6 +196,7 @@ public final class SearchIndexBootstrapService {
         return new LoadStats(documentCount, batchCount);
     }
 
+    /** 将 UTC 时间格式化并清洗随机后缀，生成合法 ES 索引名。 */
     private String nextPhysicalIndex() {
         Instant now = clock.instant();
         String suffix = suffixSupplier.get();
@@ -182,6 +207,10 @@ public final class SearchIndexBootstrapService {
         return PHYSICAL_INDEX_PREFIX + INDEX_TIME.format(now) + "_" + normalized;
     }
 
+    /**
+     * alias 切换成功后按配置决定是否删除旧索引。
+     * 删除失败只记 warning，因为新索引已经可查询，旧索引残留不会影响正确性。
+     */
     private void deletePreviousIndices(List<String> oldIndices, String newIndex) {
         if (keepOldIndices) {
             LOG.info("Keeping previous indices: {}", oldIndices);
@@ -200,6 +229,7 @@ public final class SearchIndexBootstrapService {
         }
     }
 
+    /** 暂存失败时尽力删除不完整索引，不掩盖原始异常。 */
     private void cleanupFailedIndex(String physicalIndex, RuntimeException original) {
         try {
             if (client.indexExists(physicalIndex)) {

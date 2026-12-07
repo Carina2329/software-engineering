@@ -13,6 +13,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 把“某张表发生了变化”翻译成“需要 upsert/delete 哪些 edition 文档”。
+ *
+ * <p>规划器只读取 MySQL，不写 ES。真正的写入顺序、重试和 checkpoint 由
+ * CanalIncrementalSyncService 统一负责。</p>
+ */
 public final class CanalDocumentPlanner {
 
     private final IncrementalContestSource source;
@@ -26,6 +32,10 @@ public final class CanalDocumentPlanner {
         this.mapper = mapper;
     }
 
+    /**
+     * 按表名路由事件。DDL 和未监听表返回空列表；
+     * INSERT/UPDATE/DELETE 才进入具体规划。
+     */
     public List<DocumentChange> plan(CanalMutation mutation) {
         if (!isRowChange(mutation.eventType())) {
             return List.of();
@@ -38,6 +48,10 @@ public final class CanalDocumentPlanner {
         };
     }
 
+    /**
+     * 竞赛主档变化会影响其全部届次文档。
+     * 先 upsert 所有有效届次，再把历史 ID 中已不存在的文档删除。
+     */
     private List<DocumentChange> planContest(long contestId) {
         List<ContestSearchRow> rows = source.findEditionsByContest(contestId);
         List<Long> historicalIds = source.findEditionIdsByContestIncludingDeleted(contestId);
@@ -55,12 +69,14 @@ public final class CanalDocumentPlanner {
         return List.copyOf(changes);
     }
 
+    /** 届次新增/修改回查完整行；已删除或失效则生成 delete。 */
     private List<DocumentChange> planEdition(long editionId) {
         return source.findEdition(editionId)
                 .map(row -> List.of(DocumentChange.upsert(mapper.map(row))))
                 .orElseGet(() -> List.of(DocumentChange.delete(Long.toString(editionId))));
     }
 
+    /** 分类展示名变化会影响全部有效文档，因此一次性重建全部届次。 */
     private List<DocumentChange> planCategoryDictionary() {
         List<ContestSearchRow> rows = source.findAllActiveEditions();
         Map<Long, ContestSearchRow> uniqueRows = new HashMap<>();
@@ -74,6 +90,7 @@ public final class CanalDocumentPlanner {
                 .toList();
     }
 
+    /** 只有实际行级增删改需要同步，事务和 DDL 元事件跳过。 */
     private boolean isRowChange(CanalEntry.EventType eventType) {
         return eventType == CanalEntry.EventType.INSERT
                 || eventType == CanalEntry.EventType.UPDATE

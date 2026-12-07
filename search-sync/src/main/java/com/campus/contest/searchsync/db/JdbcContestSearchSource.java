@@ -16,6 +16,7 @@ import java.util.Optional;
 public final class JdbcContestSearchSource
         implements ContestSearchSource, IncrementalContestSource {
 
+    // 一条文档的粒度是“有效届次 + 有效竞赛”，分类展示名通过字典左连接取得。
     private static final String COUNT_SQL = """
             SELECT COUNT(*)
             FROM contest_edition e
@@ -104,6 +105,7 @@ public final class JdbcContestSearchSource
     }
 
     @Override
+    /** 全量与 ES 数量校验使用同一统计口径：连接有效竞赛和有效届次。 */
     public long count() {
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(COUNT_SQL);
@@ -116,6 +118,10 @@ public final class JdbcContestSearchSource
     }
 
     @Override
+    /**
+     * keyset 分页读取。条件是 e.id > lastId，而不是 OFFSET，
+     * 因此每次查询都能利用主键索引并保持稳定顺序。
+     */
     public List<ContestSearchRow> fetchAfter(long editionIdExclusive, int limit) {
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(PAGE_SQL)) {
@@ -134,6 +140,7 @@ public final class JdbcContestSearchSource
     }
 
     @Override
+    /** 届次新增/修改事件使用它回查一篇完整文档。 */
     public Optional<ContestSearchRow> findEdition(long editionId) {
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(EDITION_SQL)) {
@@ -152,6 +159,7 @@ public final class JdbcContestSearchSource
     }
 
     @Override
+    /** 竞赛主档变化会重建该竞赛下全部仍有效届次。 */
     public List<ContestSearchRow> findEditionsByContest(long contestId) {
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(CONTEST_EDITIONS_SQL)) {
@@ -172,6 +180,10 @@ public final class JdbcContestSearchSource
     }
 
     @Override
+    /**
+     * 返回该竞赛下仍然存在于表中的 edition_id；计划器用它和 activeIds 比较，
+     * 对已经失效或删除的文档生成 delete 动作。
+     */
     public List<Long> findEditionIdsByContestIncludingDeleted(long contestId) {
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(CONTEST_EDITION_IDS_SQL)) {
@@ -192,6 +204,7 @@ public final class JdbcContestSearchSource
     }
 
     @Override
+    /** 分类字典变化会影响所有文档的 category_name，因此需要全量重建。 */
     public List<ContestSearchRow> findAllActiveEditions() {
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(ALL_ACTIVE_EDITIONS_SQL);
@@ -206,6 +219,7 @@ public final class JdbcContestSearchSource
         }
     }
 
+    /** 把 JDBC 列转换成同步模块的内部行模型，状态暂时保持数字。 */
     private ContestSearchRow mapRow(ResultSet resultSet) throws SQLException {
         return new ContestSearchRow(
                 resultSet.getLong("edition_id"),
@@ -230,15 +244,21 @@ public final class JdbcContestSearchSource
         );
     }
 
+    /** 每次操作创建独立连接，避免长时间持有连接造成事务和状态污染。 */
     private Connection connection() throws SQLException {
         return DriverManager.getConnection(jdbcUrl, username, password);
     }
 
+    /** 区分 SQL NULL 和数字 0；组织 ID、学校 ID 不能用 0 代替 null。 */
     private Long nullableLong(ResultSet resultSet, String column) throws SQLException {
         long value = resultSet.getLong(column);
         return resultSet.wasNull() ? null : value;
     }
 
+    /**
+     * 强制按 LocalDateTime 读取，防止驱动把 MySQL DATETIME 先转成 Timestamp，
+     * 再根据 JVM 默认时区产生偏移。
+     */
     static LocalDateTime readLocalDateTime(ResultSet resultSet, String column)
             throws SQLException {
         return resultSet.getObject(column, LocalDateTime.class);

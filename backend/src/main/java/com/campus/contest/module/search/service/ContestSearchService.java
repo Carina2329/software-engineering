@@ -60,6 +60,13 @@ public class ContestSearchService {
     private final ContestSearchGateway searchGateway;
     private final ContestAuthorizationService contestAuthorizationService;
 
+    /**
+     * 生成 EP-109 联想结果。
+     *
+     * <p>先超量生成 completion 候选，再对每个候选对应的业务主键执行安全过滤，
+     * 最后才去重和截断。completion 不足时，fallback 结果排在 completion 后面，
+     * 且 fallback 同样必须经过安全过滤。</p>
+     */
     public SearchSuggestVO suggest(String query, Integer limit) {
         String keyword = requireKeyword(query);
         int finalLimit = suggestLimit(limit);
@@ -84,6 +91,8 @@ public class ContestSearchService {
             List<SuggestCandidate> primary,
             List<SuggestCandidate> secondary
     ) {
+        // 使用 LinkedHashMap 保持来源顺序：completion 候选在前，fallback 候选在后。
+        // 业务去重键是 type + business_id，不使用文本作为主键。
         Map<String, SuggestCandidate> unique = new LinkedHashMap<>();
         for (List<SuggestCandidate> source : List.of(primary, secondary)) {
             if (source == null) {
@@ -96,6 +105,13 @@ public class ContestSearchService {
         return new ArrayList<>(unique.values());
     }
 
+    /**
+     * 执行 EP-110 正式搜索并组装前端结果。
+     *
+     * <p>Gateway 按 size+1 取数，多出的一条仅用于判断是否还有下一页。当前实现
+     * 不使用 collapse，而是在本方法内对当前页按 contest_id 聚合；同一竞赛的多个
+     * 命中届次进入 matched_editions，跨页重复由前端继续去重。</p>
+     */
     public SearchResultVO search(
             String query,
             String level,
@@ -120,6 +136,7 @@ public class ContestSearchService {
 
         // 取消 collapse 后按当前页 contest_id 聚合，减少同页重复；
         // 跨页重复由前端维护 seenContestIds 处理。
+        // 这里只聚合已经截断到 size 的 visibleHits，额外探测项不能进入返回结果。
         Map<String, List<SearchHit>> groupedByContest = new LinkedHashMap<>();
         for (SearchHit hit : visibleHits) {
             groupedByContest.computeIfAbsent(hit.contestId(), key -> new ArrayList<>()).add(hit);
@@ -143,6 +160,13 @@ public class ContestSearchService {
         return new SearchResultVO(items, nextSearchAfter(hasMore, visibleHits));
     }
 
+    /**
+     * 把候选转换成最终联想项。
+     *
+     * <p>先分别查询 contest_id 和 edition_id 的可见集合，再按业务键去重。
+     * CONTEST 还会按规范化文本保留最佳项；EDITION 不按文本合并，所以不同竞赛
+     * 下的同名届次都会保留。</p>
+     */
     private List<SearchSuggestItemVO> assembleSuggestions(
             List<SuggestCandidate> candidates,
             ContestAccessCriteria criteria,
@@ -226,6 +250,7 @@ public class ContestSearchService {
         return items;
     }
 
+    /** 相同规范化文本的 CONTEST 选评分最高者，同分选较小 business_id。 */
     private Map<String, SuggestCandidate> contestWinnerByText(
             List<SuggestCandidate> candidates,
             Set<String> visibleContests
@@ -245,6 +270,7 @@ public class ContestSearchService {
         return winners;
     }
 
+    /** 同一个 contest_id 只保留一个最佳展示文本，避免联想列表重复。 */
     private Map<String, SuggestCandidate> contestBestByBusiness(
             List<SuggestCandidate> candidates,
             Set<String> visibleContests
@@ -263,6 +289,7 @@ public class ContestSearchService {
         return best;
     }
 
+    /** 评分优先，评分相同用 business_id 升序，确保排序可重复。 */
     private boolean isBetter(SuggestCandidate candidate, SuggestCandidate existing) {
         if (candidate.score() != existing.score()) {
             return candidate.score() > existing.score();
@@ -270,6 +297,10 @@ public class ContestSearchService {
         return candidate.businessId().compareTo(existing.businessId()) < 0;
     }
 
+    /**
+     * 从同一竞赛的一组命中中生成 matched_editions。
+     * LinkedHashMap 保留 ES 顺序并按 edition_id 去重，最多返回 10 条。
+     */
     private List<MatchedEditionVO> matchedEditions(List<SearchHit> group) {
         Map<String, MatchedEditionVO> unique = new LinkedHashMap<>();
         for (SearchHit hit : group) {
@@ -287,6 +318,10 @@ public class ContestSearchService {
         return new ArrayList<>(unique.values());
     }
 
+    /**
+     * 固定生成 contest_name、edition_name、intro 三个键。
+     * 即使 ES 没有返回某个字段，也使用空数组，避免前端处理 null。
+     */
     private SearchHighlightsVO highlights(Map<String, List<String>> fragments) {
         Map<String, List<String>> source = fragments == null ? Map.of() : fragments;
         return new SearchHighlightsVO(
@@ -296,6 +331,7 @@ public class ContestSearchService {
         );
     }
 
+    /** 把一个字段的多段 ES 高亮文本展开成结构化片段。 */
     private List<HighlightSegmentVO> segments(List<String> values) {
         if (values == null || values.isEmpty()) {
             return List.of();
@@ -307,6 +343,10 @@ public class ContestSearchService {
         return segments;
     }
 
+    /**
+     * 扫描 ES 插入的不可见起止控制字符，生成普通文本和高亮文本。
+     * 后端不输出 HTML，所以前端无需 v-html。
+     */
     private void appendSegments(String value, List<HighlightSegmentVO> segments) {
         if (value == null || value.isEmpty()) {
             return;
@@ -328,6 +368,7 @@ public class ContestSearchService {
         flush(buffer, highlighted, segments);
     }
 
+    /** 将当前缓冲区写入结果并清空，供 appendSegments 分段使用。 */
     private void flush(
             StringBuilder buffer,
             boolean highlighted,
@@ -340,6 +381,12 @@ public class ContestSearchService {
         buffer.setLength(0);
     }
 
+    /**
+     * 只有 hasMore=true 时才生成游标。
+     *
+     * <p>游标取 visibleHits 的最后一条，不能取 size+1 探测项；末页即使有数据，
+     * 只要 hasMore=false 就返回 null。</p>
+     */
     private List<Object> nextSearchAfter(boolean hasMore, List<SearchHit> hits) {
         if (!hasMore || hits.isEmpty()) {
             return null;
@@ -351,6 +398,10 @@ public class ContestSearchService {
         return cursor;
     }
 
+    /**
+     * 去除首尾空白后按 Unicode code point 检查长度。
+     * 使用 code point 而不是 length()，可正确处理中文和扩展字符。
+     */
     private String requireKeyword(String query) {
         String keyword = trimToNull(query);
         if (keyword == null
@@ -360,6 +411,7 @@ public class ContestSearchService {
         return keyword;
     }
 
+    /** 联想 limit 缺省为 8，显式值只能是 1～8。 */
     private int suggestLimit(Integer limit) {
         if (limit == null) {
             return SUGGEST_DEFAULT_LIMIT;
@@ -370,6 +422,7 @@ public class ContestSearchService {
         return limit;
     }
 
+    /** 正式搜索 size 缺省为 20，显式值只能是 1～50。 */
     private int searchSize(Integer size) {
         if (size == null) {
             return SEARCH_DEFAULT_SIZE;
@@ -380,6 +433,7 @@ public class ContestSearchService {
         return size;
     }
 
+    /** 只接受真实业务支持的三级竞赛范围，其他值直接报参数错误。 */
     private String normalizeLevel(String level) {
         String normalized = trimToNull(level);
         if (normalized == null) {
@@ -392,6 +446,10 @@ public class ContestSearchService {
         return upper;
     }
 
+    /**
+     * 校验 search_after 必须恰好包含两个值，并转换为
+     * [Double score, String editionId]。NaN 和 Infinity 不能进入 ES。
+     */
     private List<Object> normalizeSearchAfter(List<String> searchAfter) {
         if (searchAfter == null || searchAfter.isEmpty()) {
             return List.of();
@@ -419,14 +477,17 @@ public class ContestSearchService {
         return cursor;
     }
 
+    /** 仅用于 CONTEST 文本去重，统一大小写和首尾空格。 */
     private String normalizeText(String text) {
         return text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
     }
 
+    /** 把空白字符串统一转换为 null，表示可选参数未提供。 */
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** 搜索模块复用项目统一参数错误码。 */
     private BizException invalidParam(String message) {
         return new BizException(ErrorCode.INVALID_PARAM.getCode(), message);
     }

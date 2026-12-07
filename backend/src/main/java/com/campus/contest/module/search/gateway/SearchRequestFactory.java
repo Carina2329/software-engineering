@@ -57,6 +57,15 @@ public class SearchRequestFactory {
     /**
      * EP-109 候选生成：关闭文本级去重，保证不同竞赛下的同名届次都能进入后续安全过滤。
      */
+    /**
+     * 构造 completion suggester 请求。
+     *
+     * <p>这里故意设置 skipDuplicates=false。不同竞赛下可能存在同名届次，如果先按
+     * 文本跳过重复，后续就无法按 edition_id 判断它们其实是不同业务对象。</p>
+     *
+     * @param prefix        联想前缀
+     * @param candidateSize 超量候选数，必须足够大以抵消防权过滤和去重损耗
+     */
     public SearchRequest buildSuggestRequest(String prefix, int candidateSize) {
         return SearchRequest.of(request -> request
                 .index(properties.getAlias())
@@ -70,6 +79,10 @@ public class SearchRequestFactory {
                                 .skipDuplicates(false)))));
     }
 
+    /**
+     * completion 只返回文档 ID 和评分，需要再批量取文档正文，
+     * 才能生成 CONTEST/EDITION 的 type、business_id、text 和 contest_name。
+     */
     public SearchRequest buildLoadDocumentsRequest(List<String> ids) {
         return SearchRequest.of(request -> request
                 .index(properties.getAlias())
@@ -82,6 +95,17 @@ public class SearchRequestFactory {
     /**
      * EP-109 二次权限过滤：与 EP-110 共用一个安全过滤器，
      * 用 terms 聚合按业务主键返回全部可见 ID，避免同竞赛多届次文档导致漏判。
+     */
+    /**
+     * 对候选 ID 做二次安全过滤。
+     *
+     * <p>查询同时包含业务 ID 条件和 {@link SearchSecurityQueryBuilder} 生成的统一
+     * 安全查询；terms 聚合只负责返回命中的业务 ID，因此同竞赛多个届次不会造成
+     * 候选判断遗漏。</p>
+     *
+     * @param ids      候选业务 ID
+     * @param field    contest_id 或 edition_id
+     * @param criteria 当前用户访问条件
      */
     public SearchRequest buildVisibleIdsRequest(
             List<String> ids,
@@ -109,6 +133,12 @@ public class SearchRequestFactory {
      * EP-109 的安全 fallback：completion 过滤后不足 limit 时，
      * 用同一安全过滤器做普通全文召回，字段只覆盖竞赛名、届次名、分类名。
      */
+    /**
+     * completion 不足时构造安全 fallback。
+     *
+     * <p>fallback 只搜索名称类字段，避免把简介里的普通词当成联想条目。
+     * 安全 filter 与正式搜索完全共用，fallback 不会放宽权限。</p>
+     */
     public SearchRequest buildFallbackSuggestRequest(
             String keyword,
             int size,
@@ -129,6 +159,13 @@ public class SearchRequestFactory {
                 .sort(List.of(scoreSort(), editionSort())));
     }
 
+    /**
+     * 构造 EP-110 正式搜索请求。
+     *
+     * <p>查询组成部分的顺序是：正文 multi_match + 安全 filter + 可选
+     * level/category filter + 稳定排序 + 高亮 + 可选 search_after。
+     * search_after 必须和完整排序字段一起使用。</p>
+     */
     public SearchRequest build(SearchRequestView request, ContestAccessCriteria criteria) {
         Query security = securityQueryBuilder.build(criteria);
         List<Query> filters = new ArrayList<>();
@@ -167,6 +204,7 @@ public class SearchRequestFactory {
         });
     }
 
+    /** 将业务层的 Object 游标转换成 ES Java Client 的 FieldValue。 */
     private List<FieldValue> toFieldValues(List<Object> values) {
         List<FieldValue> result = new ArrayList<>();
         if (values == null) {
@@ -182,6 +220,7 @@ public class SearchRequestFactory {
         return result;
     }
 
+    /** 构造 keyword 精确筛选，例如 level 和 category。 */
     private Query term(String field, String value) {
         return Query.of(query -> query.term(term -> term
                 .field(field)
@@ -189,10 +228,12 @@ public class SearchRequestFactory {
         ));
     }
 
+    /** 第一排序字段：BM25 相关度从高到低。 */
     private SortOptions scoreSort() {
         return SortOptions.of(sort -> sort.score(score -> score.order(SortOrder.Desc)));
     }
 
+    /** 第二排序字段：分数相同时按 edition_id 升序，保证 search_after 稳定。 */
     private SortOptions editionSort() {
         return SortOptions.of(sort -> sort.field(field -> field
                 .field("edition_id")
@@ -200,6 +241,7 @@ public class SearchRequestFactory {
         ));
     }
 
+    /** ES 的 timeout 参数要求带单位字符串，这里把 Duration 转成毫秒文本。 */
     private String queryTimeout() {
         return properties.getQueryTimeout().toMillis() + "ms";
     }
