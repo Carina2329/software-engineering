@@ -52,6 +52,12 @@ const canManageEligibility = computed(
   () => auth.hasRole('ADMIN') && hasPermission('team:eligibility:manage'),
 )
 
+/**
+ * 加载届次详情，并在成功展示后上报一次浏览行为。
+ *
+ * 上报放在三个详情请求全部成功之后，避免用户打开失败页也产生“浏览偏好”。
+ * 埋点使用 void + catch，因此 Kafka 或 Flink 暂时不可用时不会影响正常竞赛浏览。
+ */
 const load = async (): Promise<void> => {
   if (!editionId.value) return
   loading.value = true
@@ -65,6 +71,14 @@ const load = async (): Promise<void> => {
     contest.value = contestDetail
     milestones.value = milestoneList
     if (auth.hasRole('STUDENT')) {
+      /*
+       * 每次新的详情加载生成一个新 event_id，表示一次新的逻辑浏览。当前没有为
+       * EP-100 增加显式自动重试；未来若同一次上报需要重试，必须复用这里生成的
+       * ID，不能在中途重新创建，否则服务端无法识别为同一事件。
+       *
+       * client_ts 只是客户端参考时间；后端会使用服务端时间生成 Flink 的
+       * occurred_at，避免本地时钟漂移影响 5 分钟窗口。
+       */
       void reportContestDetailViewed({
         event_id: createBehaviorEventId(),
         contest_id: contestDetail.id,
@@ -87,11 +101,19 @@ const teamRuleText = computed(() => {
 
 const contestCategoryLabel = computed(() => contest.value?.category_name || '未分类')
 
+/**
+ * 首次进入详情路由时加载菜单和详情。菜单失败不阻断详情加载，详情失败则由
+ * load 统一提示错误，并保持普通的页面错误状态。
+ */
 onMounted(async () => {
   await ensureCurrentMenus().catch(() => undefined)
   await load()
 })
 
+/**
+ * Vue Router 在同一组件类型内切换参数时可能复用组件实例，因此必须监听届次 ID。
+ * 只要 ID 真正变化，就把新届次当作一次新的详情加载和新浏览事件。
+ */
 watch(editionId, (current, previous) => {
   if (current && current !== previous) {
     void load()

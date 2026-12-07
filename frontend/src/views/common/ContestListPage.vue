@@ -85,7 +85,9 @@ const total = ref(0)
 const page = ref(1)
 const size = ref(9)
 
+/** EP-101 返回的当前偏好；为 null 时整个“为你推荐”区域不渲染。 */
 const preferredCategory = ref<PreferredCategory | null>(null)
+/** 后端已经按初步资格筛选并限制最多 3 条的届次推荐。 */
 const recommendations = ref<RecommendedEdition[]>([])
 const recommendationLoading = ref(false)
 
@@ -123,6 +125,10 @@ const isSearchMode = computed(() => appliedFilters.query.length >= 2)
 const shortQueryHint = computed(() =>
   normalizedQuery.value.length === 1 ? '至少输入 2 个字符' : '',
 )
+/**
+ * 搜索条件只要处于“正在输入”或“已经应用”状态，就认为用户正在主动发现比赛。
+ * 此时推荐区收起，避免个性化内容干扰明确的搜索意图。
+ */
 const hasActiveFilters = computed(
   () =>
     Boolean(
@@ -134,11 +140,23 @@ const hasActiveFilters = computed(
       || appliedFilters.category,
     ),
 )
+/**
+ * 渲染前再做一次保护性过滤和数量限制。
+ *
+ * 后端已经执行相同规则，但前端仍只展示当前开放报名且通过初步筛选的结果。
+ * 符合条件的比赛不足 3 条时按实际数量展示，不使用未通过筛选的候选补位。
+ */
 const visibleRecommendations = computed(() =>
   recommendations.value
     .filter((item) => item.registration_open && item.preliminarily_eligible)
     .slice(0, 3),
 )
+/**
+ * 推荐区仅对学生、非搜索状态且存在有效偏好时出现。
+ *
+ * 学生刚浏览后，Flink 窗口可能尚未完成；此时 preferredCategory 仍为 null，
+ * 页面按无偏好处理并隐藏推荐区，不使用报名提醒或默认分类伪造推荐。
+ */
 const showRecommendationSection = computed(
   () =>
     !isSearchMode.value
@@ -403,6 +421,10 @@ async function loadRecommendations(): Promise<void> {
   recommendationLoading.value = true
   try {
     const data = await listRecommendations()
+    /*
+     * view_count 是最近 7 天内已经完成的 Flink 5 分钟窗口次数总和，不是当前
+     * 页面点击一次的即时计数器。推荐接口失败时只清空推荐状态，不阻断普通列表。
+     */
     preferredCategory.value = data.preferred_category
     recommendations.value = data.recommendations
   } catch {
@@ -471,6 +493,12 @@ function retrySearch(): void {
   }
 }
 
+/**
+ * 打开竞赛系列的届次抽屉。
+ *
+ * 该操作只加载竞赛和届次列表，不发送浏览埋点；学生真正进入具体届次详情后，
+ * 才由 EditionDetailPage 上报 contest_detail_viewed。
+ */
 const openEditions = async (contestItem: ContestItem): Promise<void> => {
   drawerVisible.value = true
   drawerLoading.value = true
@@ -491,10 +519,12 @@ const openEditions = async (contestItem: ContestItem): Promise<void> => {
   }
 }
 
+/** 普通列表、搜索结果和推荐卡片最终都进入同一个届次详情路由。 */
 function openEdition(editionId: string): void {
   void router.push(`/contests/${editionId}`)
 }
 
+/** 推荐必须跳转到具体届次，不能只跳竞赛系列主页。 */
 function openRecommendedEdition(recommendation: RecommendedEdition): void {
   openEdition(recommendation.edition_id)
 }
@@ -517,6 +547,11 @@ function hydrateFromUrl(): void {
   }
 }
 
+/**
+ * 初始化分类筛选、推荐区和普通/搜索列表。
+ *
+ * 三个请求互不阻塞：推荐链路不可用时，学生仍能正常浏览和搜索竞赛。
+ */
 onMounted(() => {
   void loadCategories()
   void loadRecommendations()

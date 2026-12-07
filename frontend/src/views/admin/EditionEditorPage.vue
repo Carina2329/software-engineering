@@ -157,6 +157,12 @@ const availableOwners = computed(() => {
   return organizations.value.filter((item) => item.org_type === expectedType)
 })
 
+/**
+ * 届次不单独维护分类，只展示从竞赛主档继承来的分类。
+ *
+ * 这保证同一个竞赛系列的所有届次分类一致；历史未分类竞赛显示“未分类”，
+ * 且不会进入相似竞赛推荐。
+ */
 const contestCategoryLabel = computed(() => contest.value?.category_name || '未分类')
 
 const provinceOptions = computed(() => {

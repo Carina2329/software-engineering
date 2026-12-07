@@ -9,11 +9,21 @@ import java.time.Clock;
 import java.util.Arrays;
 import java.util.Collections;
 
+/**
+ * 把一个已完成窗口的浏览次数写入用户分类 Hash。
+ *
+ * <p>Redis 结构为 {@code rec:user:{uid}:cat:{category}}，field 是窗口起点的 UTC
+ * epoch 秒，value 是该窗口内的浏览次数。后端按相同 field 编码读取，因此这里
+ * 不能改成窗口结束时间或毫秒。</p>
+ */
 public final class RedisPreferenceCounterWriter implements AutoCloseable {
 
     /*
-     * Cleaning and retaining the maximum count are performed atomically so a
-     * replayed subset cannot shrink a previously completed window.
+     * 清理旧桶和写入窗口计数在一个 Lua 脚本里原子完成：
+     * 1. 删除早于截止时间的 field，TTL 只做兜底，不能替代实际窗口过滤；
+     * 2. 同一个窗口重放时只保留更大的计数，避免从 checkpoint 重放后把已完整
+     *    写入的窗口结果意外缩小；
+     * 3. 每次写入刷新 8 天 TTL，避免用户停止浏览后键永久残留。
      */
     static final String UPDATE_SCRIPT =
             "local fields = redis.call('HKEYS', KEYS[1]) "
@@ -40,6 +50,7 @@ public final class RedisPreferenceCounterWriter implements AutoCloseable {
     private final int retentionDays;
     private final Clock clock;
 
+    /** 生产构造器：按运行配置创建独立 Jedis 连接池。 */
     public RedisPreferenceCounterWriter(
             RedisConnectionSettings settings,
             int retentionDays,
@@ -48,6 +59,7 @@ public final class RedisPreferenceCounterWriter implements AutoCloseable {
         this(RedisClients.createPool(settings), retentionDays, clock);
     }
 
+    /** 测试可注入连接池和固定时钟，构造时校验保留天数。 */
     RedisPreferenceCounterWriter(JedisPool pool, int retentionDays, Clock clock) {
         if (retentionDays <= 0) {
             throw new IllegalArgumentException("retention days must be > 0");
@@ -57,6 +69,14 @@ public final class RedisPreferenceCounterWriter implements AutoCloseable {
         this.clock = clock;
     }
 
+    /**
+     * 原子写入某个分类窗口的最终计数。
+     *
+     * @param userId 用户 ID，会拼入 Flink 的分类窗口 Redis 键
+     * @param category 竞赛分类编码
+     * @param windowStartEpochSecond 窗口起点 UTC epoch 秒
+     * @param viewCount 去重后的事件数量
+     */
     public void write(
             String userId,
             String category,
@@ -66,6 +86,7 @@ public final class RedisPreferenceCounterWriter implements AutoCloseable {
         if (viewCount < 0) {
             throw new IllegalArgumentException("view count must be >= 0");
         }
+        // 截止时间同样使用 UTC epoch 秒，与 Hash field 可以直接比较。
         long cutoff = clock.instant().getEpochSecond()
                 - (long) retentionDays * DAY_SECONDS;
         try (Jedis jedis = pool.getResource()) {
@@ -84,6 +105,7 @@ public final class RedisPreferenceCounterWriter implements AutoCloseable {
         }
     }
 
+    /** 关闭由本对象持有的 Jedis 连接池。 */
     @Override
     public void close() {
         pool.close();

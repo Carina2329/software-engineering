@@ -13,6 +13,12 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 
+/**
+ * Kafka 原始字节到 {@link BehaviorEvent} 的转换器。
+ *
+ * <p>单条坏 JSON、空消息或字段不完整的数据会被记录警告并丢弃；第一版不建设
+ * 死信队列，因此用这种方式保证一个异常事件不会让整个流作业反复失败重启。</p>
+ */
 public class BehaviorEventKafkaDeserializer
         implements KafkaRecordDeserializationSchema<BehaviorEvent> {
 
@@ -23,6 +29,7 @@ public class BehaviorEventKafkaDeserializer
 
     private transient ObjectMapper objectMapper;
 
+    /** Flink 每消费一条 Kafka 记录调用一次；只有合法事件才向下游 emit。 */
     @Override
     public void deserialize(
             ConsumerRecord<byte[], byte[]> record,
@@ -34,6 +41,12 @@ public class BehaviorEventKafkaDeserializer
         }
     }
 
+    /**
+     * 解析并验证一条事件。
+     *
+     * <p>方法声明 IOException 是 Flink 反序列化 SPI 的要求，但内部主动把
+     * 可恢复的单条解析错误转换成 null，避免坏数据阻断整个消费任务。</p>
+     */
     BehaviorEvent deserializeValue(byte[] payload) throws IOException {
         if (payload == null || payload.length == 0) {
             return null;
@@ -52,6 +65,7 @@ public class BehaviorEventKafkaDeserializer
         }
     }
 
+    /** 去除外部 JSON 中字符串两侧空白，避免 " MATH_MODELING " 形成独立分类键。 */
     private void normalize(BehaviorEvent event) {
         if (event == null) {
             return;
@@ -77,11 +91,13 @@ public class BehaviorEventKafkaDeserializer
         return objectMapper;
     }
 
+    /** 告诉 Flink 该 schema 产生的事件类型。 */
     @Override
     public TypeInformation<BehaviorEvent> getProducedType() {
         return TypeInformation.of(BehaviorEvent.class);
     }
 
+    /** 算子初始化时创建 ObjectMapper；延迟到 open 更符合 Flink 生命周期。 */
     @Override
     public void open(DeserializationSchema.InitializationContext context) throws Exception {
         KafkaRecordDeserializationSchema.super.open(context);

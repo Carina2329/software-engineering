@@ -4,6 +4,13 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * 实时推荐 Flink 作业的完整运行配置。
+ *
+ * <p>配置优先级为命令行参数 → 环境变量 → 代码默认值。命令行参数格式支持
+ * {@code --key=value} 和 {@code --key value}，便于 Docker 启动和本地联调分别
+ * 覆盖 Kafka、Redis、窗口、水位线及 checkpoint 参数。</p>
+ */
 public final class StreamSettings implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -18,6 +25,7 @@ public final class StreamSettings implements Serializable {
     private final long checkpointIntervalMs;
     private final int parallelism;
 
+    /** 创建并校验一次作业运行配置，所有窗口和并行度必须为正数。 */
     public StreamSettings(
             String kafkaBootstrapServers,
             String kafkaTopic,
@@ -46,10 +54,17 @@ public final class StreamSettings implements Serializable {
         this.parallelism = requirePositive(parallelism, "parallelism");
     }
 
+    /** 生产入口：从当前进程命令行和环境变量读取配置。 */
     public static StreamSettings fromSystemEnvironment(String[] args) {
         return fromArgs(args, System.getenv());
     }
 
+    /**
+     * 可测试的配置解析入口。
+     *
+     * <p>先把 Kafka 和 Redis 连接参数拆出，再读取 5 分钟窗口、1 分钟水位线、
+     * 7 天特征保留期、checkpoint 间隔和并行度。默认值对应已经冻结的第一版口径。</p>
+     */
     static StreamSettings fromArgs(String[] args, Map<String, String> environment) {
         Map<String, String> cli = parseArguments(args);
         Map<String, String> env = environment == null ? Map.of() : environment;
@@ -147,6 +162,7 @@ public final class StreamSettings implements Serializable {
         );
     }
 
+    /** 将 Flink 的 {@code --key=value} 参数解析成便于优先查找的 Map。 */
     private static Map<String, String> parseArguments(String[] args) {
         Map<String, String> result = new HashMap<>();
         if (args == null) {
@@ -171,6 +187,7 @@ public final class StreamSettings implements Serializable {
         return result;
     }
 
+    /** 按命令行、环境变量、默认值的顺序读取一个配置项。 */
     private static String value(
             Map<String, String> cli,
             Map<String, String> environment,

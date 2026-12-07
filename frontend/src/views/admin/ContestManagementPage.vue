@@ -46,6 +46,7 @@ const canUpdate = computed(() => hasPermission('contest:update'))
 
 const loading = ref(false)
 const contests = ref<ContestItem[]>([])
+/** 竞赛主档可选的分类完全来自 EP-009，管理员不能自由输入新分类。 */
 const categories = ref<DictionaryItem[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -91,6 +92,12 @@ const rules: FormRules = {
   intro: [{ max: 1000, message: '简介不能超过 1000 个字符', trigger: 'blur' }],
 }
 
+/**
+ * 加载启用中的竞赛分类字典。
+ *
+ * 分类决定实时推荐能否把不同竞赛系列归入同一兴趣范围；这里只提供选择能力，
+ * 字典项本身仍由平台统一维护。
+ */
 const loadCategories = async (): Promise<void> => {
   try {
     categories.value = await listContestCategories()
@@ -140,6 +147,12 @@ const openCreate = (): void => {
   dialogVisible.value = true
 }
 
+/**
+ * 打开竞赛主档编辑。
+ *
+ * 历史竞赛可能没有分类，因此 category 允许为空；管理员补录后，已有浏览行为
+ * 后续才能按该分类进入 Flink 偏好统计。
+ */
 const openEdit = async (row: ContestItem): Promise<void> => {
   dialogMode.value = 'edit'
   editingId.value = row.id
@@ -161,6 +174,12 @@ const openEdit = async (row: ContestItem): Promise<void> => {
   }
 }
 
+/**
+ * 创建或更新竞赛主档。
+ *
+ * 新建竞赛必须选择分类。编辑时只有分类实际变化才放入 update payload，
+ * 未分类历史数据不能因为表单重建而被无意覆盖。
+ */
 const submit = async (): Promise<void> => {
   if (!formRef.value) return
   const valid = await formRef.value.validate().catch(() => false)
