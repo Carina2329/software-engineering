@@ -3,6 +3,12 @@ package com.campus.contest.recommendation.stream.window;
 import java.io.Serializable;
 import java.util.Objects;
 
+/**
+ * Flink 窗口的分组键：同一用户、同一竞赛分类。
+ *
+ * <p>必须同时实现稳定的 equals/hashCode，否则语义上相同的用户分类可能被
+ * Flink 分到不同 key 组，导致同一个窗口被拆成多次统计。</p>
+ */
 public class UserCategoryKey implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -10,6 +16,7 @@ public class UserCategoryKey implements Serializable {
     private String userId;
     private String category;
 
+    /** Flink 反序列化可能先调用无参构造，再通过 setter 恢复字段。 */
     public UserCategoryKey() {
     }
 
@@ -47,6 +54,7 @@ public class UserCategoryKey implements Serializable {
                 && Objects.equals(category, that.category);
     }
 
+    /** 根据业务 key 字段计算分组哈希，不包含对象身份。 */
     @Override
     public int hashCode() {
         return Objects.hash(userId, category);

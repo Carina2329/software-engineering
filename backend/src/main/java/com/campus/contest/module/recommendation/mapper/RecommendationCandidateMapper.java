@@ -16,6 +16,14 @@ public interface RecommendationCandidateMapper {
      *
      * 只做当前阶段能确定的初步判断：可见性、正在报名、学校范围、
      * 邀请或晋级资格、没有已存在的有效报名；最终报名资格仍由正式报名服务校验。
+     *
+     * <p>排序顺序固定为报名截止时间、届次 ID 升序，保证同一条 Redis 偏好在
+     * 多次查询时得到稳定结果。{@code excludedContestId} 排除的是学生刚浏览过的
+     * 整个竞赛系列，不是排除同系列其他届次后继续从同系列推荐。</p>
+     *
+     * <p>邀请/晋级资格只检查直接授予当前用户或当前学校学号的资格名单。队伍尚未
+     * 创建时没有队伍上下文，因此这里不能调用需要完整队伍信息的
+     * {@code RegistrationEligibilityService.checkCanRegister}。</p>
      */
     @Select("""
             <script>
