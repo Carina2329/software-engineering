@@ -1,6 +1,7 @@
 package com.campus.contest.module.work;
 
 import com.campus.contest.module.work.controller.WorkSubmissionController;
+import com.campus.contest.module.work.dto.WorkSubmissionPageQuery;
 import com.campus.contest.module.work.service.WorkSubmissionService;
 import com.campus.contest.module.work.vo.WorkSubmissionDetailVO;
 import com.campus.contest.module.work.vo.WorkSubmissionPageVO;
@@ -8,6 +9,7 @@ import com.campus.contest.module.work.vo.WorkSubmissionVersionVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -19,6 +21,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -41,6 +44,22 @@ class WorkSubmissionControllerTest {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new WorkSubmissionController(submissionService))
                 .build();
+    }
+
+    @Test
+    void listBindsOptionalTeamFilter() throws Exception {
+        when(submissionService.list(eq(30L), any()))
+                .thenReturn(new WorkSubmissionPageVO(List.of(), 0, 1, 20, false));
+
+        mockMvc.perform(get("/api/v1/editions/30/submissions")
+                        .queryParam("team_id", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        ArgumentCaptor<WorkSubmissionPageQuery> captor =
+                ArgumentCaptor.forClass(WorkSubmissionPageQuery.class);
+        verify(submissionService).list(eq(30L), captor.capture());
+        assertThat(captor.getValue().getTeamId()).isEqualTo("10");
     }
 
     @Test

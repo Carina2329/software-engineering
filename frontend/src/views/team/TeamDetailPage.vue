@@ -11,7 +11,10 @@ import type { TeamDetail, TeamMember, TeamMemberInput } from '../../types/team'
 import type { SchoolItem } from '../../types/organization'
 import { TEAM_STATUS_LABELS, TEAM_STATUS_TAG_TYPES, editableTeamStatuses } from '../../types/team'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import { useAuthStore } from '../../stores/auth'
 const route = useRoute(); const router = useRouter(); const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+const auth = useAuthStore()
+const readonlyAdminRoles = ['ADMIN', 'SCHOOL_ADMIN', 'PROVINCE_ADMIN', 'NATIONAL_ADMIN', 'EVENT_MANAGER']
 const teamId = computed(() => String(route.params.teamId ?? ''))
 const detail = ref<TeamDetail | null>(null); const members = ref<TeamMember[]>([]); const memberDraft = ref<TeamMemberInput[]>([])
 const schools = ref<SchoolItem[]>([])
@@ -24,6 +27,13 @@ const canOpenWork = computed(() => Boolean(
   detail.value?.status === 'APPROVED'
   && detail.value.current_registration_status === 'APPROVED'
   && hasPermission('submission:create'),
+))
+const canViewWorkHistory = computed(() => Boolean(
+  detail.value?.status === 'APPROVED'
+  && detail.value.current_registration_status === 'APPROVED'
+  && (auth.hasRole('TEACHER') || readonlyAdminRoles.some((role) => auth.hasRole(role)))
+  && hasPermission('submission:list')
+  && hasPermission('submission:view'),
 ))
 async function loadAll(): Promise<void> {
   if (!teamId.value) return
@@ -79,7 +89,7 @@ onMounted(async () => {
 </script>
 <template>
   <div v-loading="loading" class="team-detail-page">
-    <section class="detail-hero"><div><span class="eyebrow">TEAM REGISTRATION</span><h1>{{ detail?.team_name || '队伍详情' }}</h1><p v-if="detail"><code>{{ detail.team_code }}</code> · {{ detail.member_count }} 人 <el-tag :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">{{ TEAM_STATUS_LABELS[detail.status] }}</el-tag></p></div><div class="hero-actions page-actions"><el-button class="back page-nav-button" @click="back">返回队伍列表</el-button><el-button v-if="canOpenWork" type="primary" @click="router.push(`/teams/${detail?.id}/work`)">作品工作区</el-button><el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button></div></section>
+    <section class="detail-hero"><div><span class="eyebrow">TEAM REGISTRATION</span><h1>{{ detail?.team_name || '队伍详情' }}</h1><p v-if="detail"><code>{{ detail.team_code }}</code> · {{ detail.member_count }} 人 <el-tag :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">{{ TEAM_STATUS_LABELS[detail.status] }}</el-tag></p></div><div class="hero-actions page-actions"><el-button class="back page-nav-button" @click="back">返回队伍列表</el-button><el-button v-if="canOpenWork" type="primary" @click="router.push(`/teams/${detail?.id}/work`)">作品工作区</el-button><el-button v-if="canViewWorkHistory" type="primary" @click="router.push(`/teams/${detail?.id}/work-history`)">查看作品版本</el-button><el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button></div></section>
     <template v-if="detail">
       <RegistrationTimeline :detail="detail" />
       <el-alert v-if="detail.current_track_name" type="info" :closable="false" show-icon

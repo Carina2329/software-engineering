@@ -270,6 +270,51 @@ class WorkSubmissionServiceImplTest {
         verify(contestAuthorizationService).requireContestEventManageable(edition);
     }
 
+    @Test
+    void teamFilterSkipsOtherTeamsBeforeLoadingTheirRows() {
+        Long adminId = 8L;
+        ContestEditionDO edition = edition();
+        WorkSubmissionDO submitted = submission();
+        submitted.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
+        WorkSubmissionDO otherTeam = submission();
+        otherTeam.setId(51L);
+        otherTeam.setTeamId(11L);
+        otherTeam.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
+
+        when(currentUserProvider.requireUserId()).thenReturn(adminId);
+        when(teamAuthorizationService.requireEditionForList(EDITION_ID)).thenReturn(edition);
+        when(authorizationSnapshotService.loadRequired(adminId)).thenReturn(
+                new AuthorizationSnapshot(
+                        adminId,
+                        "school-admin",
+                        1,
+                        Set.of("SCHOOL_ADMIN"),
+                        Set.of("submission:list", "submission:view"),
+                        Set.of("ORGANIZATION")
+                )
+        );
+        when(teamAuthorizationService.currentReadScope()).thenReturn(
+                new TeamReadScope(
+                        false,
+                        adminId,
+                        Set.of(100L),
+                        Set.of(),
+                        Set.of()
+                )
+        );
+        when(submissionMapper.selectByEdition(EDITION_ID))
+                .thenReturn(List.of(submitted, otherTeam));
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+        WorkSubmissionPageQuery query = new WorkSubmissionPageQuery();
+        query.setTeamId(String.valueOf(TEAM_ID));
+
+        var page = service.list(EDITION_ID, query);
+
+        assertThat(page.items()).singleElement().satisfies(item ->
+                assertThat(item.teamId()).isEqualTo(String.valueOf(TEAM_ID)));
+        verify(teamMapper, never()).selectById(11L);
+    }
+
     private TeamDO team() {
         TeamDO team = new TeamDO();
         team.setId(TEAM_ID);

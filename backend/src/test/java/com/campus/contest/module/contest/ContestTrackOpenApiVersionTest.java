@@ -23,8 +23,10 @@ class ContestTrackOpenApiVersionTest {
         JsonNode openApi = new ObjectMapper().readTree(Files.readString(openApiPath));
         String summary = Files.readString(summaryPath, StandardCharsets.UTF_8);
 
-        assertThat(openApi.path("info").path("version").asText()).isEqualTo("1.8.0");
-        assertThat(summary).contains("- 文档版本：1.8.0");
+        String openApiVersion = openApi.path("info").path("version").asText();
+        Matcher versionMatcher = Pattern.compile("- 文档版本：([^\\s]+)").matcher(summary);
+        assertThat(versionMatcher.find()).isTrue();
+        assertThat(versionMatcher.group(1)).isEqualTo(openApiVersion);
         int operationCount = 0;
         for (JsonNode path : openApi.path("paths")) {
             for (String method : new String[]{"get", "post", "patch", "put", "delete"}) {

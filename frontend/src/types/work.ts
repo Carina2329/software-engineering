@@ -129,6 +129,7 @@ export interface WorkSubmissionPageQuery {
   size?: number
   status?: WorkSubmissionStatus
   keyword?: string
+  team_id?: string
 }
 
 export interface WorkFileSetRequest {

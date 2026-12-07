@@ -7,10 +7,21 @@ import {
 import PageState from '../common/PageState.vue'
 import StatusTag from '../common/StatusTag.vue'
 
-defineProps<{
+withDefaults(defineProps<{
   items: WorkSubmissionItem[]
   currentId: string | null
-}>()
+  title?: string
+  description?: string
+  emptyTitle?: string
+  emptyDescription?: string
+  currentLabel?: string
+}>(), {
+  title: '作品版本',
+  description: '旧版本内容不会因新草稿修改而变化。',
+  emptyTitle: '还没有作品版本',
+  emptyDescription: '开始填写作品并保存后，这里会出现草稿和提交记录。',
+  currentLabel: '当前',
+})
 
 const emit = defineEmits<{
   view: [id: string]
@@ -37,16 +48,16 @@ function formatTime(value: string | null): string {
     <div class="history-heading">
       <div>
         <p class="eyebrow">VERSION HISTORY</p>
-        <h2>作品版本</h2>
-        <p>旧版本内容不会因新草稿修改而变化。</p>
+        <h2>{{ title }}</h2>
+        <p>{{ description }}</p>
       </div>
     </div>
 
     <PageState
       v-if="items.length === 0"
       state="empty"
-      title="还没有作品版本"
-      description="开始填写作品并保存后，这里会出现草稿和提交记录。"
+      :title="emptyTitle"
+      :description="emptyDescription"
     />
     <div v-else class="table-wrap">
       <el-table :data="items" border row-key="id">
@@ -81,7 +92,7 @@ function formatTime(value: string | null): string {
               :disabled="row.id === currentId"
               @click="emit('view', row.id)"
             >
-              {{ row.id === currentId ? '当前' : '查看' }}
+              {{ row.id === currentId ? currentLabel : '查看' }}
             </el-button>
           </template>
         </el-table-column>
