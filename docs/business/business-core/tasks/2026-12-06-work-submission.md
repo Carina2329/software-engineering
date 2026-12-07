@@ -5,9 +5,9 @@
 | 任务编号 | `BIZ-WORK-SUBMISSION-001` |
 | 任务名称 | 作品提交、版本管理与材料配置 |
 | 负责人 | 段欣懿，唯一负责人 |
-| 公共基线 | `feature/business-core@9715170` |
+| 公共基线 | `feature/business-core@e8c5cc3` |
 | 任务卡分支 | `codex/work-submission-foundation` |
-| 当前状态 | PR 1、PR 2、PR 3 已合并；PR 4 教师和管理员作品只读页面待集成审查 |
+| 当前状态 | PR 1～PR 4 均已合并；一期功能与最终回归完成，生产/演示库迁移待人工处理旧作品数据 |
 | 实施方式 | 单一负责人顺序开发，按阶段拆分 PR |
 
 ## 一、目标
@@ -810,3 +810,60 @@ codex/work-submission-readonly-ui
 - 历史版本详情展示统一主题、固定赛题、自拟项目、技术关键字和创新点等完整快照。
 - 使用 PageHeader、PageState、StatusTag 和设计 token；完成 375、768、1024、1280 无页面溢出检查。
 - 本阶段不包含教师/管理员作品只读页。
+
+## 二十七、PR 4 实施记录
+
+- 分支：`codex/work-submission-readonly-ui`
+- 新增独立 `/teams/:teamId/work-history` 路由，从队伍详情进入正式版本只读页。
+- 教师和管理员仅展示 `SUBMITTED / WITHDRAWN`；前端再次过滤 `DRAFT` 和其他队伍记录。
+- 详情展示作品内容、赛道与内容模式、统一主题、固定赛题、自拟项目、链接、作品附件和完整快照。
+- EP-036 增加可选 `team_id` 过滤，OpenAPI 与接口汇总升级到 `1.8.1`。
+- 增加版本详情请求序号保护，避免连续查看时旧响应覆盖最后一次选择。
+- 任一附件下载期间统一禁用全部附件按钮，避免静默忽略操作。
+- 完成真实浏览器教师/管理员权限、草稿隔离、不可见详情、附件下载、空/错误/无权限和四宽度验收。
+- PR：`#59`；合并提交：`e8c5cc3`。
+
+## 二十八、最终验收与交付记录
+
+最终验收基于公共基线 `feature/business-core@e8c5cc3`。
+
+### 自动化结果
+
+- 后端 `mvn clean test`：654 项，0 失败，0 错误，72 跳过。
+- 启用 `RUN_WORK_SUBMISSION_MYSQL_TESTS=true` 后，作品 MySQL 约束测试 6 项全部通过。
+- 前端 `pnpm run build`：`vue-tsc` 和 Vite 生产构建通过。
+- `node scripts/validate-business-core.mjs`：103 operations、546 refs。
+- `git diff --check`：通过。
+
+### 真实环境闭环
+
+使用隔离库 `contest_db_work_e2e`、真实 MySQL、Redis、SeaweedFS 和 Spring Boot：
+
+- 队长完成三人队伍资料、选择教师并提交报名。
+- 教师确认和管理员终审通过。
+- 队长创建草稿、保存内容、上传并关联 ZIP 附件、正式提交。
+- 草稿阶段教师和管理员列表均为 0，教师直接读取草稿返回 404。
+- 正式提交后教师和管理员列表均返回 1 条，详情状态、附件数量一致。
+- 教师附件下载成功，内容类型和响应字节正确。
+- 学生作品工作区、教师只读详情和管理员只读列表均通过真实登录会话页面回归，无整页横向溢出。
+
+### 证据位置
+
+- PR 截图评论：`https://github.com/Carina2329/software-engineering/pull/59#issuecomment-7470113311`
+- 公共基线真实页面截图：`D:\codex\se\work-submission-final-evidence`
+
+### 数据库迁移状态
+
+- 正式 `contest_db` 自动迁移按安全预检中止：仍有一条 2026-11-08 的旧 `work_submission` 和 `work_file` 数据。
+- 未自动删除、覆盖或迁移旧数据。
+- 隔离库 `contest_db_work_e2e` 已完成作品迁移、权限种子和真实接口验收。
+- 后续如需在正式开发/演示库启用新作品功能，必须先决定旧作品和旧文件的人工迁移或备份清理方式。
+
+### 交付说明
+
+- 报名终审通过后由队长创建草稿，队员不需要平台账号，也不能自行操作。
+- 文件上传成功后由队长立即关联当前草稿；刷新后可继续编辑。
+- 正式提交后当前版本锁定；修改前必须先撤回，重提会创建新报名轮次和对应作品版本。
+- 教师和管理员只读正式提交及撤回版本，不能查看或下载草稿文件。
+- 其他队伍、范围外作品和不可见详情统一返回不可见结果。
+- 作品材料模式由管理员在届次配置中维护，支持 `DISABLED / OPTIONAL / REQUIRED`。
