@@ -1,0 +1,100 @@
+[
+  {
+    "file": "frontend-dedup-after.png",
+    "width": 1054,
+    "height": 741,
+    "bytes": 39168,
+    "sha256": "EBE4F1570CA3FEFF23E7AE97B64AB242B00D2A749ED652C536DFE9A7EE3C42D6"
+  },
+  {
+    "file": "frontend-dedup-before.png",
+    "width": 1054,
+    "height": 741,
+    "bytes": 38725,
+    "sha256": "587438B70C1A27E3D5C67039B955D7413AF7206EA405420667A367BF1BC55504"
+  },
+  {
+    "file": "frontend-empty.png",
+    "width": 1054,
+    "height": 741,
+    "bytes": 25356,
+    "sha256": "978CD84DAF565A1D6860200DB9F1AD9DCBA89A1C06AA6F41FC1F8525497E6F98"
+  },
+  {
+    "file": "frontend-error.png",
+    "width": 1054,
+    "height": 741,
+    "bytes": 25795,
+    "sha256": "458D635160310F19916B27317F5C8A8A8F804FAB57A20CCA535150FD4948183E"
+  },
+  {
+    "file": "frontend-keyboard-selection.png",
+    "width": 1280,
+    "height": 900,
+    "bytes": 57661,
+    "sha256": "ABA14A8ECE14A08C9D7F46B9CA329C15B7CAAC545F144F671B55B9736CA08F50"
+  },
+  {
+    "file": "frontend-load-more-after.png",
+    "width": 384,
+    "height": 400,
+    "bytes": 14660,
+    "sha256": "11BB991F8FDF09B84B3A02539F3B74B2B876B368F2FC0D016F1FF61385B5B115"
+  },
+  {
+    "file": "frontend-load-more-before.png",
+    "width": 384,
+    "height": 400,
+    "bytes": 16198,
+    "sha256": "2D975718620DF8A2BF23A26EF3C5061DF5018DAE5C2D2B7E023513D8386B63DE"
+  },
+  {
+    "file": "frontend-outside-click-close.png",
+    "width": 1280,
+    "height": 900,
+    "bytes": 62846,
+    "sha256": "9E462870CF5BEA804789CA8CD35533DB21C5E1BCDD5A9DD60EE1ED1DCFF5372E"
+  },
+  {
+    "file": "frontend-retry-success.png",
+    "width": 1054,
+    "height": 741,
+    "bytes": 34616,
+    "sha256": "40B3A8A6D53F63CCFC23C50304091F510D4E9E9D5315AE788BC282D3D938BAA9"
+  },
+  {
+    "file": "frontend-search-1024.png",
+    "width": 1024,
+    "height": 900,
+    "bytes": 58168,
+    "sha256": "24E54BCE39BDE57D1F3D43A1843923DA3A271B6F75675351A621C54030F66C90"
+  },
+  {
+    "file": "frontend-search-1280.png",
+    "width": 1280,
+    "height": 900,
+    "bytes": 59110,
+    "sha256": "5C117C71C46C7DD248173B1CC4D82A956CE44B40002B6C281AF8D768BFB105D7"
+  },
+  {
+    "file": "frontend-search-375.png",
+    "width": 375,
+    "height": 900,
+    "bytes": 51822,
+    "sha256": "741218114119359FEB655D63FAC7A99A2719CCB9B2692D43D235ADC2C52B348B"
+  },
+  {
+    "file": "frontend-search-768.png",
+    "width": 768,
+    "height": 900,
+    "bytes": 58067,
+    "sha256": "4B3D12672063D8222A544E88B050699E338BA324D0AF614A38790F2645D82443"
+  },
+  {
+    "file": "frontend-single-char.png",
+    "width": 384,
+    "height": 400,
+    "bytes": 16254,
+    "sha256": "81A5A228B3F6357DCB8CEA56EDF3B837936ED279ABC53D64F1E531AB1D803798"
+  }
+]

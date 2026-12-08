@@ -1,0 +1,24 @@
+{
+  "cleanedAt": "2026-12-05T20:50:05.6697020+08:00",
+  "deletedIndexes": [
+    "contest_search_v1_20261205124537923_6169bade"
+  ],
+  "database": "contest_search_acceptance_it_20261205",
+  "databaseDropped": true,
+  "canalUser": "canal_acceptance",
+  "canalUserDropped": true,
+  "alias": "contest_search_acceptance_20261205",
+  "aliasRemoved": true,
+  "stoppedContainers": [
+    "contest-redis",
+    "contest-rabbitmq",
+    "contest-mailpit",
+    "contest-seaweedfs"
+  ],
+  "preservedContainers": [
+    "contest-mysql",
+    "contest-elasticsearch"
+  ],
+  "resultZip": "search-sync/acceptance/2026-12-05/search-acceptance-results-20261205.zip",
+  "resultPackagePolicy": "Sanitized; runtime logs, PID files, credentials and raw access tokens excluded"
+}

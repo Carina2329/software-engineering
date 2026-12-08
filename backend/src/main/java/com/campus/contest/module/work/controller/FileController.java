@@ -53,6 +53,14 @@ public class FileController {
         return Result.ok(response);
     }
 
+    /** EP-051 */
+    @DeleteMapping("/{fileId}")
+    @PreAuthorize("hasAuthority('file:delete')")
+    public Result<Void> delete(@PathVariable Long fileId) {
+        fileService.deleteUnreferenced(fileId);
+        return Result.ok(null);
+    }
+
     /**
      * 断点续传下载：支持 Range 请求，返回 206 与 Content-Range。
      */

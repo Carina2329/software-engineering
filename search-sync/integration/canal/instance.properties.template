@@ -1,0 +1,16 @@
+canal.instance.mysql.slaveId=__CANAL_SLAVE_ID__
+canal.instance.gtidon=false
+canal.instance.master.address=__CANAL_MYSQL_ADDRESS__
+canal.instance.master.journal.name=
+canal.instance.master.position=
+canal.instance.master.timestamp=
+canal.instance.master.gtid=
+canal.instance.tsdb.enable=false
+canal.instance.dbUsername=__CANAL_DB_USERNAME__
+canal.instance.dbPassword=__CANAL_DB_PASSWORD__
+canal.instance.connectionCharset=UTF-8
+canal.instance.enableDruid=false
+canal.instance.filter.regex=__CANAL_FILTER_REGEX__
+canal.instance.filter.black.regex=mysql\\.%.*,information_schema\\.%.*,performance_schema\\.%.*,sys\\.%.*
+canal.mq.topic=contest-search-incremental-it
+canal.mq.partition=0
