@@ -1,8 +1,8 @@
 # BIZ-WORK-REVIEW-SCORING-001 一人执行任务卡
 
 任务名称：作品材料、盲评与评分闭环
-执行方式：一名组员使用 AI 辅助独立完成
-执行人：由段欣懿指定
+执行方式：罗同学使用 AI 辅助独立完成
+执行人：罗同学
 状态：待开始
 来源分支：`codex/work-review-scoring`
 目标分支：`develop`
