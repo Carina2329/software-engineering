@@ -1,7 +1,7 @@
 # 作品材料、盲评与评分业务契约
 
-任务编号：`BIZ-WORK-REVIEW-SCORING-001`  
-状态：业务契约已冻结，实施待开始  
+任务编号：`BIZ-WORK-REVIEW-SCORING-001`
+状态：业务契约已冻结，实施待开始
 目标分支：`develop`
 
 ## 1. 目标与范围
