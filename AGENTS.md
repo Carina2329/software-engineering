@@ -53,9 +53,10 @@
 - 报名组织：队长代办制契约、后端、前端和真实联调已完成并进入公共基线。
 - 赛道与内容配置：正式任务 `BIZ-CONTEST-TRACK-CONTENT-001` 已冻结，由一名组员使用 AI 辅助在三天内完成赛道、四种内容模式、固定赛题、报名赛道和双名额事务；作品模块只冻结衔接契约，不纳入本任务实现。
 - 作品提交：正式任务 `BIZ-WORK-SUBMISSION-001` 已冻结，由段欣懿独立负责草稿持久化、作品版本、材料配置、文件关联、正式提交、撤回重提、教师和管理员只读查看；AI 预审不属于本任务。
+- 作品材料、盲评与评分：正式任务 `BIZ-WORK-REVIEW-SCORING-001` 已冻结，由一名组员按 `docs/business/business-core/tasks/2026-12-08-work-review-scoring.md` 分阶段独立完成；第一阶段只做契约和迁移预检，经段欣懿确认后再进入数据库和业务实现。
 - 实时推荐：基于真实竞赛分类的相似竞赛推荐，包含竞赛学科分类、行为事件流、实时特征和竞赛中心推荐区；契约与任务卡冻结后由真实组员认领。
 
-本阶段仍不实现独立选题审核、固定赛题队伍名额、AI 作品预审、原创性初检、评审、公示、通知或静态空壳页面。作品提交只按 `BIZ-WORK-SUBMISSION-001` 冻结范围实现。报名组织只按已冻结的队长代办制契约开发，不恢复邀请制。
+本阶段仍不实现独立选题审核、固定赛题队伍名额、AI 作品预审、原创性初检、公示、通知或静态空壳页面。作品提交只按 `BIZ-WORK-SUBMISSION-001` 冻结范围实现，作品材料、盲评与评分只按 `BIZ-WORK-REVIEW-SCORING-001` 冻结范围实施。报名组织只按已冻结的队长代办制契约开发，不恢复邀请制。
 
 ## 公共文件边界
 
@@ -103,6 +104,8 @@
 
 `BIZ-CONTEST-TRACK-CONTENT-001` 的执行人在 `codex/contest-track-content` 分支中，经当前任务卡明确授权，可以修改与本任务直接相关的 OpenAPI、接口汇总、业务契约、CHANGELOG、公共 SQL 和权限种子；最终仍须由集成人完成冲突处理、回归和公共分支合并。
 
+`BIZ-WORK-REVIEW-SCORING-001` 的执行人在 `codex/work-review-scoring` 分支中，经冻结任务卡明确授权，可以修改与本任务直接相关的 OpenAPI、接口汇总、业务契约、CHANGELOG、公共 SQL、权限种子和必要的前端路由；最终仍须由段欣懿完成冲突处理、回归和公共分支合并。
+
 ## 认证与授权约束
 
 - 认证和授权必须使用 Spring Security，不手写一套拦截器替代。
@@ -135,6 +138,7 @@
 - 报名组织只使用 `team`、`team_member`、`team_registration`、`team_registration_attachment`、`team_teacher_application`、`edition_entry_grant` 和 `edition_school_quota`。
 - 赛道与内容配置只使用 `contest_track`、`contest_topic`，并通过 `team_registration` 保存报名赛道快照；固定赛题不单独占用队伍名额。
 - 作品提交只使用 `work_submission`、`work_file`、`edition_work_policy`、`work_content_lock` 和现有 `file`，复用 SeaweedFS 与统一文件权限，不新增第二套文件中心。
+- 作品材料、盲评与评分允许使用 `edition_work_config`、`edition_work_material`、`work_submission_material`，并复用现有 `work_file`、`review_rubric`、`review_assignment`、`review_score`、`file` 和 `sys_oper_log`；不新增重复文件映射表或第二套评审任务表。
 - 学校名额和教师容量使用 MySQL 事务与约束，不使用 Redis 抢占。
 - 不创建 `team_invitation`，不实现队员账号、邀请或申请入队。
 - 图片验证码、邮件 OTP、会话、Refresh Token、幂等记录和限流保存在 Redis。
