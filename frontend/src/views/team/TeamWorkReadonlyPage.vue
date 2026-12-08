@@ -39,6 +39,9 @@ const canViewReadonly = computed(() =>
   isTeacher.value || isAdmin.value,
 )
 const reviewerLabel = computed(() => (isTeacher.value ? '教师只读' : '管理员只读'))
+const fromAdminApproval = computed(() =>
+  isAdmin.value && route.query.from === 'admin-team-approval',
+)
 
 const loading = ref(false)
 const loadError = ref('')
@@ -148,6 +151,14 @@ async function downloadFile(fileId: string, fileName: string): Promise<void> {
 }
 
 function back(): void {
+  if (fromAdminApproval.value) {
+    const editionId = String(route.query.edition_id ?? '')
+    void router.push({
+      name: 'admin-team-approvals',
+      query: editionId ? { edition_id: editionId } : undefined,
+    })
+    return
+  }
   void router.push(`/teams/${encodeURIComponent(teamId.value)}`)
 }
 </script>
@@ -158,7 +169,7 @@ function back(): void {
       title="作品版本"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '查看正式提交和撤回的作品版本'"
       eyebrow="WORK REVIEW"
-      back-label="返回队伍详情"
+      :back-label="fromAdminApproval ? '返回报名终审' : '返回队伍详情'"
       show-back
       sticky
       @back="back"
@@ -187,7 +198,7 @@ function back(): void {
       description="学生请从队伍详情进入作品工作区查看自己的草稿和历史版本。"
     >
       <template #actions>
-        <el-button @click="back">返回队伍详情</el-button>
+        <el-button @click="back">{{ fromAdminApproval ? '返回报名终审' : '返回队伍详情' }}</el-button>
       </template>
     </PageState>
 
