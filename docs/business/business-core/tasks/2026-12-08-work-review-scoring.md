@@ -27,6 +27,7 @@
 - 本地 MySQL 8、SeaweedFS、后端和前端可用。
 - 开始前运行现有后端测试和前端构建，基线不通过时停止。
 - 完整阅读 `AGENTS.md`、冻结契约、OpenAPI、接口汇总、作品提交 SQL 和当前作品模块代码。
+- 前端阶段必须等待段欣懿完成并合并 UX 收口基线；未收到明确确认前，只允许实施后端、数据库和契约部分。
 
 ## 3. 修改授权
 
@@ -148,7 +149,29 @@
 - 猜中 `ADMIN_ONLY` 文件 ID 返回 `40404`。
 - 文件查询不再依赖 `work_file.submission_id/file_type`。
 
+### UX 门禁：暂停前端实施
+
+阶段 4 完成后暂停，等待段欣懿明确确认 UX 收口已经合并到最新 `develop`。
+
+门禁前不得修改：
+
+- `frontend/src/api/work.ts`
+- `frontend/src/components/contest/WorkMaterialPolicyEditor.vue`
+- `frontend/src/views/team/TeamWorkPage.vue`
+- `frontend/src/views/team/TeamWorkReadonlyPage.vue`
+- 新增评审页面和前端路由。
+
+门禁打开后的第一步：
+
+- 将 `codex/work-review-scoring` rebase 到最新 `develop`。
+- 重新核对公共页面骨架、返回导航、按钮和响应式规范。
+- 解决前端冲突后再进入阶段 5。
+
+如果阶段 1～4 的 API 已与当前前端不兼容，后端 PR 必须保持 Draft，不得提前合并到 `develop`。
+
 ### 阶段 5：管理员页面
+
+前置：UX 门禁已经由段欣懿书面确认。
 
 完成：
 
@@ -167,6 +190,8 @@
 - 遵守现有前端公共组件和交互规范。
 
 ### 阶段 6：评委和教师页面
+
+前置：阶段 5 已通过，且继续基于最新 UX 公共基线。
 
 完成：
 
@@ -248,3 +273,5 @@ work_file.submission_id
 4. 基线测试和前端构建结果。
 5. 发现的旧数据或契约冲突。
 6. 需要确认的事项。
+
+阶段 0 通过后可以继续阶段 1～4 的后端和数据库工作。阶段 4 完成后再次暂停，等待 UX 门禁，不得自行修改前端。
