@@ -1,6 +1,6 @@
 {
   "appUrl": "http://127.0.0.1:5173/#/",
-  "generatedAt": "2026-12-09T14:50:37.870Z",
+  "generatedAt": "2026-12-09T15:48:54.349Z",
   "failures": [],
   "results": [
     {
@@ -9,19 +9,22 @@
       "expectedRoleLabel": "学生",
       "expectedNav": [
         "首页",
-        "竞赛中心"
+        "竞赛中心",
+        "我的队伍"
       ],
       "desktop": {
         "heading": "演示学生 A，下午好",
         "role": "学生",
         "nav": [
           "首页",
-          "竞赛中心"
+          "竞赛中心",
+          "我的队伍"
         ],
         "viewportWidth": 1280,
         "scrollWidth": 1280,
         "pageOverflow": false,
         "shortButtons": [],
+        "filterFieldBeforeAction": null,
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1280.png"
       },
       "mobile": {
@@ -29,12 +32,14 @@
         "role": "学生",
         "nav": [
           "首页",
-          "竞赛中心"
+          "竞赛中心",
+          "我的队伍"
         ],
         "viewportWidth": 375,
         "scrollWidth": 375,
         "pageOverflow": false,
         "shortButtons": [],
+        "filterFieldBeforeAction": null,
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-375.png"
       },
       "routes": [
@@ -43,12 +48,14 @@
           "role": "学生",
           "nav": [
             "首页",
-            "竞赛中心"
+            "竞赛中心",
+            "我的队伍"
           ],
           "viewportWidth": 1280,
           "scrollWidth": 1280,
           "pageOverflow": false,
           "shortButtons": [],
+          "filterFieldBeforeAction": false,
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-contests-1280.png"
         },
         {
@@ -56,12 +63,29 @@
           "role": "学生",
           "nav": [
             "首页",
-            "竞赛中心"
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": true,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-contests-375.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
           ],
           "viewportWidth": 1280,
           "scrollWidth": 1280,
           "pageOverflow": false,
           "shortButtons": [],
+          "filterFieldBeforeAction": null,
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-profile-1280.png"
         }
       ],
@@ -88,6 +112,7 @@
         "scrollWidth": 1280,
         "pageOverflow": false,
         "shortButtons": [],
+        "filterFieldBeforeAction": null,
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1280.png"
       },
       "mobile": {
@@ -102,6 +127,7 @@
         "scrollWidth": 375,
         "pageOverflow": false,
         "shortButtons": [],
+        "filterFieldBeforeAction": null,
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-375.png"
       },
       "routes": [],
@@ -124,6 +150,7 @@
         "scrollWidth": 1280,
         "pageOverflow": false,
         "shortButtons": [],
+        "filterFieldBeforeAction": null,
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1280.png"
       },
       "mobile": {
@@ -136,6 +163,7 @@
         "scrollWidth": 375,
         "pageOverflow": false,
         "shortButtons": [],
+        "filterFieldBeforeAction": null,
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-375.png"
       },
       "routes": [],

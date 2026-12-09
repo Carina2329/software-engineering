@@ -173,6 +173,10 @@ onBeforeUnmount(() => {
   margin-bottom: var(--space-3);
 }
 
+.admin-toolbar :deep(.el-button) {
+  min-height: 44px;
+}
+
 .admin-mobile-header {
   display: flex;
   align-items: center;

@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ApprovalDecisionDialog from '../../components/team/ApprovalDecisionDialog.vue'
+import PageHeader from '../../components/common/PageHeader.vue'
+import PageState from '../../components/common/PageState.vue'
 import { approveTeamRegistration, createTeamIdempotencyKey, getTeam, getTeamErrorMessage, listTeamMembers, listTeams } from '../../api/team'
 import { listSchools } from '../../api/organization'
 import type { ApprovalDecision, TeamDetail, TeamMember, TeamPageItem, TeamStatus } from '../../types/team'
@@ -38,8 +40,27 @@ onMounted(async () => { await ensureCurrentMenus(); await Promise.all([load(), l
 </script>
 <template>
   <div class="teacher-page">
-    <section class="hero-card"><div><span class="eyebrow">TEACHER CONFIRMATION</span><h1>报名审核</h1><p>查看成员快照和报名信息后，确认通过或填写原因驳回。</p></div><div class="hero-actions page-actions"><el-button v-if="editionId" class="page-nav-button" plain @click="backToEdition">返回届次详情</el-button><el-tag effect="plain">{{ total }} 支 · {{ statusSummary }}</el-tag></div></section>
-    <el-alert v-if="!editionId" type="warning" :closable="false" show-icon title="缺少届次参数" description="请携带 edition_id 进入教师确认页。" />
+    <PageHeader
+      title="报名确认"
+      subtitle="查看成员信息后确认通过，或填写原因驳回。"
+      back-label="返回届次详情"
+      :show-back="Boolean(editionId)"
+      @back="backToEdition"
+    >
+      <template #actions>
+        <el-tag effect="plain">{{ total }} 支 · {{ statusSummary }}</el-tag>
+      </template>
+    </PageHeader>
+    <PageState
+      v-if="!editionId"
+      state="empty"
+      title="请先选择竞赛届次"
+      description="报名确认属于具体届次。请从竞赛中心进入一个届次后继续。"
+    >
+      <template #actions>
+        <el-button type="primary" @click="router.push('/contests')">选择竞赛</el-button>
+      </template>
+    </PageState>
     <el-card v-else>
       <el-form inline class="filters"><el-form-item label="状态"><el-select v-model="filter.status" class="status-filter" @change="search"><el-option value="" label="全部状态" /><el-option v-for="(label, value) in TEAM_STATUS_LABELS" :key="value" :value="value" :label="label" /></el-select></el-form-item><el-form-item label="队伍"><el-input v-model="filter.keyword" clearable placeholder="队伍名称或编码" @keyup.enter="search" /></el-form-item><el-form-item><el-button type="primary" @click="search">查询</el-button></el-form-item></el-form>
       <el-table v-loading="loading" :data="teams" border row-key="id"><el-table-column prop="team_name" label="队伍名称" min-width="220" /><el-table-column prop="team_code" label="队伍编码" width="150" /><el-table-column prop="member_count" label="人数" width="80" /><el-table-column label="状态" width="130"><template #default="{ row }"><el-tag :type="TEAM_STATUS_TAG_TYPES[row.status as TeamStatus]" effect="plain">{{ TEAM_STATUS_LABELS[row.status as TeamStatus] }}</el-tag></template></el-table-column><el-table-column label="操作" width="120"><template #default="{ row }"><el-button link type="primary" @click="openReview(row)">{{ row.status === 'PENDING_TEACHER' ? '审核队伍' : '查看' }}</el-button></template></el-table-column></el-table>
@@ -50,5 +71,5 @@ onMounted(async () => { await ensureCurrentMenus(); await Promise.all([load(), l
   </div>
 </template>
 <style scoped>
-.teacher-page { display: grid; gap: 16px; padding: 18px; }.hero-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 28px 30px; border-radius: 18px 18px 18px 5px; color: #f0f5f1; background: radial-gradient(circle at 90% 10%, rgba(216,186,112,.34), transparent 16rem), linear-gradient(135deg, #143b31, #275b4b); }.hero-card h1 { margin: 7px 0 8px; font-family: inherit; font-variant-numeric: tabular-nums; font-size: 32px; font-weight: 600; }.hero-card p { margin: 0; color: rgba(240,245,241,.72); }.hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }.eyebrow { color: #d8ba70; font-size: 11px; font-weight: 700; letter-spacing: .16em; }.filters { margin-bottom: 4px; }.status-filter { width: 170px; }.pagination { display: flex; justify-content: flex-end; margin-top: 18px; }.drawer-body { min-height: 300px; }.team-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }.team-summary h2 { margin: 0 0 5px; }.team-summary p { margin: 0; color: #74877f; }.member-table { margin-top: 16px; }.drawer-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.teacher-page { display: grid; gap: 16px; width: min(1120px, 100%); margin: 0 auto; padding: clamp(24px, 4vw, 44px) var(--space-4) 80px; }.filters { margin-bottom: 4px; }.status-filter { width: 170px; }.pagination { display: flex; justify-content: flex-end; margin-top: 18px; }.drawer-body { min-height: 300px; }.team-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }.team-summary h2 { margin: 0 0 5px; }.team-summary p { margin: 0; color: #74877f; }.member-table { margin-top: 16px; }.drawer-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 </style>

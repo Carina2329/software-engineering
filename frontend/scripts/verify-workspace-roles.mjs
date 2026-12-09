@@ -12,7 +12,7 @@ const sessionDir = sessionArgIndex >= 0
   ? path.resolve(process.argv[sessionArgIndex + 1])
   : ''
 const accounts = [
-  { id: 'student_a', role: '学生', nav: ['首页', '竞赛中心'] },
+  { id: 'student_a', role: '学生', nav: ['首页', '竞赛中心', '我的队伍'] },
   { id: 'admin_demo', role: '管理员', nav: ['首页', '管理后台', '平台总览'] },
   { id: 'it_reviewer', role: '评委', nav: ['首页'] },
 ]
@@ -155,6 +155,8 @@ async function verifyAccount(account, index) {
         const rect = button.getBoundingClientRect()
         return rect.width > 0 && rect.height > 0
       })
+      const searchInput = document.querySelector('.search-native-input')
+      const queryButton = document.querySelector('.filter-panel__actions .el-button--primary')
       return {
         heading: document.querySelector('.role-home h1')?.textContent.trim() ?? '',
         role: document.querySelector('.workspace-user__role')?.textContent.trim() ?? '',
@@ -169,6 +171,9 @@ async function verifyAccount(account, index) {
             ariaLabel: button.getAttribute('aria-label') ?? '',
             className: button.className,
           })),
+        filterFieldBeforeAction: searchInput && queryButton
+          ? searchInput.getBoundingClientRect().top < queryButton.getBoundingClientRect().top
+          : null,
       }
     })()`)
     const screenshot = await send('Page.captureScreenshot', {
@@ -185,6 +190,7 @@ async function verifyAccount(account, index) {
   const routes = []
   if (account.id === 'student_a') {
     routes.push(await capture(1280, 1000, 'contests-1280', `${appBase}/contests`))
+    routes.push(await capture(375, 900, 'contests-375', `${appBase}/contests`))
     routes.push(await capture(1280, 1000, 'profile-1280', `${appBase}/profile`))
   }
 
@@ -215,6 +221,7 @@ const failures = results.flatMap((result) =>
       || item.shortButtons.length > 0
       || item.role !== result.expectedRoleLabel
       || JSON.stringify(item.nav) !== JSON.stringify(result.expectedNav)
+      || (item.screenshotPath.endsWith('contests-375.png') && item.filterFieldBeforeAction !== true)
     )
     .map((item) => ({
       account: result.account,
@@ -223,6 +230,7 @@ const failures = results.flatMap((result) =>
       shortButtons: item.shortButtons,
       role: item.role,
       nav: item.nav,
+      filterFieldBeforeAction: item.filterFieldBeforeAction,
     }))
 )
 

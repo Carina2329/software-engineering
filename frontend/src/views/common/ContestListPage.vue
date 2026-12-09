@@ -570,9 +570,8 @@ onBeforeUnmount(() => {
   <main class="contest-list-page">
     <PageHeader
       class="contest-page-header"
-      eyebrow="Competition catalog"
       title="竞赛中心"
-      subtitle="浏览已发布赛事；输入至少 2 个字符可使用全文检索与联想。"
+      subtitle="查找赛事，查看报名资格和截止时间。"
       :show-back="true"
       :back-label="returnLabel"
       @back="handleReturn"
@@ -580,7 +579,7 @@ onBeforeUnmount(() => {
 
     <FilterPanel
       title="搜索与筛选"
-      description="关键词、级别和分类会写入 URL；无关键词时保留原有竞赛浏览和传统分页。"
+      description="按关键词、级别或分类查找赛事。"
       aria-label="竞赛搜索和筛选"
       :loading="panelBusy"
       :disabled="panelBusy"
@@ -643,7 +642,6 @@ onBeforeUnmount(() => {
     >
       <div class="recommendation-heading">
         <div>
-          <p class="eyebrow">Based on your recent interests</p>
           <h2>为你推荐</h2>
           <p>
             你最近关注
@@ -684,7 +682,6 @@ onBeforeUnmount(() => {
     <section v-if="isSearchMode" class="search-results" aria-live="polite">
       <header class="result-summary">
         <div>
-          <p class="eyebrow">Full-text search</p>
           <h2>“{{ appliedFilters.query }}”的搜索结果</h2>
           <p v-if="searchLoaded && !searchError">
             当前已显示 {{ results.length }} 个竞赛

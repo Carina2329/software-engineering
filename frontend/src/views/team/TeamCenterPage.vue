@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createTeam, createTeamIdempotencyKey, getTeamErrorMessage, listTeams } from '../../api/team'
+import PageHeader from '../../components/common/PageHeader.vue'
+import PageState from '../../components/common/PageState.vue'
 import { TEAM_STATUS_LABELS, TEAM_STATUS_TAG_TYPES } from '../../types/team'
 import type { TeamPageItem, TeamStatus } from '../../types/team'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
@@ -36,8 +38,27 @@ onMounted(async () => { await ensureCurrentMenus(); await load() })
 </script>
 <template>
   <div class="team-center-page">
-    <section class="hero-card"><div><span class="eyebrow">STUDENT TEAM CENTER</span><h1>我的参赛队伍</h1><p>按届次管理队伍成员和指导教师确认流程。</p></div><div class="hero-actions page-actions"><el-button v-if="editionId" class="page-nav-button" plain @click="backToEdition">返回届次详情</el-button><el-button v-if="canCreate && editionId" type="primary" @click="openCreate">创建队伍</el-button></div></section>
-    <el-alert v-if="!editionId" type="warning" :closable="false" show-icon title="缺少届次参数" description="请从赛事详情页进入，并在地址中携带 edition_id。" />
+    <PageHeader
+      title="我的参赛队伍"
+      subtitle="管理成员、报名状态和指导教师确认流程。"
+      back-label="返回届次详情"
+      :show-back="Boolean(editionId)"
+      @back="backToEdition"
+    >
+      <template #actions>
+        <el-button v-if="canCreate && editionId" type="primary" @click="openCreate">创建队伍</el-button>
+      </template>
+    </PageHeader>
+    <PageState
+      v-if="!editionId"
+      state="empty"
+      title="请先选择竞赛届次"
+      description="队伍与作品属于具体届次。请从竞赛中心进入一个届次后继续。"
+    >
+      <template #actions>
+        <el-button type="primary" @click="router.push('/contests')">选择竞赛</el-button>
+      </template>
+    </PageState>
     <el-card v-else>
       <el-form inline class="filter-row">
         <el-form-item label="状态"><el-select v-model="filter.status" clearable placeholder="全部状态" class="status-select"><el-option v-for="(label, value) in TEAM_STATUS_LABELS" :key="value" :value="value" :label="label" /></el-select></el-form-item>
@@ -58,10 +79,6 @@ onMounted(async () => { await ensureCurrentMenus(); await load() })
   </div>
 </template>
 <style scoped>
-.team-center-page { display: grid; gap: 16px; padding: 18px; }
-.hero-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 28px 30px; border-radius: 18px 18px 18px 5px; color: #f0f5f1; background: radial-gradient(circle at 90% 10%, rgba(216, 186, 112, .34), transparent 16rem), linear-gradient(135deg, #143b31, #275b4b); }
-.hero-card h1 { margin: 7px 0 8px; font-family: inherit; font-variant-numeric: tabular-nums; font-size: 32px; font-weight: 600; }.hero-card p { margin: 0; color: rgba(240,245,241,.74); }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
-.eyebrow { color: #d8ba70; font-size: 11px; font-weight: 700; letter-spacing: .16em; }.filter-row { margin-bottom: 4px; }.status-select { width: 150px; }.pagination { display: flex; justify-content: flex-end; margin-top: 18px; } code { color: #47665c; font-family: Consolas, monospace; }
-@media (max-width: 760px) { .hero-card { align-items: flex-start; flex-direction: column; } }
+.team-center-page { display: grid; gap: 16px; width: min(1120px, 100%); margin: 0 auto; padding: clamp(24px, 4vw, 44px) var(--space-4) 80px; }
+.filter-row { margin-bottom: 4px; }.status-select { width: 150px; }.pagination { display: flex; justify-content: flex-end; margin-top: 18px; } code { color: #47665c; font-family: Consolas, monospace; }
 </style>

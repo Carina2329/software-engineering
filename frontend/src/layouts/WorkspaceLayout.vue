@@ -37,6 +37,18 @@ const navItems = computed<WorkspaceNavItem[]>(() => {
     items.push({ label: '竞赛中心', to: '/contests' })
   }
 
+  if (role.value === 'STUDENT' && auth.can('team:list')) {
+    items.push({ label: '我的队伍', to: '/teams' })
+  }
+
+  if (role.value === 'TEACHER' && auth.can('team:approve')) {
+    items.push({ label: '报名确认', to: '/team-approvals' })
+  }
+
+  if (role.value === 'TEACHER' && auth.can('team:list')) {
+    items.push({ label: '指导队伍', to: '/teams' })
+  }
+
   if (
     role.value === 'ADMIN'
     && adminManagePermissions.some((permission) => auth.can(permission))

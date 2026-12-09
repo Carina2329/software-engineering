@@ -95,6 +95,39 @@ const homeContent = computed<RoleHomeContent>(() => {
 })
 
 const quickLinks = computed<HomeLink[]>(() => {
+  if (role.value === 'STUDENT') {
+    if (!auth.can('team:list')) return []
+    return [
+      {
+        title: '我的队伍',
+        description: '查看当前届次的队伍、报名状态和作品入口。',
+        label: '查看队伍',
+        to: '/teams',
+      },
+    ]
+  }
+
+  if (role.value === 'TEACHER') {
+    const links: HomeLink[] = []
+    if (auth.can('team:approve')) {
+      links.push({
+        title: '报名确认',
+        description: '处理学生提交的报名确认请求。',
+        label: '进入报名确认',
+        to: '/team-approvals',
+      })
+    }
+    if (auth.can('team:list')) {
+      links.push({
+        title: '指导队伍',
+        description: '查看自己指导的队伍和报名进度。',
+        label: '查看指导队伍',
+        to: '/teams',
+      })
+    }
+    return links
+  }
+
   if (role.value === 'ADMIN') {
     const links: HomeLink[] = []
     if (canManageRegistration.value) {
@@ -189,7 +222,7 @@ const quickLinks = computed<HomeLink[]>(() => {
 
 <style scoped>
 .role-home {
-  width: min(1180px, 100%);
+  width: min(1240px, 100%);
   margin: 0 auto;
   padding: clamp(32px, 5vw, 64px) var(--space-6) 80px;
 }
@@ -212,7 +245,7 @@ const quickLinks = computed<HomeLink[]>(() => {
 .role-home h1 {
   margin: 0;
   color: var(--color-text-primary);
-  font-size: clamp(30px, 4vw, 44px);
+  font-size: clamp(30px, 4vw, 42px);
   font-weight: var(--font-weight-medium);
   letter-spacing: -0.03em;
   line-height: 1.2;
@@ -228,11 +261,13 @@ const quickLinks = computed<HomeLink[]>(() => {
 .focus-panel {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
-  gap: clamp(24px, 5vw, 64px);
+  gap: var(--space-6);
   padding: clamp(24px, 4vw, 40px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  border: 1px solid #c8d8d1;
+  border-radius: 24px 24px 24px 7px;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.97), rgb(238 245 241 / 0.94)),
+    var(--color-bg-surface);
   box-shadow: var(--shadow-md);
 }
 
@@ -251,8 +286,8 @@ const quickLinks = computed<HomeLink[]>(() => {
   max-width: 24ch;
   margin: var(--space-4) 0 var(--space-3);
   color: var(--color-text-primary);
-  font-size: clamp(24px, 3vw, 34px);
-  font-weight: var(--font-weight-semibold);
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: var(--font-weight-medium);
   line-height: 1.3;
 }
 
@@ -274,6 +309,8 @@ const quickLinks = computed<HomeLink[]>(() => {
   gap: 0;
   margin: 0;
   padding: 0;
+  border-left: 1px solid var(--color-border);
+  padding-left: var(--space-6);
   list-style: none;
 }
 
@@ -364,6 +401,11 @@ const quickLinks = computed<HomeLink[]>(() => {
   .focus-panel {
     grid-template-columns: 1fr;
   }
+
+  .workflow {
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 @media (max-width: 640px) {
@@ -377,6 +419,7 @@ const quickLinks = computed<HomeLink[]>(() => {
 
   .focus-panel {
     padding: var(--space-5);
+    border-radius: var(--radius-lg);
   }
 
   .quick-row {
