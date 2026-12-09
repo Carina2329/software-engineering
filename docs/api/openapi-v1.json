@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI学科竞赛全流程智能服务平台接口",
-    "version": "1.8.2",
-    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。",
+    "version": "1.9.0",
+    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。",
     "contact": {
       "name": "第6组",
       "email": "group6@example.edu"
@@ -20,6 +20,17 @@
     }
   ],
   "x-changelog": [
+    {
+      "version": "1.9.0",
+      "date": "2026-12-09",
+      "changes": [
+        "作品材料改为按届次动态配置，支持 FILE / URL、DISABLED / OPTIONAL / REQUIRED 和 BLIND_REVIEW / ADMIN_ONLY。",
+        "EP-037～EP-039 移除固定视频与 Git URL；EP-038 返回动态材料快照；EP-041/EP-112 改为按 submission_material_id 管理多文件。",
+        "EP-052～EP-059 补齐 1～10 个固定 0-100 分维度、评分维度冻结、盲评详情、时间窗口和评分覆盖语义。",
+        "新增 EP-114 删除评分维度、EP-115 查询可分配评委、EP-116 取消评审任务、EP-117 查询管理员评审进度和结果。",
+        "搜索接口继续使用 EP-118 和 EP-119，不复用作品材料 EP-109/EP-110。"
+      ]
+    },
     {
       "version": "1.8.2",
       "date": "2026-12-09",
@@ -4061,8 +4072,8 @@
         "tags": [
           "作品与预审"
         ],
-        "summary": "学生读取届次作品材料要求",
-        "description": "仅返回非 DISABLED 材料；DISABLED 材料的模式和关联字段从响应中省略。",
+        "summary": "学生读取届次动态作品材料",
+        "description": "仅返回 material_mode 非 DISABLED 的动态材料定义，按 sort_no 排序；不返回已关闭材料。材料 ID 用于后续 submission_material 快照映射。",
         "operationId": "ep_109",
         "security": [
           {
@@ -4107,17 +4118,17 @@
         "x-rate-limit": "常规接口限流",
         "x-audit": false,
         "x-tables": [
-          "edition_work_policy",
-          "contest_edition",
-          "work_submission"
+          "edition_work_config",
+          "edition_work_material",
+          "contest_edition"
         ]
       },
       "patch": {
         "tags": [
           "作品与预审"
         ],
-        "summary": "修改届次作品材料要求",
-        "description": "整体替换四类材料配置，区分 DISABLED / OPTIONAL / REQUIRED。届次存在任一作品数据后冻结。",
+        "summary": "保存届次动态作品材料",
+        "description": "整体保存 0～20 项动态材料。FILE 材料配置扩展名和单文件上限，URL 材料配置最大长度；每项材料总大小仍需后端校验。material_frozen_at 非空时返回 409。",
         "operationId": "ep_111",
         "security": [
           {
@@ -4151,76 +4162,80 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "version",
-                  "main_material_mode",
-                  "code_archive_mode",
-                  "demo_video_mode",
-                  "git_repo_mode"
+                  "material_version",
+                  "materials"
                 ],
                 "properties": {
-                  "version": {
+                  "material_version": {
                     "type": "integer",
                     "minimum": 0
                   },
-                  "main_material_mode": {
-                    "type": "string",
-                    "enum": [
-                      "DISABLED",
-                      "OPTIONAL",
-                      "REQUIRED"
-                    ]
-                  },
-                  "main_material_name": {
-                    "type": "string",
-                    "maxLength": 64
-                  },
-                  "main_material_extensions": {
-                    "type": "string",
-                    "maxLength": 128
-                  },
-                  "main_material_max_mb": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "code_archive_mode": {
-                    "type": "string",
-                    "enum": [
-                      "DISABLED",
-                      "OPTIONAL",
-                      "REQUIRED"
-                    ]
-                  },
-                  "code_archive_extensions": {
-                    "type": "string",
-                    "maxLength": 128
-                  },
-                  "code_archive_max_mb": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "demo_video_mode": {
-                    "type": "string",
-                    "enum": [
-                      "DISABLED",
-                      "OPTIONAL",
-                      "REQUIRED"
-                    ]
-                  },
-                  "demo_video_max_length": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "git_repo_mode": {
-                    "type": "string",
-                    "enum": [
-                      "DISABLED",
-                      "OPTIONAL",
-                      "REQUIRED"
-                    ]
-                  },
-                  "git_repo_max_length": {
-                    "type": "integer",
-                    "minimum": 1
+                  "materials": {
+                    "type": "array",
+                    "minItems": 0,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "material_name",
+                        "material_type",
+                        "material_mode",
+                        "visibility",
+                        "sort_no"
+                      ],
+                      "properties": {
+                        "material_name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "material_type": {
+                          "type": "string",
+                          "enum": [
+                            "FILE",
+                            "URL"
+                          ]
+                        },
+                        "material_mode": {
+                          "type": "string",
+                          "enum": [
+                            "DISABLED",
+                            "OPTIONAL",
+                            "REQUIRED"
+                          ]
+                        },
+                        "visibility": {
+                          "type": "string",
+                          "enum": [
+                            "BLIND_REVIEW",
+                            "ADMIN_ONLY"
+                          ]
+                        },
+                        "sort_no": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "allowed_extensions": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "description": "FILE 材料的逗号分隔扩展名；URL 材料必须为空"
+                        },
+                        "max_file_size_bytes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5368709120,
+                          "description": "FILE 材料的单文件上限，最大 5 GiB"
+                        },
+                        "max_length": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000,
+                          "description": "URL 材料的内容上限"
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -4264,7 +4279,8 @@
         "x-rate-limit": "写接口限流",
         "x-audit": true,
         "x-tables": [
-          "edition_work_policy",
+          "edition_work_config",
+          "edition_work_material",
           "work_submission",
           "sys_oper_log"
         ]
@@ -4275,8 +4291,8 @@
         "tags": [
           "作品与预审"
         ],
-        "summary": "管理员读取届次作品材料要求",
-        "description": "返回完整四类配置，包括 DISABLED 项和冻结状态。",
+        "summary": "管理员读取届次动态作品材料",
+        "description": "返回全部动态材料定义、material_version、rubric_version 以及两个冻结时间。存在首个作品快照后 material_frozen_at 不得再变化，但其他队伍仍可创建草稿。",
         "operationId": "ep_110",
         "security": [
           {
@@ -4324,8 +4340,9 @@
         "x-rate-limit": "常规接口限流",
         "x-audit": false,
         "x-tables": [
-          "edition_work_policy",
-          "work_submission"
+          "edition_work_config",
+          "edition_work_material",
+          "work_submission_material"
         ]
       }
     },
@@ -6013,7 +6030,7 @@
           "作品与预审"
         ],
         "summary": "创建作品草稿",
-        "description": "只有当前报名 APPROVED、报名仍是队伍当前轮次且作品窗口开放时，队长才能创建草稿。赛道由报名轮次决定，请求不得传 track_id；同一报名最多一个 DRAFT。",
+        "description": "只有当前报名 APPROVED、报名仍是队伍当前轮次且 now < work_deadline 时，队长才能创建草稿。首次草稿在同一事务中冻结届次材料版本并生成 work_submission_material 快照；其他队伍仍可使用同一冻结配置创建草稿。",
         "operationId": "ep_037",
         "security": [
           {
@@ -6086,6 +6103,11 @@
                           "type": "integer",
                           "description": "草稿乐观锁版本，后续保存和提交必须回传",
                           "example": 0
+                        },
+                        "material_version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "首次创建草稿时冻结的材料配置版本"
                         }
                       }
                     },
@@ -6123,6 +6145,9 @@
         "x-audit": true,
         "x-tables": [
           "work_submission",
+          "work_submission_material",
+          "edition_work_config",
+          "edition_work_material",
           "team",
           "contest_edition",
           "sys_oper_log"
@@ -6173,16 +6198,6 @@
                     "type": "string",
                     "maxLength": 500,
                     "description": "可选创新点简述"
-                  },
-                  "demo_video_url": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": "演示视频 HTTP/HTTPS URL"
-                  },
-                  "git_repo_url": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": "Git 仓库 HTTP/HTTPS URL"
                   }
                 }
               }
@@ -6197,7 +6212,7 @@
           "作品与预审"
         ],
         "summary": "查询作品版本详情",
-        "description": "队长可查看本队全部版本；教师和管理员只能查看 SUBMITTED / WITHDRAWN。DRAFT 对非上传队长统一返回 404，不返回团队身份或附件摘要。",
+        "description": "队长可查看本队全部动态材料快照；教师和范围管理员只读 SUBMITTED / WITHDRAWN；已分配评委只通过 EP-057 查看盲评视图。DRAFT 对非上传队长统一返回 404。",
         "operationId": "ep_038",
         "security": [
           {
@@ -6336,14 +6351,6 @@
                           "type": "string",
                           "nullable": true
                         },
-                        "demo_video_url": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "git_repo_url": {
-                          "type": "string",
-                          "nullable": true
-                        },
                         "submit_time": {
                           "type": "string",
                           "description": "提交时间",
@@ -6362,36 +6369,6 @@
                           "format": "date-time",
                           "nullable": true
                         },
-                        "files": {
-                          "type": "array",
-                          "description": "当前版本附件摘要",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "properties": {
-                              "file_id": {
-                                "type": "string"
-                              },
-                              "file_type": {
-                                "type": "string",
-                                "enum": [
-                                  "MAIN_DOCUMENT",
-                                  "CODE_ARCHIVE"
-                                ]
-                              },
-                              "file_name": {
-                                "type": "string"
-                              },
-                              "mime_type": {
-                                "type": "string",
-                                "nullable": true
-                              },
-                              "size": {
-                                "type": "integer"
-                              }
-                            }
-                          }
-                        },
                         "version": {
                           "type": "integer",
                           "description": "乐观锁版本"
@@ -6404,6 +6381,87 @@
                         },
                         "can_withdraw": {
                           "type": "boolean"
+                        },
+                        "materials": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "submission_material_id",
+                              "material_name",
+                              "material_type",
+                              "material_mode",
+                              "visibility",
+                              "sort_no",
+                              "url_value",
+                              "files"
+                            ],
+                            "properties": {
+                              "submission_material_id": {
+                                "type": "string"
+                              },
+                              "material_name": {
+                                "type": "string"
+                              },
+                              "material_type": {
+                                "type": "string",
+                                "enum": [
+                                  "FILE",
+                                  "URL"
+                                ]
+                              },
+                              "material_mode": {
+                                "type": "string",
+                                "enum": [
+                                  "DISABLED",
+                                  "OPTIONAL",
+                                  "REQUIRED"
+                                ]
+                              },
+                              "visibility": {
+                                "type": "string",
+                                "enum": [
+                                  "BLIND_REVIEW",
+                                  "ADMIN_ONLY"
+                                ]
+                              },
+                              "sort_no": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "url_value": {
+                                "type": "string",
+                                "maxLength": 1000,
+                                "nullable": true
+                              },
+                              "files": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "file_id": {
+                                      "type": "string"
+                                    },
+                                    "file_name": {
+                                      "type": "string",
+                                      "description": "仅作品本人和范围管理员场景返回"
+                                    },
+                                    "mime_type": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "file_size": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
                         }
                       }
                     },
@@ -6438,6 +6496,7 @@
         "x-audit": false,
         "x-tables": [
           "work_submission",
+          "work_submission_material",
           "work_file",
           "file"
         ]
@@ -6447,7 +6506,7 @@
           "作品与预审"
         ],
         "summary": "修改草稿作品",
-        "description": "仅 DRAFT 且未超过 work_deadline 时允许保存。每次保存只增加乐观锁 version，不改变 version_no；PRESET_TOPICS 首次正式提交前可修改固定赛题。",
+        "description": "仅 DRAFT 且 now < work_deadline 时允许保存。每次保存只增加乐观锁 version，不改变 version_no；URL 内容必须按 submission_material_id 单独保存，不得写回固定字段。",
         "operationId": "ep_039",
         "security": [
           {
@@ -6555,6 +6614,7 @@
         "x-audit": true,
         "x-tables": [
           "work_submission",
+          "work_submission_material",
           "sys_oper_log"
         ],
         "requestBody": {
@@ -6570,8 +6630,7 @@
                 "properties": {
                   "version": {
                     "type": "integer",
-                    "minimum": 0,
-                    "description": "乐观锁版本号"
+                    "minimum": 0
                   },
                   "work_title": {
                     "type": "string",
@@ -6579,8 +6638,7 @@
                   },
                   "summary": {
                     "type": "string",
-                    "maxLength": 500,
-                    "description": "作品说明"
+                    "maxLength": 500
                   },
                   "topic_id": {
                     "type": "string",
@@ -6606,13 +6664,27 @@
                     "type": "string",
                     "maxLength": 500
                   },
-                  "demo_video_url": {
-                    "type": "string",
-                    "maxLength": 1000
-                  },
-                  "git_repo_url": {
-                    "type": "string",
-                    "maxLength": 1000
+                  "material_urls": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "description": "按快照材料 ID 覆盖 URL 内容；FILE 材料不得出现在此数组",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "submission_material_id"
+                      ],
+                      "properties": {
+                        "submission_material_id": {
+                          "type": "string"
+                        },
+                        "url_value": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "nullable": true
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -6627,7 +6699,7 @@
           "作品与预审"
         ],
         "summary": "正式提交作品",
-        "description": "只接收乐观锁 version，不接收作品标题、说明、赛题或项目内容。前端如存在未保存修改，应先调用 EP-039 保存。提交成功后 DRAFT 转 SUBMITTED 并锁定内容和附件，不创建 AI 预审任务。",
+        "description": "只接收乐观锁 version。提交要求 now < work_deadline，并按冻结材料快照校验所有 REQUIRED 材料；FILE 材料文件数 1～20，URL 材料内容非空。提交成功后锁定材料快照和文件，不创建 AI 预审任务。",
         "operationId": "ep_040",
         "security": [
           {
@@ -6736,6 +6808,7 @@
         "x-audit": true,
         "x-tables": [
           "work_submission",
+          "work_submission_material",
           "work_file",
           "work_content_lock",
           "sys_oper_log"
@@ -6760,260 +6833,6 @@
             }
           }
         }
-      }
-    },
-    "/submissions/{submission_id}/files/{file_type}": {
-      "put": {
-        "tags": [
-          "作品与预审"
-        ],
-        "summary": "设置或替换作品附件",
-        "description": "仅 DRAFT 可操作；按 file_type 整体替换。文件必须已完成上传、属于当前队长，并通过服务端扩展名、大小和文件头校验。相同文件重复设置幂等。",
-        "operationId": "ep_041",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "submission_id",
-            "in": "path",
-            "required": true,
-            "description": "提交版本 ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "file_type",
-            "in": "path",
-            "required": true,
-            "description": "MAIN_DOCUMENT 或 CODE_ARCHIVE",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "MAIN_DOCUMENT",
-                "CODE_ARCHIVE"
-              ]
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "description": "客户端生成的请求唯一键；重试时必须复用。",
-            "schema": {
-              "type": "string",
-              "maxLength": 64,
-              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "设置成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "message",
-                    "data",
-                    "trace_id"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "ok"
-                    },
-                    "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "提交版本 ID"
-                        },
-                        "status": {
-                          "type": "string",
-                          "example": "DRAFT"
-                        },
-                        "version": {
-                          "type": "integer",
-                          "description": "附件设置后的乐观锁版本"
-                        },
-                        "version_no": {
-                          "type": "integer",
-                          "description": "报名内版本序号"
-                        }
-                      }
-                    },
-                    "trace_id": {
-                      "type": "string",
-                      "description": "服务端生成的请求追踪号",
-                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "x-endpoint-id": "EP-041",
-        "x-permission": "submission:file:add",
-        "x-data-scope": "TEAM",
-        "x-idempotency": "是，(submission_id, file_type, file_id, version) 幂等",
-        "x-rate-limit": "常规接口限流",
-        "x-audit": true,
-        "x-tables": [
-          "work_file",
-          "file",
-          "work_submission",
-          "sys_oper_log"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "file_id": {
-                    "type": "string",
-                    "description": "文件 ID"
-                  },
-                  "version": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "作品乐观锁版本"
-                  }
-                },
-                "required": [
-                  "file_id",
-                  "version"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "作品与预审"
-        ],
-        "summary": "移除作品附件",
-        "description": "仅 DRAFT 可用；重复移除返回当前成功状态并写审计。",
-        "operationId": "ep_112",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "submission_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "file_type",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "MAIN_DOCUMENT",
-                "CODE_ARCHIVE"
-              ]
-            }
-          },
-          {
-            "name": "version",
-            "in": "query",
-            "required": true,
-            "description": "作品乐观锁版本",
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "maxLength": 64
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "移除成功或已不存在",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkSubmissionVersionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "x-endpoint-id": "EP-112",
-        "x-permission": "submission:file:add",
-        "x-data-scope": "TEAM",
-        "x-idempotency": "是，使用 Idempotency-Key；重复移除不重复写业务变化",
-        "x-rate-limit": "写接口限流",
-        "x-audit": true,
-        "x-tables": [
-          "work_file",
-          "work_submission",
-          "sys_oper_log"
-        ]
       }
     },
     "/submissions/{submission_id}/withdraw": {
@@ -8250,7 +8069,7 @@
           "文件存储"
         ],
         "summary": "断点续传下载文件",
-        "description": "按 Range 请求返回文件片段；服务端校验文件、作品和当前用户归属。",
+        "description": "断点续传下载统一文件。动态作品材料必须校验文件属于当前 submission_material、材料可见范围、任务未取消、评委确属该版本以及教师有效指导关系；不满足统一返回 40404，禁止通过 file_id 探测。",
         "operationId": "ep_050",
         "security": [
           {
@@ -8330,8 +8149,10 @@
         "x-tables": [
           "file",
           "work_file",
+          "work_submission_material",
           "work_submission",
-          "team"
+          "review_assignment",
+          "team_teacher_application"
         ]
       }
     },
@@ -8439,7 +8260,7 @@
           "评审管理"
         ],
         "summary": "查询评分维度",
-        "description": "返回届次评分维度和权重；管理员可编辑，评委只读。",
+        "description": "返回 1～10 个有效评分维度；每项固定 0-100 分，权重合计 100.00，按 sort_no 排序。评委只读，管理员可编辑；首次成功分配后冻结。",
         "operationId": "ep_052",
         "security": [
           {
@@ -8482,35 +8303,48 @@
                     },
                     "data": {
                       "type": "array",
+                      "maxItems": 10,
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "dimension_name",
+                          "weight",
+                          "score_range",
+                          "sort_no",
+                          "version"
+                        ],
                         "properties": {
                           "id": {
-                            "type": "string",
-                            "description": "维度 ID"
+                            "type": "string"
                           },
                           "dimension_name": {
-                            "type": "string",
-                            "description": "维度名称"
+                            "type": "string"
                           },
                           "weight": {
                             "type": "string",
-                            "description": "权重，保留两位小数的字符串",
+                            "description": "两位小数权重字符串",
                             "example": "20.00"
                           },
                           "score_range": {
                             "type": "string",
-                            "description": "分值范围",
-                            "example": "0-100"
+                            "enum": [
+                              "0-100"
+                            ]
                           },
                           "description": {
                             "type": "string",
-                            "description": "评分说明"
+                            "nullable": true
                           },
                           "sort_no": {
                             "type": "integer",
-                            "description": "排序号"
+                            "minimum": 1,
+                            "maximum": 10
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 0
                           }
                         }
                       }
@@ -8537,12 +8371,14 @@
         },
         "x-endpoint-id": "EP-052",
         "x-permission": "review:rubric:list",
-        "x-data-scope": "ASSIGNED / ALL",
+        "x-data-scope": "ASSIGNED / 届次管理范围",
         "x-idempotency": "是",
         "x-rate-limit": "常规接口限流",
         "x-audit": false,
         "x-tables": [
-          "review_rubric"
+          "review_rubric",
+          "edition_work_config",
+          "review_assignment"
         ]
       },
       "post": {
@@ -8550,7 +8386,7 @@
           "评审管理"
         ],
         "summary": "新增评分维度",
-        "description": "管理员新增评分维度；同届次维度权重合计必须为 100.00。",
+        "description": "管理员新增评分维度。每次成功保存后有效维度必须为 1～10 个，权重合计 100.00；维度冻结时间非空时返回 409。软删除维度允许重新创建同名维度。",
         "operationId": "ep_053",
         "security": [
           {
@@ -8640,12 +8476,13 @@
         },
         "x-endpoint-id": "EP-053",
         "x-permission": "review:rubric:create",
-        "x-data-scope": "ALL",
+        "x-data-scope": "届次管理范围",
         "x-idempotency": "是，使用 Idempotency-Key 与同届次名称唯一约束",
         "x-rate-limit": "常规接口限流",
         "x-audit": true,
         "x-tables": [
           "review_rubric",
+          "edition_work_config",
           "sys_oper_log"
         ],
         "requestBody": {
@@ -8655,35 +8492,31 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "properties": {
-                  "dimension_name": {
-                    "type": "string",
-                    "description": "维度名称"
-                  },
-                  "weight": {
-                    "type": "string",
-                    "description": "权重，0.01-100.00"
-                  },
-                  "score_range": {
-                    "type": "string",
-                    "description": "分值范围",
-                    "example": "0-100"
-                  },
-                  "description": {
-                    "type": "string",
-                    "description": "评分说明"
-                  },
-                  "sort_no": {
-                    "type": "integer",
-                    "description": "排序号",
-                    "minimum": 1
-                  }
-                },
                 "required": [
                   "dimension_name",
                   "weight",
-                  "score_range"
-                ]
+                  "sort_no"
+                ],
+                "properties": {
+                  "dimension_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "weight": {
+                    "type": "string",
+                    "description": "0.01～100.00；最终有效权重合计必须为 100.00"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "sort_no": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                }
               }
             }
           }
@@ -8696,7 +8529,7 @@
           "评审管理"
         ],
         "summary": "修改评分维度",
-        "description": "管理员修改维度；已产生评分记录后只能改说明和排序，不得改变权重语义。",
+        "description": "管理员修改未冻结评分维度；必须提交 rubric 的 version。冻结后不可修改。分数范围固定 0-100，不再接受 score_range 变更。",
         "operationId": "ep_054",
         "security": [
           {
@@ -8751,14 +8584,22 @@
                     "data": {
                       "type": "object",
                       "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "version",
+                        "rubric_version"
+                      ],
                       "properties": {
                         "id": {
-                          "type": "string",
-                          "description": "维度 ID"
+                          "type": "string"
                         },
                         "version": {
                           "type": "integer",
-                          "description": "新版本号"
+                          "description": "维度乐观锁新版本"
+                        },
+                        "rubric_version": {
+                          "type": "integer",
+                          "description": "届次维度配置版本"
                         }
                       }
                     },
@@ -8790,13 +8631,13 @@
         },
         "x-endpoint-id": "EP-054",
         "x-permission": "review:rubric:update",
-        "x-data-scope": "ALL",
+        "x-data-scope": "届次管理范围",
         "x-idempotency": "是，相同版本与内容只生效一次",
         "x-rate-limit": "常规接口限流",
         "x-audit": true,
         "x-tables": [
           "review_rubric",
-          "review_score",
+          "edition_work_config",
           "sys_oper_log"
         ],
         "requestBody": {
@@ -8806,39 +8647,167 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
                 "properties": {
                   "dimension_name": {
                     "type": "string",
-                    "description": "维度名称"
+                    "minLength": 1,
+                    "maxLength": 100
                   },
                   "weight": {
                     "type": "string",
-                    "description": "权重"
-                  },
-                  "score_range": {
-                    "type": "string",
-                    "description": "分值范围"
+                    "description": "0.01～100.00"
                   },
                   "description": {
                     "type": "string",
-                    "description": "评分说明"
+                    "maxLength": 500
                   },
                   "sort_no": {
                     "type": "integer",
-                    "description": "排序号"
+                    "minimum": 1,
+                    "maximum": 10
                   },
                   "version": {
                     "type": "integer",
-                    "description": "乐观锁版本号"
+                    "minimum": 0
                   }
-                },
-                "required": [
-                  "version"
-                ]
+                }
               }
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "评审管理"
+        ],
+        "summary": "删除评分维度",
+        "description": "管理员软删除未冻结评分维度并写审计。删除后有效维度数仍必须在 1～10，权重合计仍为 100.00；冻结后返回 409，已有评分快照不得丢失。",
+        "operationId": "ep_114",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "rubric_id",
+            "in": "path",
+            "required": true,
+            "description": "维度 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "description": "维度乐观锁版本",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功或已删除",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "deleted",
+                        "rubric_version"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "deleted": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "rubric_version": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "description": "服务端生成的请求追踪号",
+                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-114",
+        "x-permission": "review:rubric:delete",
+        "x-data-scope": "届次管理范围",
+        "x-idempotency": "是，使用 Idempotency-Key 与 rubric version",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "review_rubric",
+          "edition_work_config",
+          "review_score",
+          "sys_oper_log"
+        ]
       }
     },
     "/review-assignments": {
@@ -8847,7 +8816,7 @@
           "评审管理"
         ],
         "summary": "查询评审任务",
-        "description": "评委只能看到分配给自己的任务；管理员可按届次、状态和评委筛选。",
+        "description": "评委只看到分配给自己的有效任务；范围管理员可按届次、评委和状态筛选。CANCELLED 不进入有效完成数或平均分。",
         "operationId": "ep_055",
         "security": [
           {
@@ -8916,7 +8885,8 @@
               "enum": [
                 "PENDING",
                 "IN_PROGRESS",
-                "SUBMITTED"
+                "SUBMITTED",
+                "CANCELLED"
               ]
             }
           }
@@ -9029,7 +8999,7 @@
         },
         "x-endpoint-id": "EP-055",
         "x-permission": "review:assignment:list",
-        "x-data-scope": "ASSIGNED / ALL",
+        "x-data-scope": "ASSIGNED / 届次管理范围",
         "x-idempotency": "是",
         "x-rate-limit": "常规接口限流",
         "x-audit": false,
@@ -9044,7 +9014,7 @@
           "评审管理"
         ],
         "summary": "分配评审任务",
-        "description": "管理员为已锁定作品分配评委，每份作品至少两名专家，且排除本人指导队伍。",
+        "description": "管理员只能为届次范围内当前 SUBMITTED 作品分配 2～3 名无冲突评委。同一作品和评委只允许一条历史任务；补分配后有效评委仍不得超过 3 名。首次成功分配在同一事务中冻结评分维度。",
         "operationId": "ep_056",
         "security": [
           {
@@ -9132,12 +9102,14 @@
         },
         "x-endpoint-id": "EP-056",
         "x-permission": "review:assignment:create",
-        "x-data-scope": "ALL",
+        "x-data-scope": "届次管理范围",
         "x-idempotency": "是，同一作品与评委组合唯一",
         "x-rate-limit": "常规接口限流",
         "x-audit": true,
         "x-tables": [
           "review_assignment",
+          "review_rubric",
+          "edition_work_config",
           "work_submission",
           "team",
           "sys_oper_log"
@@ -9149,41 +9121,34 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "edition_id",
+                  "submission_ids",
+                  "reviewer_ids"
+                ],
                 "properties": {
                   "edition_id": {
-                    "type": "string",
-                    "description": "届次 ID"
+                    "type": "string"
                   },
                   "submission_ids": {
                     "type": "array",
-                    "description": "作品版本 ID 列表",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true,
                     "items": {
                       "type": "string"
                     }
                   },
                   "reviewer_ids": {
                     "type": "array",
-                    "description": "评委 ID 列表",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true,
                     "items": {
                       "type": "string"
                     }
-                  },
-                  "blind": {
-                    "type": "boolean",
-                    "description": "是否盲评，默认 true",
-                    "example": true
-                  },
-                  "version": {
-                    "type": "integer",
-                    "description": "分配规则版本号",
-                    "example": 0
                   }
-                },
-                "required": [
-                  "edition_id",
-                  "submission_ids",
-                  "reviewer_ids"
-                ]
+                }
               }
             }
           }
@@ -9196,7 +9161,7 @@
           "评审管理"
         ],
         "summary": "查询盲评任务",
-        "description": "返回分配给当前评委的作品视图，隐藏队伍、成员、指导教师和预审来源信息。",
+        "description": "返回当前评委的类型化盲评视图。仅包含 task、作品版本与内容快照、评分维度和 BLIND_REVIEW 材料；禁止返回队伍、成员、教师、学校、学号、原始文件名或 ADMIN_ONLY 材料。任务取消、非本人或 out-of-scope 统一返回 40404。",
         "operationId": "ep_057",
         "security": [
           {
@@ -9240,39 +9205,245 @@
                     "data": {
                       "type": "object",
                       "additionalProperties": false,
+                      "required": [
+                        "assignment_id",
+                        "status",
+                        "submission_id",
+                        "version_no",
+                        "work_title",
+                        "summary",
+                        "materials",
+                        "dimensions",
+                        "version",
+                        "can_score",
+                        "read_only"
+                      ],
                       "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "评审任务 ID"
+                        "assignment_id": {
+                          "type": "string"
                         },
                         "status": {
                           "type": "string",
-                          "description": "状态"
+                          "enum": [
+                            "PENDING",
+                            "IN_PROGRESS",
+                            "SUBMITTED"
+                          ]
                         },
-                        "blind_submission": {
-                          "type": "object",
-                          "description": "脱敏后的作品视图"
+                        "submission_id": {
+                          "type": "string"
+                        },
+                        "version_no": {
+                          "type": "integer"
+                        },
+                        "work_title": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "summary": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "track_name_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_mode_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "single_topic_title_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "single_topic_description_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_name_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "topic_description_snapshot": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "project_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "project_direction": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "project_description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "tech_keywords": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "innovation_summary": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "materials": {
+                          "type": "array",
+                          "description": "仅 BLIND_REVIEW 材料；文件不返回原始文件名",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "submission_material_id",
+                              "material_name",
+                              "material_type",
+                              "sort_no",
+                              "url_value",
+                              "files"
+                            ],
+                            "properties": {
+                              "submission_material_id": {
+                                "type": "string"
+                              },
+                              "material_name": {
+                                "type": "string"
+                              },
+                              "material_type": {
+                                "type": "string",
+                                "enum": [
+                                  "FILE",
+                                  "URL"
+                                ]
+                              },
+                              "sort_no": {
+                                "type": "integer"
+                              },
+                              "url_value": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "files": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "file_id",
+                                    "mime_type",
+                                    "file_size",
+                                    "sort_no"
+                                  ],
+                                  "properties": {
+                                    "file_id": {
+                                      "type": "string"
+                                    },
+                                    "mime_type": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "file_size": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "sort_no": {
+                                      "type": "integer",
+                                      "minimum": 1
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
                         },
                         "dimensions": {
                           "type": "array",
-                          "description": "评分维度",
+                          "minItems": 1,
+                          "maxItems": 10,
                           "items": {
-                            "type": "string"
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "dimension_name",
+                              "weight",
+                              "score_range",
+                              "sort_no",
+                              "version"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "dimension_name": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": "string",
+                                "description": "两位小数权重字符串",
+                                "example": "20.00"
+                              },
+                              "score_range": {
+                                "type": "string",
+                                "enum": [
+                                  "0-100"
+                                ]
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "sort_no": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 10
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        },
+                        "scores": {
+                          "type": "array",
+                          "description": "当前任务已保存的维度评分",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "rubric_id": {
+                                "type": "string"
+                              },
+                              "score": {
+                                "type": "string"
+                              },
+                              "comment": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
                           }
                         },
                         "total_score": {
                           "type": "string",
-                          "description": "已计算总分",
                           "nullable": true
                         },
                         "comment": {
                           "type": "string",
-                          "description": "评语",
                           "nullable": true
                         },
                         "version": {
                           "type": "integer",
-                          "description": "版本号"
+                          "minimum": 0
+                        },
+                        "can_score": {
+                          "type": "boolean",
+                          "description": "review_start <= now < publish_start"
+                        },
+                        "read_only": {
+                          "type": "boolean",
+                          "description": "now < review_start 或 now >= publish_start"
                         }
                       }
                     },
@@ -9308,8 +9479,10 @@
         "x-tables": [
           "review_assignment",
           "work_submission",
+          "work_submission_material",
           "work_file",
-          "file"
+          "file",
+          "review_rubric"
         ]
       }
     },
@@ -9318,8 +9491,8 @@
         "tags": [
           "评审管理"
         ],
-        "summary": "保存并提交维度评分",
-        "description": "按维度整体替换评分，服务端重新计算加权总分；提交前允许覆盖，提交后锁定。",
+        "summary": "覆盖保存评分",
+        "description": "覆盖语义：未出现在 scores 中的有效维度视为未评分或已清空。首次保存进入 IN_PROGRESS，清空后仍为 IN_PROGRESS。仅 review_start <= now < publish_start 可写；SUBMITTED 或 CANCELLED 不可修改。",
         "operationId": "ep_058",
         "security": [
           {
@@ -9339,7 +9512,7 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "required": false,
+            "required": true,
             "description": "客户端生成的请求唯一键；重试时必须复用。",
             "schema": {
               "type": "string",
@@ -9439,27 +9612,47 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "scores",
+                  "version"
+                ],
                 "properties": {
                   "scores": {
                     "type": "array",
-                    "description": "维度评分列表",
+                    "maxItems": 10,
                     "items": {
-                      "type": "string"
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "rubric_id",
+                        "score"
+                      ],
+                      "properties": {
+                        "rubric_id": {
+                          "type": "string"
+                        },
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100,
+                          "multipleOf": 0.01
+                        },
+                        "comment": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      }
                     }
                   },
                   "comment": {
                     "type": "string",
-                    "description": "整体评语，不超过 1000 字"
+                    "maxLength": 1000
                   },
                   "version": {
                     "type": "integer",
-                    "description": "乐观锁版本号"
+                    "minimum": 0
                   }
-                },
-                "required": [
-                  "scores",
-                  "version"
-                ]
+                }
               }
             }
           }
@@ -9472,7 +9665,7 @@
           "评审管理"
         ],
         "summary": "提交评审结果",
-        "description": "锁定评分并置为已提交；全部专家提交前管理员不能发布成绩。",
+        "description": "确认前必须存在全部有效维度评分，且仅 review_start <= now < publish_start 可写。确认后状态固定 SUBMITTED，不可修改；发布开始后只读。",
         "operationId": "ep_059",
         "security": [
           {
@@ -9574,6 +9767,7 @@
         "x-tables": [
           "review_assignment",
           "review_score",
+          "review_rubric",
           "sys_oper_log"
         ],
         "requestBody": {
@@ -14866,6 +15060,832 @@
           "audit_log"
         ]
       }
+    },
+    "/submissions/{submission_id}/materials/{submission_material_id}/files": {
+      "put": {
+        "tags": [
+          "作品与预审"
+        ],
+        "summary": "覆盖材料文件集合",
+        "description": "仅 DRAFT 且 now < work_deadline 可操作。按 submission_material_id 覆盖该项 FILE 材料的 file_id 集合；0～20 个文件，单文件最大 5 GiB。文件必须完成上传并属于当前队长，URL 材料和 DISABLED 材料不可写文件。",
+        "operationId": "ep_041",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "description": "提交版本 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "submission_material_id",
+            "in": "path",
+            "required": true,
+            "description": "作品材料快照 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "覆盖成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "submission_material_id": {
+                          "type": "string"
+                        },
+                        "file_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "description": "服务端生成的请求追踪号",
+                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-041",
+        "x-permission": "submission:file:add",
+        "x-data-scope": "TEAM",
+        "x-idempotency": "是，按 submission_id、submission_material_id、file_ids 与 version 幂等",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "work_submission_material",
+          "work_file",
+          "file",
+          "work_submission",
+          "sys_oper_log"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file_ids",
+                  "version"
+                ],
+                "properties": {
+                  "file_ids": {
+                    "type": "array",
+                    "minItems": 0,
+                    "maxItems": 20,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/submissions/{submission_id}/materials/{submission_material_id}/files/{file_id}": {
+      "delete": {
+        "tags": [
+          "作品与预审"
+        ],
+        "summary": "移除材料中的单个文件",
+        "description": "仅 DRAFT 且 now < work_deadline 可操作。重复移除同一文件返回当前成功状态并写审计；必须同时校验 submission_id、submission_material_id 与 file_id 的归属。",
+        "operationId": "ep_112",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "description": "提交版本 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "submission_material_id",
+            "in": "path",
+            "required": true,
+            "description": "作品材料快照 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "description": "待移除文件 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "description": "作品乐观锁版本",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "移除成功或文件已不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "submission_material_id": {
+                          "type": "string"
+                        },
+                        "file_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "description": "服务端生成的请求追踪号",
+                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-112",
+        "x-permission": "submission:file:add",
+        "x-data-scope": "TEAM",
+        "x-idempotency": "是，使用 Idempotency-Key；重复移除不重复写业务变化",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "work_submission_material",
+          "work_file",
+          "work_submission",
+          "sys_oper_log"
+        ]
+      }
+    },
+    "/submissions/{submission_id}/available-reviewers": {
+      "get": {
+        "tags": [
+          "评审管理"
+        ],
+        "summary": "查询可分配评委",
+        "description": "管理员查询当前 SUBMITTED 作品可新增的评委候选。只返回启用 REVIEWER 且不与本队队长、当前或历史指导教师、成员学校+学号快照冲突，并且该作品尚无有效历史任务的人员。",
+        "operationId": "ep_115",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "description": "作品版本 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "按姓名或用户名筛选，最多 100 个字符",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "reviewer_id",
+                              "reviewer_name"
+                            ],
+                            "properties": {
+                              "reviewer_id": {
+                                "type": "string"
+                              },
+                              "reviewer_name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "description": "服务端生成的请求追踪号",
+                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-115",
+        "x-permission": "review:assignment:create",
+        "x-data-scope": "届次管理范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "review_assignment",
+          "sys_user",
+          "team",
+          "team_member",
+          "team_registration"
+        ]
+      }
+    },
+    "/review-assignments/{assignment_id}/cancel": {
+      "post": {
+        "tags": [
+          "评审管理"
+        ],
+        "summary": "取消评审任务",
+        "description": "范围管理员仅可在 now < publish_start 时取消 PENDING / IN_PROGRESS 任务。取消后保留历史且立即禁止读取详情和文件；CANCELLED 不计入有效完成数和平均分。",
+        "operationId": "ep_116",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignment_id",
+            "in": "path",
+            "required": true,
+            "description": "评审任务 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "客户端生成的请求唯一键；重试时必须复用。",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "取消成功或已取消",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "assignment_id",
+                        "status",
+                        "version"
+                      ],
+                      "properties": {
+                        "assignment_id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "CANCELLED"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "description": "服务端生成的请求追踪号",
+                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-116",
+        "x-permission": "review:assignment:cancel",
+        "x-data-scope": "届次管理范围",
+        "x-idempotency": "是，使用 Idempotency-Key 与 assignment version",
+        "x-rate-limit": "写接口限流",
+        "x-audit": true,
+        "x-tables": [
+          "review_assignment",
+          "sys_oper_log"
+        ]
+      }
+    },
+    "/editions/{edition_id}/review-progress": {
+      "get": {
+        "tags": [
+          "评审管理"
+        ],
+        "summary": "查询管理员评审进度和结果",
+        "description": "范围管理员分页查看作品评审进度。全部有效任务 SUBMITTED 后才返回个人评分和平均分；CANCELLED 不计入完成数与分母。全部完成前只返回进度计数。",
+        "operationId": "ep_117",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "description": "届次 ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "submission_id",
+            "in": "query",
+            "required": false,
+            "description": "按作品版本筛选",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items",
+                        "total",
+                        "page",
+                        "size",
+                        "has_more"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "submission_id",
+                              "work_title",
+                              "effective_assignment_count",
+                              "submitted_count",
+                              "cancelled_count",
+                              "results_released",
+                              "average_score",
+                              "assignment_results"
+                            ],
+                            "properties": {
+                              "submission_id": {
+                                "type": "string"
+                              },
+                              "work_title": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "effective_assignment_count": {
+                                "type": "integer"
+                              },
+                              "submitted_count": {
+                                "type": "integer"
+                              },
+                              "cancelled_count": {
+                                "type": "integer"
+                              },
+                              "results_released": {
+                                "type": "boolean"
+                              },
+                              "average_score": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "assignment_results": {
+                                "type": "array",
+                                "nullable": true,
+                                "description": "仅 results_released=true 时返回；否则为 null",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "assignment_id",
+                                    "reviewer_id",
+                                    "status",
+                                    "total_score",
+                                    "scores"
+                                  ],
+                                  "properties": {
+                                    "assignment_id": {
+                                      "type": "string"
+                                    },
+                                    "reviewer_id": {
+                                      "type": "string"
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SUBMITTED"
+                                      ]
+                                    },
+                                    "total_score": {
+                                      "type": "string"
+                                    },
+                                    "scores": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "rubric_id": {
+                                            "type": "string"
+                                          },
+                                          "score": {
+                                            "type": "string"
+                                          },
+                                          "comment": {
+                                            "type": "string",
+                                            "nullable": true
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "has_more": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "description": "服务端生成的请求追踪号",
+                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-117",
+        "x-permission": "review:progress:view + review:result:view",
+        "x-data-scope": "届次管理范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "review_assignment",
+          "review_score",
+          "review_rubric",
+          "work_submission"
+        ]
+      }
     }
   },
   "components": {
@@ -15144,7 +16164,8 @@
         "properties": {
           "code": {
             "type": "integer",
-            "example": 0
+            "example": 0,
+            "description": "0 表示成功"
           },
           "message": {
             "type": "string",
@@ -15155,77 +16176,111 @@
             "additionalProperties": false,
             "required": [
               "edition_id",
-              "version",
-              "config_frozen"
+              "material_version",
+              "material_frozen_at",
+              "rubric_version",
+              "rubric_frozen_at",
+              "materials"
             ],
             "properties": {
               "edition_id": {
                 "type": "string"
               },
-              "main_material_mode": {
-                "type": "string",
-                "enum": [
-                  "DISABLED",
-                  "OPTIONAL",
-                  "REQUIRED"
-                ]
-              },
-              "main_material_name": {
-                "type": "string"
-              },
-              "main_material_extensions": {
-                "type": "string"
-              },
-              "main_material_max_mb": {
-                "type": "integer"
-              },
-              "code_archive_mode": {
-                "type": "string",
-                "enum": [
-                  "DISABLED",
-                  "OPTIONAL",
-                  "REQUIRED"
-                ]
-              },
-              "code_archive_extensions": {
-                "type": "string"
-              },
-              "code_archive_max_mb": {
-                "type": "integer"
-              },
-              "demo_video_mode": {
-                "type": "string",
-                "enum": [
-                  "DISABLED",
-                  "OPTIONAL",
-                  "REQUIRED"
-                ]
-              },
-              "demo_video_max_length": {
-                "type": "integer"
-              },
-              "git_repo_mode": {
-                "type": "string",
-                "enum": [
-                  "DISABLED",
-                  "OPTIONAL",
-                  "REQUIRED"
-                ]
-              },
-              "git_repo_max_length": {
-                "type": "integer"
-              },
-              "version": {
+              "material_version": {
                 "type": "integer",
                 "minimum": 0
               },
-              "config_frozen": {
-                "type": "boolean"
+              "material_frozen_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "rubric_version": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rubric_frozen_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "materials": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "material_name",
+                    "material_type",
+                    "material_mode",
+                    "visibility",
+                    "sort_no"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "届次材料定义 ID"
+                    },
+                    "material_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "material_type": {
+                      "type": "string",
+                      "enum": [
+                        "FILE",
+                        "URL"
+                      ]
+                    },
+                    "material_mode": {
+                      "type": "string",
+                      "enum": [
+                        "DISABLED",
+                        "OPTIONAL",
+                        "REQUIRED"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "BLIND_REVIEW",
+                        "ADMIN_ONLY"
+                      ]
+                    },
+                    "sort_no": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    "allowed_extensions": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "description": "FILE 材料的逗号分隔扩展名；URL 材料必须为空"
+                    },
+                    "max_file_size_bytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5368709120,
+                      "description": "FILE 材料的单文件上限，最大 5 GiB"
+                    },
+                    "max_length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "URL 材料的内容上限"
+                    }
+                  }
+                }
               }
             }
           },
           "trace_id": {
-            "type": "string"
+            "type": "string",
+            "description": "服务端生成的请求追踪号",
+            "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
           }
         }
       },
@@ -16656,7 +17711,7 @@
   "x-group": "第6组",
   "x-contract-source": "docs/api/openapi-v1.json",
   "x-database-tables": 29,
-  "x-endpoint-count": 105,
+  "x-endpoint-count": 109,
   "x-business-baseline": {
     "version": "1.4.1",
     "date": "2026-11-19",

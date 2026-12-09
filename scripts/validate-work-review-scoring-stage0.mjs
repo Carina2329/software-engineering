@@ -1,0 +1,121 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+const root = process.cwd()
+const openApiPath = path.join(root, 'docs/api/openapi-v1.json')
+const summaryPath = path.join(root, 'docs/api/接口汇总.md')
+const preflightPath = path.join(root, 'docs/sql/2026-12-09-work-review-scoring-preflight.sql')
+
+const read = file => fs.readFileSync(file, 'utf8')
+const assert = (condition, message) => {
+  if (!condition) {
+    throw new Error(message)
+  }
+}
+
+const doc = JSON.parse(read(openApiPath))
+const operations = []
+for (const [endpointPath, item] of Object.entries(doc.paths)) {
+  for (const [method, operation] of Object.entries(item)) {
+    if (operation['x-endpoint-id']) {
+      operations.push({
+        method: method.toUpperCase(),
+        path: endpointPath,
+        operation
+      })
+    }
+  }
+}
+
+assert(doc.info.version === '1.9.0', `unexpected OpenAPI version: ${doc.info.version}`)
+assert(operations.length === 109, `expected 109 endpoints, got ${operations.length}`)
+assert(doc['x-endpoint-count'] === 109, `unexpected endpoint count metadata: ${doc['x-endpoint-count']}`)
+
+const endpointIds = operations.map(item => item.operation['x-endpoint-id'])
+assert(new Set(endpointIds).size === endpointIds.length, 'endpoint IDs must be unique')
+
+const endpoint = (id, method, endpointPath) => {
+  const matches = operations.filter(
+    item =>
+      item.operation['x-endpoint-id'] === id &&
+      item.method === method &&
+      item.path === endpointPath
+  )
+  assert(matches.length === 1, `missing or duplicate ${id} ${method} ${endpointPath}`)
+  return matches[0].operation
+}
+
+endpoint('EP-041', 'PUT', '/submissions/{submission_id}/materials/{submission_material_id}/files')
+endpoint('EP-112', 'DELETE', '/submissions/{submission_id}/materials/{submission_material_id}/files/{file_id}')
+endpoint('EP-109', 'GET', '/editions/{edition_id}/work-policy')
+endpoint('EP-110', 'GET', '/editions/{edition_id}/work-policy/manage')
+endpoint('EP-114', 'DELETE', '/rubrics/{rubric_id}')
+endpoint('EP-115', 'GET', '/submissions/{submission_id}/available-reviewers')
+endpoint('EP-116', 'POST', '/review-assignments/{assignment_id}/cancel')
+endpoint('EP-117', 'GET', '/editions/{edition_id}/review-progress')
+endpoint('EP-118', 'GET', '/search/contests/suggest')
+endpoint('EP-119', 'GET', '/search/contests')
+
+assert(!doc.paths['/submissions/{submission_id}/files/{file_type}'], 'legacy fixed-file path must be removed')
+assert(!doc.paths['/search/contests/suggest']?.get?.operationId?.includes('109'), 'search suggest must not reuse EP-109')
+assert(!doc.paths['/search/contests']?.get?.operationId?.includes('110'), 'search must not reuse EP-110')
+
+const createProperties =
+  doc.paths['/teams/{team_id}/submissions'].post.requestBody.content['application/json'].schema.properties
+assert(!('demo_video_url' in createProperties), 'EP-037 must not accept demo_video_url')
+assert(!('git_repo_url' in createProperties), 'EP-037 must not accept git_repo_url')
+
+const policyData = doc.components.schemas.EditionWorkPolicyResponse.properties.data
+assert(policyData.required.includes('material_version'), 'work policy must expose material_version')
+assert(policyData.required.includes('material_frozen_at'), 'work policy must expose material_frozen_at')
+assert(policyData.required.includes('rubric_version'), 'work policy must expose rubric_version')
+assert(policyData.required.includes('rubric_frozen_at'), 'work policy must expose rubric_frozen_at')
+assert(policyData.properties.materials.maxItems === 20, 'work policy materials must have maxItems=20')
+
+const rubricItems = doc.paths['/editions/{edition_id}/rubrics'].get.responses['200'].content['application/json']
+  .schema.properties.data
+assert(rubricItems.maxItems === 10, 'rubric list must expose at most 10 dimensions')
+
+const preflight = read(preflightPath)
+for (const check of [
+  'unsupported_work_file_type',
+  'duplicate_file_type_mapping',
+  'duplicate_file_mapping',
+  'disabled_main_material_has_file',
+  'disabled_demo_video_has_url',
+  'submitted_missing_required_main_file',
+  'duplicate_review_assignment',
+  'review_score_out_of_range',
+  'rubric_weight_total_invalid',
+  'submitted_assignment_score_set_incomplete'
+]) {
+  assert(preflight.includes(`'${check}'`), `preflight is missing check ${check}`)
+}
+assert(preflight.includes("SIGNAL SQLSTATE '45000'"), 'preflight must fail closed with SQLSTATE 45000')
+
+const summary = read(summaryPath)
+assert(summary.includes('- 文档版本：1.9.0'), 'interface summary version must be 1.9.0')
+assert(summary.includes('- 接口数量：109'), 'interface summary must declare 109 endpoints')
+const summaryIds = [...summary.matchAll(/^\| (EP-\d{3}) \|/gm)].map(match => match[1])
+assert(summaryIds.length === 109, `interface summary must contain 109 rows, got ${summaryIds.length}`)
+assert(new Set(summaryIds).size === summaryIds.length, 'interface summary contains duplicate EP IDs')
+assert(summary.includes('| EP-114 | DELETE | `/rubrics/{rubric_id}`'), 'summary is missing EP-114')
+assert(summary.includes('| EP-115 | GET | `/submissions/{submission_id}/available-reviewers`'), 'summary is missing EP-115')
+assert(summary.includes('| EP-116 | POST | `/review-assignments/{assignment_id}/cancel`'), 'summary is missing EP-116')
+assert(summary.includes('| EP-117 | GET | `/editions/{edition_id}/review-progress`'), 'summary is missing EP-117')
+assert(summary.includes('| EP-118 | GET | `/search/contests/suggest`'), 'summary is missing EP-118')
+assert(summary.includes('| EP-119 | GET | `/search/contests`'), 'summary is missing EP-119')
+
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      openapi_version: doc.info.version,
+      endpoints: operations.length,
+      unique_endpoint_ids: new Set(endpointIds).size,
+      preflight_checks: 10
+    },
+    null,
+    2
+  )
+)
