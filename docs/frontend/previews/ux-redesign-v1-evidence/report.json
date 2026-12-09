@@ -1,6 +1,6 @@
 {
   "previewUrl": "file:///D:/codex/se/develop-regression/docs/frontend/previews/ux-redesign-v1.html",
-  "generatedAt": "2026-12-09T08:54:49.326Z",
+  "generatedAt": "2026-12-09T09:08:12.460Z",
   "runtimeErrors": [],
   "failures": [],
   "results": [
@@ -98,7 +98,7 @@
         "我的作品"
       ],
       "toastVisible": true,
-      "toastTop": 181.43605041503906,
+      "toastTop": 180.81838989257812,
       "toastCenterOffset": 0,
       "contestFeedbackVisible": false,
       "saveStatus": "上次保存：今天 14:32",
@@ -131,7 +131,7 @@
       "navLabels": [
         "首页",
         "待确认报名",
-        "我的队伍"
+        "指导队伍"
       ],
       "toastVisible": false,
       "toastTop": 170,
@@ -143,7 +143,7 @@
       "expectedNav": [
         "首页",
         "待确认报名",
-        "我的队伍"
+        "指导队伍"
       ],
       "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-teacher-1280.png"
