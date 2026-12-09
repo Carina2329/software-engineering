@@ -11,10 +11,10 @@ const assert = (condition, message) => {
 }
 
 const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
-assert(openapi.info.version === '1.8.1', 'OpenAPI version must be 1.8.1')
+assert(openapi.info.version === '1.8.2', 'OpenAPI version must be 1.8.2')
 assert(openapi['x-business-baseline']?.source_branch === 'develop@63c2a14', 'business baseline must use PR12 develop')
 assert(openapi['x-database-tables'] === 29, 'OpenAPI database table count must be 29')
-assert(openapi['x-endpoint-count'] === 103, 'OpenAPI endpoint count must be 103')
+assert(openapi['x-endpoint-count'] === 105, 'OpenAPI endpoint count must be 105')
 
 const operationIds = new Set()
 const endpointIds = new Set()
@@ -76,6 +76,33 @@ assert(
   submissionListParameters.some((parameter) => parameter.name === 'team_id' && parameter.in === 'query'),
   'EP-036 optional team_id filter is missing',
 )
+
+assert(
+  openapi.paths['/search/contests/suggest'].get['x-endpoint-id'] === 'EP-118',
+  'search suggest endpoint must be registered as EP-118',
+)
+assert(
+  openapi.paths['/search/contests'].get['x-endpoint-id'] === 'EP-119',
+  'contest search endpoint must be registered as EP-119',
+)
+
+const searchContract = read('docs/business/business-core/search-contract-v1.md')
+assert(searchContract.includes('EP-118'), 'search contract is missing EP-118')
+assert(searchContract.includes('EP-119'), 'search contract is missing EP-119')
+assert(!/EP-109|EP-110/.test(searchContract), 'search contract must not reuse work material endpoint ids')
+
+const searchSourceRoot = path.join(root, 'backend/src/main/java/com/campus/contest/module/search')
+const collectFiles = (directory) => fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  const absolute = path.join(directory, entry.name)
+  return entry.isDirectory() ? collectFiles(absolute) : [absolute]
+})
+const searchSource = collectFiles(searchSourceRoot)
+  .filter((file) => file.endsWith('.java'))
+  .map((file) => fs.readFileSync(file, 'utf8'))
+  .join('\n')
+assert(searchSource.includes('EP-118'), 'search source is missing EP-118')
+assert(searchSource.includes('EP-119'), 'search source is missing EP-119')
+assert(!/EP-109|EP-110/.test(searchSource), 'search source must not reuse work material endpoint ids')
 
 const editionCreate = openapi.paths['/contests/{contest_id}/editions'].post.requestBody.content['application/json'].schema.properties
 assert(editionCreate.team_size_mode?.enum?.join(',') === 'FIXED,RANGE', 'team_size_mode enum is missing')
@@ -219,8 +246,10 @@ assert(
 )
 
 const summary = read('docs/api/接口汇总.md')
-assert(summary.includes('文档版本：1.8.1'), 'interface summary version is not 1.8.1')
-assert(summary.includes('接口数量：103'), 'interface summary operation count is not 103')
+assert(summary.includes('文档版本：1.8.2'), 'interface summary version is not 1.8.2')
+assert(summary.includes('接口数量：105'), 'interface summary operation count is not 105')
+assert(summary.includes('| EP-118 |'), 'interface summary is missing EP-118')
+assert(summary.includes('| EP-119 |'), 'interface summary is missing EP-119')
 assert(summary.includes('archive/接口汇总-v1.4.0.md'), 'v1.4.0 archive link is missing')
 assert(summary.includes('archive/接口汇总-v1.3.1.md'), 'v1.3.1 archive link is missing')
 assert(summary.includes('archive/接口汇总-v1.3.0.md'), 'v1.3.0 archive link is missing')

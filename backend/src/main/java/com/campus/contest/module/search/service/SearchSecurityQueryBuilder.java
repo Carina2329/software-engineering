@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * EP-109 与 EP-110 共用的唯一安全过滤器。
+ * EP-118 与 EP-119 共用的唯一安全过滤器。
  *
  * 普通用户：状态白名单 + PUBLIC/SCHOOL/PROVINCE/已授权 UNLISTED。
  * 管理员：沿用 EffectiveScope，global 不加范围过滤，否则按组织、省份、赛事授权过滤。
@@ -32,7 +32,7 @@ public class SearchSecurityQueryBuilder {
             .toList();
 
     /**
-     * 生成 EP-109 与 EP-110 共用的数据安全条件。
+     * 生成 EP-118 与 EP-119 共用的数据安全条件。
      *
      * <p>返回值只描述“当前主体能看哪些文档”，不负责关键词匹配。正式搜索把
      * 它放进 bool.filter，联想的二次过滤也使用同一方法，避免两条接口慢慢形成

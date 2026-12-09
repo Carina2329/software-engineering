@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * 基于 contest_search_live 别名的检索实现。
  *
- * 所有请求都经由 SearchRequestFactory 构造：EP-109 的候选过滤与 EP-110 的正式检索
+ * 所有请求都经由 SearchRequestFactory 构造：EP-118 的候选过滤与 EP-119 的正式检索
  * 使用同一个安全过滤器，避免两条链路各写一套权限判断。
  */
 @Component

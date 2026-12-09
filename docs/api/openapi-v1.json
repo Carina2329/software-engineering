@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI学科竞赛全流程智能服务平台接口",
-    "version": "1.8.1",
+    "version": "1.8.2",
     "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。",
     "contact": {
       "name": "第6组",
@@ -20,6 +20,14 @@
     }
   ],
   "x-changelog": [
+    {
+      "version": "1.8.2",
+      "date": "2026-12-09",
+      "changes": [
+        "补充已实现的全文检索 EP-118、EP-119，并修复其与作品材料 EP-109、EP-110 的编号冲突。",
+        "搜索接口继续使用登录用户和统一竞赛可见范围过滤，不新增搜索权限编码或公共错误码。"
+      ]
+    },
     {
       "version": "1.8.1",
       "date": "2026-12-07",
@@ -14004,6 +14012,232 @@
         ]
       }
     },
+    "/search/contests/suggest": {
+      "get": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "竞赛与届次名称下拉联想",
+        "description": "登录用户输入至少 2 个字符后查询竞赛和届次名称候选。联想只用于发现资源，结果必须使用统一竞赛可见范围过滤器二次校验；DRAFT 届次和未授权 UNLISTED 数据不得返回。",
+        "operationId": "ep_118",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "去除首尾空格后至少 2 个字符",
+            "schema": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "返回条数，默认 8",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8,
+              "default": 8
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "联想结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SearchSuggestData"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-118",
+        "x-permission": "登录用户",
+        "x-data-scope": "按竞赛与届次可见范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "contest",
+          "contest_edition",
+          "organization",
+          "sys_user"
+        ]
+      }
+    },
+    "/search/contests": {
+      "get": {
+        "tags": [
+          "竞赛与赛程"
+        ],
+        "summary": "竞赛全文检索",
+        "description": "登录用户按竞赛名称、届次名称、分类、主办方和简介执行全文检索。结果按 contest_id collapse，返回命中的届次和安全过滤后的结构化高亮；使用 search_after 加载更多，不返回不可靠总数。",
+        "operationId": "ep_119",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "去除首尾空格后至少 2 个字符",
+            "schema": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SCHOOL",
+                "PROVINCE",
+                "NATIONAL"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "竞赛分类字典 item_value",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "每页条数，默认 20",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "search_after",
+            "in": "query",
+            "required": false,
+            "description": "上一页 next_search_after，必须恰好包含 _score 和 edition_id 两个值",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "搜索结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SearchResultData"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-119",
+        "x-permission": "登录用户",
+        "x-data-scope": "按竞赛与届次可见范围",
+        "x-idempotency": "否（只读）",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "contest",
+          "contest_edition",
+          "organization",
+          "sys_user"
+        ]
+      }
+    },
     "/recommendations": {
       "get": {
         "tags": [
@@ -14650,6 +14884,210 @@
       }
     },
     "schemas": {
+      "SearchSuggestData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchSuggestItem"
+            }
+          }
+        }
+      },
+      "SearchSuggestItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "business_id",
+          "text"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "CONTEST",
+              "EDITION"
+            ]
+          },
+          "business_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "contest_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "EDITION 项必须返回，CONTEST 项不返回"
+          }
+        }
+      },
+      "SearchResultData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "next_search_after"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResultItem"
+            }
+          },
+          "next_search_after": {
+            "type": "array",
+            "nullable": true,
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "SearchResultItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contest_id",
+          "contest_name",
+          "edition_name",
+          "category",
+          "category_name",
+          "organizer",
+          "level",
+          "status",
+          "matched_editions",
+          "highlights"
+        ],
+        "properties": {
+          "contest_id": {
+            "type": "string"
+          },
+          "contest_name": {
+            "type": "string"
+          },
+          "edition_name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "category_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "organizer": {
+            "type": "string",
+            "nullable": true
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "SCHOOL",
+              "PROVINCE",
+              "NATIONAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REGISTERING",
+              "SUBMITTING",
+              "REVIEWING",
+              "PUBLISHING",
+              "ARCHIVED"
+            ]
+          },
+          "matched_editions": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/SearchMatchedEdition"
+            }
+          },
+          "highlights": {
+            "$ref": "#/components/schemas/SearchHighlights"
+          }
+        }
+      },
+      "SearchMatchedEdition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "edition_id",
+          "edition_name"
+        ],
+        "properties": {
+          "edition_id": {
+            "type": "string"
+          },
+          "edition_name": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchHighlights": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contest_name",
+          "edition_name",
+          "intro"
+        ],
+        "properties": {
+          "contest_name": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHighlightSegment"
+            }
+          },
+          "edition_name": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHighlightSegment"
+            }
+          },
+          "intro": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHighlightSegment"
+            }
+          }
+        }
+      },
+      "SearchHighlightSegment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "highlighted"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "highlighted": {
+            "type": "boolean"
+          }
+        }
+      },
       "WorkSubmissionVersionResponse": {
         "type": "object",
         "required": [
@@ -16218,7 +16656,7 @@
   "x-group": "第6组",
   "x-contract-source": "docs/api/openapi-v1.json",
   "x-database-tables": 29,
-  "x-endpoint-count": 103,
+  "x-endpoint-count": 105,
   "x-business-baseline": {
     "version": "1.4.1",
     "date": "2026-11-19",
