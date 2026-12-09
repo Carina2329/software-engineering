@@ -307,15 +307,6 @@
       min-width: 0;
     }
 
-    .eyebrow {
-      margin: 0 0 7px;
-      color: var(--primary);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
-
     h1,
     h2,
     h3,
@@ -508,36 +499,51 @@
       font-size: 13px;
     }
 
-    .task-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--space-4);
-    }
-
-    .task-card {
-      position: relative;
-      display: flex;
-      min-width: 0;
-      min-height: 190px;
-      flex-direction: column;
-      padding: var(--space-5);
+    .task-list {
+      overflow: hidden;
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
       background: var(--surface);
       box-shadow: var(--shadow-sm);
     }
 
-    .task-card--priority {
-      border-color: #c7a85f;
-      background: linear-gradient(180deg, #fffdf7, #fff);
+    .task-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--space-4);
+      min-height: 78px;
+      padding: var(--space-4) var(--space-5);
     }
 
-    .task-card__meta {
+    .task-row + .task-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .task-row__main {
+      min-width: 0;
+    }
+
+    .task-row__title {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      margin-bottom: var(--space-4);
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .task-row__text {
+      margin: 4px 0 0;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .task-row__time {
+      color: var(--text-muted);
+      font-size: 12px;
+      white-space: nowrap;
     }
 
     .tag {
@@ -568,29 +574,6 @@
     .tag--danger {
       color: var(--danger);
       background: var(--danger-soft);
-    }
-
-    .task-card__time {
-      color: var(--text-muted);
-      font-size: 12px;
-    }
-
-    .task-card h3 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 600;
-      line-height: 1.45;
-    }
-
-    .task-card p {
-      margin: 8px 0 20px;
-      color: var(--text-secondary);
-      line-height: 1.7;
-    }
-
-    .task-card .button {
-      width: fit-content;
-      margin-top: auto;
     }
 
     .recommend-layout {
@@ -1137,8 +1120,13 @@
         border-left: 0;
       }
 
-      .task-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      .task-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .task-row__time {
+        grid-column: 1;
+        grid-row: 2;
       }
 
       .recommend-layout {
@@ -1235,12 +1223,20 @@
         flex: 1 1 100%;
       }
 
-      .task-grid {
-        grid-template-columns: 1fr;
+      .task-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: var(--space-2) var(--space-3);
+        padding: var(--space-4);
       }
 
-      .task-card {
-        min-height: 0;
+      .task-row__main {
+        grid-column: 1 / -1;
+      }
+
+      .task-row > .button {
+        grid-column: 1 / -1;
+        width: 100%;
       }
 
       .recommend-card,
@@ -1376,15 +1372,10 @@
         <span class="app-brand__mark" aria-hidden="true">竞</span>
         <span class="app-brand__text">
           <strong>学科竞赛平台</strong>
-          <span>发现赛事，完成报名与作品提交</span>
+          <span id="brand-subtitle">发现赛事，完成报名与作品提交</span>
         </span>
       </button>
-      <nav class="app-nav" aria-label="主导航">
-        <button class="app-nav__item is-active" type="button" data-view="home">首页</button>
-        <button class="app-nav__item" type="button" data-view="contests">竞赛中心</button>
-        <button class="app-nav__item" type="button" data-demo-message="队伍中心将在下一批样板中统一整改">我的队伍</button>
-        <button class="app-nav__item" type="button" data-view="work">我的作品</button>
-      </nav>
+      <nav class="app-nav" id="app-nav" aria-label="主导航"></nav>
       <div class="app-user">
         <span class="app-user__pending" id="pending-count">2 项待办</span>
         <span class="app-avatar" id="avatar-text" aria-label="当前用户头像">段</span>
@@ -1395,7 +1386,6 @@
       <section class="page is-active" id="page-home" aria-labelledby="home-title">
         <header class="page-heading">
           <div class="page-heading__main">
-            <p class="eyebrow">我的工作台</p>
             <h1 id="home-title">段同学，下午好</h1>
             <p class="page-heading__subtitle" id="home-summary">
               今天有 2 项需要处理，先从最接近截止的作品开始。
@@ -1417,7 +1407,6 @@
               <button class="button button--primary" id="primary-task-action" type="button" data-view="work">
                 继续填写作品
               </button>
-              <button class="button" type="button" data-view="contests">查看当前竞赛</button>
             </div>
           </div>
           <aside class="deadline-panel" aria-label="最近截止时间">
@@ -1431,19 +1420,16 @@
         <section class="section-block" aria-labelledby="todo-title">
           <div class="section-title">
             <div>
-              <p class="eyebrow">待我处理</p>
-              <h2 id="todo-title">你需要处理的事项</h2>
-              <p>按截止时间和重要程度排序，完成后会自动进入下一状态。</p>
+              <h2 id="todo-title">其他待办</h2>
             </div>
           </div>
-          <div class="task-grid" id="task-grid"></div>
+          <div class="task-list" id="task-grid"></div>
         </section>
 
-        <section class="section-block" aria-labelledby="opportunity-title">
+        <section class="section-block" id="opportunity-section" aria-labelledby="opportunity-title">
           <div class="section-title">
             <div>
-              <p class="eyebrow">发现与进度</p>
-              <h2 id="opportunity-title">下一步机会和近期节点</h2>
+              <h2 id="opportunity-title">值得关注</h2>
             </div>
           </div>
           <div class="recommend-layout">
@@ -1484,11 +1470,8 @@
       <section class="page" id="page-contests" aria-labelledby="contests-title">
         <header class="page-heading">
           <div class="page-heading__main">
-            <p class="eyebrow">发现赛事</p>
             <h1 id="contests-title">竞赛中心</h1>
-            <p class="page-heading__subtitle">
-              查找正在开放或即将开始报名的赛事，查看资格、截止时间和下一步操作。
-            </p>
+            <p class="page-heading__subtitle">查找赛事，查看报名资格和截止时间。</p>
           </div>
           <div class="page-heading__actions">
             <button class="button" type="button" data-view="home">返回工作台</button>
@@ -1499,7 +1482,6 @@
           <div class="section-title">
             <div>
               <h2 id="filter-title">搜索与筛选</h2>
-              <p>按赛事级别、类别或名称缩小范围。</p>
             </div>
           </div>
           <p class="filter-summary" id="filter-summary">当前筛选：全部级别 · 全部类别 · 关键词“数学”</p>
@@ -1580,11 +1562,8 @@
       <section class="page" id="page-work" aria-labelledby="work-title">
         <header class="page-heading">
           <div class="page-heading__main">
-            <p class="eyebrow">我的作品</p>
             <h1 id="work-title">2026 年统计建模作品</h1>
-            <p class="page-heading__subtitle">
-              报名已通过。草稿随时可以保存；正式提交前，系统会再次检查必填内容和材料。
-            </p>
+            <p class="page-heading__subtitle">草稿可随时保存，正式提交前会检查必填项。</p>
           </div>
           <div class="page-heading__actions">
             <button class="button" type="button" data-demo-message="返回报名与队伍详情">报名详情</button>
@@ -1625,7 +1604,7 @@
               <div class="form-section__heading">
                 <div>
                   <h2>基础信息</h2>
-                  <p>来自报名和届次配置，通常不需要重复填写。</p>
+                  <p>报名与赛道信息已自动带入。</p>
                 </div>
                 <span class="tag tag--success">已保存</span>
               </div>
@@ -1649,7 +1628,7 @@
               <div class="form-section__heading">
                 <div>
                   <h2>项目内容</h2>
-                  <p>只填写本次作品真正使用的项目信息。</p>
+                  <p>填写研究背景、方法和结论。</p>
                 </div>
               </div>
               <div class="form-grid">
@@ -1673,7 +1652,7 @@
               <div class="form-section__heading">
                 <div>
                   <h2>提交材料</h2>
-                  <p>必传材料完成后才能正式提交，草稿不受影响。</p>
+                  <p>必传材料完成后才能正式提交。</p>
                 </div>
                 <span class="tag tag--warning">缺少 1 项</span>
               </div>
@@ -1714,66 +1693,88 @@
     const roleContent = {
       student: {
         title: "段同学，下午好",
-        summary: "今天有 2 项需要处理，先从最接近截止的作品开始。",
+        summary: "作品还差 2 项，今晚优先完成。",
+        brandSubtitle: "发现赛事，完成报名与作品提交",
         pending: "2 项待办",
-        primaryTag: "最需要处理",
-        primaryTitle: "继续填写 2026 年统计建模作品",
-        primaryDescription: "草稿已保存，但还缺少项目说明和一份必传材料。作品截止前完成并提交，才不会影响后续评审。",
+        primaryTag: "优先处理",
+        primaryTitle: "继续填写统计建模作品",
+        primaryDescription: "还缺项目说明和作品主文件。",
         primaryAction: "继续填写作品",
         deadlineTitle: "2 天后",
         deadlineDescription: "2026-12-11 23:59 · 作品正式提交",
         tasks: [
-          { tag: "作品草稿", tone: "warning", time: "2 天后截止", title: "补齐作品材料", text: "项目说明和作品主文件仍未完成。", action: "继续填写", view: "work" },
-          { tag: "报名状态", tone: "success", time: "当前有效", title: "报名已通过", text: "指导教师与管理员审核均已完成，可以继续提交作品。", action: "查看队伍", message: "队伍页面将在下一批样板中整改" },
-          { tag: "赛事发现", tone: "info", time: "9 天后截止", title: "还有 1 个可报名竞赛", text: "全国大学生统计建模大赛正在报名，你已具备当前资格。", action: "查看竞赛", view: "contests" }
+          { tag: "已通过", tone: "success", time: "当前有效", title: "报名已通过", text: "城市交通建模队", action: "查看队伍", message: "队伍页面将在下一批样板中整改" },
+          { tag: "可报名", tone: "info", time: "9 天后截止", title: "统计建模大赛", text: "你已具备报名资格", action: "查看竞赛", view: "contests" }
+        ],
+        nav: [
+          { label: "工作台", view: "home" },
+          { label: "竞赛中心", view: "contests" },
+          { label: "我的队伍", message: "队伍中心将在下一批样板中整改" },
+          { label: "我的作品", view: "work" }
         ]
       },
       teacher: {
         title: "王老师，下午好",
-        summary: "有 2 份报名等待确认，其中 1 份是学生重新提交后的申请。",
+        summary: "2 份报名待确认，最早今天 18:00 前处理。",
+        brandSubtitle: "处理报名确认，查看指导队伍",
         pending: "2 份待确认",
         primaryTag: "教师待办",
-        primaryTitle: "处理《城市交通建模队》的报名确认",
-        primaryDescription: "队伍信息和成员资格已提交。确认后才会进入管理员终审，学生正在等待你的处理。",
+        primaryTitle: "确认城市交通建模队报名",
+        primaryDescription: "成员信息已提交，确认后进入管理员终审。",
         primaryAction: "处理报名确认",
-        deadlineTitle: "今天",
-        deadlineDescription: "建议在 18:00 前完成教师确认",
+        deadlineTitle: "今天 18:00",
+        deadlineDescription: "教师确认建议截止时间",
         tasks: [
-          { tag: "报名确认", tone: "warning", time: "今天收到", title: "城市交通建模队", text: "3 名成员，等待你确认指导关系。", action: "开始审核", message: "教师审核工作台将在下一批样板中整改" },
-          { tag: "重新提交", tone: "danger", time: "1 天前", title: "数据探索队", text: "队伍修改了成员信息，需要重新确认。", action: "查看记录", message: "打开报名处理记录" },
-          { tag: "指导队伍", tone: "success", time: "进行中", title: "2 支队伍正在准备作品", text: "其中 1 支队伍尚未开始填写作品。", action: "查看队伍", message: "查看指导队伍" }
+          { tag: "重新提交", tone: "warning", time: "1 天前", title: "数据探索队", text: "成员信息已修改，需要重新确认", action: "查看申请", message: "打开报名处理记录" },
+          { tag: "指导队伍", tone: "success", time: "进行中", title: "2 支队伍准备作品", text: "1 支队伍尚未开始填写", action: "查看队伍", message: "查看指导队伍" }
+        ],
+        nav: [
+          { label: "工作台", view: "home" },
+          { label: "待确认报名", message: "教师审核工作台将在下一批样板中整改" },
+          { label: "我的队伍", message: "指导队伍将在下一批样板中整改" }
         ]
       },
       admin: {
         title: "管理员，下午好",
-        summary: "有 3 支队伍等待终审，另有 1 个届次今天需要检查发布配置。",
+        summary: "3 支队伍待终审，1 个届次今天发布。",
+        brandSubtitle: "管理赛事、报名与作品评审",
         pending: "3 项待处理",
         primaryTag: "管理员待办",
-        primaryTitle: "完成 3 支队伍的报名终审",
-        primaryDescription: "教师确认已经完成。请检查成员、赛道和学校名额占用后再通过或驳回。",
+        primaryTitle: "完成 3 支队伍报名终审",
+        primaryDescription: "教师均已确认，请检查成员、赛道和名额。",
         primaryAction: "开始终审",
         deadlineTitle: "4 小时内",
-        deadlineDescription: "3 支队伍等待处理 · 最早提交于今天 09:18",
+        deadlineDescription: "最早提交于今天 09:18",
         tasks: [
-          { tag: "报名终审", tone: "warning", time: "3 支待处理", title: "处理报名终审", text: "教师均已确认，等待管理员作出最终决定。", action: "开始终审", message: "管理员终审工作台将在下一批样板中整改" },
-          { tag: "届次发布", tone: "danger", time: "今天截止", title: "1 个届次即将发布", text: "发布时间已配置，但仍有内容未完成。", action: "检查配置", message: "打开届次配置" },
-          { tag: "作品材料", tone: "info", time: "本周", title: "2 个届次需要确认材料要求", text: "材料配置将在首份作品创建后冻结。", action: "查看配置", message: "打开材料配置" }
+          { tag: "发布检查", tone: "warning", time: "今天", title: "1 个届次即将发布", text: "发布时间已配置，仍有内容未完成", action: "检查配置", message: "打开届次配置" },
+          { tag: "材料配置", tone: "info", time: "本周", title: "2 个届次待确认材料", text: "首份作品创建后将冻结", action: "查看配置", message: "打开材料配置" }
+        ],
+        nav: [
+          { label: "工作台", view: "home" },
+          { label: "赛事配置", message: "赛事配置入口将在公共应用壳中接入" },
+          { label: "报名审核", message: "报名审核入口将在公共应用壳中接入" },
+          { label: "作品与评审", message: "作品与评审入口将在公共应用壳中接入" }
         ]
       },
       reviewer: {
         title: "李老师，下午好",
-        summary: "有 4 份作品等待评分，其中 1 份已保存部分评分。",
+        summary: "4 份作品待评分，1 份已完成 2/3 个维度。",
+        brandSubtitle: "处理分配任务，完成匿名作品评分",
         pending: "4 份待评分",
         primaryTag: "评分提醒",
-        primaryTitle: "继续评审《城市交通建模队》作品",
-        primaryDescription: "评分已保存 2 个维度，还有 1 个维度未完成。请在截止前检查全部维度并确认提交。",
+        primaryTitle: "继续评审城市交通建模队作品",
+        primaryDescription: "已保存 2 个维度，还有 1 个未完成。",
         primaryAction: "继续评分",
         deadlineTitle: "1 天后",
         deadlineDescription: "2026-12-10 23:59 · 评分截止",
         tasks: [
-          { tag: "评分中", tone: "warning", time: "已完成 2/3", title: "城市交通建模队", text: "保存过评分，尚未确认提交。", action: "继续评分", message: "评委评分工作台将在评审业务前端阶段接入" },
-          { tag: "待评分", tone: "info", time: "1 天后截止", title: "3 份新分配作品", text: "尚未开始评分，建议优先处理最早分配的任务。", action: "查看任务", message: "打开评委任务列表" },
-          { tag: "已确认", tone: "success", time: "本周", title: "已完成 6 份评审", text: "已确认的评分不可再修改。", action: "查看记录", message: "打开已确认评审" }
+          { tag: "待评分", tone: "warning", time: "1 天后截止", title: "3 份新分配作品", text: "建议先处理最早分配的任务", action: "查看任务", message: "打开评委任务列表" },
+          { tag: "已确认", tone: "success", time: "本周", title: "已完成 6 份评审", text: "已确认的评分不可修改", action: "查看记录", message: "打开已确认评审" }
+        ],
+        nav: [
+          { label: "评分工作台", view: "home" },
+          { label: "全部任务", message: "打开全部评审任务" },
+          { label: "已完成", message: "打开已确认评审" }
         ]
       }
     };
@@ -1786,11 +1787,11 @@
     };
 
     let currentState = "normal";
+    let currentRole = "student";
+    let currentView = "home";
     let toastTimer = 0;
 
     const pages = Array.from(document.querySelectorAll(".page"));
-    const viewButtons = Array.from(document.querySelectorAll("[data-view]"));
-    const navButtons = Array.from(document.querySelectorAll(".app-nav__item[data-view]"));
     const roleButtons = Array.from(document.querySelectorAll("[data-role]"));
     const stateButtons = Array.from(document.querySelectorAll("[data-state]"));
     const taskGrid = document.getElementById("task-grid");
@@ -1808,8 +1809,11 @@
     }
 
     function showView(view) {
+      currentView = view;
       pages.forEach((page) => page.classList.toggle("is-active", page.id === "page-" + view));
-      navButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.view === view));
+      document.querySelectorAll(".app-nav__item").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.view === view);
+      });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -1823,10 +1827,27 @@
       stateButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.state === state));
     }
 
+    function renderNav(role) {
+      const nav = document.getElementById("app-nav");
+      nav.replaceChildren(
+        ...roleContent[role].nav.map((item) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "app-nav__item" + (currentView === item.view ? " is-active" : "");
+          button.textContent = item.label;
+          if (item.view) button.dataset.view = item.view;
+          if (item.message) button.dataset.demoMessage = item.message;
+          return button;
+        })
+      );
+    }
+
     function renderRole(role) {
       const content = roleContent[role];
+      currentRole = role;
       document.getElementById("home-title").textContent = content.title;
       document.getElementById("home-summary").textContent = content.summary;
+      document.getElementById("brand-subtitle").textContent = content.brandSubtitle;
       document.getElementById("pending-count").textContent = content.pending;
       document.getElementById("avatar-text").textContent = roleNames[role].slice(0, 1);
       document.getElementById("primary-task-tag").textContent = content.primaryTag;
@@ -1836,24 +1857,28 @@
       document.getElementById("deadline-title").textContent = content.deadlineTitle;
       document.getElementById("deadline-description").textContent = content.deadlineDescription;
       taskGrid.replaceChildren(
-        ...content.tasks.map((task, index) => {
-          const card = document.createElement("article");
-          card.className = "task-card" + (index === 0 ? " task-card--priority" : "");
-          const meta = document.createElement("div");
-          meta.className = "task-card__meta";
+        ...content.tasks.map((task) => {
+          const row = document.createElement("article");
+          row.className = "task-row";
+          const main = document.createElement("div");
+          main.className = "task-row__main";
+          const title = document.createElement("h3");
+          title.className = "task-row__title";
           const tag = document.createElement("span");
           tag.className = "tag tag--" + task.tone;
           tag.textContent = task.tag;
-          const time = document.createElement("span");
-          time.className = "task-card__time";
-          time.textContent = task.time;
-          meta.append(tag, time);
-          const title = document.createElement("h3");
-          title.textContent = task.title;
+          const titleText = document.createElement("strong");
+          titleText.textContent = task.title;
+          title.append(tag, titleText);
           const text = document.createElement("p");
+          text.className = "task-row__text";
           text.textContent = task.text;
+          main.append(title, text);
+          const time = document.createElement("span");
+          time.className = "task-row__time";
+          time.textContent = task.time;
           const button = document.createElement("button");
-          button.className = "button" + (index === 0 ? " button--primary" : "");
+          button.className = "button";
           button.type = "button";
           button.textContent = task.action;
           if (task.view) {
@@ -1861,10 +1886,11 @@
           } else {
             button.dataset.demoMessage = task.message;
           }
-          card.append(meta, title, text, button);
-          return card;
+          row.append(main, time, button);
+          return row;
         })
       );
+      document.getElementById("opportunity-section").style.display = role === "student" ? "" : "none";
 
       const primaryAction = document.getElementById("primary-task-action");
       if (role === "student") {
@@ -1874,6 +1900,7 @@
         delete primaryAction.dataset.view;
         primaryAction.dataset.demoMessage = content.tasks[0].message;
       }
+      renderNav(role);
     }
 
     document.addEventListener("click", (event) => {
@@ -1897,6 +1924,7 @@
       button.addEventListener("click", () => {
         roleButtons.forEach((item) => item.classList.toggle("is-active", item === button));
         renderRole(button.dataset.role);
+        showView("home");
       });
     });
 

@@ -13,13 +13,21 @@ const previewUrl = pathToFileURL(path.join(previewRoot, "ux-redesign-v1.html")).
 const scenarios = [
   { name: "account-1280", view: "home", width: 1280, height: 1000 },
   { name: "account-375", view: "home", width: 375, height: 900 },
+  { name: "account-teacher-1280", view: "home", role: "teacher", width: 1280, height: 1000 },
   { name: "account-admin-1280", view: "home", role: "admin", width: 1280, height: 1000 },
+  { name: "account-reviewer-1280", view: "home", role: "reviewer", width: 1280, height: 1000 },
   { name: "contests-1280", view: "contests", width: 1280, height: 1000 },
   { name: "contests-375", view: "contests", width: 375, height: 900 },
   { name: "work-1280", view: "work", width: 1280, height: 1000 },
   { name: "work-375", view: "work", width: 375, height: 900 },
   { name: "work-error-375", view: "work", width: 375, height: 900, submitEmpty: true }
 ];
+const expectedNav = {
+  student: ["工作台", "竞赛中心", "我的队伍", "我的作品"],
+  teacher: ["工作台", "待确认报名", "我的队伍"],
+  admin: ["工作台", "赛事配置", "报名审核", "作品与评审"],
+  reviewer: ["评分工作台", "全部任务", "已完成"]
+};
 
 fs.mkdirSync(evidenceRoot, { recursive: true });
 
@@ -148,6 +156,8 @@ for (const scenario of scenarios) {
     const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
     const queryField = document.querySelector('#contest-query');
     const queryButton = document.querySelector('#contest-filter .button--primary');
+    const navLabels = Array.from(document.querySelectorAll('#app-nav .app-nav__item'))
+      .map((button) => button.textContent.trim());
     return {
       viewportWidth: window.innerWidth,
       scrollWidth: document.documentElement.scrollWidth,
@@ -158,6 +168,7 @@ for (const scenario of scenarios) {
       unnamedButtons,
       unlabeledControls,
       duplicateIds,
+      navLabels,
       mobileFilterOrder: queryField && queryButton
         ? queryField.getBoundingClientRect().top < queryButton.getBoundingClientRect().top
         : null,
@@ -171,7 +182,14 @@ for (const scenario of scenarios) {
   });
   const screenshotPath = path.join(evidenceRoot, `${scenario.name}.png`);
   fs.writeFileSync(screenshotPath, Buffer.from(screenshot.data, "base64"));
-  report.push({ ...scenario, ...metrics, screenshotPath });
+  const resolvedRole = scenario.role || "student";
+  report.push({
+    ...scenario,
+    ...metrics,
+    expectedNav: expectedNav[resolvedRole],
+    navMatchesRole: JSON.stringify(metrics.navLabels) === JSON.stringify(expectedNav[resolvedRole]),
+    screenshotPath
+  });
 }
 
 const failures = report.filter((item) =>
@@ -180,6 +198,7 @@ const failures = report.filter((item) =>
   item.unnamedButtons > 0 ||
   item.unlabeledControls.length > 0 ||
   item.duplicateIds.length > 0 ||
+  !item.navMatchesRole ||
   (item.view === "contests" && item.width <= 720 && item.mobileFilterOrder !== true) ||
   (item.submitEmpty && !item.errorSummaryVisible)
 );

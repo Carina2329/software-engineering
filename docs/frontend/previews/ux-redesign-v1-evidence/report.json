@@ -1,6 +1,6 @@
 {
   "previewUrl": "file:///D:/codex/se/develop-regression/docs/frontend/previews/ux-redesign-v1.html",
-  "generatedAt": "2026-12-09T07:44:55.945Z",
+  "generatedAt": "2026-12-09T08:30:00.692Z",
   "runtimeErrors": [],
   "failures": [],
   "results": [
@@ -18,8 +18,21 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-1280.png"
     },
     {
@@ -36,9 +49,52 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-375.png"
+    },
+    {
+      "name": "account-teacher-1280",
+      "view": "home",
+      "role": "teacher",
+      "width": 1280,
+      "height": 1000,
+      "viewportWidth": 1280,
+      "scrollWidth": 1280,
+      "pageOverflow": false,
+      "activePage": "page-home",
+      "heading": "王老师，下午好",
+      "shortButtons": [],
+      "unnamedButtons": 0,
+      "unlabeledControls": [],
+      "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "待确认报名",
+        "我的队伍"
+      ],
+      "mobileFilterOrder": false,
+      "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "待确认报名",
+        "我的队伍"
+      ],
+      "navMatchesRole": true,
+      "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-teacher-1280.png"
     },
     {
       "name": "account-admin-1280",
@@ -55,9 +111,52 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "赛事配置",
+        "报名审核",
+        "作品与评审"
+      ],
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "赛事配置",
+        "报名审核",
+        "作品与评审"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-admin-1280.png"
+    },
+    {
+      "name": "account-reviewer-1280",
+      "view": "home",
+      "role": "reviewer",
+      "width": 1280,
+      "height": 1000,
+      "viewportWidth": 1280,
+      "scrollWidth": 1280,
+      "pageOverflow": false,
+      "activePage": "page-home",
+      "heading": "李老师，下午好",
+      "shortButtons": [],
+      "unnamedButtons": 0,
+      "unlabeledControls": [],
+      "duplicateIds": [],
+      "navLabels": [
+        "评分工作台",
+        "全部任务",
+        "已完成"
+      ],
+      "mobileFilterOrder": false,
+      "errorSummaryVisible": false,
+      "expectedNav": [
+        "评分工作台",
+        "全部任务",
+        "已完成"
+      ],
+      "navMatchesRole": true,
+      "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-reviewer-1280.png"
     },
     {
       "name": "contests-1280",
@@ -73,8 +172,21 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\contests-1280.png"
     },
     {
@@ -91,8 +203,21 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
       "mobileFilterOrder": true,
       "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\contests-375.png"
     },
     {
@@ -109,8 +234,21 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\work-1280.png"
     },
     {
@@ -127,8 +265,21 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
+      "expectedNav": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\work-375.png"
     },
     {
@@ -146,8 +297,21 @@
       "unnamedButtons": 0,
       "unlabeledControls": [],
       "duplicateIds": [],
+      "navLabels": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
       "mobileFilterOrder": false,
       "errorSummaryVisible": true,
+      "expectedNav": [
+        "工作台",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\work-error-375.png"
     }
   ]

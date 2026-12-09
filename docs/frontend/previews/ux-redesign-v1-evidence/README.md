@@ -16,15 +16,18 @@ node docs/frontend/previews/verify-ux-prototype.mjs
 
 当前结果：
 
-- 8 个场景；
+- 10 个场景；
 - 0 个失败；
 - 0 个运行时异常。
+- 学生、教师、管理员和评委的导航文案分别校验。
 
 证据文件：
 
 - `account-375.png`
 - `account-1280.png`
+- `account-teacher-1280.png`
 - `account-admin-1280.png`
+- `account-reviewer-1280.png`
 - `contests-375.png`
 - `contests-1280.png`
 - `work-375.png`
