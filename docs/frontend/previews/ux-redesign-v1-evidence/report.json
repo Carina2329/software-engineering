@@ -1,6 +1,6 @@
 {
   "previewUrl": "file:///D:/codex/se/develop-regression/docs/frontend/previews/ux-redesign-v1.html",
-  "generatedAt": "2026-12-09T09:08:12.460Z",
+  "generatedAt": "2026-12-09T14:14:10.784Z",
   "runtimeErrors": [],
   "failures": [],
   "results": [
@@ -98,7 +98,7 @@
         "我的作品"
       ],
       "toastVisible": true,
-      "toastTop": 180.81838989257812,
+      "toastTop": 180.81594848632812,
       "toastCenterOffset": 0,
       "contestFeedbackVisible": false,
       "saveStatus": "上次保存：今天 14:32",

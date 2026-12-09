@@ -261,18 +261,6 @@
       gap: 10px;
     }
 
-    .app-user__pending {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      min-height: 32px;
-      padding: 0 10px;
-      border-radius: 999px;
-      color: var(--warning);
-      background: var(--warning-soft);
-      font-size: 12px;
-    }
-
     .app-avatar {
       display: grid;
       width: 36px;
@@ -929,82 +917,6 @@
       box-shadow: var(--shadow-sm);
     }
 
-    .work-checklist {
-      display: grid;
-      gap: var(--space-3);
-      margin-bottom: var(--space-5);
-      padding-bottom: var(--space-5);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .work-checklist__heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
-    }
-
-    .work-checklist__heading h2 {
-      margin: 0;
-      font-size: 16px;
-    }
-
-    .work-checklist__progress {
-      color: var(--text-muted);
-      font-size: 12px;
-    }
-
-    .check-list {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background: var(--subtle);
-      list-style: none;
-    }
-
-    .check-list li {
-      display: grid;
-      grid-template-columns: 20px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 8px;
-      min-height: 48px;
-      padding: 8px 12px;
-      color: var(--text-secondary);
-      font-size: 12px;
-    }
-
-    .check-list li + li {
-      border-left: 1px solid var(--border);
-    }
-
-    .check-list__icon {
-      display: grid;
-      width: 18px;
-      height: 18px;
-      place-items: center;
-      border-radius: 50%;
-      font-size: 10px;
-    }
-
-    .check-list li.is-done .check-list__icon {
-      color: #fff;
-      background: var(--success);
-    }
-
-    .check-list li.is-pending .check-list__icon {
-      color: var(--warning);
-      background: var(--warning-soft);
-    }
-
-    .check-list__status {
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-
     .work-form {
       display: block;
       min-width: 0;
@@ -1188,8 +1100,7 @@
         gap: var(--space-3);
       }
 
-      .app-brand__text span,
-      .app-user__pending {
+      .app-brand__text span {
         display: none;
       }
 
@@ -1229,9 +1140,6 @@
         justify-content: flex-end;
       }
 
-      .work-checklist {
-        position: static;
-      }
     }
 
     @media (max-width: 720px) {
@@ -1374,14 +1282,6 @@
         width: 100%;
       }
 
-      .check-list {
-        grid-template-columns: 1fr;
-      }
-
-      .check-list li + li {
-        border-top: 1px solid var(--border);
-        border-left: 0;
-      }
 
       .work-actions {
         bottom: 8px;
@@ -1454,7 +1354,6 @@
       </button>
       <nav class="app-nav" id="app-nav" aria-label="主导航"></nav>
       <div class="app-user">
-        <span class="app-user__pending" id="pending-count">2 项待办</span>
         <span class="app-avatar" id="avatar-text" aria-label="当前用户头像">段</span>
       </div>
     </header>
@@ -1667,30 +1566,6 @@
 
         <div class="work-layout">
           <div class="work-sheet">
-            <section class="work-checklist" aria-labelledby="checklist-title">
-              <div class="work-checklist__heading">
-                <h2 id="checklist-title">提交检查</h2>
-                <span class="work-checklist__progress">已完成 1 / 3</span>
-              </div>
-              <ul class="check-list">
-                <li class="is-done">
-                  <span class="check-list__icon" aria-hidden="true">✓</span>
-                  <span>基础信息</span>
-                  <span class="check-list__status">已完成</span>
-                </li>
-                <li class="is-pending" id="check-project">
-                  <span class="check-list__icon" aria-hidden="true">2</span>
-                  <span>项目说明</span>
-                  <span class="check-list__status">待完成</span>
-                </li>
-                <li class="is-pending" id="check-file">
-                  <span class="check-list__icon" aria-hidden="true">3</span>
-                  <span>作品主文件</span>
-                  <span class="check-list__status">待上传</span>
-                </li>
-              </ul>
-            </section>
-
             <form class="work-form" id="work-form" novalidate>
               <div class="error-summary" id="error-summary" role="alert">
                 <strong>还不能正式提交</strong>
@@ -1795,7 +1670,6 @@
         title: "段同学，下午好",
         summary: "作品还差 2 项，今晚优先完成。",
         brandSubtitle: "发现赛事，完成报名与作品提交",
-        pending: "2 项待办",
         primaryTag: "优先处理",
         primaryTitle: "继续填写统计建模作品",
         primaryDescription: "还缺项目说明和作品主文件。",
@@ -1817,7 +1691,6 @@
         title: "王老师，下午好",
         summary: "2 份报名待确认，最早今天 18:00 前处理。",
         brandSubtitle: "处理报名确认，查看指导队伍",
-        pending: "2 份待确认",
         primaryTag: "教师待办",
         primaryTitle: "确认城市交通建模队报名",
         primaryDescription: "成员信息已提交，确认后进入管理员终审。",
@@ -1838,7 +1711,6 @@
         title: "管理员，下午好",
         summary: "3 支队伍待终审，1 个届次今天发布。",
         brandSubtitle: "管理赛事、报名与作品评审",
-        pending: "3 项待处理",
         primaryTag: "管理员待办",
         primaryTitle: "完成 3 支队伍报名终审",
         primaryDescription: "教师均已确认，请检查成员、赛道和名额。",
@@ -1860,7 +1732,6 @@
         title: "李老师，下午好",
         summary: "4 份作品待评分，1 份已完成 2/3 个维度。",
         brandSubtitle: "处理分配任务，完成匿名作品评分",
-        pending: "4 份待评分",
         primaryTag: "评分提醒",
         primaryTitle: "继续评审城市交通建模队作品",
         primaryDescription: "已保存 2 个维度，还有 1 个未完成。",
@@ -1949,7 +1820,6 @@
       document.getElementById("home-title").textContent = content.title;
       document.getElementById("home-summary").textContent = content.summary;
       document.getElementById("brand-subtitle").textContent = content.brandSubtitle;
-      document.getElementById("pending-count").textContent = content.pending;
       document.getElementById("avatar-text").textContent = roleNames[role].slice(0, 1);
       document.getElementById("primary-task-tag").textContent = content.primaryTag;
       document.getElementById("primary-task-title").textContent = content.primaryTitle;
@@ -2086,11 +1956,6 @@
       fileItem.querySelector("strong").textContent = "作品主文件";
       fileItem.querySelector("span").textContent = "traffic-model-final.pdf · 8.4 MB · 上传完成";
       fileItem.querySelector("button").textContent = "替换文件";
-      const fileCheck = document.getElementById("check-file");
-      fileCheck.classList.remove("is-pending");
-      fileCheck.classList.add("is-done");
-      fileCheck.querySelector(".check-list__icon").textContent = "✓";
-      fileCheck.querySelector(".check-list__status").textContent = "已上传";
     });
 
     document.getElementById("work-form").addEventListener("submit", (event) => {
@@ -2101,11 +1966,6 @@
       const missingFile = fileStrong.textContent.includes("作品主文件");
       const descriptionField = description.closest(".field");
       descriptionField.classList.toggle("has-error", missingDescription);
-      const projectCheck = document.getElementById("check-project");
-      projectCheck.classList.toggle("is-pending", missingDescription);
-      projectCheck.classList.toggle("is-done", !missingDescription);
-      projectCheck.querySelector(".check-list__icon").textContent = missingDescription ? "2" : "✓";
-      projectCheck.querySelector(".check-list__status").textContent = missingDescription ? "待完成" : "已完成";
       const summary = document.getElementById("error-summary");
       summary.classList.toggle("is-visible", missingDescription || missingFile);
       if (missingDescription) {
@@ -2124,11 +1984,6 @@
     document.getElementById("project-description").addEventListener("input", (event) => {
       if (event.target.value.trim()) {
         event.target.closest(".field").classList.remove("has-error");
-        const projectCheck = document.getElementById("check-project");
-        projectCheck.classList.remove("is-pending");
-        projectCheck.classList.add("is-done");
-        projectCheck.querySelector(".check-list__icon").textContent = "✓";
-        projectCheck.querySelector(".check-list__status").textContent = "已完成";
       }
     });
 
