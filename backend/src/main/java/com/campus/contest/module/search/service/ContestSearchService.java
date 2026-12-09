@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * EP-109 联想与 EP-110 正式检索的共用服务。
+ * EP-118 联想与 EP-119 正式检索的共用服务。
  *
  * 两个接口都先通过 ContestAuthorizationService 取统一访问条件，
  * 再交给同一个安全过滤器执行过滤，避免两套权限判断。
@@ -61,7 +61,7 @@ public class ContestSearchService {
     private final ContestAuthorizationService contestAuthorizationService;
 
     /**
-     * 生成 EP-109 联想结果。
+     * 生成 EP-118 联想结果。
      *
      * <p>先超量生成 completion 候选，再对每个候选对应的业务主键执行安全过滤，
      * 最后才去重和截断。completion 不足时，fallback 结果排在 completion 后面，
@@ -106,7 +106,7 @@ public class ContestSearchService {
     }
 
     /**
-     * 执行 EP-110 正式搜索并组装前端结果。
+     * 执行 EP-119 正式搜索并组装前端结果。
      *
      * <p>Gateway 按 size+1 取数，多出的一条仅用于判断是否还有下一页。当前实现
      * 不使用 collapse，而是在本方法内对当前页按 contest_id 聚合；同一竞赛的多个

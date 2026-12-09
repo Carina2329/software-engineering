@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 检索请求构造。EP-109 的候选过滤与 EP-110 的正式检索都由这里生成请求，
+ * 检索请求构造。EP-118 的候选过滤与 EP-119 的正式检索都由这里生成请求，
  * 因此可以在不连接 Elasticsearch 的情况下断言两条链路都挂上了同一个安全过滤器。
  */
 @Component
@@ -55,7 +55,7 @@ public class SearchRequestFactory {
     private final SearchElasticsearchProperties properties;
 
     /**
-     * EP-109 候选生成：关闭文本级去重，保证不同竞赛下的同名届次都能进入后续安全过滤。
+     * EP-118 候选生成：关闭文本级去重，保证不同竞赛下的同名届次都能进入后续安全过滤。
      */
     /**
      * 构造 completion suggester 请求。
@@ -93,7 +93,7 @@ public class SearchRequestFactory {
     }
 
     /**
-     * EP-109 二次权限过滤：与 EP-110 共用一个安全过滤器，
+     * EP-118 二次权限过滤：与 EP-119 共用一个安全过滤器，
      * 用 terms 聚合按业务主键返回全部可见 ID，避免同竞赛多届次文档导致漏判。
      */
     /**
@@ -130,7 +130,7 @@ public class SearchRequestFactory {
     }
 
     /**
-     * EP-109 的安全 fallback：completion 过滤后不足 limit 时，
+     * EP-118 的安全 fallback：completion 过滤后不足 limit 时，
      * 用同一安全过滤器做普通全文召回，字段只覆盖竞赛名、届次名、分类名。
      */
     /**
@@ -160,7 +160,7 @@ public class SearchRequestFactory {
     }
 
     /**
-     * 构造 EP-110 正式搜索请求。
+     * 构造 EP-119 正式搜索请求。
      *
      * <p>查询组成部分的顺序是：正文 multi_match + 安全 filter + 可选
      * level/category filter + 稳定排序 + 高亮 + 可选 search_after。
