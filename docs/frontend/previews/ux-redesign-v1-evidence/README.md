@@ -11,12 +11,13 @@ node docs/frontend/previews/verify-ux-prototype.mjs
 - 页面是否整体横向溢出；
 - 可见按钮是否小于 44px；
 - 手机端筛选字段是否位于查询动作之前；
+- 查询和保存反馈是否就地出现，重要反馈是否误用 toast；
 - 作品错误摘要是否能正常出现；
 - 是否存在 JavaScript 运行时异常。
 
 当前结果：
 
-- 10 个场景；
+- 13 个场景；
 - 0 个失败；
 - 0 个运行时异常。
 - 学生、教师、管理员和评委的导航文案分别校验。
@@ -25,13 +26,16 @@ node docs/frontend/previews/verify-ux-prototype.mjs
 
 - `account-375.png`
 - `account-1280.png`
+- `account-demo-feedback-1280.png`
 - `account-teacher-1280.png`
 - `account-admin-1280.png`
 - `account-reviewer-1280.png`
 - `contests-375.png`
 - `contests-1280.png`
+- `contests-search-1280.png`
 - `work-375.png`
 - `work-1280.png`
+- `work-save-375.png`
 - `work-error-375.png`
 - `report.json`
 

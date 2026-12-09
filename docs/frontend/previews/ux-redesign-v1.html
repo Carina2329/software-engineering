@@ -665,7 +665,9 @@
     }
 
     .filter-panel {
-      padding: var(--space-5);
+      padding: var(--space-4) 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
     }
 
     .filter-grid {
@@ -718,6 +720,17 @@
     .filter-summary {
       display: none;
       margin: 0 0 var(--space-4);
+    }
+
+    .inline-feedback {
+      display: none;
+      margin: var(--space-3) 0 0;
+      color: var(--success-text);
+      font-size: 12px;
+    }
+
+    .inline-feedback.is-visible {
+      display: block;
     }
 
     .results-heading {
@@ -899,45 +912,99 @@
 
     .work-layout {
       display: grid;
-      grid-template-columns: 210px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 250px;
       align-items: start;
       gap: var(--space-5);
     }
 
-    .section-nav {
+    .work-sheet {
+      min-width: 0;
+      padding: var(--space-6);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .work-checklist {
       position: sticky;
       top: 190px;
       display: grid;
-      gap: 4px;
-      padding: var(--space-3);
+      gap: var(--space-3);
+      padding: var(--space-4) 0;
     }
 
-    .section-nav button {
-      min-height: 44px;
-      padding: 0 12px;
-      border: 0;
-      border-radius: var(--radius-sm);
+    .work-checklist h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .check-list {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--border);
+      list-style: none;
+    }
+
+    .check-list li {
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      min-height: 48px;
+      border-bottom: 1px solid var(--border);
       color: var(--text-secondary);
-      background: transparent;
-      text-align: left;
-      cursor: pointer;
+      font-size: 12px;
     }
 
-    .section-nav button:hover,
-    .section-nav button.is-active {
-      color: var(--primary);
-      background: var(--primary-soft);
+    .check-list__icon {
+      display: grid;
+      width: 18px;
+      height: 18px;
+      place-items: center;
+      border-radius: 50%;
+      font-size: 10px;
+    }
+
+    .check-list li.is-done .check-list__icon {
+      color: #fff;
+      background: var(--success);
+    }
+
+    .check-list li.is-pending .check-list__icon {
+      color: var(--warning);
+      background: var(--warning-soft);
+    }
+
+    .check-list__status {
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .check-list__note {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.7;
     }
 
     .work-form {
-      display: grid;
-      gap: var(--space-4);
+      display: block;
       min-width: 0;
     }
 
     .form-section {
-      padding: var(--space-6);
+      padding: var(--space-6) 0;
       scroll-margin-top: 190px;
+    }
+
+    .form-section + .form-section {
+      border-top: 1px solid var(--border);
+    }
+
+    .form-section:first-of-type {
+      padding-top: 0;
     }
 
     .form-section__heading {
@@ -1074,8 +1141,8 @@
 
     .toast {
       position: fixed;
-      right: 24px;
-      bottom: 24px;
+      top: 182px;
+      left: 50%;
       z-index: 100;
       max-width: min(360px, calc(100vw - 32px));
       padding: 13px 16px;
@@ -1085,14 +1152,14 @@
       background: #f0f8f4;
       box-shadow: var(--shadow-md);
       opacity: 0;
-      transform: translateY(12px);
+      transform: translate(-50%, -12px);
       pointer-events: none;
       transition: opacity 160ms ease, transform 160ms ease;
     }
 
     .toast.is-visible {
       opacity: 1;
-      transform: translateY(0);
+      transform: translate(-50%, 0);
     }
 
     .demo-only {
@@ -1150,15 +1217,8 @@
         grid-template-columns: 1fr;
       }
 
-      .section-nav {
+      .work-checklist {
         position: static;
-        display: flex;
-        overflow-x: auto;
-      }
-
-      .section-nav button {
-        flex: 1 0 auto;
-        text-align: center;
       }
     }
 
@@ -1326,9 +1386,11 @@
       }
 
       .toast {
-        right: 16px;
-        bottom: 16px;
-        left: 16px;
+        top: 120px;
+        right: auto;
+        bottom: auto;
+        left: 50%;
+        width: calc(100vw - 32px);
         max-width: none;
       }
     }
@@ -1474,11 +1536,11 @@
             <p class="page-heading__subtitle">查找赛事，查看报名资格和截止时间。</p>
           </div>
           <div class="page-heading__actions">
-            <button class="button" type="button" data-view="home">返回工作台</button>
+            <button class="button" type="button" data-view="home">返回首页</button>
           </div>
         </header>
 
-        <section class="card filter-panel" aria-labelledby="filter-title">
+        <section class="filter-panel" aria-labelledby="filter-title">
           <div class="section-title">
             <div>
               <h2 id="filter-title">搜索与筛选</h2>
@@ -1513,6 +1575,7 @@
               <button class="button" type="reset">重置</button>
             </div>
           </form>
+          <p class="inline-feedback" id="contest-feedback" role="status"></p>
         </section>
 
         <div class="results-heading" id="results-heading">
@@ -1586,102 +1649,120 @@
         </div>
 
         <div class="work-layout">
-          <nav class="card section-nav" aria-label="作品表单区块">
-            <button class="is-active" type="button" data-scroll="section-basic">基础信息</button>
-            <button type="button" data-scroll="section-project">项目内容</button>
-            <button type="button" data-scroll="section-materials">提交材料</button>
-          </nav>
+          <div class="work-sheet">
+            <form class="work-form" id="work-form" novalidate>
+              <div class="error-summary" id="error-summary" role="alert">
+                <strong>还不能正式提交</strong>
+                还有必填内容未完成：
+                <button type="button" data-scroll="missing-description">项目说明</button>
+                <button type="button" data-scroll="missing-file">作品主文件</button>
+              </div>
 
-          <form class="work-form" id="work-form" novalidate>
-            <div class="error-summary" id="error-summary" role="alert">
-              <strong>还不能正式提交</strong>
-              还有必填内容未完成：
-              <button type="button" data-scroll="missing-description">项目说明</button>
-              <button type="button" data-scroll="missing-file">作品主文件</button>
-            </div>
-
-            <section class="card form-section" id="section-basic">
-              <div class="form-section__heading">
-                <div>
-                  <h2>基础信息</h2>
-                  <p>报名与赛道信息已自动带入。</p>
-                </div>
-                <span class="tag tag--success">已保存</span>
-              </div>
-              <div class="form-grid">
-                <div class="field">
-                  <label for="work-title-input">作品标题 <span class="required">*</span></label>
-                  <input id="work-title-input" name="title" value="城市交通流量预测与优化">
-                </div>
-                <div class="field">
-                  <label for="work-track">报名赛道</label>
-                  <input id="work-track" value="数学建模 · 默认赛道" disabled>
-                </div>
-                <div class="field field--full">
-                  <label for="work-summary">作品摘要</label>
-                  <textarea id="work-summary" name="summary" placeholder="简要说明作品解决的问题、方法和结论">基于多源交通数据构建预测模型，并给出高峰时段调度建议。</textarea>
-                </div>
-              </div>
-            </section>
-
-            <section class="card form-section" id="section-project">
-              <div class="form-section__heading">
-                <div>
-                  <h2>项目内容</h2>
-                  <p>填写研究背景、方法和结论。</p>
-                </div>
-              </div>
-              <div class="form-grid">
-                <div class="field field--full" id="missing-description">
-                  <label for="project-description">项目说明 <span class="required">*</span></label>
-                  <textarea id="project-description" name="description" placeholder="说明研究背景、数据来源、方法和主要结论"></textarea>
-                  <span class="field-error">正式提交前请填写项目说明。</span>
-                </div>
-                <div class="field">
-                  <label for="project-repository">项目仓库</label>
-                  <input id="project-repository" name="repository" type="url" placeholder="https://github.com/...">
-                </div>
-                <div class="field">
-                  <label for="project-video">演示视频</label>
-                  <input id="project-video" name="video" type="url" placeholder="https://...">
-                </div>
-              </div>
-            </section>
-
-            <section class="card form-section" id="section-materials">
-              <div class="form-section__heading">
-                <div>
-                  <h2>提交材料</h2>
-                  <p>必传材料完成后才能正式提交。</p>
-                </div>
-                <span class="tag tag--warning">缺少 1 项</span>
-              </div>
-              <div id="missing-file">
-                <div class="material-item">
+              <section class="form-section" id="section-basic">
+                <div class="form-section__heading">
                   <div>
-                    <strong>作品主文件 <span class="required">*</span></strong>
-                    <span>PDF 或 ZIP，单文件不超过 5 GiB</span>
+                    <h2>基础信息</h2>
+                    <p>报名与赛道信息已自动带入。</p>
                   </div>
-                  <button class="button" type="button" id="upload-demo">选择文件</button>
+                  <span class="tag tag--success">已保存</span>
                 </div>
-                <div class="material-item">
-                  <div>
-                    <strong>代码包</strong>
-                    <span>选填 · ZIP，最多 20 个文件</span>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="work-title-input">作品标题 <span class="required">*</span></label>
+                    <input id="work-title-input" name="title" value="城市交通流量预测与优化">
                   </div>
-                  <button class="button" type="button" data-demo-message="开始上传代码包">上传代码</button>
+                  <div class="field">
+                    <label for="work-track">报名赛道</label>
+                    <input id="work-track" value="数学建模 · 默认赛道" disabled>
+                  </div>
+                  <div class="field field--full">
+                    <label for="work-summary">作品摘要</label>
+                    <textarea id="work-summary" name="summary" placeholder="简要说明作品解决的问题、方法和结论">基于多源交通数据构建预测模型，并给出高峰时段调度建议。</textarea>
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <div class="work-actions" aria-label="作品操作">
-              <span class="work-actions__status" id="save-status">上次保存：今天 14:32</span>
-              <div class="work-actions__buttons">
-                <button class="button" type="button" id="save-draft">保存草稿</button>
-                <button class="button button--primary" type="submit">检查并提交</button>
+              <section class="form-section" id="section-project">
+                <div class="form-section__heading">
+                  <div>
+                    <h2>项目内容</h2>
+                    <p>填写研究背景、方法和结论。</p>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="field field--full" id="missing-description">
+                    <label for="project-description">项目说明 <span class="required">*</span></label>
+                    <textarea id="project-description" name="description" placeholder="说明研究背景、数据来源、方法和主要结论"></textarea>
+                    <span class="field-error">正式提交前请填写项目说明。</span>
+                  </div>
+                  <div class="field">
+                    <label for="project-repository">项目仓库</label>
+                    <input id="project-repository" name="repository" type="url" placeholder="https://github.com/...">
+                  </div>
+                  <div class="field">
+                    <label for="project-video">演示视频</label>
+                    <input id="project-video" name="video" type="url" placeholder="https://...">
+                  </div>
+                </div>
+              </section>
+
+              <section class="form-section" id="section-materials">
+                <div class="form-section__heading">
+                  <div>
+                    <h2>提交材料</h2>
+                    <p>必传材料完成后才能正式提交。</p>
+                  </div>
+                  <span class="tag tag--warning">缺少 1 项</span>
+                </div>
+                <div id="missing-file">
+                  <div class="material-item">
+                    <div>
+                      <strong>作品主文件 <span class="required">*</span></strong>
+                      <span>PDF 或 ZIP，单文件不超过 5 GiB</span>
+                    </div>
+                    <button class="button" type="button" id="upload-demo">选择文件</button>
+                  </div>
+                  <div class="material-item">
+                    <div>
+                      <strong>代码包</strong>
+                      <span>选填 · ZIP，最多 20 个文件</span>
+                    </div>
+                    <button class="button" type="button" data-demo-message="开始上传代码包">上传代码</button>
+                  </div>
+                </div>
+              </section>
+
+              <div class="work-actions" aria-label="作品操作">
+                <span class="work-actions__status" id="save-status">上次保存：今天 14:32</span>
+                <div class="work-actions__buttons">
+                  <button class="button" type="button" id="save-draft">保存草稿</button>
+                  <button class="button button--primary" type="submit">检查并提交</button>
+                </div>
               </div>
-            </div>
-          </form>
+            </form>
+          </div>
+
+          <aside class="work-checklist" aria-labelledby="checklist-title">
+            <h2 id="checklist-title">提交检查</h2>
+            <ul class="check-list">
+              <li class="is-done">
+                <span class="check-list__icon" aria-hidden="true">✓</span>
+                <span>基础信息</span>
+                <span class="check-list__status">已完成</span>
+              </li>
+              <li class="is-pending" id="check-project">
+                <span class="check-list__icon" aria-hidden="true">2</span>
+                <span>项目说明</span>
+                <span class="check-list__status">待完成</span>
+              </li>
+              <li class="is-pending" id="check-file">
+                <span class="check-list__icon" aria-hidden="true">3</span>
+                <span>作品主文件</span>
+                <span class="check-list__status">待上传</span>
+              </li>
+            </ul>
+            <p class="check-list__note">全部完成后可以正式提交。提交后内容不可修改。</p>
+          </aside>
         </div>
       </section>
     </main>
@@ -1707,7 +1788,7 @@
           { tag: "可报名", tone: "info", time: "9 天后截止", title: "统计建模大赛", text: "你已具备报名资格", action: "查看竞赛", view: "contests" }
         ],
         nav: [
-          { label: "工作台", view: "home" },
+          { label: "首页", view: "home" },
           { label: "竞赛中心", view: "contests" },
           { label: "我的队伍", message: "队伍中心将在下一批样板中整改" },
           { label: "我的作品", view: "work" }
@@ -1729,8 +1810,8 @@
           { tag: "指导队伍", tone: "success", time: "进行中", title: "2 支队伍准备作品", text: "1 支队伍尚未开始填写", action: "查看队伍", message: "查看指导队伍" }
         ],
         nav: [
-          { label: "工作台", view: "home" },
-          { label: "待确认报名", message: "教师审核工作台将在下一批样板中整改" },
+          { label: "首页", view: "home" },
+          { label: "待确认报名", message: "教师审核页面将在下一批样板中整改" },
           { label: "我的队伍", message: "指导队伍将在下一批样板中整改" }
         ]
       },
@@ -1750,7 +1831,7 @@
           { tag: "材料配置", tone: "info", time: "本周", title: "2 个届次待确认材料", text: "首份作品创建后将冻结", action: "查看配置", message: "打开材料配置" }
         ],
         nav: [
-          { label: "工作台", view: "home" },
+          { label: "首页", view: "home" },
           { label: "赛事配置", message: "赛事配置入口将在公共应用壳中接入" },
           { label: "报名审核", message: "报名审核入口将在公共应用壳中接入" },
           { label: "作品与评审", message: "作品与评审入口将在公共应用壳中接入" }
@@ -1772,7 +1853,7 @@
           { tag: "已确认", tone: "success", time: "本周", title: "已完成 6 份评审", text: "已确认的评分不可修改", action: "查看记录", message: "打开已确认评审" }
         ],
         nav: [
-          { label: "评分工作台", view: "home" },
+          { label: "首页", view: "home" },
           { label: "全部任务", message: "打开全部评审任务" },
           { label: "已完成", message: "打开已确认评审" }
         ]
@@ -1799,6 +1880,7 @@
     const contestEmpty = document.getElementById("contest-empty");
     const contestError = document.getElementById("contest-error");
     const resultsHeading = document.getElementById("results-heading");
+    const contestFeedback = document.getElementById("contest-feedback");
     const toast = document.getElementById("toast");
 
     function showToast(message) {
@@ -1940,16 +2022,18 @@
       const query = document.getElementById("contest-query").value.trim();
       if (!query) {
         setContestState("empty");
+        contestFeedback.classList.remove("is-visible");
         return;
       }
       setContestState("normal");
-      showToast("已按当前条件更新搜索结果");
+      contestFeedback.textContent = "已按当前条件更新搜索结果。";
+      contestFeedback.classList.add("is-visible");
     });
 
     document.getElementById("contest-filter").addEventListener("reset", () => {
       window.setTimeout(() => {
         setContestState("normal");
-        showToast("筛选条件已清空");
+        contestFeedback.classList.remove("is-visible");
       });
     });
 
@@ -1960,25 +2044,21 @@
 
     document.querySelector("[data-retry-contests]").addEventListener("click", () => {
       setContestState("normal");
-      showToast("竞赛列表已重新加载");
+      contestFeedback.textContent = "竞赛列表已重新加载。";
+      contestFeedback.classList.add("is-visible");
     });
 
     document.querySelectorAll("[data-scroll]").forEach((button) => {
       button.addEventListener("click", () => {
         const section = document.getElementById(button.dataset.scroll);
         section?.scrollIntoView({ behavior: "smooth", block: "start" });
-        if (button.closest(".section-nav")) {
-          document.querySelectorAll(".section-nav button").forEach((item) => item.classList.toggle("is-active", item === button));
-        }
       });
     });
 
     document.getElementById("save-draft").addEventListener("click", () => {
       document.getElementById("save-status").textContent = "正在保存草稿…";
-      showToast("正在保存草稿");
       window.setTimeout(() => {
         document.getElementById("save-status").textContent = "已保存 · 刚刚";
-        showToast("草稿已保存，可以安全离开");
       }, 650);
     });
 
@@ -1987,7 +2067,11 @@
       fileItem.querySelector("strong").textContent = "作品主文件";
       fileItem.querySelector("span").textContent = "traffic-model-final.pdf · 8.4 MB · 上传完成";
       fileItem.querySelector("button").textContent = "替换文件";
-      showToast("作品主文件已上传");
+      const fileCheck = document.getElementById("check-file");
+      fileCheck.classList.remove("is-pending");
+      fileCheck.classList.add("is-done");
+      fileCheck.querySelector(".check-list__icon").textContent = "✓";
+      fileCheck.querySelector(".check-list__status").textContent = "已上传";
     });
 
     document.getElementById("work-form").addEventListener("submit", (event) => {
@@ -1998,6 +2082,11 @@
       const missingFile = fileStrong.textContent.includes("作品主文件");
       const descriptionField = description.closest(".field");
       descriptionField.classList.toggle("has-error", missingDescription);
+      const projectCheck = document.getElementById("check-project");
+      projectCheck.classList.toggle("is-pending", missingDescription);
+      projectCheck.classList.toggle("is-done", !missingDescription);
+      projectCheck.querySelector(".check-list__icon").textContent = missingDescription ? "2" : "✓";
+      projectCheck.querySelector(".check-list__status").textContent = missingDescription ? "待完成" : "已完成";
       const summary = document.getElementById("error-summary");
       summary.classList.toggle("is-visible", missingDescription || missingFile);
       if (missingDescription) {
@@ -2010,12 +2099,17 @@
         summary.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      showToast("检查通过，进入正式提交确认");
+      document.getElementById("save-status").textContent = "检查通过，可以正式提交";
     });
 
     document.getElementById("project-description").addEventListener("input", (event) => {
       if (event.target.value.trim()) {
         event.target.closest(".field").classList.remove("has-error");
+        const projectCheck = document.getElementById("check-project");
+        projectCheck.classList.remove("is-pending");
+        projectCheck.classList.add("is-done");
+        projectCheck.querySelector(".check-list__icon").textContent = "✓";
+        projectCheck.querySelector(".check-list__status").textContent = "已完成";
       }
     });
 

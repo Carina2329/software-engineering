@@ -1,6 +1,6 @@
 {
   "previewUrl": "file:///D:/codex/se/develop-regression/docs/frontend/previews/ux-redesign-v1.html",
-  "generatedAt": "2026-12-09T08:30:00.692Z",
+  "generatedAt": "2026-12-09T08:54:49.326Z",
   "runtimeErrors": [],
   "failures": [],
   "results": [
@@ -19,15 +19,20 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
+      "toastVisible": false,
+      "toastTop": 170,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
@@ -50,21 +55,63 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
+      "toastVisible": false,
+      "toastTop": 108,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
       "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-375.png"
+    },
+    {
+      "name": "account-demo-feedback-1280",
+      "view": "home",
+      "action": "demo-toast",
+      "width": 1280,
+      "height": 1000,
+      "viewportWidth": 1280,
+      "scrollWidth": 1280,
+      "pageOverflow": false,
+      "activePage": "page-home",
+      "heading": "段同学，下午好",
+      "shortButtons": [],
+      "unnamedButtons": 0,
+      "unlabeledControls": [],
+      "duplicateIds": [],
+      "navLabels": [
+        "首页",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "toastVisible": true,
+      "toastTop": 181.43605041503906,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
+      "mobileFilterOrder": false,
+      "errorSummaryVisible": false,
+      "expectedNav": [
+        "首页",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
+      "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\account-demo-feedback-1280.png"
     },
     {
       "name": "account-teacher-1280",
@@ -82,14 +129,19 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "待确认报名",
         "我的队伍"
       ],
+      "toastVisible": false,
+      "toastTop": 170,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "待确认报名",
         "我的队伍"
       ],
@@ -112,15 +164,20 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "赛事配置",
         "报名审核",
         "作品与评审"
       ],
+      "toastVisible": false,
+      "toastTop": 170,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "赛事配置",
         "报名审核",
         "作品与评审"
@@ -144,14 +201,19 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "评分工作台",
+        "首页",
         "全部任务",
         "已完成"
       ],
+      "toastVisible": false,
+      "toastTop": 170,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "评分工作台",
+        "首页",
         "全部任务",
         "已完成"
       ],
@@ -173,15 +235,20 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
+      "toastVisible": false,
+      "toastTop": 170,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
@@ -204,21 +271,63 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
+      "toastVisible": false,
+      "toastTop": 108,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": true,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
       "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\contests-375.png"
+    },
+    {
+      "name": "contests-search-1280",
+      "view": "contests",
+      "action": "search",
+      "width": 1280,
+      "height": 1000,
+      "viewportWidth": 1280,
+      "scrollWidth": 1280,
+      "pageOverflow": false,
+      "activePage": "page-contests",
+      "heading": "竞赛中心",
+      "shortButtons": [],
+      "unnamedButtons": 0,
+      "unlabeledControls": [],
+      "duplicateIds": [],
+      "navLabels": [
+        "首页",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "toastVisible": false,
+      "toastTop": 170,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": true,
+      "saveStatus": "上次保存：今天 14:32",
+      "mobileFilterOrder": false,
+      "errorSummaryVisible": false,
+      "expectedNav": [
+        "首页",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
+      "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\contests-search-1280.png"
     },
     {
       "name": "work-1280",
@@ -235,15 +344,20 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
+      "toastVisible": false,
+      "toastTop": 170,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
@@ -266,21 +380,63 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
+      "toastVisible": false,
+      "toastTop": 108,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": false,
       "expectedNav": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
       "navMatchesRole": true,
       "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\work-375.png"
+    },
+    {
+      "name": "work-save-375",
+      "view": "work",
+      "action": "save",
+      "width": 375,
+      "height": 900,
+      "viewportWidth": 375,
+      "scrollWidth": 375,
+      "pageOverflow": false,
+      "activePage": "page-work",
+      "heading": "2026 年统计建模作品",
+      "shortButtons": [],
+      "unnamedButtons": 0,
+      "unlabeledControls": [],
+      "duplicateIds": [],
+      "navLabels": [
+        "首页",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "toastVisible": false,
+      "toastTop": 108,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "已保存 · 刚刚",
+      "mobileFilterOrder": false,
+      "errorSummaryVisible": false,
+      "expectedNav": [
+        "首页",
+        "竞赛中心",
+        "我的队伍",
+        "我的作品"
+      ],
+      "navMatchesRole": true,
+      "screenshotPath": "D:\\codex\\se\\develop-regression\\docs\\frontend\\previews\\ux-redesign-v1-evidence\\work-save-375.png"
     },
     {
       "name": "work-error-375",
@@ -298,15 +454,20 @@
       "unlabeledControls": [],
       "duplicateIds": [],
       "navLabels": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"
       ],
+      "toastVisible": false,
+      "toastTop": 108,
+      "toastCenterOffset": 0,
+      "contestFeedbackVisible": false,
+      "saveStatus": "上次保存：今天 14:32",
       "mobileFilterOrder": false,
       "errorSummaryVisible": true,
       "expectedNav": [
-        "工作台",
+        "首页",
         "竞赛中心",
         "我的队伍",
         "我的作品"

@@ -13,20 +13,23 @@ const previewUrl = pathToFileURL(path.join(previewRoot, "ux-redesign-v1.html")).
 const scenarios = [
   { name: "account-1280", view: "home", width: 1280, height: 1000 },
   { name: "account-375", view: "home", width: 375, height: 900 },
+  { name: "account-demo-feedback-1280", view: "home", action: "demo-toast", width: 1280, height: 1000 },
   { name: "account-teacher-1280", view: "home", role: "teacher", width: 1280, height: 1000 },
   { name: "account-admin-1280", view: "home", role: "admin", width: 1280, height: 1000 },
   { name: "account-reviewer-1280", view: "home", role: "reviewer", width: 1280, height: 1000 },
   { name: "contests-1280", view: "contests", width: 1280, height: 1000 },
   { name: "contests-375", view: "contests", width: 375, height: 900 },
+  { name: "contests-search-1280", view: "contests", action: "search", width: 1280, height: 1000 },
   { name: "work-1280", view: "work", width: 1280, height: 1000 },
   { name: "work-375", view: "work", width: 375, height: 900 },
+  { name: "work-save-375", view: "work", action: "save", width: 375, height: 900 },
   { name: "work-error-375", view: "work", width: 375, height: 900, submitEmpty: true }
 ];
 const expectedNav = {
-  student: ["工作台", "竞赛中心", "我的队伍", "我的作品"],
-  teacher: ["工作台", "待确认报名", "我的队伍"],
-  admin: ["工作台", "赛事配置", "报名审核", "作品与评审"],
-  reviewer: ["评分工作台", "全部任务", "已完成"]
+  student: ["首页", "竞赛中心", "我的队伍", "我的作品"],
+  teacher: ["首页", "待确认报名", "我的队伍"],
+  admin: ["首页", "赛事配置", "报名审核", "作品与评审"],
+  reviewer: ["首页", "全部任务", "已完成"]
 };
 
 fs.mkdirSync(evidenceRoot, { recursive: true });
@@ -131,6 +134,18 @@ for (const scenario of scenarios) {
     })()`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
+  if (scenario.action === "search") {
+    await evaluate(`document.getElementById('contest-filter').requestSubmit()`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (scenario.action === "save") {
+    await evaluate(`document.getElementById('save-draft').click()`);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+  }
+  if (scenario.action === "demo-toast") {
+    await evaluate(`document.querySelector('#page-home [data-demo-message]').click()`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 
   const metrics = await evaluate(`(() => {
     const active = document.querySelector('.page.is-active');
@@ -154,6 +169,7 @@ for (const scenario of scenarios) {
       .map((control) => control.id || control.tagName);
     const ids = Array.from(document.querySelectorAll('[id]')).map((element) => element.id);
     const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
+    const toastRect = document.getElementById('toast')?.getBoundingClientRect();
     const queryField = document.querySelector('#contest-query');
     const queryButton = document.querySelector('#contest-filter .button--primary');
     const navLabels = Array.from(document.querySelectorAll('#app-nav .app-nav__item'))
@@ -169,6 +185,13 @@ for (const scenario of scenarios) {
       unlabeledControls,
       duplicateIds,
       navLabels,
+      toastVisible: document.getElementById('toast')?.classList.contains('is-visible') ?? false,
+      toastTop: toastRect?.top ?? null,
+      toastCenterOffset: toastRect
+        ? Math.abs((toastRect.left + toastRect.right) / 2 - window.innerWidth / 2)
+        : null,
+      contestFeedbackVisible: document.getElementById('contest-feedback')?.classList.contains('is-visible') ?? false,
+      saveStatus: document.getElementById('save-status')?.textContent.trim() ?? '',
       mobileFilterOrder: queryField && queryButton
         ? queryField.getBoundingClientRect().top < queryButton.getBoundingClientRect().top
         : null,
@@ -199,6 +222,9 @@ const failures = report.filter((item) =>
   item.unlabeledControls.length > 0 ||
   item.duplicateIds.length > 0 ||
   !item.navMatchesRole ||
+  (item.action === "search" && (!item.contestFeedbackVisible || item.toastVisible)) ||
+  (item.action === "save" && (!item.saveStatus.includes("已保存") || item.toastVisible)) ||
+  (item.action === "demo-toast" && (!item.toastVisible || item.toastTop < 150 || item.toastTop > 260 || item.toastCenterOffset > 2)) ||
   (item.view === "contests" && item.width <= 720 && item.mobileFilterOrder !== true) ||
   (item.submitEmpty && !item.errorSummaryVisible)
 );
