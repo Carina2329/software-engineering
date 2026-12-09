@@ -1,0 +1,145 @@
+{
+  "appUrl": "http://127.0.0.1:5173/#/",
+  "generatedAt": "2026-12-09T14:50:37.870Z",
+  "failures": [],
+  "results": [
+    {
+      "account": "student_a",
+      "expectedRole": "STUDENT",
+      "expectedRoleLabel": "学生",
+      "expectedNav": [
+        "首页",
+        "竞赛中心"
+      ],
+      "desktop": {
+        "heading": "演示学生 A，下午好",
+        "role": "学生",
+        "nav": [
+          "首页",
+          "竞赛中心"
+        ],
+        "viewportWidth": 1280,
+        "scrollWidth": 1280,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1280.png"
+      },
+      "mobile": {
+        "heading": "演示学生 A，下午好",
+        "role": "学生",
+        "nav": [
+          "首页",
+          "竞赛中心"
+        ],
+        "viewportWidth": 375,
+        "scrollWidth": 375,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-375.png"
+      },
+      "routes": [
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-contests-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-profile-1280.png"
+        }
+      ],
+      "runtimeErrors": []
+    },
+    {
+      "account": "admin_demo",
+      "expectedRole": "ADMIN",
+      "expectedRoleLabel": "管理员",
+      "expectedNav": [
+        "首页",
+        "管理后台",
+        "平台总览"
+      ],
+      "desktop": {
+        "heading": "演示管理员，下午好",
+        "role": "管理员",
+        "nav": [
+          "首页",
+          "管理后台",
+          "平台总览"
+        ],
+        "viewportWidth": 1280,
+        "scrollWidth": 1280,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1280.png"
+      },
+      "mobile": {
+        "heading": "演示管理员，下午好",
+        "role": "管理员",
+        "nav": [
+          "首页",
+          "管理后台",
+          "平台总览"
+        ],
+        "viewportWidth": 375,
+        "scrollWidth": 375,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-375.png"
+      },
+      "routes": [],
+      "runtimeErrors": []
+    },
+    {
+      "account": "it_reviewer",
+      "expectedRole": "REVIEWER",
+      "expectedRoleLabel": "评委",
+      "expectedNav": [
+        "首页"
+      ],
+      "desktop": {
+        "heading": "联调评审，下午好",
+        "role": "评委",
+        "nav": [
+          "首页"
+        ],
+        "viewportWidth": 1280,
+        "scrollWidth": 1280,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1280.png"
+      },
+      "mobile": {
+        "heading": "联调评审，下午好",
+        "role": "评委",
+        "nav": [
+          "首页"
+        ],
+        "viewportWidth": 375,
+        "scrollWidth": 375,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-375.png"
+      },
+      "routes": [],
+      "runtimeErrors": []
+    }
+  ]
+}

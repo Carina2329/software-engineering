@@ -378,8 +378,8 @@ onMounted(() => {
           修改将使用 version {{ versionLabel }} 做乐观锁校验并写入审计日志
         </span>
         <div class="footer-actions">
-          <el-button plain size="small" :loading="loading" @click="handleReload">刷新档案</el-button>
-          <el-button type="primary" size="small" :loading="saving" @click="handleSave">
+          <el-button plain :loading="loading" @click="handleReload">刷新档案</el-button>
+          <el-button type="primary" :loading="saving" @click="handleSave">
             保存档案
           </el-button>
         </div>
@@ -521,6 +521,10 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.footer-actions :deep(.el-button) {
+  min-height: 44px;
 }
 
 .version-note {

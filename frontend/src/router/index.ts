@@ -16,12 +16,109 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'home',
-      component: () => import('../views/common/AuthHomePage.vue'),
+      component: () => import('../layouts/WorkspaceLayout.vue'),
       meta: {
         requiresAuth: true,
-        title: '账号中心',
+        title: '学科竞赛平台',
       },
+      children: [
+        {
+          path: '',
+          name: 'home',
+          component: () => import('../views/common/RoleHomePage.vue'),
+          meta: {
+            requiresAuth: true,
+            title: '首页',
+          },
+        },
+        {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('../views/common/ProfilePage.vue'),
+          meta: {
+            requiresAuth: true,
+            title: '个人资料',
+          },
+        },
+        {
+          path: 'contests',
+          name: 'contest-list',
+          component: () => import('../views/common/ContestListPage.vue'),
+          meta: {
+            requiresAuth: true,
+            title: '竞赛中心',
+          },
+        },
+        {
+          path: 'contests/:editionId',
+          name: 'edition-detail',
+          component: () => import('../views/common/EditionDetailPage.vue'),
+          meta: {
+            requiresAuth: true,
+            title: '届次详情',
+          },
+        },
+        {
+          path: 'teams',
+          name: 'teams',
+          component: () => import('../views/team/TeamCenterPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['team:list'],
+            title: '我的参赛队伍',
+          },
+        },
+        {
+          path: 'teams/:teamId/work',
+          name: 'team-work',
+          component: () => import('../views/team/TeamWorkPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['submission:create'],
+            title: '作品提交',
+          },
+        },
+        {
+          path: 'teams/:teamId/work-history',
+          name: 'team-work-history',
+          component: () => import('../views/team/TeamWorkReadonlyPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['submission:list', 'submission:view'],
+            title: '作品版本',
+          },
+        },
+        {
+          path: 'teams/:teamId',
+          name: 'team-detail',
+          component: () => import('../views/team/TeamDetailPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['team:view'],
+            title: '队伍详情',
+          },
+        },
+        {
+          path: 'team-approvals',
+          name: 'team-approvals',
+          component: () => import('../views/team/TeacherApprovalPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['team:approve'],
+            title: '教师确认',
+          },
+        },
+        {
+          path: 'schools',
+          name: 'schools',
+          component: () => import('../views/common/SchoolDirectoryPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['school:list'],
+            title: '学校目录',
+          },
+        },
+      ],
     },
     {
       path: '/login',
@@ -191,84 +288,6 @@ const router = createRouter({
         requiresAuth: true,
         permissions: ['dashboard:view'],
         title: '平台运行总览',
-      },
-    },
-    {
-      path: '/contests',
-      name: 'contest-list',
-      component: () => import('../views/common/ContestListPage.vue'),
-      meta: {
-        requiresAuth: true,
-        title: '竞赛中心',
-      },
-    },
-    {
-      path: '/contests/:editionId',
-      name: 'edition-detail',
-      component: () => import('../views/common/EditionDetailPage.vue'),
-      meta: {
-        requiresAuth: true,
-        title: '届次详情',
-      },
-    },
-    {
-      path: '/teams',
-      name: 'teams',
-      component: () => import('../views/team/TeamCenterPage.vue'),
-      meta: {
-        requiresAuth: true,
-        permissions: ['team:list'],
-        title: '我的参赛队伍',
-      },
-    },
-    {
-      path: '/teams/:teamId/work',
-      name: 'team-work',
-      component: () => import('../views/team/TeamWorkPage.vue'),
-      meta: {
-        requiresAuth: true,
-        permissions: ['submission:create'],
-        title: '作品提交',
-      },
-    },
-    {
-      path: '/teams/:teamId/work-history',
-      name: 'team-work-history',
-      component: () => import('../views/team/TeamWorkReadonlyPage.vue'),
-      meta: {
-        requiresAuth: true,
-        permissions: ['submission:list', 'submission:view'],
-        title: '作品版本',
-      },
-    },
-    {
-      path: '/teams/:teamId',
-      name: 'team-detail',
-      component: () => import('../views/team/TeamDetailPage.vue'),
-      meta: {
-        requiresAuth: true,
-        permissions: ['team:view'],
-        title: '队伍详情',
-      },
-    },
-    {
-      path: '/team-approvals',
-      name: 'team-approvals',
-      component: () => import('../views/team/TeacherApprovalPage.vue'),
-      meta: {
-        requiresAuth: true,
-        permissions: ['team:approve'],
-        title: '教师确认',
-      },
-    },
-    {
-      path: '/schools',
-      name: 'schools',
-      component: () => import('../views/common/SchoolDirectoryPage.vue'),
-      meta: {
-        requiresAuth: true,
-        permissions: ['school:list'],
-        title: '学校目录',
       },
     },
     {

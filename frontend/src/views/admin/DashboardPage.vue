@@ -14,7 +14,7 @@ import { useContextualReturn } from '../../composables/useContextualReturn'
 
 const { snapshot, connectionState, errorMessage, start, retry } = useDashboardSocket()
 const { returnLabel, handleReturn } = useContextualReturn({
-  defaultLabel: '返回账号中心',
+  defaultLabel: '返回首页',
   defaultFallback: '/',
   matchesPrevious: (path) => path === '/',
 })

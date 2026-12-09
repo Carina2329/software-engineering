@@ -87,7 +87,7 @@ onBeforeUnmount(() => {
 
       <main v-loading="loading" class="admin-main">
         <div v-if="!isNarrow" class="admin-toolbar">
-          <el-button plain @click="router.push('/')">返回账号中心</el-button>
+          <el-button plain @click="router.push('/')">返回首页</el-button>
         </div>
         <router-view />
       </main>

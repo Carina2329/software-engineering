@@ -1,0 +1,245 @@
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+const appBase = 'http://127.0.0.1:5173/#'
+const appUrl = `${appBase}/`
+const evidenceRoot = path.resolve('evidence/ux-role-home-v1')
+const sessionArgIndex = process.argv.indexOf('--session-dir')
+const sessionDir = sessionArgIndex >= 0
+  ? path.resolve(process.argv[sessionArgIndex + 1])
+  : ''
+const accounts = [
+  { id: 'student_a', role: '学生', nav: ['首页', '竞赛中心'] },
+  { id: 'admin_demo', role: '管理员', nav: ['首页', '管理后台', '平台总览'] },
+  { id: 'it_reviewer', role: '评委', nav: ['首页'] },
+]
+
+if (!sessionDir) {
+  throw new Error('Missing --session-dir argument with local role session JSON files')
+}
+
+fs.mkdirSync(evidenceRoot, { recursive: true })
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function launchBrowser(port) {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-role-home-'))
+  const chrome = spawn(chromePath, [
+    '--headless=new',
+    '--disable-gpu',
+    '--hide-scrollbars',
+    '--no-first-run',
+    '--no-default-browser-check',
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userDataDir}`,
+    'about:blank',
+  ], { stdio: 'ignore' })
+
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`)
+      const pages = await response.json()
+      const page = pages.find((item) => item.type === 'page')
+      if (page) return { chrome, page }
+    } catch {
+      // Chrome is starting.
+    }
+    await sleep(100)
+  }
+  chrome.kill()
+  throw new Error('Chrome DevTools endpoint did not become ready')
+}
+
+async function verifyAccount(account, index) {
+  const sessionPath = path.join(sessionDir, `${account.id}-session.json`)
+  const session = JSON.parse(fs.readFileSync(sessionPath, 'utf8'))
+  const { chrome, page } = await launchBrowser(9460 + index)
+  const socket = new WebSocket(page.webSocketDebuggerUrl)
+  const pending = new Map()
+  const runtimeErrors = []
+  let nextId = 1
+
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true })
+    socket.addEventListener('error', reject, { once: true })
+  })
+
+  function send(method, params = {}) {
+    const id = nextId
+    nextId += 1
+    socket.send(JSON.stringify({ id, method, params }))
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }))
+  }
+
+  socket.addEventListener('message', async (event) => {
+    const message = JSON.parse(event.data)
+    if (message.id && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id)
+      pending.delete(message.id)
+      if (message.error) reject(new Error(message.error.message))
+      else resolve(message.result)
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      runtimeErrors.push(message.params.exceptionDetails.text)
+    }
+    if (message.method === 'Fetch.requestPaused') {
+      const { requestId, request } = message.params
+      if (request.url.includes('/api/v1/auth/refresh')) {
+        const body = JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            access_token: session.access_token,
+            token_type: 'Bearer',
+            expires_at: session.expires_at,
+            user: session.user,
+            roles: session.roles,
+            permissions: session.permissions,
+          },
+          trace_id: 'ux-role-home-audit',
+        })
+        await send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: 200,
+          responseHeaders: [
+            { name: 'Content-Type', value: 'application/json' },
+            { name: 'Cache-Control', value: 'no-store' },
+          ],
+          body: Buffer.from(body).toString('base64'),
+        })
+      } else {
+        await send('Fetch.continueRequest', { requestId })
+      }
+    }
+  })
+
+  await send('Page.enable')
+  await send('Runtime.enable')
+  await send('Fetch.enable', {
+    patterns: [{ urlPattern: '*api/v1/auth/refresh*', requestStage: 'Request' }],
+  })
+
+  async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    })
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
+    return result.result.value
+  }
+
+  async function capture(width, height, suffix, url = appUrl) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width <= 720,
+    })
+    await send('Page.navigate', { url })
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      const ready = await evaluate(`
+        document.querySelector('.role-home h1, .page-header__title, .hero-card h1')?.textContent ?? ''
+      `)
+      if (ready) break
+      await sleep(100)
+    }
+    await sleep(250)
+    const metrics = await evaluate(`(() => {
+      const buttons = Array.from(document.querySelectorAll('button')).filter((button) => {
+        const rect = button.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0
+      })
+      return {
+        heading: document.querySelector('.role-home h1')?.textContent.trim() ?? '',
+        role: document.querySelector('.workspace-user__role')?.textContent.trim() ?? '',
+        nav: Array.from(document.querySelectorAll('.workspace-nav__item')).map((item) => item.textContent.trim()),
+        viewportWidth: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        shortButtons: buttons
+          .filter((button) => button.getBoundingClientRect().height < 44)
+          .map((button) => ({
+            text: button.textContent.trim(),
+            ariaLabel: button.getAttribute('aria-label') ?? '',
+            className: button.className,
+          })),
+      }
+    })()`)
+    const screenshot = await send('Page.captureScreenshot', {
+      format: 'png',
+      captureBeyondViewport: false,
+    })
+    const screenshotPath = path.join(evidenceRoot, `${account.id}-${suffix}.png`)
+    fs.writeFileSync(screenshotPath, Buffer.from(screenshot.data, 'base64'))
+    return { ...metrics, screenshotPath }
+  }
+
+  const desktop = await capture(1280, 1000, '1280')
+  const mobile = await capture(375, 900, '375')
+  const routes = []
+  if (account.id === 'student_a') {
+    routes.push(await capture(1280, 1000, 'contests-1280', `${appBase}/contests`))
+    routes.push(await capture(1280, 1000, 'profile-1280', `${appBase}/profile`))
+  }
+
+  socket.close()
+  chrome.kill()
+
+  return {
+    account: account.id,
+    expectedRole: session.user.user_type,
+    expectedRoleLabel: account.role,
+    expectedNav: account.nav,
+    desktop,
+    mobile,
+    routes,
+    runtimeErrors,
+  }
+}
+
+const results = []
+for (let index = 0; index < accounts.length; index += 1) {
+  results.push(await verifyAccount(accounts[index], index))
+}
+
+const failures = results.flatMap((result) =>
+  [result.desktop, result.mobile, ...result.routes]
+    .filter((item) =>
+      item.pageOverflow
+      || item.shortButtons.length > 0
+      || item.role !== result.expectedRoleLabel
+      || JSON.stringify(item.nav) !== JSON.stringify(result.expectedNav)
+    )
+    .map((item) => ({
+      account: result.account,
+      width: item.viewportWidth,
+      pageOverflow: item.pageOverflow,
+      shortButtons: item.shortButtons,
+      role: item.role,
+      nav: item.nav,
+    }))
+)
+
+const reportPath = path.join(evidenceRoot, 'report.json')
+fs.writeFileSync(reportPath, JSON.stringify({
+  appUrl,
+  generatedAt: new Date().toISOString(),
+  failures,
+  results,
+}, null, 2))
+
+console.log(JSON.stringify({
+  reportPath,
+  accounts: results.length,
+  failures: failures.length,
+}, null, 2))
+
+if (failures.length > 0 || results.some((result) => result.runtimeErrors.length > 0)) {
+  process.exitCode = 1
+}

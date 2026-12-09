@@ -9,7 +9,7 @@ import PageState from '../../components/common/PageState.vue'
 import FilterPanel from '../../components/common/FilterPanel.vue'
 
 const { returnLabel, handleReturn } = useContextualReturn({
-  defaultLabel: '返回账号中心',
+  defaultLabel: '返回首页',
   defaultFallback: '/',
   matchesPrevious: (path) => path === '/',
 })

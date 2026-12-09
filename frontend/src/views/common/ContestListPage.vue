@@ -58,7 +58,7 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const { returnLabel, handleReturn } = useContextualReturn({
-  defaultLabel: '返回账号中心',
+  defaultLabel: '返回首页',
   defaultFallback: '/',
   matchesPrevious: (path) => path === '/',
 })
@@ -1104,6 +1104,14 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: flex-end;
   overflow-x: auto;
+}
+
+.pagination-row :deep(.btn-prev),
+.pagination-row :deep(.btn-next),
+.pagination-row :deep(.el-pager li) {
+  min-width: 44px;
+  height: 44px;
+  line-height: 44px;
 }
 
 .edition-drawer {
