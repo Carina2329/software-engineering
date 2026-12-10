@@ -164,7 +164,7 @@ function back(): void {
 </script>
 
 <template>
-  <main class="readonly-work-page">
+  <div class="readonly-work-page">
     <PageHeader
       title="作品版本"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '查看正式提交和撤回的作品版本'"
@@ -261,7 +261,7 @@ function back(): void {
         @download="downloadFile"
       />
     </el-drawer>
-  </main>
+  </div>
 </template>
 
 <style scoped>

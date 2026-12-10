@@ -123,7 +123,7 @@ watch(editionId, (current, previous) => {
 </script>
 
 <template>
-  <main v-loading="loading" class="edition-detail-page">
+  <div v-loading="loading" class="edition-detail-page">
     <PageHeader
       :title="edition?.edition_name || '届次详情'"
       :subtitle="contest?.contest_name || '查看届次时间、报名要求和参赛入口。'"
@@ -311,7 +311,7 @@ watch(editionId, (current, previous) => {
         description="本页面展示的是届次公共动作窗口，队伍、作品和评审模块仍需叠加各自的业务前置条件。"
       />
     </template>
-  </main>
+  </div>
 </template>
 
 <style scoped>

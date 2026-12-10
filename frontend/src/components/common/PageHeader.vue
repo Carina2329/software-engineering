@@ -42,7 +42,7 @@ const emit = defineEmits<{
 
 <style scoped>
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); padding-bottom: var(--space-6); border-bottom: 1px solid var(--color-border); }
-.page-header.is-sticky { position: sticky; top: 0; z-index: var(--z-sticky); padding-top: var(--space-3); background: var(--color-bg-page); }
+.page-header.is-sticky { position: sticky; top: var(--workspace-header-offset, 0px); z-index: var(--z-sticky); padding-top: var(--space-3); background: var(--color-bg-page); }
 .page-header__main { min-width: 0; }
 .page-header__back { min-height: 44px; height: 44px; margin-bottom: var(--space-2); padding: 0 var(--space-1); }
 .page-header__eyebrow { margin: 0 0 var(--space-2); color: var(--color-primary); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); letter-spacing: .14em; text-transform: uppercase; }

@@ -13,6 +13,7 @@ interface HomeLink {
 interface RoleHomeContent {
   tag: string
   title: string
+  summary: string
   description: string
   actionLabel: string | null
   actionTo: string | null
@@ -39,12 +40,24 @@ const canManageRegistration = computed(
   () => auth.can('team:approve') || auth.can('team:eligibility:manage'),
 )
 
+const greeting = computed(() => {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date()))
+  if (hour < 12) return '上午好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+})
+
 const homeContent = computed<RoleHomeContent>(() => {
   if (role.value === 'STUDENT') {
     return {
       tag: '开始参赛',
       title: '浏览正在开放的赛事',
-      description: '选择具体届次后，查看报名要求并进入组队、报名或作品提交。',
+      summary: '从竞赛中心选择届次，继续报名或提交作品。',
+      description: '先确认报名时间和参赛资格，再进入具体届次完成组队与报名。',
       actionLabel: '浏览竞赛',
       actionTo: '/contests',
       steps: ['选择竞赛届次', '组队并完成报名', '从队伍进入作品提交'],
@@ -55,7 +68,8 @@ const homeContent = computed<RoleHomeContent>(() => {
     return {
       tag: '教师工作',
       title: '选择需要处理的竞赛届次',
-      description: '进入届次详情后，可以处理学生报名确认并查看自己指导的队伍。',
+      summary: '按届次处理报名确认，并查看自己指导的队伍。',
+      description: '不同届次的报名确认相互独立，进入具体届次后继续处理。',
       actionLabel: '选择届次',
       actionTo: '/contests',
       steps: ['选择竞赛届次', '处理待确认报名', '查看指导队伍与作品'],
@@ -63,10 +77,33 @@ const homeContent = computed<RoleHomeContent>(() => {
   }
 
   if (role.value === 'ADMIN') {
+    if (canManageRegistration.value) {
+      return {
+        tag: '管理任务',
+        title: '处理报名审核',
+        summary: '以下入口按你的权限显示，可直接进入已开放的管理任务。',
+        description: '先选择竞赛届次，再处理报名终审和比赛资格名单。',
+        actionLabel: '进入报名审核',
+        actionTo: '/admin/team-registration',
+        steps: ['选择竞赛届次', '处理待审核报名', '继续维护资格名单'],
+      }
+    }
+    if (canManageContest.value) {
+      return {
+        tag: '管理任务',
+        title: '处理赛事配置',
+        summary: '以下入口按你的权限显示，可直接进入已开放的管理任务。',
+        description: '维护竞赛、届次、赛道和赛程节点，并确认发布前的配置。',
+        actionLabel: '进入赛事配置',
+        actionTo: '/admin/contests',
+        steps: ['选择竞赛', '检查届次配置', '完成发布前确认'],
+      }
+    }
     return {
-      tag: '管理工作',
-      title: '进入赛事管理后台',
-      description: '从管理后台处理报名审核、赛事配置和权限范围内的其他任务。',
+      tag: '管理任务',
+      title: '进入管理后台',
+      summary: '以下入口按你的权限显示，可直接进入已开放的管理任务。',
+      description: '查看当前管理员角色开放的组织、学校归属或系统管理功能。',
       actionLabel: '进入管理后台',
       actionTo: '/admin',
       steps: ['选择要处理的功能', '完成审核或配置', '回到管理列表继续处理'],
@@ -77,7 +114,8 @@ const homeContent = computed<RoleHomeContent>(() => {
     return {
       tag: '评审工作',
       title: '评审任务入口暂未开放',
-      description: '评分业务上线后，你将从这里进入分配任务、盲评材料和评分确认。',
+      summary: '评分任务开放后，这里会集中展示待处理评审。',
+      description: '评分业务上线后，你可以从分配任务进入匿名材料并完成评分确认。',
       actionLabel: null,
       actionTo: null,
       steps: ['等待任务分配', '阅读匿名材料', '保存并确认评分'],
@@ -87,6 +125,7 @@ const homeContent = computed<RoleHomeContent>(() => {
   return {
     tag: '当前账号',
     title: '暂无可用业务入口',
+    summary: '当前账号还没有匹配到可用业务入口。',
     description: '请联系管理员确认角色和权限。',
     actionLabel: null,
     actionTo: null,
@@ -174,8 +213,8 @@ const quickLinks = computed<HomeLink[]>(() => {
     <header class="role-home__header">
       <div>
         <p class="role-home__eyebrow">{{ roleLabel }}</p>
-        <h1>{{ auth.displayName }}，下午好</h1>
-        <p>{{ homeContent.description }}</p>
+        <h1>{{ auth.displayName }}，{{ greeting }}</h1>
+        <p>{{ homeContent.summary }}</p>
       </div>
     </header>
 

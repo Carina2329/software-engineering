@@ -13,7 +13,9 @@ const sessionDir = sessionArgIndex >= 0
   : ''
 const accounts = [
   { id: 'student_a', role: '学生', nav: ['首页', '竞赛中心', '我的队伍'] },
-  { id: 'admin_demo', role: '管理员', nav: ['首页', '管理后台', '平台总览'] },
+  { id: 'it_teacher', role: '教师', nav: ['首页', '竞赛中心', '报名确认', '指导队伍'] },
+  { id: 'admin_demo', role: '管理员', nav: ['首页', '赛事配置', '报名审核'] },
+  { id: 'school_admin', role: '管理员', nav: ['首页', '赛事配置', '报名审核'] },
   { id: 'it_reviewer', role: '评委', nav: ['首页'] },
 ]
 
@@ -85,22 +87,43 @@ async function verifyAccount(account, index) {
       else resolve(message.result)
     }
     if (message.method === 'Runtime.exceptionThrown') {
-      runtimeErrors.push(message.params.exceptionDetails.text)
+      const details = message.params.exceptionDetails
+      runtimeErrors.push({
+        text: details.text,
+        url: details.url ?? '',
+        line: details.lineNumber ?? null,
+        column: details.columnNumber ?? null,
+        description: details.exception?.description ?? '',
+      })
     }
     if (message.method === 'Fetch.requestPaused') {
       const { requestId, request } = message.params
-      if (request.url.includes('/api/v1/auth/refresh')) {
+      if (
+        request.url.includes('/api/v1/auth/refresh')
+        || request.url.includes('/api/v1/users/me')
+      ) {
+        const isRefresh = request.url.includes('/api/v1/auth/refresh')
+        const profile = {
+          ...session.user,
+          user_type: session.user.user_type ?? session.roles[0],
+          skill_tags: session.user.skill_tags ?? [],
+          roles: session.user.roles ?? session.roles,
+          data_scopes: session.user.data_scopes ?? [],
+          permissions: session.user.permissions ?? session.permissions,
+        }
         const body = JSON.stringify({
           code: 0,
           message: 'ok',
-          data: {
-            access_token: session.access_token,
-            token_type: 'Bearer',
-            expires_at: session.expires_at,
-            user: session.user,
-            roles: session.roles,
-            permissions: session.permissions,
-          },
+          data: isRefresh
+            ? {
+                access_token: session.access_token,
+                token_type: 'Bearer',
+                expires_at: session.expires_at,
+                user: session.user,
+                roles: session.roles,
+                permissions: session.permissions,
+              }
+            : profile,
           trace_id: 'ux-role-home-audit',
         })
         await send('Fetch.fulfillRequest', {
@@ -121,7 +144,10 @@ async function verifyAccount(account, index) {
   await send('Page.enable')
   await send('Runtime.enable')
   await send('Fetch.enable', {
-    patterns: [{ urlPattern: '*api/v1/auth/refresh*', requestStage: 'Request' }],
+    patterns: [
+      { urlPattern: '*api/v1/auth/refresh*', requestStage: 'Request' },
+      { urlPattern: '*api/v1/users/me*', requestStage: 'Request' },
+    ],
   })
 
   async function evaluate(expression) {
@@ -142,10 +168,27 @@ async function verifyAccount(account, index) {
       mobile: width <= 720,
     })
     await send('Page.navigate', { url })
+    const readySelector = suffix.includes('picker')
+      ? '.edition-picker, .page-state.is-error, .page-state.is-empty'
+      : suffix.startsWith('contests')
+        ? '.contest-list-page'
+        : suffix.startsWith('edition-detail')
+          ? '.edition-detail-page'
+          : suffix.startsWith('team-work-history')
+            ? '.readonly-work-page'
+            : suffix.startsWith('team-work')
+              ? '.team-work-page'
+              : suffix.startsWith('team-detail')
+                ? '.team-detail-page'
+                : suffix.startsWith('teams')
+                  ? '.team-center-page'
+                  : suffix.startsWith('profile')
+                    ? '.profile-page'
+                    : suffix.startsWith('schools')
+                      ? '.school-page'
+                      : '.role-home h1, .page-header__title, .hero-card h1'
     for (let attempt = 0; attempt < 80; attempt += 1) {
-      const ready = await evaluate(`
-        document.querySelector('.role-home h1, .page-header__title, .hero-card h1')?.textContent ?? ''
-      `)
+      const ready = await evaluate(`Boolean(document.querySelector(${JSON.stringify(readySelector)}))`)
       if (ready) break
       await sleep(100)
     }
@@ -181,6 +224,7 @@ async function verifyAccount(account, index) {
           if (
             element.classList.contains('el-table__header-wrapper')
             || element.classList.contains('el-table__body-wrapper')
+            || element.classList.contains('el-select__selected-item')
           ) {
             return false
           }
@@ -240,8 +284,14 @@ async function verifyAccount(account, index) {
       }
       return {
         heading: document.querySelector('.role-home h1')?.textContent.trim() ?? '',
+        pageTitle: document.querySelector('.page-header__title')?.textContent.trim() ?? '',
+        locationHash: window.location.hash,
+        workspaceShell: Boolean(document.querySelector('.workspace-header')),
         role: document.querySelector('.workspace-user__role')?.textContent.trim() ?? '',
         nav: Array.from(document.querySelectorAll('.workspace-nav__item')).map((item) => item.textContent.trim()),
+        activeNavHasCurrent: Array.from(document.querySelectorAll('.workspace-nav__item.is-active'))
+          .every((item) => item.getAttribute('aria-current') === 'page'),
+        mainLandmarkCount: document.querySelectorAll('main').length,
         viewportWidth: window.innerWidth,
         scrollWidth: document.documentElement.scrollWidth,
         pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
@@ -319,6 +369,17 @@ async function verifyAccount(account, index) {
         Buffer.from(fullPage.data, 'base64'),
       )
     }
+    if (suffix === 'team-work-1280' || suffix === 'team-work-375') {
+      await evaluate('window.scrollTo(0, 600)')
+      await sleep(80)
+      metrics.stickyHeaderOverlap = await evaluate(`(() => {
+        const workspaceHeader = document.querySelector('.workspace-header')?.getBoundingClientRect()
+        const pageHeader = document.querySelector('.page-header.is-sticky')?.getBoundingClientRect()
+        if (!workspaceHeader || !pageHeader) return null
+        return pageHeader.top < workspaceHeader.bottom - 1
+      })()`)
+      await evaluate('window.scrollTo(0, 0)')
+    }
     return { ...metrics, screenshotPath }
   }
 
@@ -336,6 +397,8 @@ async function verifyAccount(account, index) {
     routes.push(await capture(375, 900, 'edition-detail-375', `${appBase}/contests/37`))
     routes.push(await capture(1280, 1000, 'teams-1280', `${appBase}/teams?edition_id=37`))
     routes.push(await capture(375, 900, 'teams-375', `${appBase}/teams?edition_id=37`))
+    routes.push(await capture(1280, 1000, 'teams-picker-1280', `${appBase}/teams`))
+    routes.push(await capture(375, 900, 'teams-picker-375', `${appBase}/teams`))
     routes.push(await capture(1280, 1000, 'team-detail-1280', `${appBase}/teams/4`))
     routes.push(await capture(375, 900, 'team-detail-375', `${appBase}/teams/4`))
     routes.push(await capture(1280, 1000, 'team-work-1280', `${appBase}/teams/4/work`))
@@ -347,7 +410,18 @@ async function verifyAccount(account, index) {
     routes.push(await capture(1280, 1000, 'schools-1280', `${appBase}/schools`))
     routes.push(await capture(375, 900, 'schools-375', `${appBase}/schools`))
   }
+  if (account.id === 'it_teacher') {
+    routes.push(await capture(1280, 1000, 'teams-1280', `${appBase}/teams?edition_id=37`))
+    routes.push(await capture(375, 900, 'teams-375', `${appBase}/teams?edition_id=37`))
+    routes.push(await capture(1280, 1000, 'approvals-1280', `${appBase}/team-approvals?edition_id=37`))
+    routes.push(await capture(375, 900, 'approvals-375', `${appBase}/team-approvals?edition_id=37`))
+    routes.push(await capture(375, 900, 'approvals-picker-375', `${appBase}/team-approvals`))
+  }
   if (account.id === 'admin_demo') {
+    routes.push(await capture(1280, 1000, 'admin-contests-1280', `${appBase}/admin/contests`))
+    routes.push(await capture(375, 900, 'admin-contests-375', `${appBase}/admin/contests`))
+    routes.push(await capture(1280, 1000, 'admin-registration-1280', `${appBase}/admin/team-registration`))
+    routes.push(await capture(375, 900, 'admin-registration-375', `${appBase}/admin/team-registration`))
     routes.push(await capture(
       1280,
       1000,
@@ -393,19 +467,31 @@ const failures = results.flatMap((result) =>
       || item.shortButtons.length > 0
       || item.clippedButtons.length > 0
       || item.maskedOverflow.length > 0
+      || item.activeNavHasCurrent === false
+      || item.mainLandmarkCount > 1
+      || item.stickyHeaderOverlap === true
       || (item.quickRowPaddingRight !== null && item.quickRowPaddingRight < 16)
       || (item.quickButtonRightGap !== null && Math.abs(item.quickButtonRightGap) > 1)
       || (
         item.buttonWidthAfterLongText !== null
         && item.buttonWidthAfterLongText <= item.buttonWidthBeforeLongText
       )
-      || item.role !== result.expectedRoleLabel
-      || JSON.stringify(item.nav) !== JSON.stringify(result.expectedNav)
-      || (item.screenshotPath.endsWith('contests-375.png') && item.filterFieldBeforeAction !== true)
+      || (
+        item.workspaceShell
+        && (
+          item.role !== result.expectedRoleLabel
+          || JSON.stringify(item.nav) !== JSON.stringify(result.expectedNav)
+        )
+      )
+      || (
+        item.screenshotPath.endsWith('student_a-contests-375.png')
+        && item.filterFieldBeforeAction !== true
+      )
     )
     .map((item) => ({
       account: result.account,
       width: item.viewportWidth,
+      workspaceShell: item.workspaceShell,
       pageOverflow: item.pageOverflow,
       shortButtons: item.shortButtons,
       role: item.role,
@@ -413,6 +499,9 @@ const failures = results.flatMap((result) =>
       filterFieldBeforeAction: item.filterFieldBeforeAction,
       clippedButtons: item.clippedButtons,
       maskedOverflow: item.maskedOverflow,
+      activeNavHasCurrent: item.activeNavHasCurrent,
+      mainLandmarkCount: item.mainLandmarkCount,
+      stickyHeaderOverlap: item.stickyHeaderOverlap ?? null,
       quickRowPaddingRight: item.quickRowPaddingRight,
       quickButtonRightGap: item.quickButtonRightGap,
       buttonWidthBeforeLongText: item.buttonWidthBeforeLongText,

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ApprovalDecisionDialog from '../../components/team/ApprovalDecisionDialog.vue'
+import EditionContextPicker from '../../components/common/EditionContextPicker.vue'
 import PageHeader from '../../components/common/PageHeader.vue'
-import PageState from '../../components/common/PageState.vue'
 import { approveTeamRegistration, createTeamIdempotencyKey, getTeam, getTeamErrorMessage, listTeamMembers, listTeams } from '../../api/team'
 import { listSchools } from '../../api/organization'
 import type { ApprovalDecision, ApprovalStage, TeamDetail, TeamMember, TeamPageItem, TeamStatus } from '../../types/team'
@@ -34,6 +34,12 @@ const approvalStageLabel = computed(() => {
   if (stage === 'ADMIN') return '管理员终审'
   return '无'
 })
+const registrationRoundLabel = computed(() => (
+  detail.value?.current_registration_version === null
+    || detail.value?.current_registration_version === undefined
+    ? '尚未提交'
+    : `第 ${detail.value.current_registration_version} 次`
+))
 async function load(): Promise<void> { if (!editionId.value) return; loading.value = true; try { const data = await listTeams(editionId.value, { page: page.value, size: size.value, status: filter.status || undefined, keyword: filter.keyword.trim() || undefined, sort: '-created_at' }); teams.value = data.items; total.value = data.total } catch (error) { ElMessage.error(getTeamErrorMessage(error, '报名队伍加载失败')) } finally { loading.value = false } }
 async function openReview(row: TeamPageItem): Promise<void> { drawerVisible.value = true; detailLoading.value = true; detail.value = null; members.value = []; try { const [team, memberList] = await Promise.all([getTeam(row.id), listTeamMembers(row.id)]); detail.value = team; members.value = memberList } catch (error) { ElMessage.error(getTeamErrorMessage(error, '队伍详情加载失败')); drawerVisible.value = false } finally { detailLoading.value = false } }
 async function reloadDetail(): Promise<void> { if (!detail.value) return; const currentId = detail.value.id; try { const [team, memberList] = await Promise.all([getTeam(currentId), listTeamMembers(currentId)]); detail.value = team; members.value = memberList } catch (error) { ElMessage.error(getTeamErrorMessage(error, '队伍详情刷新失败')); drawerVisible.value = false } }
@@ -47,10 +53,28 @@ function schoolName(schoolId: string): string {
 function openDecision(value: ApprovalDecision): void { if (!canAct.value) { ElMessage.warning('队伍状态已变化，请刷新后重试'); return } decision.value = value; dialogVisible.value = true }
 async function confirmDecision(reason: string): Promise<void> { if (!detail.value || detail.value.current_registration_version === null) { ElMessage.warning('当前报名轮次版本缺失，请刷新'); return } submitting.value = true; try { await approveTeamRegistration(detail.value.id, { stage: 'TEACHER', decision: decision.value, reason: reason || undefined, version: detail.value.current_registration_version }, createTeamIdempotencyKey()); ElMessage.success(decision.value === 'APPROVE' ? '已确认通过，可切换状态查看' : '已驳回报名，可切换状态查看'); dialogVisible.value = false; drawerVisible.value = false; await load() } catch (error) { ElMessage.error(getTeamErrorMessage(error, '教师确认失败')); await load(); await reloadDetail() } finally { submitting.value = false } }
 function search(): void { page.value = 1; void load() }
+function enterEdition(id: string): void {
+  void router.push({ path: '/team-approvals', query: { edition_id: id } })
+}
 function backToEdition(): void {
   if (editionId.value) void router.push(`/contests/${editionId.value}`)
 }
-onMounted(async () => { await ensureCurrentMenus(); await Promise.all([load(), loadSchools()]) })
+watch(editionId, (id) => {
+  if (id) {
+    page.value = 1
+    void load()
+  } else {
+    teams.value = []
+    total.value = 0
+  }
+})
+onMounted(async () => {
+  await ensureCurrentMenus()
+  await Promise.all([
+    editionId.value ? load() : Promise.resolve(),
+    loadSchools(),
+  ])
+})
 </script>
 <template>
   <div class="teacher-page">
@@ -62,19 +86,15 @@ onMounted(async () => { await ensureCurrentMenus(); await Promise.all([load(), l
       @back="backToEdition"
     >
       <template #actions>
-        <el-tag effect="plain">{{ total }} 支 · {{ statusSummary }}</el-tag>
+        <el-tag v-if="editionId" effect="plain">{{ total }} 支 · {{ statusSummary }}</el-tag>
       </template>
     </PageHeader>
-    <PageState
+    <EditionContextPicker
       v-if="!editionId"
-      state="empty"
-      title="请先选择竞赛届次"
-      description="报名确认属于具体届次。请从竞赛中心进入一个届次后继续。"
-    >
-      <template #actions>
-        <el-button type="primary" @click="router.push('/contests')">选择竞赛</el-button>
-      </template>
-    </PageState>
+      title="选择要确认报名的届次"
+      description="报名确认属于具体届次，请选择后再继续。"
+      @select="enterEdition"
+    />
     <el-card v-else>
       <el-form inline class="filters"><el-form-item label="状态"><el-select v-model="filter.status" class="status-filter" @change="search"><el-option value="" label="全部状态" /><el-option v-for="(label, value) in TEAM_STATUS_LABELS" :key="value" :value="value" :label="label" /></el-select></el-form-item><el-form-item label="队伍"><el-input v-model="filter.keyword" clearable placeholder="队伍名称或编码" @keyup.enter="search" /></el-form-item><el-form-item><el-button type="primary" @click="search">查询</el-button></el-form-item></el-form>
       <el-table v-loading="loading" :data="teams" border row-key="id" class="team-table">
@@ -142,7 +162,7 @@ onMounted(async () => { await ensureCurrentMenus(); await Promise.all([load(), l
               {{ teacherApplicationLabel }}
             </el-descriptions-item>
             <el-descriptions-item label="报名轮次">
-              第 {{ detail.current_registration_version }} 次
+              {{ registrationRoundLabel }}
             </el-descriptions-item>
             <el-descriptions-item label="驳回阶段">
               {{ approvalStageLabel }}

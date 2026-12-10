@@ -69,7 +69,7 @@ onMounted(loadSchools)
 </script>
 
 <template>
-  <main class="school-page">
+  <div class="school-page">
     <PageHeader
       class="school-header"
       title="学校目录"
@@ -114,7 +114,7 @@ onMounted(loadSchools)
         </div>
       </template>
     </el-card>
-  </main>
+  </div>
 </template>
 
 <style scoped>

@@ -30,6 +30,27 @@ const adminManagePermissions = [
   'team:eligibility:manage',
 ]
 
+const contestManagePermissions = [
+  'contest:create',
+  'contest:update',
+  'edition:create',
+  'edition:update',
+  'edition:publish',
+  'edition:milestone:create',
+  'edition:milestone:update',
+]
+
+const canManageContest = computed(
+  () => contestManagePermissions.some((permission) => auth.can(permission)),
+)
+const canManageRegistration = computed(
+  () => auth.can('team:approve') || auth.can('team:eligibility:manage'),
+)
+const canManageAdminBackend = computed(
+  () => role.value === 'ADMIN'
+    && adminManagePermissions.some((permission) => auth.can(permission)),
+)
+
 const navItems = computed<WorkspaceNavItem[]>(() => {
   const items: WorkspaceNavItem[] = [{ label: '首页', to: '/' }]
 
@@ -49,15 +70,12 @@ const navItems = computed<WorkspaceNavItem[]>(() => {
     items.push({ label: '指导队伍', to: '/teams' })
   }
 
-  if (
-    role.value === 'ADMIN'
-    && adminManagePermissions.some((permission) => auth.can(permission))
-  ) {
-    items.push({ label: '管理后台', to: '/admin' })
+  if (role.value === 'ADMIN' && canManageContest.value) {
+    items.push({ label: '赛事配置', to: '/admin/contests' })
   }
 
-  if (role.value === 'ADMIN' && auth.can('dashboard:view')) {
-    items.push({ label: '平台总览', to: '/dashboard' })
+  if (role.value === 'ADMIN' && canManageRegistration.value) {
+    items.push({ label: '报名审核', to: '/admin/team-registration' })
   }
 
   return items
@@ -73,6 +91,10 @@ function isActive(to: string): boolean {
 }
 
 async function handleUserCommand(command: string): Promise<void> {
+  if (command === 'admin') {
+    await router.push('/admin')
+    return
+  }
   if (command === 'profile') {
     await router.push({ name: 'profile' })
     return
@@ -105,16 +127,16 @@ async function handleUserCommand(command: string): Promise<void> {
         </button>
 
         <nav class="workspace-nav" aria-label="主导航">
-          <button
+          <router-link
             v-for="item in navItems"
             :key="item.to"
             class="workspace-nav__item"
             :class="{ 'is-active': isActive(item.to) }"
-            type="button"
-            @click="router.push(item.to)"
+            :to="item.to"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
           >
             {{ item.label }}
-          </button>
+          </router-link>
         </nav>
 
         <div class="workspace-user">
@@ -125,6 +147,9 @@ async function handleUserCommand(command: string): Promise<void> {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item v-if="canManageAdminBackend" command="admin">
+                  管理后台
+                </el-dropdown-item>
                 <el-dropdown-item command="profile">个人资料</el-dropdown-item>
                 <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
@@ -142,6 +167,7 @@ async function handleUserCommand(command: string): Promise<void> {
 
 <style scoped>
 .workspace-shell {
+  --workspace-header-offset: 68px;
   min-height: 100vh;
   background:
     radial-gradient(circle at 92% 0, rgb(216 186 112 / 0.16), transparent 24rem),
@@ -228,12 +254,15 @@ async function handleUserCommand(command: string): Promise<void> {
 
 .workspace-nav__item {
   position: relative;
+  display: inline-flex;
+  align-items: center;
   flex: 0 0 auto;
   min-height: 44px;
   padding: 0 var(--space-4);
   border: 0;
   color: var(--color-text-secondary);
   background: transparent;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -293,6 +322,10 @@ async function handleUserCommand(command: string): Promise<void> {
 }
 
 @media (max-width: 720px) {
+  .workspace-shell {
+    --workspace-header-offset: 0px;
+  }
+
   .workspace-header {
     position: static;
   }

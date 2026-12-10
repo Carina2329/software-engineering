@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createTeam, createTeamIdempotencyKey, getTeamErrorMessage, listTeams } from '../../api/team'
 import PageHeader from '../../components/common/PageHeader.vue'
-import PageState from '../../components/common/PageState.vue'
+import EditionContextPicker from '../../components/common/EditionContextPicker.vue'
 import { TEAM_STATUS_LABELS, TEAM_STATUS_TAG_TYPES } from '../../types/team'
 import type { TeamPageItem, TeamStatus } from '../../types/team'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import { useWorkspaceRole } from '../../composables/useWorkspaceRole'
 const route = useRoute(); const router = useRouter(); const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+const { role } = useWorkspaceRole()
 const editionId = computed(() => String(route.query.edition_id ?? ''))
+const pageTitle = computed(() => role.value === 'TEACHER' ? '指导队伍' : '我的参赛队伍')
+const pageSubtitle = computed(() => role.value === 'TEACHER'
+  ? '查看自己指导的队伍、报名进度和作品入口。'
+  : '管理成员、报名状态和指导教师确认流程。')
 const loading = ref(false); const creating = ref(false); const teams = ref<TeamPageItem[]>([]); const total = ref(0); const page = ref(1); const size = ref(10)
 const filter = reactive<{ keyword: string; status: TeamStatus | '' }>({ keyword: '', status: '' })
 const dialogVisible = ref(false); const teamName = ref(''); const idempotencyKey = ref('')
@@ -31,16 +37,31 @@ async function submitCreate(): Promise<void> {
 }
 function search(): void { page.value = 1; void load() }
 function openTeam(id: string): void { void router.push(`/teams/${id}`) }
+function enterEdition(id: string): void {
+  void router.push({ path: '/teams', query: { edition_id: id } })
+}
 function backToEdition(): void {
   if (editionId.value) void router.push(`/contests/${editionId.value}`)
 }
-onMounted(async () => { await ensureCurrentMenus(); await load() })
+watch(editionId, (id) => {
+  if (id) {
+    page.value = 1
+    void load()
+  } else {
+    teams.value = []
+    total.value = 0
+  }
+})
+onMounted(async () => {
+  await ensureCurrentMenus()
+  if (editionId.value) await load()
+})
 </script>
 <template>
   <div class="team-center-page">
     <PageHeader
-      title="我的参赛队伍"
-      subtitle="管理成员、报名状态和指导教师确认流程。"
+      :title="pageTitle"
+      :subtitle="pageSubtitle"
       back-label="返回届次详情"
       :show-back="Boolean(editionId)"
       @back="backToEdition"
@@ -49,16 +70,14 @@ onMounted(async () => { await ensureCurrentMenus(); await load() })
         <el-button v-if="canCreate && editionId" type="primary" @click="openCreate">创建队伍</el-button>
       </template>
     </PageHeader>
-    <PageState
+    <EditionContextPicker
       v-if="!editionId"
-      state="empty"
-      title="请先选择竞赛届次"
-      description="队伍与作品属于具体届次。请从竞赛中心进入一个届次后继续。"
-    >
-      <template #actions>
-        <el-button type="primary" @click="router.push('/contests')">选择竞赛</el-button>
-      </template>
-    </PageState>
+      :title="role === 'TEACHER' ? '选择要查看的指导届次' : '选择要查看的参赛届次'"
+      :description="role === 'TEACHER'
+        ? '指导队伍属于具体届次，请选择后再继续。'
+        : '队伍与报名状态属于具体届次，请选择后再继续。'"
+      @select="enterEdition"
+    />
     <el-card v-else>
       <el-form inline class="filter-row">
         <el-form-item label="状态"><el-select v-model="filter.status" clearable placeholder="全部状态" class="status-select"><el-option v-for="(label, value) in TEAM_STATUS_LABELS" :key="value" :value="value" :label="label" /></el-select></el-form-item>

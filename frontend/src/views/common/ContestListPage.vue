@@ -567,7 +567,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="contest-list-page">
+  <div class="contest-list-page">
     <PageHeader
       class="contest-page-header"
       title="竞赛中心"
@@ -849,7 +849,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </el-drawer>
-  </main>
+  </div>
 </template>
 
 <style scoped>

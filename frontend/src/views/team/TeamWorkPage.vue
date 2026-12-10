@@ -484,7 +484,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
 </script>
 
 <template>
-  <main class="team-work-page">
+  <div class="team-work-page">
     <PageHeader
       title="作品提交"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '加载队伍作品信息'"
@@ -770,7 +770,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         </el-descriptions>
       </div>
     </el-drawer>
-  </main>
+  </div>
 </template>
 
 <style scoped>
