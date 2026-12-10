@@ -70,8 +70,8 @@ const homeContent = computed<RoleHomeContent>(() => {
       title: '选择需要处理的竞赛届次',
       summary: '按届次处理报名确认，并查看自己指导的队伍。',
       description: '不同届次的报名确认相互独立，进入具体届次后继续处理。',
-      actionLabel: '选择届次',
-      actionTo: '/contests',
+      actionLabel: '开始报名确认',
+      actionTo: '/team-approvals',
       steps: ['选择竞赛届次', '处理待确认报名', '查看指导队伍与作品'],
     }
   }

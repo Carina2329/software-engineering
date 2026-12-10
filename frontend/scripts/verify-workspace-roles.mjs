@@ -13,7 +13,7 @@ const sessionDir = sessionArgIndex >= 0
   : ''
 const accounts = [
   { id: 'student_a', role: '学生', nav: ['首页', '竞赛中心', '我的队伍'] },
-  { id: 'it_teacher', role: '教师', nav: ['首页', '竞赛中心', '报名确认', '指导队伍'] },
+  { id: 'it_teacher', role: '教师', nav: ['首页', '报名确认', '指导队伍'] },
   { id: 'admin_demo', role: '管理员', nav: ['首页', '赛事配置', '报名审核'] },
   { id: 'school_admin', role: '管理员', nav: ['首页', '赛事配置', '报名审核'] },
   { id: 'it_reviewer', role: '评委', nav: ['首页'] },

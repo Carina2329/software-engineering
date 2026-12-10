@@ -54,7 +54,7 @@ const canManageAdminBackend = computed(
 const navItems = computed<WorkspaceNavItem[]>(() => {
   const items: WorkspaceNavItem[] = [{ label: '首页', to: '/' }]
 
-  if (role.value === 'STUDENT' || role.value === 'TEACHER') {
+  if (role.value === 'STUDENT') {
     items.push({ label: '竞赛中心', to: '/contests' })
   }
 

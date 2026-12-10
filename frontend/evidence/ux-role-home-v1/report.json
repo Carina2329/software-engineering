@@ -1,6 +1,6 @@
 {
   "appUrl": "http://127.0.0.1:5173/#/",
-  "generatedAt": "2026-12-10T12:28:31.611Z",
+  "generatedAt": "2026-12-10T12:44:05.475Z",
   "failures": [],
   "results": [
     {
@@ -1306,7 +1306,6 @@
       "expectedRoleLabel": "教师",
       "expectedNav": [
         "首页",
-        "竞赛中心",
         "报名确认",
         "指导队伍"
       ],
@@ -1318,7 +1317,6 @@
         "role": "教师",
         "nav": [
           "首页",
-          "竞赛中心",
           "报名确认",
           "指导队伍"
         ],
@@ -1428,7 +1426,6 @@
         "role": "教师",
         "nav": [
           "首页",
-          "竞赛中心",
           "报名确认",
           "指导队伍"
         ],
@@ -1538,7 +1535,6 @@
         "role": "教师",
         "nav": [
           "首页",
-          "竞赛中心",
           "报名确认",
           "指导队伍"
         ],
@@ -1648,7 +1644,6 @@
         "role": "教师",
         "nav": [
           "首页",
-          "竞赛中心",
           "报名确认",
           "指导队伍"
         ],
@@ -1758,7 +1753,6 @@
         "role": "教师",
         "nav": [
           "首页",
-          "竞赛中心",
           "报名确认",
           "指导队伍"
         ],
@@ -1868,7 +1862,6 @@
         "role": "教师",
         "nav": [
           "首页",
-          "竞赛中心",
           "报名确认",
           "指导队伍"
         ],
@@ -1979,7 +1972,6 @@
           "role": "教师",
           "nav": [
             "首页",
-            "竞赛中心",
             "报名确认",
             "指导队伍"
           ],
@@ -2015,7 +2007,6 @@
           "role": "教师",
           "nav": [
             "首页",
-            "竞赛中心",
             "报名确认",
             "指导队伍"
           ],
@@ -2051,7 +2042,6 @@
           "role": "教师",
           "nav": [
             "首页",
-            "竞赛中心",
             "报名确认",
             "指导队伍"
           ],
@@ -2087,7 +2077,6 @@
           "role": "教师",
           "nav": [
             "首页",
-            "竞赛中心",
             "报名确认",
             "指导队伍"
           ],
@@ -2123,7 +2112,6 @@
           "role": "教师",
           "nav": [
             "首页",
-            "竞赛中心",
             "报名确认",
             "指导队伍"
           ],
@@ -2818,12 +2806,16 @@
       },
       "routes": [
         {
-          "heading": "",
+          "heading": "演示管理员，晚上好",
           "pageTitle": "",
           "locationHash": "#/admin/contests",
-          "workspaceShell": false,
-          "role": "",
-          "nav": [],
+          "workspaceShell": true,
+          "role": "管理员",
+          "nav": [
+            "首页",
+            "赛事配置",
+            "报名审核"
+          ],
           "activeNavHasCurrent": true,
           "mainLandmarkCount": 1,
           "viewportWidth": 1280,
@@ -2835,26 +2827,104 @@
           "maskedOverflow": [],
           "geometry": {
             "viewport": 1280,
-            "roleHome": null,
-            "focusPanel": null,
-            "quickList": null,
-            "quickRow": null,
-            "quickButton": null
+            "roleHome": {
+              "left": 20,
+              "right": 1260,
+              "width": 1240,
+              "clientWidth": 1240,
+              "scrollWidth": 1240,
+              "paddingLeft": "24px",
+              "paddingRight": "24px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "focusPanel": {
+              "left": 44,
+              "right": 1236,
+              "width": 1192,
+              "clientWidth": 1190,
+              "scrollWidth": 1190,
+              "paddingLeft": "40px",
+              "paddingRight": "40px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickList": {
+              "left": 44,
+              "right": 1236,
+              "width": 1192,
+              "clientWidth": 1190,
+              "scrollWidth": 1190,
+              "paddingLeft": "0px",
+              "paddingRight": "0px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickRow": {
+              "left": 45,
+              "right": 1235,
+              "width": 1190,
+              "clientWidth": 1190,
+              "scrollWidth": 1190,
+              "paddingLeft": "20px",
+              "paddingRight": "20px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickButton": {
+              "left": 1097,
+              "right": 1215,
+              "width": 118,
+              "clientWidth": 116,
+              "scrollWidth": 116,
+              "paddingLeft": "16px",
+              "paddingRight": "16px",
+              "minWidth": "104px",
+              "maxWidth": "100%"
+            }
           },
-          "quickRowDebug": null,
-          "quickRowPaddingRight": null,
-          "quickButtonRightGap": null,
-          "buttonWidthBeforeLongText": null,
-          "buttonWidthAfterLongText": null,
+          "quickRowDebug": {
+            "attributes": [
+              {
+                "name": "data-v-ef966434",
+                "value": ""
+              },
+              {
+                "name": "class",
+                "value": "quick-row"
+              }
+            ],
+            "inlineStyle": "",
+            "padding": "16px 20px",
+            "paddingTop": "16px",
+            "paddingRight": "20px",
+            "matchingRules": [
+              ".quick-row[data-v-ef966434] { display: grid; grid-template-columns: minmax(0px, 1fr) auto; align-items: center; gap: var(--space-5); width: 100%; min-width: 0px; min-height: 92px; padding: var(--space-4) var(--space-5); box-sizing: border-box; }",
+              ".quick-row > div[data-v-ef966434] { min-width: 0px; }",
+              ".quick-row + .quick-row[data-v-ef966434] { border-top: 1px solid var(--color-border); }",
+              ".quick-row h3[data-v-ef966434] { margin: 0px; font-size: var(--font-size-base); }",
+              ".quick-row p[data-v-ef966434] { margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }",
+              ".quick-row[data-v-ef966434] .el-button { min-width: 104px; min-height: 44px; max-width: 100%; height: auto; width: auto; line-height: var(--line-height-normal); }",
+              "@media (max-width: 640px) {\n  .role-home[data-v-ef966434] { padding: var(--space-6) var(--space-4) 56px; }\n  .role-home__header[data-v-ef966434] { margin-bottom: var(--space-6); }\n  .focus-panel[data-v-ef966434] { padding: var(--space-5); border-radius: var(--radius-lg); }\n  .quick-row[data-v-ef966434] { grid-template-columns: 1fr; align-items: start; }\n  .quick-row[data-v-ef966434] .el-button { width: 100%; min-width: 0px; }\n}"
+            ]
+          },
+          "quickRowPaddingRight": 20,
+          "quickButtonRightGap": 0,
+          "buttonWidthBeforeLongText": 118,
+          "buttonWidthAfterLongText": 244,
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-admin-contests-1280.png"
         },
         {
-          "heading": "",
+          "heading": "演示管理员，晚上好",
           "pageTitle": "",
           "locationHash": "#/admin/contests",
-          "workspaceShell": false,
-          "role": "",
-          "nav": [],
+          "workspaceShell": true,
+          "role": "管理员",
+          "nav": [
+            "首页",
+            "赛事配置",
+            "报名审核"
+          ],
           "activeNavHasCurrent": true,
           "mainLandmarkCount": 1,
           "viewportWidth": 375,
@@ -2866,26 +2936,104 @@
           "maskedOverflow": [],
           "geometry": {
             "viewport": 375,
-            "roleHome": null,
-            "focusPanel": null,
-            "quickList": null,
-            "quickRow": null,
-            "quickButton": null
+            "roleHome": {
+              "left": 0,
+              "right": 375,
+              "width": 375,
+              "clientWidth": 375,
+              "scrollWidth": 375,
+              "paddingLeft": "16px",
+              "paddingRight": "16px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "focusPanel": {
+              "left": 16,
+              "right": 359,
+              "width": 343,
+              "clientWidth": 341,
+              "scrollWidth": 341,
+              "paddingLeft": "20px",
+              "paddingRight": "20px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickList": {
+              "left": 16,
+              "right": 359,
+              "width": 343,
+              "clientWidth": 341,
+              "scrollWidth": 341,
+              "paddingLeft": "0px",
+              "paddingRight": "0px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickRow": {
+              "left": 17,
+              "right": 358,
+              "width": 341,
+              "clientWidth": 341,
+              "scrollWidth": 341,
+              "paddingLeft": "20px",
+              "paddingRight": "20px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickButton": {
+              "left": 37,
+              "right": 338,
+              "width": 301,
+              "clientWidth": 299,
+              "scrollWidth": 299,
+              "paddingLeft": "16px",
+              "paddingRight": "16px",
+              "minWidth": "0px",
+              "maxWidth": "100%"
+            }
           },
-          "quickRowDebug": null,
-          "quickRowPaddingRight": null,
-          "quickButtonRightGap": null,
+          "quickRowDebug": {
+            "attributes": [
+              {
+                "name": "data-v-ef966434",
+                "value": ""
+              },
+              {
+                "name": "class",
+                "value": "quick-row"
+              }
+            ],
+            "inlineStyle": "",
+            "padding": "16px 20px",
+            "paddingTop": "16px",
+            "paddingRight": "20px",
+            "matchingRules": [
+              ".quick-row[data-v-ef966434] { display: grid; grid-template-columns: minmax(0px, 1fr) auto; align-items: center; gap: var(--space-5); width: 100%; min-width: 0px; min-height: 92px; padding: var(--space-4) var(--space-5); box-sizing: border-box; }",
+              ".quick-row > div[data-v-ef966434] { min-width: 0px; }",
+              ".quick-row + .quick-row[data-v-ef966434] { border-top: 1px solid var(--color-border); }",
+              ".quick-row h3[data-v-ef966434] { margin: 0px; font-size: var(--font-size-base); }",
+              ".quick-row p[data-v-ef966434] { margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }",
+              ".quick-row[data-v-ef966434] .el-button { min-width: 104px; min-height: 44px; max-width: 100%; height: auto; width: auto; line-height: var(--line-height-normal); }",
+              "@media (max-width: 640px) {\n  .role-home[data-v-ef966434] { padding: var(--space-6) var(--space-4) 56px; }\n  .role-home__header[data-v-ef966434] { margin-bottom: var(--space-6); }\n  .focus-panel[data-v-ef966434] { padding: var(--space-5); border-radius: var(--radius-lg); }\n  .quick-row[data-v-ef966434] { grid-template-columns: 1fr; align-items: start; }\n  .quick-row[data-v-ef966434] .el-button { width: 100%; min-width: 0px; }\n}"
+            ]
+          },
+          "quickRowPaddingRight": 20,
+          "quickButtonRightGap": 0,
           "buttonWidthBeforeLongText": null,
           "buttonWidthAfterLongText": null,
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-admin-contests-375.png"
         },
         {
-          "heading": "",
+          "heading": "演示管理员，晚上好",
           "pageTitle": "",
           "locationHash": "#/admin/team-registration",
-          "workspaceShell": false,
-          "role": "",
-          "nav": [],
+          "workspaceShell": true,
+          "role": "管理员",
+          "nav": [
+            "首页",
+            "赛事配置",
+            "报名审核"
+          ],
           "activeNavHasCurrent": true,
           "mainLandmarkCount": 1,
           "viewportWidth": 1280,
@@ -2897,26 +3045,104 @@
           "maskedOverflow": [],
           "geometry": {
             "viewport": 1280,
-            "roleHome": null,
-            "focusPanel": null,
-            "quickList": null,
-            "quickRow": null,
-            "quickButton": null
+            "roleHome": {
+              "left": 20,
+              "right": 1260,
+              "width": 1240,
+              "clientWidth": 1240,
+              "scrollWidth": 1240,
+              "paddingLeft": "24px",
+              "paddingRight": "24px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "focusPanel": {
+              "left": 44,
+              "right": 1236,
+              "width": 1192,
+              "clientWidth": 1190,
+              "scrollWidth": 1190,
+              "paddingLeft": "40px",
+              "paddingRight": "40px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickList": {
+              "left": 44,
+              "right": 1236,
+              "width": 1192,
+              "clientWidth": 1190,
+              "scrollWidth": 1190,
+              "paddingLeft": "0px",
+              "paddingRight": "0px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickRow": {
+              "left": 45,
+              "right": 1235,
+              "width": 1190,
+              "clientWidth": 1190,
+              "scrollWidth": 1190,
+              "paddingLeft": "20px",
+              "paddingRight": "20px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickButton": {
+              "left": 1097,
+              "right": 1215,
+              "width": 118,
+              "clientWidth": 116,
+              "scrollWidth": 116,
+              "paddingLeft": "16px",
+              "paddingRight": "16px",
+              "minWidth": "104px",
+              "maxWidth": "100%"
+            }
           },
-          "quickRowDebug": null,
-          "quickRowPaddingRight": null,
-          "quickButtonRightGap": null,
-          "buttonWidthBeforeLongText": null,
-          "buttonWidthAfterLongText": null,
+          "quickRowDebug": {
+            "attributes": [
+              {
+                "name": "data-v-ef966434",
+                "value": ""
+              },
+              {
+                "name": "class",
+                "value": "quick-row"
+              }
+            ],
+            "inlineStyle": "",
+            "padding": "16px 20px",
+            "paddingTop": "16px",
+            "paddingRight": "20px",
+            "matchingRules": [
+              ".quick-row[data-v-ef966434] { display: grid; grid-template-columns: minmax(0px, 1fr) auto; align-items: center; gap: var(--space-5); width: 100%; min-width: 0px; min-height: 92px; padding: var(--space-4) var(--space-5); box-sizing: border-box; }",
+              ".quick-row > div[data-v-ef966434] { min-width: 0px; }",
+              ".quick-row + .quick-row[data-v-ef966434] { border-top: 1px solid var(--color-border); }",
+              ".quick-row h3[data-v-ef966434] { margin: 0px; font-size: var(--font-size-base); }",
+              ".quick-row p[data-v-ef966434] { margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }",
+              ".quick-row[data-v-ef966434] .el-button { min-width: 104px; min-height: 44px; max-width: 100%; height: auto; width: auto; line-height: var(--line-height-normal); }",
+              "@media (max-width: 640px) {\n  .role-home[data-v-ef966434] { padding: var(--space-6) var(--space-4) 56px; }\n  .role-home__header[data-v-ef966434] { margin-bottom: var(--space-6); }\n  .focus-panel[data-v-ef966434] { padding: var(--space-5); border-radius: var(--radius-lg); }\n  .quick-row[data-v-ef966434] { grid-template-columns: 1fr; align-items: start; }\n  .quick-row[data-v-ef966434] .el-button { width: 100%; min-width: 0px; }\n}"
+            ]
+          },
+          "quickRowPaddingRight": 20,
+          "quickButtonRightGap": 0,
+          "buttonWidthBeforeLongText": 118,
+          "buttonWidthAfterLongText": 244,
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-admin-registration-1280.png"
         },
         {
-          "heading": "",
+          "heading": "演示管理员，晚上好",
           "pageTitle": "",
           "locationHash": "#/admin/team-registration",
-          "workspaceShell": false,
-          "role": "",
-          "nav": [],
+          "workspaceShell": true,
+          "role": "管理员",
+          "nav": [
+            "首页",
+            "赛事配置",
+            "报名审核"
+          ],
           "activeNavHasCurrent": true,
           "mainLandmarkCount": 1,
           "viewportWidth": 375,
@@ -2928,15 +3154,89 @@
           "maskedOverflow": [],
           "geometry": {
             "viewport": 375,
-            "roleHome": null,
-            "focusPanel": null,
-            "quickList": null,
-            "quickRow": null,
-            "quickButton": null
+            "roleHome": {
+              "left": 0,
+              "right": 375,
+              "width": 375,
+              "clientWidth": 375,
+              "scrollWidth": 375,
+              "paddingLeft": "16px",
+              "paddingRight": "16px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "focusPanel": {
+              "left": 16,
+              "right": 359,
+              "width": 343,
+              "clientWidth": 341,
+              "scrollWidth": 341,
+              "paddingLeft": "20px",
+              "paddingRight": "20px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickList": {
+              "left": 16,
+              "right": 359,
+              "width": 343,
+              "clientWidth": 341,
+              "scrollWidth": 341,
+              "paddingLeft": "0px",
+              "paddingRight": "0px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickRow": {
+              "left": 17,
+              "right": 358,
+              "width": 341,
+              "clientWidth": 341,
+              "scrollWidth": 341,
+              "paddingLeft": "20px",
+              "paddingRight": "20px",
+              "minWidth": "0px",
+              "maxWidth": "none"
+            },
+            "quickButton": {
+              "left": 37,
+              "right": 338,
+              "width": 301,
+              "clientWidth": 299,
+              "scrollWidth": 299,
+              "paddingLeft": "16px",
+              "paddingRight": "16px",
+              "minWidth": "0px",
+              "maxWidth": "100%"
+            }
           },
-          "quickRowDebug": null,
-          "quickRowPaddingRight": null,
-          "quickButtonRightGap": null,
+          "quickRowDebug": {
+            "attributes": [
+              {
+                "name": "data-v-ef966434",
+                "value": ""
+              },
+              {
+                "name": "class",
+                "value": "quick-row"
+              }
+            ],
+            "inlineStyle": "",
+            "padding": "16px 20px",
+            "paddingTop": "16px",
+            "paddingRight": "20px",
+            "matchingRules": [
+              ".quick-row[data-v-ef966434] { display: grid; grid-template-columns: minmax(0px, 1fr) auto; align-items: center; gap: var(--space-5); width: 100%; min-width: 0px; min-height: 92px; padding: var(--space-4) var(--space-5); box-sizing: border-box; }",
+              ".quick-row > div[data-v-ef966434] { min-width: 0px; }",
+              ".quick-row + .quick-row[data-v-ef966434] { border-top: 1px solid var(--color-border); }",
+              ".quick-row h3[data-v-ef966434] { margin: 0px; font-size: var(--font-size-base); }",
+              ".quick-row p[data-v-ef966434] { margin: var(--space-1) 0 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }",
+              ".quick-row[data-v-ef966434] .el-button { min-width: 104px; min-height: 44px; max-width: 100%; height: auto; width: auto; line-height: var(--line-height-normal); }",
+              "@media (max-width: 640px) {\n  .role-home[data-v-ef966434] { padding: var(--space-6) var(--space-4) 56px; }\n  .role-home__header[data-v-ef966434] { margin-bottom: var(--space-6); }\n  .focus-panel[data-v-ef966434] { padding: var(--space-5); border-radius: var(--radius-lg); }\n  .quick-row[data-v-ef966434] { grid-template-columns: 1fr; align-items: start; }\n  .quick-row[data-v-ef966434] .el-button { width: 100%; min-width: 0px; }\n}"
+            ]
+          },
+          "quickRowPaddingRight": 20,
+          "quickButtonRightGap": 0,
           "buttonWidthBeforeLongText": null,
           "buttonWidthAfterLongText": null,
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-admin-registration-375.png"
