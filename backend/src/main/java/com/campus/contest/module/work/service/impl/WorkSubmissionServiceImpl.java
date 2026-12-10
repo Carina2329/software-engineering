@@ -673,10 +673,8 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 .selectBySubmissionMaterialIdForUpdate(submissionMaterialId);
         List<Long> existingIds = existing.stream()
                 .map(WorkFileDO::getFileId)
-                .sorted()
                 .toList();
-        List<Long> requestedIds = fileIds.stream().sorted().toList();
-        if (existingIds.equals(requestedIds)) {
+        if (existingIds.equals(fileIds)) {
             return materialFilesResponse(
                     submissionId,
                     submissionMaterialId,

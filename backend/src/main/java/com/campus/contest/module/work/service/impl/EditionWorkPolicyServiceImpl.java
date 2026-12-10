@@ -57,6 +57,10 @@ public class EditionWorkPolicyServiceImpl implements EditionWorkPolicyService {
     private static final Set<String> VISIBILITIES = Set.of(
             "BLIND_REVIEW", "ADMIN_ONLY"
     );
+    private static final Set<String> SUPPORTED_FILE_EXTENSIONS = Set.of(
+            "pdf", "doc", "docx", "zip", "xls", "xlsx", "ppt", "pptx",
+            "png", "jpg", "jpeg", "gif", "mp4"
+    );
 
     private final EditionWorkConfigMapper configMapper;
     private final EditionWorkMaterialMapper materialMapper;
@@ -426,6 +430,9 @@ public class EditionWorkPolicyServiceImpl implements EditionWorkPolicyService {
         for (String item : value.split(",")) {
             String extension = item.trim().toLowerCase(Locale.ROOT);
             if (!extension.isBlank()) {
+                if (!SUPPORTED_FILE_EXTENSIONS.contains(extension)) {
+                    throw invalidParam("不支持的扩展名：" + extension);
+                }
                 normalized.add(extension);
             }
         }

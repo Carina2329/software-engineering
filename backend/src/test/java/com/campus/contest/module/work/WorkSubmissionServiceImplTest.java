@@ -46,6 +46,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 
@@ -321,6 +322,56 @@ class WorkSubmissionServiceImplTest {
                         ErrorCode.BUSINESS_CONFLICT.getCode()
                 ));
         verify(workFileMapper, never()).insert(any(WorkFileDO.class));
+    }
+
+    @Test
+    void reorderedFileCollectionUpdatesSortAndVersion() {
+        stubFileWritePrerequisites();
+        WorkFileDO first = new WorkFileDO();
+        first.setId(1L);
+        first.setSubmissionMaterialId(SNAPSHOT_ID);
+        first.setFileId(FILE_ID);
+        first.setSortNo(1);
+        WorkFileDO second = new WorkFileDO();
+        second.setId(2L);
+        second.setSubmissionMaterialId(SNAPSHOT_ID);
+        second.setFileId(FILE_ID + 1);
+        second.setSortNo(2);
+        when(workFileMapper.selectBySubmissionMaterialIdForUpdate(SNAPSHOT_ID))
+                .thenReturn(List.of(first, second));
+        FileDO firstFile = file();
+        FileDO secondFile = file();
+        secondFile.setId(FILE_ID + 1);
+        when(fileMapper.selectById(FILE_ID)).thenReturn(firstFile);
+        when(fileMapper.selectById(FILE_ID + 1)).thenReturn(secondFile);
+        when(workFileMapper.countOtherTeamReferences(FILE_ID, TEAM_ID)).thenReturn(0L);
+        when(workFileMapper.countOtherTeamReferences(FILE_ID + 1, TEAM_ID))
+                .thenReturn(0L);
+        when(workFileMapper.countBySubmission(SUBMISSION_ID)).thenReturn(2L);
+        when(workFileMapper.sumFileSizeBySubmission(SUBMISSION_ID)).thenReturn(2048L);
+        when(submissionMapper.touch(any(), any(), any(), any())).thenReturn(1);
+        WorkFileSetRequest request = new WorkFileSetRequest();
+        request.setFileIds(List.of(
+                String.valueOf(FILE_ID + 1),
+                String.valueOf(FILE_ID)
+        ));
+        request.setVersion(0);
+
+        var response = service.setFiles(
+                SUBMISSION_ID, SNAPSHOT_ID, request, "reorder"
+        );
+
+        assertThat(response.fileIds()).containsExactly(
+                String.valueOf(FILE_ID + 1),
+                String.valueOf(FILE_ID)
+        );
+        assertThat(response.version()).isEqualTo(1);
+        ArgumentCaptor<WorkFileDO> captor = ArgumentCaptor.forClass(WorkFileDO.class);
+        verify(workFileMapper, org.mockito.Mockito.times(2)).insert(captor.capture());
+        assertThat(captor.getAllValues()).extracting(WorkFileDO::getSortNo)
+                .containsExactly(1, 2);
+        assertThat(captor.getAllValues()).extracting(WorkFileDO::getFileId)
+                .containsExactly(FILE_ID + 1, FILE_ID);
     }
 
     private void stubDraftPrerequisites() {

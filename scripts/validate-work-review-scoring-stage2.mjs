@@ -30,6 +30,15 @@ const submissionService = read(
 const policyService = read(
   'backend/src/main/java/com/campus/contest/module/work/service/impl/EditionWorkPolicyServiceImpl.java'
 )
+const editionService = read(
+  'backend/src/main/java/com/campus/contest/module/contest/service/impl/EditionServiceImpl.java'
+)
+const fileAccessMapper = read(
+  'backend/src/main/java/com/campus/contest/module/work/mapper/FileAccessScopeMapper.java'
+)
+const fileContentValidator = read(
+  'backend/src/main/java/com/campus/contest/module/work/service/impl/WorkFileContentValidator.java'
+)
 const changelog = read('docs/business/business-core/CHANGELOG.md')
 
 assert(
@@ -74,6 +83,34 @@ assert(
   'dynamic policy service must lock material definitions'
 )
 assert(
+  editionService.includes('workMaterialProvisioner.ensureDefaults'),
+  'edition creation must initialize default dynamic materials'
+)
+assert(
+  editionService.includes('workMaterialProvisioner.hasConfig'),
+  'edition publish must validate dynamic material config'
+)
+assert(
+  !editionService.includes('EditionWorkPolicyMapper'),
+  'edition service must not depend on legacy work policy mapper'
+)
+assert(
+  fileAccessMapper.includes('material.id = wf.submission_material_id'),
+  'file access must traverse work_submission_material'
+)
+assert(
+  fileAccessMapper.includes('ws.id = material.submission_id'),
+  'file access must resolve submission through material snapshot'
+)
+assert(
+  !submissionService.includes('fileIds.stream().sorted()'),
+  'EP-041 must preserve requested file order for sort_no and version'
+)
+assert(
+  !fileContentValidator.includes('default -> true'),
+  'unknown file extensions must not bypass content validation'
+)
+assert(
   changelog.includes('2026-12-10 - 作品动态材料阶段 2 后端'),
   'changelog is missing the stage 2 entry'
 )
@@ -85,6 +122,8 @@ console.log(
       dynamic_endpoints: ['EP-037', 'EP-039', 'EP-041', 'EP-112'],
       material_state: ['DISABLED', 'OPTIONAL', 'REQUIRED'],
       material_types: ['FILE', 'URL'],
+      edition_dynamic_defaults: true,
+      dynamic_file_access_chain: true,
       strict_deadline: true,
       file_limits: true
     },

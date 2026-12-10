@@ -150,6 +150,18 @@ class EditionWorkPolicyServiceImplTest {
                 assertThat(item.materialMode()).isEqualTo("REQUIRED"));
     }
 
+    @Test
+    void policyUpdateRejectsUnknownFileExtension() {
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        EditionWorkPolicyUpdateRequest request = validUpdate();
+        request.getMaterials().get(0).setAllowedExtensions("exe");
+
+        assertThatThrownBy(() ->
+                service.update(EDITION_ID, request, "unsupported-extension")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+    }
+
     private EditionWorkConfigDO config(LocalDateTime frozenAt) {
         EditionWorkConfigDO config = new EditionWorkConfigDO();
         config.setId(CONFIG_ID);
