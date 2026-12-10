@@ -101,6 +101,10 @@ DELIMITER //
 DROP PROCEDURE IF EXISTS drop_legacy_work_material_structure//
 CREATE PROCEDURE drop_legacy_work_material_structure()
 BEGIN
+  ALTER TABLE work_file
+    MODIFY COLUMN submission_material_id BIGINT NOT NULL
+      COMMENT '动态材料快照；阶段 7 后不再兼容旧固定材料写入';
+
   IF EXISTS (
     SELECT 1 FROM information_schema.statistics
      WHERE table_schema = DATABASE()
@@ -139,6 +143,24 @@ BEGIN
   END IF;
 
   IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name = 'work_submission'
+       AND column_name = 'demo_video_url'
+  ) THEN
+    ALTER TABLE work_submission DROP COLUMN demo_video_url;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name = 'work_submission'
+       AND column_name = 'git_repo_url'
+  ) THEN
+    ALTER TABLE work_submission DROP COLUMN git_repo_url;
+  END IF;
+
+  IF EXISTS (
     SELECT 1 FROM information_schema.tables
      WHERE table_schema = DATABASE()
        AND table_name = 'edition_work_policy'
@@ -150,5 +172,50 @@ DELIMITER ;
 
 CALL drop_legacy_work_material_structure();
 DROP PROCEDURE drop_legacy_work_material_structure;
+
+DELIMITER //
+DROP PROCEDURE IF EXISTS assert_work_review_cleanup_result//
+CREATE PROCEDURE assert_work_review_cleanup_result()
+BEGIN
+  IF EXISTS (
+    SELECT 1
+      FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name = 'work_file'
+       AND column_name IN ('submission_id', 'file_type')
+  ) OR EXISTS (
+    SELECT 1
+      FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name = 'work_submission'
+       AND column_name IN ('demo_video_url', 'git_repo_url')
+  ) OR EXISTS (
+    SELECT 1
+      FROM information_schema.tables
+     WHERE table_schema = DATABASE()
+       AND table_name = 'edition_work_policy'
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT =
+        'cleanup result contains a remaining legacy work material column or table';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name = 'work_file'
+       AND column_name = 'submission_material_id'
+       AND is_nullable = 'NO'
+  ) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT =
+        'cleanup result requires work_file.submission_material_id to be NOT NULL';
+  END IF;
+END//
+DELIMITER ;
+
+CALL assert_work_review_cleanup_result();
+DROP PROCEDURE assert_work_review_cleanup_result;
 
 SELECT 'work_review_scoring_cleanup_completed_without_business_row_deletion' AS cleanup_result;

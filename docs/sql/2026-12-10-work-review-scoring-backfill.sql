@@ -116,7 +116,7 @@ FROM (
     UNION ALL SELECT 4, '代码仓库', 'URL'
   ) legacy
 ) migrated_materials
-ON DUPLICATE KEY UPDATE version = VALUES(version);
+ON DUPLICATE KEY UPDATE config_id = edition_work_material.config_id;
 
 INSERT INTO work_submission_material
   (submission_id, edition_material_id, material_name_snapshot,
@@ -225,10 +225,6 @@ BEGIN
       SET MESSAGE_TEXT =
         'an edition contains more than 20 active dynamic work materials';
   END IF;
-
-  ALTER TABLE work_file
-    MODIFY COLUMN submission_material_id BIGINT NOT NULL
-      COMMENT '动态材料快照；新写入不使用旧 submission_id/file_type';
 
   IF NOT EXISTS (
     SELECT 1

@@ -3,11 +3,11 @@
 ## 2026-12-10 - 作品动态材料阶段 1 数据结构
 
 - 新增 `edition_work_config`、`edition_work_material`、`work_submission_material`，分别保存届次材料/维度版本与冻结时间、动态材料定义和作品材料快照。
-- `work_file` 增加 `submission_material_id` 动态材料映射，旧 `submission_id/file_type` 暂保留用于迁移和回滚；新唯一约束改为 `(submission_material_id, file_id)`，支持每项材料多文件。
+- `work_file` 增加 `submission_material_id` 动态材料映射，旧 `submission_id/file_type` 暂保留用于迁移、旧后端兼容和回滚；阶段 1～6 保持新列可空，阶段 7 清理时先确认全部映射再收紧为 `NOT NULL`。
 - 历史固定材料按主文件、代码包、演示视频、Git 仓库转换为动态材料定义，旧材料默认 `BLIND_REVIEW`。
 - 每个历史作品只为未关闭材料生成快照；历史 URL 回填到 URL 材料，空 URL 在草稿中保持 `NULL`；`file_type=1/2` 回填到对应材料快照。
 - 有历史作品的届次使用最早作品创建时间作为 `material_frozen_at`；无历史作品的届次保持未冻结。
-- 基础、回填脚本均可重复执行；清理脚本在阶段 7 使用且不删除任何作品、文件或评审业务行；阶段 1 回滚检测到新动态模型业务数据时安全中止。
+- 基础、回填脚本均可重复执行；重复回填不得重置材料 `version`。清理脚本在阶段 7 使用，删除旧 `work_file` 映射列、`work_submission.demo_video_url/git_repo_url` 和 `edition_work_policy`，但不删除任何作品、文件或评审业务行；阶段 1 回滚检测到新动态模型业务数据时安全中止。
 - EP-056 实现时必须拒绝同一 `items[]` 中重复的 `submission_id`，不能静默合并或按笛卡尔积重复分配。
 
 ## 2026-12-09 - 作品材料、盲评与评分阶段 0 契约

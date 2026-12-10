@@ -14,6 +14,8 @@ const backfill = read('docs/sql/2026-12-10-work-review-scoring-backfill.sql')
 const cleanup = read('docs/sql/2026-12-10-work-review-scoring-cleanup.sql')
 const rollback = read('docs/sql/2026-12-10-work-review-scoring-rollback.sql')
 const changelog = read('docs/business/business-core/CHANGELOG.md')
+const openapiSource = read('docs/api/openapi-v1.json')
+const openapi = JSON.parse(openapiSource)
 
 for (const tableName of [
   'edition_work_config',
@@ -76,6 +78,14 @@ assert(
   'backfill must create the dynamic material file unique key'
 )
 assert(
+  !backfill.includes('MODIFY COLUMN submission_material_id BIGINT NOT NULL'),
+  'stage 1 backfill must keep submission_material_id nullable for old backend compatibility'
+)
+assert(
+  backfill.includes('ON DUPLICATE KEY UPDATE config_id = edition_work_material.config_id'),
+  'material backfill duplicate handling must be a true no-op'
+)
+assert(
   backfill.includes('WHERE existing.id IS NULL'),
   'snapshot backfill must remain idempotent'
 )
@@ -95,6 +105,22 @@ assert(
   'cleanup must drop work_file.file_type'
 )
 assert(
+  cleanup.includes('MODIFY COLUMN submission_material_id BIGINT NOT NULL'),
+  'cleanup must tighten submission_material_id to NOT NULL'
+)
+assert(
+  cleanup.includes('DROP COLUMN demo_video_url'),
+  'cleanup must drop work_submission.demo_video_url'
+)
+assert(
+  cleanup.includes('DROP COLUMN git_repo_url'),
+  'cleanup must drop work_submission.git_repo_url'
+)
+assert(
+  cleanup.includes('assert_work_review_cleanup_result'),
+  'cleanup must verify the final schema after dropping legacy columns'
+)
+assert(
   cleanup.includes('work_review_scoring_cleanup_completed_without_business_row_deletion'),
   'cleanup completion marker is missing'
 )
@@ -112,6 +138,17 @@ assert(
   changelog.includes('2026-12-10 - 作品动态材料阶段 1 数据结构'),
   'changelog is missing the stage 1 entry'
 )
+assert(openapi['x-database-tables'] === 32, 'OpenAPI database table count must be 32')
+assert(
+  openapi.paths['/review-assignments'].post.description.includes('重复的 submission_id 必须拒绝'),
+  'EP-056 must document duplicate submission_id rejection'
+)
+assert(
+  openapiSource.includes(
+    '        "description": "管理员按作品配置评委，不使用全局 submission_ids 与 reviewer_ids 笛卡尔积。'
+  ),
+  'EP-056 description indentation must remain standard JSON indentation'
+)
 
 console.log(
   JSON.stringify(
@@ -119,6 +156,7 @@ console.log(
       ok: true,
       tables: 3,
       legacy_materials: 4,
+      openapi_database_tables: openapi['x-database-tables'],
       cleanup_deletes_business_rows: false,
       rollback_deletes_business_rows: false
     },
