@@ -383,7 +383,7 @@ const quickLinks = computed<HomeLink[]>(() => {
 
 .quick-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(132px, auto);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-5);
   width: 100%;
@@ -413,10 +413,11 @@ const quickLinks = computed<HomeLink[]>(() => {
 }
 
 .quick-row :deep(.el-button) {
-  min-width: 132px;
+  min-width: 104px;
   min-height: 44px;
   max-width: 100%;
   height: auto;
+  width: auto;
   line-height: var(--line-height-normal);
 }
 

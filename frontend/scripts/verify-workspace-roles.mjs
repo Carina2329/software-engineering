@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-const appBase = 'http://127.0.0.1:5173/#'
+const appBase = `${process.env.UX_AUDIT_ORIGIN || 'http://127.0.0.1:5173'}/#`
 const appUrl = `${appBase}/`
 const evidenceRoot = path.resolve('evidence/ux-role-home-v1')
 const sessionArgIndex = process.argv.indexOf('--session-dir')
@@ -190,12 +190,46 @@ async function verifyAccount(account, index) {
       const summarizeRect = (element) => {
         if (!element) return null
         const rect = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
         return {
           left: Math.round(rect.left * 10) / 10,
           right: Math.round(rect.right * 10) / 10,
           width: Math.round(rect.width * 10) / 10,
           clientWidth: element.clientWidth,
           scrollWidth: element.scrollWidth,
+          paddingLeft: style.paddingLeft,
+          paddingRight: style.paddingRight,
+          minWidth: style.minWidth,
+          maxWidth: style.maxWidth,
+        }
+      }
+      const firstQuickRow = document.querySelector('.quick-row')
+      const firstQuickButton = document.querySelector('.quick-row .el-button')
+      const firstQuickRowStyle = firstQuickRow ? getComputedStyle(firstQuickRow) : null
+      const firstQuickRowRect = firstQuickRow?.getBoundingClientRect()
+      const firstQuickButtonRect = firstQuickButton?.getBoundingClientRect()
+      let buttonWidthBeforeLongText = null
+      let buttonWidthAfterLongText = null
+      if (firstQuickButton && window.innerWidth > 640) {
+        const label = firstQuickButton.querySelector('span') ?? firstQuickButton
+        const originalText = label.textContent
+        buttonWidthBeforeLongText = Math.round(firstQuickButton.getBoundingClientRect().width)
+        label.textContent = '进入赛事配置并继续处理其他事项'
+        buttonWidthAfterLongText = Math.round(firstQuickButton.getBoundingClientRect().width)
+        label.textContent = originalText
+      }
+      const matchingQuickRowRules = []
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules = []
+        try {
+          rules = Array.from(sheet.cssRules)
+        } catch {
+          continue
+        }
+        for (const rule of rules) {
+          if (rule.cssText?.includes('.quick-row')) {
+            matchingQuickRowRules.push(rule.cssText)
+          }
         }
       }
       return {
@@ -225,6 +259,29 @@ async function verifyAccount(account, index) {
           quickRow: summarizeRect(document.querySelector('.quick-row')),
           quickButton: summarizeRect(document.querySelector('.quick-row .el-button')),
         },
+        quickRowDebug: firstQuickRow ? {
+          attributes: Array.from(firstQuickRow.attributes).map((attribute) => ({
+            name: attribute.name,
+            value: attribute.value,
+          })),
+          inlineStyle: firstQuickRow.getAttribute('style') ?? '',
+          padding: getComputedStyle(firstQuickRow).padding,
+          paddingTop: getComputedStyle(firstQuickRow).paddingTop,
+          paddingRight: getComputedStyle(firstQuickRow).paddingRight,
+          matchingRules: matchingQuickRowRules,
+        } : null,
+        quickRowPaddingRight: firstQuickRowStyle
+          ? Number.parseFloat(firstQuickRowStyle.paddingRight)
+          : null,
+        quickButtonRightGap: firstQuickRowRect && firstQuickButtonRect && firstQuickRowStyle
+          ? Math.round((
+            firstQuickRowRect.right
+            - Number.parseFloat(firstQuickRowStyle.paddingRight)
+            - firstQuickButtonRect.right
+          ) * 10) / 10
+          : null,
+        buttonWidthBeforeLongText,
+        buttonWidthAfterLongText,
       }
     })()`)
     const screenshot = await send('Page.captureScreenshot', {
@@ -280,6 +337,12 @@ const failures = results.flatMap((result) =>
       || item.shortButtons.length > 0
       || item.clippedButtons.length > 0
       || item.maskedOverflow.length > 0
+      || (item.quickRowPaddingRight !== null && item.quickRowPaddingRight < 16)
+      || (item.quickButtonRightGap !== null && Math.abs(item.quickButtonRightGap) > 1)
+      || (
+        item.buttonWidthAfterLongText !== null
+        && item.buttonWidthAfterLongText <= item.buttonWidthBeforeLongText
+      )
       || item.role !== result.expectedRoleLabel
       || JSON.stringify(item.nav) !== JSON.stringify(result.expectedNav)
       || (item.screenshotPath.endsWith('contests-375.png') && item.filterFieldBeforeAction !== true)
@@ -294,6 +357,10 @@ const failures = results.flatMap((result) =>
       filterFieldBeforeAction: item.filterFieldBeforeAction,
       clippedButtons: item.clippedButtons,
       maskedOverflow: item.maskedOverflow,
+      quickRowPaddingRight: item.quickRowPaddingRight,
+      quickButtonRightGap: item.quickButtonRightGap,
+      buttonWidthBeforeLongText: item.buttonWidthBeforeLongText,
+      buttonWidthAfterLongText: item.buttonWidthAfterLongText,
     }))
 )
 
