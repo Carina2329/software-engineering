@@ -16,6 +16,7 @@ public class WorkFileDO {
     private Long id;
     private Long submissionId;
     private Long fileId;
+    private Long submissionMaterialId;
     private Integer fileType;
     private Integer sortNo;
     private LocalDateTime createdAt;

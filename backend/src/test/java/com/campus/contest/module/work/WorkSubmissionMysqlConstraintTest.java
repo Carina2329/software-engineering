@@ -61,22 +61,36 @@ class WorkSubmissionMysqlConstraintTest {
     }
 
     @Test
-    void materialPolicyRequiresFrozenModes() {
+    void dynamicMaterialRequiresSupportedTypeAndMode() {
+        long configId = insertWorkConfig(EDITION_ID);
         jdbcTemplate.update("""
-                INSERT INTO edition_work_policy (
-                  edition_id, main_material_mode, code_archive_mode,
-                  demo_video_mode, git_repo_mode, created_by, version
-                ) VALUES (?, 'OPTIONAL', 'OPTIONAL', 'OPTIONAL', 'OPTIONAL', 0, 0)
-                """, EDITION_ID);
+                INSERT INTO edition_work_material (
+                  config_id, material_name, material_type, material_mode,
+                  visibility, sort_no, allowed_extensions,
+                  max_file_size_bytes, created_by, deleted, version
+                ) VALUES (?, '主文件', 'FILE', 'OPTIONAL', 'BLIND_REVIEW',
+                          1, 'pdf', 1048576, 0, 0, 0)
+                """, configId);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO edition_work_policy (
-                  edition_id, main_material_mode, code_archive_mode,
-                  demo_video_mode, git_repo_mode, created_by, version
-                ) VALUES (?, 'UNKNOWN', 'OPTIONAL', 'OPTIONAL', 'OPTIONAL', 0, 0)
-                """, EDITION_ID + 1))
+                INSERT INTO edition_work_material (
+                  config_id, material_name, material_type, material_mode,
+                  visibility, sort_no, allowed_extensions, max_file_size_bytes,
+                  created_by, deleted, version
+                ) VALUES (?, '非法模式', 'FILE', 'UNKNOWN', 'BLIND_REVIEW',
+                          2, 'pdf', 1048576, 0, 0, 0)
+                """, configId))
                 .isInstanceOf(DataAccessException.class)
-                .hasMessageContaining("chk_work_policy_main_mode");
+                .hasMessageContaining("chk_edition_work_material_mode");
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO edition_work_material (
+                  config_id, material_name, material_type, material_mode,
+                  visibility, sort_no, created_by, deleted, version
+                ) VALUES (?, '非法类型', 'UNKNOWN', 'OPTIONAL', 'BLIND_REVIEW',
+                          3, 0, 0, 0)
+                """, configId))
+                .isInstanceOf(DataAccessException.class);
     }
 
     @Test
@@ -88,15 +102,17 @@ class WorkSubmissionMysqlConstraintTest {
     }
 
     @Test
-    void workFileTypeIsUniquePerSubmission() {
+    void dynamicMaterialFileMappingAllowsMultipleFilesButRejectsDuplicates() {
         long submissionId = insertSubmission(REGISTRATION_ID, 1, 0);
-        insertWorkFile(submissionId, 1);
+        long configId = insertWorkConfig(EDITION_ID);
+        long materialId = insertWorkMaterial(configId);
+        long snapshotId = insertSubmissionMaterial(submissionId, materialId);
 
-        assertThatThrownBy(() -> insertWorkFile(submissionId, 1))
+        insertWorkFile(snapshotId, submissionId + 1);
+        insertWorkFile(snapshotId, submissionId + 2);
+
+        assertThatThrownBy(() -> insertWorkFile(snapshotId, submissionId + 1))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> insertWorkFile(submissionId, 3))
-                .isInstanceOf(DataAccessException.class)
-                .hasMessageContaining("chk_work_file_type");
     }
 
     private long insertSubmission(long registrationId, int versionNo, int status) {
@@ -123,12 +139,58 @@ class WorkSubmissionMysqlConstraintTest {
                 """, registrationId);
     }
 
-    private void insertWorkFile(long submissionId, int fileType) {
+    private long insertWorkConfig(long editionId) {
+        jdbcTemplate.update("""
+                INSERT INTO edition_work_config (
+                  edition_id, material_version, rubric_version,
+                  created_by, updated_by
+                ) VALUES (?, 1, 0, 0, 0)
+                """, editionId);
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM edition_work_config WHERE edition_id = ?",
+                Long.class,
+                editionId
+        );
+    }
+
+    private long insertWorkMaterial(long configId) {
+        jdbcTemplate.update("""
+                INSERT INTO edition_work_material (
+                  config_id, material_name, material_type, material_mode,
+                  visibility, sort_no, allowed_extensions,
+                  max_file_size_bytes, created_by, deleted, version
+                ) VALUES (?, '测试文件', 'FILE', 'REQUIRED', 'BLIND_REVIEW',
+                          1, 'pdf', 1048576, 0, 0, 0)
+                """, configId);
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM edition_work_material WHERE config_id = ?",
+                Long.class,
+                configId
+        );
+    }
+
+    private long insertSubmissionMaterial(long submissionId, long materialId) {
+        jdbcTemplate.update("""
+                INSERT INTO work_submission_material (
+                  submission_id, edition_material_id, material_name_snapshot,
+                  material_type_snapshot, material_mode_snapshot,
+                  visibility_snapshot, sort_no_snapshot,
+                  created_by, deleted, version
+                ) VALUES (?, ?, '测试文件', 'FILE', 'REQUIRED',
+                          'BLIND_REVIEW', 1, 0, 0, 0)
+                """, submissionId, materialId);
+        return jdbcTemplate.queryForObject("""
+                SELECT id FROM work_submission_material
+                 WHERE submission_id = ? AND edition_material_id = ?
+                """, Long.class, submissionId, materialId);
+    }
+
+    private void insertWorkFile(long submissionMaterialId, long fileId) {
         jdbcTemplate.update("""
                 INSERT INTO work_file (
-                  submission_id, file_id, file_type, sort_no, created_by, version
-                ) VALUES (?, ?, ?, 0, 0, 0)
-                """, submissionId, submissionId + fileType, fileType);
+                  submission_material_id, file_id, sort_no, created_by, version
+                ) VALUES (?, ?, 0, 0, 0)
+                """, submissionMaterialId, fileId);
     }
 
     @Configuration(proxyBeanMethods = false)

@@ -44,8 +44,7 @@ import com.campus.contest.module.contest.vo.EditionVersionVO;
 import com.campus.contest.module.organization.entity.OrganizationDO;
 import com.campus.contest.module.organization.mapper.OrganizationMapper;
 import com.campus.contest.module.organization.model.EffectiveScope;
-import com.campus.contest.module.work.entity.EditionWorkPolicyDO;
-import com.campus.contest.module.work.mapper.EditionWorkPolicyMapper;
+import com.campus.contest.module.work.service.WorkMaterialProvisioner;
 import com.campus.contest.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -86,7 +85,7 @@ public class EditionServiceImpl implements EditionService {
     private final EditionSchoolQuotaMapper schoolQuotaMapper;
     private final ContestTrackMapper trackMapper;
     private final ContestTopicMapper topicMapper;
-    private final EditionWorkPolicyMapper workPolicyMapper;
+    private final WorkMaterialProvisioner workMaterialProvisioner;
     private final OrganizationMapper organizationMapper;
     private final ContestAuthorizationService authorizationService;
     private final IdempotencyService idempotencyService;
@@ -367,11 +366,9 @@ public class EditionServiceImpl implements EditionService {
             } catch (DuplicateKeyException exception) {
                 throw duplicateEditionName();
             }
-            if (workPolicyMapper.insert(
-                    EditionWorkPolicyDO.defaults(entity.getId(), operatorId, now)
-            ) != 1) {
-                throw new IllegalStateException("默认作品材料配置创建失败");
-            }
+            workMaterialProvisioner.ensureDefaults(
+                    entity.getId(), operatorId, now
+            );
             createHiddenDefaultTrack(entity, editionName, operatorId, now);
             auditService.record(operatorId, "EDITION_CREATE", Map.of(
                     "contest_id", String.valueOf(contestId),
@@ -606,7 +603,7 @@ public class EditionServiceImpl implements EditionService {
             }
             LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
             validatePublishConfiguration(existing, now);
-            if (workPolicyMapper.selectByEditionId(editionId) == null) {
+            if (!workMaterialProvisioner.hasConfig(editionId)) {
                 throw invalidParam("发布前必须保存作品材料要求");
             }
 

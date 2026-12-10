@@ -1,5 +1,17 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-10 - 作品动态材料阶段 2 后端
+
+- EP-109～EP-111 改为读写 `edition_work_config` 和 `edition_work_material`，支持 0～20 项 `FILE / URL` 动态材料及三态、可见性、排序和文件/URL 约束。
+- 首次创建作品草稿时在同一事务中锁定材料配置、写入 `material_frozen_at` 并生成 `work_submission_material` 快照；后续队伍复用同一冻结配置。
+- EP-037～EP-039 移除固定视频和 Git URL 字段；EP-039 通过 `material_urls` 按 `submission_material_id` 更新 URL 快照。
+- EP-041 使用 `file_ids` 整体替换材料文件集合；EP-112 删除材料中的单个文件。后端执行每项 20 个、每作品 100 个、单文件 5 GiB、总量 20 GiB 上限。
+- EP-040 按快照校验关闭、选填和必填材料，不再读取固定材料字段；所有学生作品写接口统一使用严格的 `now < work_deadline`。
+- 部署顺序：若阶段 1 SQL 已应用但旧后端仍可能写入作品或附件，必须在切换阶段 2 后端前再次执行幂等 backfill，或在迁移窗口暂停作品写操作。
+- 新建届次在同一事务中初始化动态材料配置和四项默认材料；发布时只检查动态配置。并发懒创建通过唯一键冲突后的重新读取和缺失材料补齐处理。
+- 文件权限基础链改为 `work_file → work_submission_material → work_submission`，恢复队长、教师 GUIDED、管理员赛事范围和草稿隔离。
+- EP-041 按 `file_ids` 原顺序更新文件排序和作品版本；文件扩展名限定在受支持集合，并校验 MIME 与内容签名。
+
 ## 2026-12-10 - 作品动态材料阶段 1 数据结构
 
 - 新增 `edition_work_config`、`edition_work_material`、`work_submission_material`，分别保存届次材料/维度版本与冻结时间、动态材料定义和作品材料快照。

@@ -6,6 +6,7 @@ import com.campus.contest.module.work.service.WorkSubmissionService;
 import com.campus.contest.module.work.vo.WorkSubmissionDetailVO;
 import com.campus.contest.module.work.vo.WorkSubmissionPageVO;
 import com.campus.contest.module.work.vo.WorkSubmissionVersionVO;
+import com.campus.contest.module.work.vo.WorkMaterialFilesVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,7 +66,7 @@ class WorkSubmissionControllerTest {
     @Test
     void createsDraftWithIdempotencyHeader() throws Exception {
         when(submissionService.create(eq(10L), any(), eq("work-create")))
-                .thenReturn(new WorkSubmissionVersionVO("20", "DRAFT", 0, 1));
+                .thenReturn(new WorkSubmissionVersionVO("20", "DRAFT", 0, 1, 3));
 
         mockMvc.perform(post("/api/v1/teams/10/submissions")
                         .header("Idempotency-Key", "work-create")
@@ -73,8 +74,7 @@ class WorkSubmissionControllerTest {
                         .content("""
                                 {
                                   "work_title": "作品标题",
-                                  "summary": "作品说明",
-                                  "demo_video_url": "https://example.com/demo"
+                                  "summary": "作品说明"
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -100,22 +100,22 @@ class WorkSubmissionControllerTest {
     }
 
     @Test
-    void replacesAndRemovesTypedAttachment() throws Exception {
-        when(submissionService.setFile(eq(20L), eq("MAIN_DOCUMENT"), any(), eq("file-set")))
-                .thenReturn(new WorkSubmissionVersionVO("20", "DRAFT", 5, 1));
-        when(submissionService.removeFile(20L, "MAIN_DOCUMENT", 5, "file-remove"))
-                .thenReturn(new WorkSubmissionVersionVO("20", "DRAFT", 6, 1));
+    void replacesAndRemovesMaterialFiles() throws Exception {
+        when(submissionService.setFiles(eq(20L), eq(30L), any(), eq("file-set")))
+                .thenReturn(new WorkMaterialFilesVO("20", "30", List.of("9"), 5));
+        when(submissionService.removeFile(20L, 30L, 9L, 5, "file-remove"))
+                .thenReturn(new WorkMaterialFilesVO("20", "30", List.of(), 6));
 
-        mockMvc.perform(put("/api/v1/submissions/20/files/MAIN_DOCUMENT")
+        mockMvc.perform(put("/api/v1/submissions/20/materials/30/files")
                         .header("Idempotency-Key", "file-set")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"file_id": "9", "version": 4}
+                                {"file_ids": ["9"], "version": 4}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.version").value(5));
 
-        mockMvc.perform(delete("/api/v1/submissions/20/files/MAIN_DOCUMENT")
+        mockMvc.perform(delete("/api/v1/submissions/20/materials/30/files/9")
                         .queryParam("version", "5")
                         .header("Idempotency-Key", "file-remove"))
                 .andExpect(status().isOk())
@@ -125,12 +125,36 @@ class WorkSubmissionControllerTest {
     @Test
     void detailReturnsOnlyContractFieldsProducedByService() throws Exception {
         WorkSubmissionDetailVO detail = new WorkSubmissionDetailVO(
-                "20", "10", "30", "40", 1, "SUBMITTED", "作品标题",
-                "说明", "50", "赛道A", "NO_TOPIC", null, null,
-                null, null, null, null, null, null, null, null, null,
-                null, null, List.of(), OffsetDateTime.parse("2026-12-06T12:00:00+08:00"),
-                OffsetDateTime.parse("2026-12-06T12:00:00+08:00"), null,
-                2, false, false, false
+                "20",
+                "10",
+                "30",
+                "40",
+                1,
+                "SUBMITTED",
+                "作品标题",
+                "说明",
+                "50",
+                "赛道A",
+                "NO_TOPIC",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                OffsetDateTime.parse("2026-12-06T12:00:00+08:00"),
+                OffsetDateTime.parse("2026-12-06T12:00:00+08:00"),
+                null,
+                2,
+                false,
+                false,
+                false
         );
         when(submissionService.detail(20L)).thenReturn(detail);
 

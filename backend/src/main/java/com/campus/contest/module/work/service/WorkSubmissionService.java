@@ -7,6 +7,7 @@ import com.campus.contest.module.work.dto.WorkSubmissionUpdateRequest;
 import com.campus.contest.module.work.vo.WorkSubmissionDetailVO;
 import com.campus.contest.module.work.vo.WorkSubmissionPageVO;
 import com.campus.contest.module.work.vo.WorkSubmissionVersionVO;
+import com.campus.contest.module.work.vo.WorkMaterialFilesVO;
 
 public interface WorkSubmissionService {
 
@@ -41,16 +42,17 @@ public interface WorkSubmissionService {
             String idempotencyKey
     );
 
-    WorkSubmissionVersionVO setFile(
+    WorkMaterialFilesVO setFiles(
             Long submissionId,
-            String fileType,
+            Long submissionMaterialId,
             WorkFileSetRequest request,
             String idempotencyKey
     );
 
-    WorkSubmissionVersionVO removeFile(
+    WorkMaterialFilesVO removeFile(
             Long submissionId,
-            String fileType,
+            Long submissionMaterialId,
+            Long fileId,
             Integer version,
             String idempotencyKey
     );

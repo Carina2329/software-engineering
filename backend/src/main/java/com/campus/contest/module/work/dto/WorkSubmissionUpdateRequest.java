@@ -1,9 +1,12 @@
 package com.campus.contest.module.work.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+
+import java.util.List;
 
 @Data
 public class WorkSubmissionUpdateRequest {
@@ -41,11 +44,8 @@ public class WorkSubmissionUpdateRequest {
     @JsonProperty("innovation_summary")
     private String innovationSummary;
 
-    @Size(max = 1000)
-    @JsonProperty("demo_video_url")
-    private String demoVideoUrl;
-
-    @Size(max = 1000)
-    @JsonProperty("git_repo_url")
-    private String gitRepoUrl;
+    @Size(max = 20)
+    @Valid
+    @JsonProperty("material_urls")
+    private List<WorkMaterialUrlUpdateRequest> materialUrls;
 }

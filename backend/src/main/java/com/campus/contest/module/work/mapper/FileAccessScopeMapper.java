@@ -14,7 +14,8 @@ import java.util.List;
  * - GUIDED：当前用户是不是该文件所属队伍的指导教师；
  * - ASSIGNED：当前用户是不是该文件所属作品版本的指派评委。
  *
- * 关联链路固定为 file → work_file → work_submission → team / team_member / review_assignment，
+ * 关联链路固定为 file → work_file → work_submission_material → work_submission
+ * → team / team_member / review_assignment，
  * 不新增表，只读既有业务表。所有业务表都带逻辑删除标志，一律过滤 deleted = 0。
  *
  * TEAM 判定必须同时满足三个条件，缺一都会造成越权：
@@ -29,7 +30,12 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
-            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            JOIN work_submission_material material
+              ON material.id = wf.submission_material_id
+             AND material.deleted = 0
+            JOIN work_submission ws
+              ON ws.id = material.submission_id
+             AND ws.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND ws.status IN (1, 2)
             """)
@@ -39,7 +45,12 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT DISTINCT ws.edition_id
             FROM work_file wf
-            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            JOIN work_submission_material material
+              ON material.id = wf.submission_material_id
+             AND material.deleted = 0
+            JOIN work_submission ws
+              ON ws.id = material.submission_id
+             AND ws.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND ws.status IN (1, 2)
             ORDER BY ws.edition_id
@@ -52,7 +63,12 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
-            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            JOIN work_submission_material material
+              ON material.id = wf.submission_material_id
+             AND material.deleted = 0
+            JOIN work_submission ws
+              ON ws.id = material.submission_id
+             AND ws.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND ws.status = 0
             """)
@@ -67,7 +83,12 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
-            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            JOIN work_submission_material material
+              ON material.id = wf.submission_material_id
+             AND material.deleted = 0
+            JOIN work_submission ws
+              ON ws.id = material.submission_id
+             AND ws.deleted = 0
             JOIN team t ON t.id = ws.team_id AND t.deleted = 0
             JOIN team_member tm ON tm.team_id = t.id AND tm.deleted = 0 AND tm.status = 1
             WHERE wf.file_id = #{fileId}
@@ -80,7 +101,12 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
-            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
+            JOIN work_submission_material material
+              ON material.id = wf.submission_material_id
+             AND material.deleted = 0
+            JOIN work_submission ws
+              ON ws.id = material.submission_id
+             AND ws.deleted = 0
             JOIN team t ON t.id = ws.team_id AND t.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND t.teacher_id = #{userId}
@@ -92,8 +118,15 @@ public interface FileAccessScopeMapper {
     @Select("""
             SELECT COUNT(1)
             FROM work_file wf
-            JOIN work_submission ws ON ws.id = wf.submission_id AND ws.deleted = 0
-            JOIN review_assignment ra ON ra.submission_id = wf.submission_id AND ra.deleted = 0
+            JOIN work_submission_material material
+              ON material.id = wf.submission_material_id
+             AND material.deleted = 0
+            JOIN work_submission ws
+              ON ws.id = material.submission_id
+             AND ws.deleted = 0
+            JOIN review_assignment ra
+              ON ra.submission_id = material.submission_id
+             AND ra.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND ra.reviewer_id = #{userId}
               AND ws.status = 1
