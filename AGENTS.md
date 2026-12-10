@@ -9,6 +9,8 @@
 - `AGENTS.md`
 - `docs/business/business-core/contract.md` 和当前阶段任务卡（如适用）
 - `docs/api/openapi-v1.json` 中对应的接口定义
+- 前端实现或整改还必须阅读 `docs/frontend/前端UX实现与视觉验收规范-v1.0.md`、`docs/frontend/后续业务页面整改执行清单-v1.0.md` 和 `docs/frontend/ux-baseline-v1.md`
+- 历史页面审计和旧版前端规范只用于追溯，不作为新页面的直接执行依据
 - 修改认证或高并发路径时，阅读 `docs/auth-rbac/contract.md` 和对应任务卡
 
 如任务涉及数据库，只能阅读：
