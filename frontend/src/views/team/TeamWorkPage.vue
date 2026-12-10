@@ -484,11 +484,10 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
 </script>
 
 <template>
-  <main class="team-work-page">
+  <div class="team-work-page">
     <PageHeader
       title="作品提交"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '加载队伍作品信息'"
-      eyebrow="WORK SUBMISSION"
       back-label="返回队伍详情"
       show-back
       sticky
@@ -585,7 +584,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
 
       <div v-else-if="!submission && canCreateDraft" class="start-card">
         <div>
-          <p class="start-eyebrow">READY TO START</p>
+          <p class="start-eyebrow">开始填写</p>
           <h2>开始准备参赛作品</h2>
           <p>创建草稿后，可以分多次保存内容和材料。正式提交前不会向教师或管理员公开。</p>
         </div>
@@ -637,7 +636,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         <section v-else class="readonly-card">
           <div class="readonly-heading">
             <div>
-              <p class="start-eyebrow">{{ historicalOnly ? 'LAST VERSION' : 'SUBMITTED VERSION' }}</p>
+              <p class="start-eyebrow">{{ historicalOnly ? '历史版本' : '已提交版本' }}</p>
               <h2>{{ submission.work_title || '未填写作品标题' }}</h2>
               <p>{{ submission.track_name_snapshot }} · V{{ submission.version_no }}</p>
             </div>
@@ -646,25 +645,37 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
               :tone="WORK_SUBMISSION_STATUS_TONES[submission.status]"
             />
           </div>
-          <el-descriptions :column="1" border>
-            <el-descriptions-item label="作品说明">{{ submission.summary || '未填写' }}</el-descriptions-item>
-            <el-descriptions-item label="提交时间">{{ formatTime(submission.submit_time) }}</el-descriptions-item>
-            <el-descriptions-item label="撤回时间">{{ formatTime(submission.withdrawn_at) }}</el-descriptions-item>
-            <el-descriptions-item label="附件">
-              <div v-if="submission.files.length" class="readonly-files">
-                <el-button
-                  v-for="file in submission.files"
-                  :key="file.file_id"
-                  link
-                  type="primary"
-                  @click="downloadFile(file.file_id, file.file_name)"
-                >
-                  {{ file.file_name }}
-                </el-button>
-              </div>
-              <span v-else>无附件</span>
-            </el-descriptions-item>
-          </el-descriptions>
+          <dl class="readonly-facts">
+            <div>
+              <dt>作品说明</dt>
+              <dd>{{ submission.summary || '未填写' }}</dd>
+            </div>
+            <div>
+              <dt>提交时间</dt>
+              <dd>{{ formatTime(submission.submit_time) }}</dd>
+            </div>
+            <div>
+              <dt>撤回时间</dt>
+              <dd>{{ formatTime(submission.withdrawn_at) }}</dd>
+            </div>
+            <div>
+              <dt>附件</dt>
+              <dd>
+                <div v-if="submission.files.length" class="readonly-files">
+                  <el-button
+                    v-for="file in submission.files"
+                    :key="file.file_id"
+                    link
+                    type="primary"
+                    @click="downloadFile(file.file_id, file.file_name)"
+                  >
+                    {{ file.file_name }}
+                  </el-button>
+                </div>
+                <span v-else>无附件</span>
+              </dd>
+            </div>
+          </dl>
           <div class="readonly-actions">
             <el-button @click="viewVersion(submission.id)">查看完整内容</el-button>
             <el-button
@@ -759,7 +770,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         </el-descriptions>
       </div>
     </el-drawer>
-  </main>
+  </div>
 </template>
 
 <style scoped>
@@ -821,11 +832,55 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
   gap: var(--space-4);
 }
 
+.readonly-facts {
+  display: grid;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.readonly-facts > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+.readonly-facts > div + div {
+  border-top: 1px solid var(--color-border);
+}
+
+.readonly-facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.readonly-facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .readonly-actions,
 .readonly-files {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.readonly-files {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.readonly-files :deep(.el-button.is-link) {
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--space-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .readonly-actions {
@@ -858,6 +913,11 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
 
   .readonly-heading {
     flex-direction: column;
+  }
+
+  .readonly-facts > div {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
   }
 
   .readonly-actions :deep(.el-button),

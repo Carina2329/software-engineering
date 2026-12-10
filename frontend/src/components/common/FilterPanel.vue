@@ -37,17 +37,19 @@ function blockWhenBusy(event: Event): void {
       @click.capture="blockWhenBusy"
       @keydown.capture="blockWhenBusy"
     >
-      <header v-if="title || description || $slots.actions" class="filter-panel__header">
+      <header v-if="title || description" class="filter-panel__header">
         <div>
           <h2 v-if="title" class="filter-panel__title">{{ title }}</h2>
           <p v-if="description" class="filter-panel__description">{{ description }}</p>
         </div>
+      </header>
+      <div class="filter-panel__content">
+        <div class="filter-panel__body">
+          <slot />
+        </div>
         <div v-if="$slots.actions" class="filter-panel__actions">
           <slot name="actions" />
         </div>
-      </header>
-      <div class="filter-panel__body">
-        <slot />
       </div>
     </fieldset>
   </section>
@@ -95,8 +97,15 @@ function blockWhenBusy(event: Event): void {
 .filter-panel__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: flex-end;
   gap: var(--space-2);
+}
+
+.filter-panel__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
 }
 
 .filter-panel__body {
@@ -119,6 +128,10 @@ function blockWhenBusy(event: Event): void {
   .filter-panel__actions,
   .filter-panel__body {
     width: 100%;
+  }
+
+  .filter-panel__content {
+    grid-template-columns: 1fr;
   }
 
   .filter-panel__body :deep(.el-form-item),

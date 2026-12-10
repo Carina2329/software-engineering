@@ -67,7 +67,7 @@ function submit(): void {
 
 <template>
   <section class="submit-panel">
-    <div class="heading"><div><span class="eyebrow">SUBMIT REGISTRATION</span><h3>提交报名</h3></div>
+    <div class="heading"><div><h3>提交报名</h3></div>
       <el-tag :type="canRegister ? 'success' : 'warning'" effect="plain">{{ registerState || (canRegister ? '可报名' : '待确认') }}</el-tag>
     </div>
     <el-alert :type="canRegister ? 'success' : 'warning'" :closable="false" show-icon

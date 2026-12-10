@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import PageHeader from '../../components/common/PageHeader.vue'
 import {
   getContest,
   getContestEdition,
@@ -122,24 +123,24 @@ watch(editionId, (current, previous) => {
 </script>
 
 <template>
-  <main v-loading="loading" class="edition-detail-page">
-    <header class="detail-header">
-      <div>
-        <p class="eyebrow">{{ contest?.contest_name || '竞赛届次' }}</p>
-        <h1>{{ edition?.edition_name || '届次详情' }}</h1>
-        <div v-if="edition" class="header-tags">
-          <el-tag type="success" effect="dark">{{ EDITION_STATUS_LABELS[edition.status] }}</el-tag>
-          <el-tag effect="plain">{{ edition.year }} 年</el-tag>
-          <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
-          <el-tag v-if="edition.read_only" type="danger">只读</el-tag>
-        </div>
+  <div v-loading="loading" class="edition-detail-page">
+    <PageHeader
+      :title="edition?.edition_name || '届次详情'"
+      :subtitle="contest?.contest_name || '查看届次时间、报名要求和参赛入口。'"
+      :back-label="returnLabel"
+      show-back
+      @back="handleReturn"
+    >
+      <div v-if="edition" class="header-tags">
+        <el-tag type="success">{{ EDITION_STATUS_LABELS[edition.status] }}</el-tag>
+        <el-tag effect="plain">{{ edition.year }} 年</el-tag>
+        <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
+        <el-tag v-if="edition.read_only" type="danger">只读</el-tag>
       </div>
-      <div v-if="edition" class="header-actions page-actions">
-        <el-button class="page-nav-button" plain @click="handleReturn">{{ returnLabel }}</el-button>
+      <template v-if="edition" #actions>
         <el-button
           v-if="canOpenTeamCenter"
           type="primary"
-          plain
           @click="router.push({ path: '/teams', query: { edition_id: edition.id } })"
         >
           报名组队
@@ -168,8 +169,8 @@ watch(editionId, (current, previous) => {
         >
           资格名单
         </el-button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <template v-if="edition">
       <section class="window-grid">
@@ -310,7 +311,7 @@ watch(editionId, (current, previous) => {
         description="本页面展示的是届次公共动作窗口，队伍、作品和评审模块仍需叠加各自的业务前置条件。"
       />
     </template>
-  </main>
+  </div>
 </template>
 
 <style scoped>
@@ -323,51 +324,11 @@ watch(editionId, (current, previous) => {
     #f3f6f3;
 }
 
-.detail-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 18px;
-  padding: 30px 32px;
-  border-radius: 20px 20px 20px 6px;
-  color: #eff5f1;
-  background:
-    linear-gradient(135deg, rgba(13, 49, 40, 0.98), rgba(42, 91, 77, 0.94)),
-    #173f35;
-}
-
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.detail-header :deep(.el-button.is-link) {
-  color: #d8ba70;
-}
-
-.eyebrow {
-  margin: 18px 0 0;
-  color: #d8ba70;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.detail-header h1 {
-  margin: 8px 0 16px;
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(34px, 5vw, 52px);
-  font-weight: 500;
-}
-
 .header-tags {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-top: var(--space-3);
 }
 
 .window-grid {
@@ -540,15 +501,6 @@ dd {
 }
 
 @media (max-width: 820px) {
-  .detail-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .header-actions {
-    justify-content: flex-start;
-  }
-
   .window-grid,
   .detail-grid {
     grid-template-columns: 1fr;

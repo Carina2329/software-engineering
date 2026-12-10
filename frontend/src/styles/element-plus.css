@@ -46,3 +46,39 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+.el-button {
+  box-sizing: border-box;
+  height: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  line-height: var(--line-height-normal);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.el-button > span {
+  line-height: inherit;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.el-button.is-link {
+  min-width: 44px;
+  padding: var(--space-2) var(--space-1);
+}
+
+.el-pagination .btn-prev,
+.el-pagination .btn-next,
+.el-pagination .el-pager li {
+  min-width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+
+.el-drawer__close-btn,
+.el-table__expand-icon {
+  min-width: 44px;
+  min-height: 44px;
+}

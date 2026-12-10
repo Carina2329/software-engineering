@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import MemberEditor from '../../components/team/MemberEditor.vue'
 import RegistrationSubmitPanel from '../../components/team/RegistrationSubmitPanel.vue'
 import RegistrationTimeline from '../../components/team/RegistrationTimeline.vue'
+import PageHeader from '../../components/common/PageHeader.vue'
 import { createTeamIdempotencyKey, getTeam, getTeamErrorMessage, listTeamMembers, removeTeamMember, submitTeamRegistration, updateTeam, withdrawTeamRegistration } from '../../api/team'
 import { listSchools } from '../../api/organization'
 import type { TeamDetail, TeamMember, TeamMemberInput } from '../../types/team'
@@ -89,23 +90,33 @@ onMounted(async () => {
 </script>
 <template>
   <div v-loading="loading" class="team-detail-page">
-    <section class="detail-hero"><div><span class="eyebrow">TEAM REGISTRATION</span><h1>{{ detail?.team_name || '队伍详情' }}</h1><p v-if="detail"><code>{{ detail.team_code }}</code> · {{ detail.member_count }} 人 <el-tag :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">{{ TEAM_STATUS_LABELS[detail.status] }}</el-tag></p></div><div class="hero-actions page-actions"><el-button class="back page-nav-button" @click="back">返回队伍列表</el-button><el-button v-if="canOpenWork" type="primary" @click="router.push(`/teams/${detail?.id}/work`)">作品工作区</el-button><el-button v-if="canViewWorkHistory" type="primary" @click="router.push(`/teams/${detail?.id}/work-history`)">查看作品版本</el-button><el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button></div></section>
+    <PageHeader
+      :title="detail?.team_name || '队伍详情'"
+      :subtitle="detail ? `${detail.team_code} · ${detail.member_count} 人` : ''"
+      back-label="返回队伍列表"
+      show-back
+      @back="back"
+    >
+      <template #actions>
+        <el-tag v-if="detail" :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">
+          {{ TEAM_STATUS_LABELS[detail.status] }}
+        </el-tag>
+        <el-button v-if="canOpenWork" type="primary" @click="router.push(`/teams/${detail?.id}/work`)">作品工作区</el-button>
+        <el-button v-if="canViewWorkHistory" type="primary" @click="router.push(`/teams/${detail?.id}/work-history`)">查看作品版本</el-button>
+        <el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button>
+      </template>
+    </PageHeader>
     <template v-if="detail">
       <RegistrationTimeline :detail="detail" />
       <el-alert v-if="detail.current_track_name" type="info" :closable="false" show-icon
         title="当前报名赛道" :description="detail.current_track_name" />
-      <el-card class="section-card"><div class="card-heading"><div><span class="eyebrow">TEAM PROFILE</span><h2>队伍资料</h2></div><el-button v-if="canEdit" type="primary" :loading="saving" @click="saveTeam">保存资料</el-button></div><el-form label-position="top"><el-form-item label="队伍名称"><el-input v-model="teamName" maxlength="64" :disabled="!canEdit" /></el-form-item></el-form><MemberEditor ref="memberEditorRef" :members="members" :schools="schools" :disabled="!canEdit" @update:members="memberDraft = $event" @remove="removeMember" /></el-card>
+      <el-card class="section-card"><div class="card-heading"><h2>队伍资料</h2><el-button v-if="canEdit" type="primary" :loading="saving" @click="saveTeam">保存资料</el-button></div><el-form label-position="top"><el-form-item label="队伍名称"><el-input v-model="teamName" maxlength="64" :disabled="!canEdit" /></el-form-item></el-form><MemberEditor ref="memberEditorRef" :members="members" :schools="schools" :disabled="!canEdit" @update:members="memberDraft = $event" @remove="removeMember" /></el-card>
       <RegistrationSubmitPanel v-if="detail.status !== 'APPROVED'" :edition-id="detail.edition_id" :initial-teacher-id="detail.current_teacher_id" :initial-track-id="detail.current_track_id" :disabled="!canEdit" :can-submit="canSubmit" :can-register="detail.can_register" :register-state="detail.register_state" :register-reason="detail.register_reason" :submitting="submitting" @submit="submitRegistration" />
     </template>
     <el-empty v-else-if="!loading" description="未找到队伍或当前账号无权查看" />
   </div>
 </template>
 <style scoped>
-.team-detail-page { display: grid; gap: 16px; padding: 18px; }
-.detail-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 26px 30px; border-radius: 18px 18px 18px 5px; color: #f3f7f4; background: radial-gradient(circle at 88% 8%, rgba(216,186,112,.3), transparent 14rem), linear-gradient(135deg, #143b31, #275b4b); }
-.detail-hero h1 { margin: 8px 0 7px; font-family: inherit; font-variant-numeric: tabular-nums; font-size: 34px; font-weight: 600; }.detail-hero p { display: flex; align-items: center; gap: 8px; margin: 0; color: rgba(243,247,244,.72); }.detail-hero code { font-family: Consolas, monospace; }
-.back { --el-button-bg-color: rgba(255, 255, 255, 0.1); --el-button-border-color: rgba(216, 186, 112, 0.72); --el-button-text-color: #f2e4b9; --el-button-hover-bg-color: rgba(255, 255, 255, 0.18); --el-button-hover-border-color: #d8ba70; --el-button-hover-text-color: #fff7dc; font-weight: 600; }
-.eyebrow { color: #d8ba70; font-size: 11px; font-weight: 700; letter-spacing: .16em; }.hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
-.section-card { border-radius: 16px; }.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }.card-heading h2 { margin: 4px 0 0; color: #18352e; }.card-heading .eyebrow { color: #6d8f84; }
-@media (max-width: 760px) { .detail-hero { align-items: flex-start; flex-direction: column; }.hero-actions { width: 100%; justify-content: flex-start; } }
+.team-detail-page { display: grid; gap: 16px; width: min(1120px, 100%); margin: 0 auto; padding: clamp(24px, 4vw, 44px) var(--space-4) 80px; }
+.section-card { border-radius: var(--radius-md); }.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }.card-heading h2 { margin: 0; color: var(--color-text-primary); }
 </style>

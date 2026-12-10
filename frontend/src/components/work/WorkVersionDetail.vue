@@ -47,7 +47,7 @@ function externalUrl(value: string | null | undefined): string | null {
   <article class="version-detail">
     <header class="version-detail__heading">
       <div>
-        <p class="eyebrow">VERSION SNAPSHOT</p>
+        <p class="eyebrow">版本快照</p>
         <h2>{{ detail.work_title || '未填写作品标题' }}</h2>
         <p>{{ detail.track_name_snapshot || '未记录赛道' }} · V{{ detail.version_no }}</p>
       </div>

@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
 <template>
   <AuthLayout
     eyebrow="Welcome back"
-    title="登录工作台"
+    title="登录平台"
     subtitle="选择账号密码或邮箱验证码，安全进入你的协作空间。"
   >
     <div class="mode-switch" role="tablist" aria-label="登录方式">

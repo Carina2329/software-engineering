@@ -9,7 +9,7 @@ import PageState from '../../components/common/PageState.vue'
 import FilterPanel from '../../components/common/FilterPanel.vue'
 
 const { returnLabel, handleReturn } = useContextualReturn({
-  defaultLabel: '返回账号中心',
+  defaultLabel: '返回首页',
   defaultFallback: '/',
   matchesPrevious: (path) => path === '/',
 })
@@ -69,10 +69,9 @@ onMounted(loadSchools)
 </script>
 
 <template>
-  <main class="school-page">
+  <div class="school-page">
     <PageHeader
       class="school-header"
-      eyebrow="School directory"
       title="学校目录"
       subtitle="仅展示已启用且省份有效的学校。"
       :show-back="true"
@@ -115,7 +114,7 @@ onMounted(loadSchools)
         </div>
       </template>
     </el-card>
-  </main>
+  </div>
 </template>
 
 <style scoped>

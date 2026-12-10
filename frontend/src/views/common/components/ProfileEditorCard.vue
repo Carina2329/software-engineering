@@ -59,8 +59,6 @@ const roleLabel = computed(() =>
   profile.value ? PROFILE_ROLE_LABELS[profile.value.user_type] ?? '个人档案' : '个人档案',
 )
 
-const versionLabel = computed(() => (profile.value ? `v${profile.value.version}` : '-'))
-
 /** 学校归属（学生/教师才维护），选项来自组织与范围任务的 EP-085 学校主档 */
 const schoolOptions = ref<SchoolOption[]>([])
 const schoolLoading = ref(false)
@@ -218,7 +216,7 @@ const handleSave = async (): Promise<void> => {
     await loadProfile()
     conflictNotice.value = false
     savedVersion.value = result.version
-    ElMessage.success(`${PROFILE_MESSAGES.saved}（v${result.version}）`)
+    ElMessage.success(PROFILE_MESSAGES.saved)
   } catch (error) {
     // 学号重复与版本冲突都是 HTTP 409，必须先按业务码区分，否则会把“学号已存在”误报成版本冲突
     if (isDuplicateStudentNo(error)) {
@@ -252,8 +250,8 @@ const handleSave = async (): Promise<void> => {
 const handleReload = async (): Promise<void> => {
   conflictNotice.value = false
   saveError.value = ''
-  await loadProfile()
-  ElMessage.success('已刷新为服务端最新档案')
+    await loadProfile()
+  ElMessage.success('已刷新为最新资料')
 }
 
 onMounted(() => {
@@ -267,7 +265,7 @@ onMounted(() => {
       <p class="card-label">个人档案</p>
       <span class="heading-meta">
         <el-tag v-if="profile" type="success" effect="plain" size="small">{{ roleLabel }}</el-tag>
-        <span class="version-pill">档案版本 {{ versionLabel }}</span>
+        <span class="version-pill">资料已同步</span>
       </span>
     </div>
 
@@ -289,7 +287,7 @@ onMounted(() => {
       :closable="false"
     >
       <template #default>
-        <span>服务端档案版本已变化，本次修改未写入。请刷新后基于最新资料重新编辑。</span>
+        <span>资料已在其他页面更新，本次修改未写入。请刷新后重新编辑。</span>
       </template>
     </el-alert>
 
@@ -365,7 +363,7 @@ onMounted(() => {
       </div>
 
       <div v-if="profile.skill_tags.length > 0" class="readonly-block">
-        <p class="card-label">技能标签（旧数据只读兼容）</p>
+        <p class="card-label">技能标签（只读）</p>
         <div class="tag-list">
           <el-tag v-for="tag in profile.skill_tags" :key="tag" type="info" effect="plain">
             {{ tag }}
@@ -375,18 +373,18 @@ onMounted(() => {
 
       <div class="footer">
         <span class="version-note">
-          修改将使用 version {{ versionLabel }} 做乐观锁校验并写入审计日志
+          保存后会同步到当前账号，并记录本次变更
         </span>
         <div class="footer-actions">
-          <el-button plain size="small" :loading="loading" @click="handleReload">刷新档案</el-button>
-          <el-button type="primary" size="small" :loading="saving" @click="handleSave">
+          <el-button plain :loading="loading" @click="handleReload">刷新档案</el-button>
+          <el-button type="primary" :loading="saving" @click="handleSave">
             保存档案
           </el-button>
         </div>
       </div>
 
       <p v-if="savedVersion !== null && !saveError" class="save-result">
-        最近一次保存成功，服务端当前版本 v{{ savedVersion }}
+        最近一次修改已保存
       </p>
       <p v-if="saveError" class="save-error">{{ saveError }}</p>
     </template>
@@ -521,6 +519,10 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.footer-actions :deep(.el-button) {
+  min-height: 44px;
 }
 
 .version-note {

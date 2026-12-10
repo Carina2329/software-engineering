@@ -29,12 +29,22 @@ export interface AuthTokenData {
   permissions: string[]
 }
 
+export type UserType =
+  | 'STUDENT'
+  | 'TEACHER'
+  | 'REVIEWER'
+  | 'ADMIN'
+  | 'SCHOOL_ADMIN'
+  | 'PROVINCE_ADMIN'
+  | 'NATIONAL_ADMIN'
+  | 'EVENT_MANAGER'
+
 export interface UserProfile {
   id: string
   username: string
   real_name: string
   email?: string
-  user_type?: 'STUDENT' | 'TEACHER' | 'REVIEWER' | 'ADMIN'
+  user_type?: UserType
   college?: string
   major?: string
   grade?: string

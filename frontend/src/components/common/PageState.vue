@@ -75,5 +75,6 @@ const resolvedDescription = computed(() => {
 .page-state :deep(.el-empty__description p), .page-state__description { color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: var(--line-height-relaxed); }
 .page-state :deep(.el-result__title p) { color: var(--color-text-primary); font-size: var(--font-size-lg); }
 .page-state :deep(.el-result__subtitle p) { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.page-state :deep(.el-button) { min-height: 44px; }
 @media (max-width: 640px) { .page-state { min-height: 180px; padding: var(--space-6) var(--space-4); } }
 </style>

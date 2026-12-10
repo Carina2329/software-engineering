@@ -152,9 +152,9 @@ export function profileFieldKeysFor(userType: string): ProfileFieldKey[] {
 export const PROFILE_MESSAGES = {
   conflict: '资料已被修改，请刷新后重试',
   duplicateStudentNo: '学号已存在，请使用本人唯一学号',
-  unknownConflict: '保存失败：数据发生冲突（HTTP 409），请刷新后重试',
+  unknownConflict: '保存时遇到资料冲突，请刷新后重试',
   emptyPatch: '没有需要保存的修改',
-  saved: '档案已保存，版本号已更新',
+  saved: '资料已保存',
 } as const
 
 /** EP-085 返回的可选学校（学校主档由组织与范围权限任务维护） */
