@@ -11,10 +11,10 @@ const assert = (condition, message) => {
 }
 
 const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
-assert(openapi.info.version === '1.8.2', 'OpenAPI version must be 1.8.2')
+assert(openapi.info.version === '1.9.0', 'OpenAPI version must be 1.9.0')
 assert(openapi['x-business-baseline']?.source_branch === 'develop@63c2a14', 'business baseline must use PR12 develop')
 assert(openapi['x-database-tables'] === 29, 'OpenAPI database table count must be 29')
-assert(openapi['x-endpoint-count'] === 105, 'OpenAPI endpoint count must be 105')
+assert(openapi['x-endpoint-count'] === 109, 'OpenAPI endpoint count must be 109')
 
 const operationIds = new Set()
 const endpointIds = new Set()
@@ -85,6 +85,17 @@ assert(
   openapi.paths['/search/contests'].get['x-endpoint-id'] === 'EP-119',
   'contest search endpoint must be registered as EP-119',
 )
+for (const [endpointPath, method, endpointId] of [
+  ['/rubrics/{rubric_id}', 'delete', 'EP-114'],
+  ['/submissions/{submission_id}/available-reviewers', 'get', 'EP-115'],
+  ['/review-assignments/{assignment_id}/cancel', 'post', 'EP-116'],
+  ['/editions/{edition_id}/review-progress', 'get', 'EP-117'],
+]) {
+  assert(
+    openapi.paths[endpointPath]?.[method]?.['x-endpoint-id'] === endpointId,
+    `${endpointId} is missing or registered on the wrong operation`,
+  )
+}
 
 const searchContract = read('docs/business/business-core/search-contract-v1.md')
 assert(searchContract.includes('EP-118'), 'search contract is missing EP-118')
@@ -246,8 +257,12 @@ assert(
 )
 
 const summary = read('docs/api/接口汇总.md')
-assert(summary.includes('文档版本：1.8.2'), 'interface summary version is not 1.8.2')
-assert(summary.includes('接口数量：105'), 'interface summary operation count is not 105')
+assert(summary.includes('文档版本：1.9.0'), 'interface summary version is not 1.9.0')
+assert(summary.includes('接口数量：109'), 'interface summary operation count is not 109')
+assert(summary.includes('| EP-114 |'), 'interface summary is missing EP-114')
+assert(summary.includes('| EP-115 |'), 'interface summary is missing EP-115')
+assert(summary.includes('| EP-116 |'), 'interface summary is missing EP-116')
+assert(summary.includes('| EP-117 |'), 'interface summary is missing EP-117')
 assert(summary.includes('| EP-118 |'), 'interface summary is missing EP-118')
 assert(summary.includes('| EP-119 |'), 'interface summary is missing EP-119')
 assert(summary.includes('archive/接口汇总-v1.4.0.md'), 'v1.4.0 archive link is missing')
