@@ -161,6 +161,7 @@ async function verifyAccount(account, index) {
   }
 
   async function capture(width, height, suffix, url = appUrl) {
+    const expectedHash = new URL(url).hash
     await send('Emulation.setDeviceMetricsOverride', {
       width,
       height,
@@ -188,7 +189,10 @@ async function verifyAccount(account, index) {
                       ? '.school-page'
                       : '.role-home h1, .page-header__title, .hero-card h1'
     for (let attempt = 0; attempt < 80; attempt += 1) {
-      const ready = await evaluate(`Boolean(document.querySelector(${JSON.stringify(readySelector)}))`)
+      const ready = await evaluate(`(
+        window.location.hash === ${JSON.stringify(expectedHash)}
+        && Boolean(document.querySelector(${JSON.stringify(readySelector)}))
+      )`)
       if (ready) break
       await sleep(100)
     }
