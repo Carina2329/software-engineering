@@ -1,54 +1,65 @@
 package com.campus.contest.module.work.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+
+import java.util.List;
 
 @Data
 public class EditionWorkPolicyUpdateRequest {
 
     @NotNull
-    private Integer version;
+    @JsonProperty("material_version")
+    private Integer materialVersion;
 
-    @JsonProperty("main_material_mode")
-    private String mainMaterialMode;
+    @NotNull
+    @Size(max = 20)
+    @Valid
+    private List<MaterialRequest> materials;
 
-    @Size(max = 64)
-    @JsonProperty("main_material_name")
-    private String mainMaterialName;
+    @Data
+    public static class MaterialRequest {
 
-    @Size(max = 128)
-    @JsonProperty("main_material_extensions")
-    private String mainMaterialExtensions;
+        @NotBlank
+        @Size(max = 100)
+        @JsonProperty("material_name")
+        private String materialName;
 
-    @Min(1)
-    @JsonProperty("main_material_max_mb")
-    private Integer mainMaterialMaxMb;
+        @NotBlank
+        @JsonProperty("material_type")
+        private String materialType;
 
-    @JsonProperty("code_archive_mode")
-    private String codeArchiveMode;
+        @NotBlank
+        @JsonProperty("material_mode")
+        private String materialMode;
 
-    @Size(max = 128)
-    @JsonProperty("code_archive_extensions")
-    private String codeArchiveExtensions;
+        @NotBlank
+        private String visibility;
 
-    @Min(1)
-    @JsonProperty("code_archive_max_mb")
-    private Integer codeArchiveMaxMb;
+        @NotNull
+        @Min(1)
+        @Max(20)
+        @JsonProperty("sort_no")
+        private Integer sortNo;
 
-    @JsonProperty("demo_video_mode")
-    private String demoVideoMode;
+        @Size(max = 128)
+        @JsonProperty("allowed_extensions")
+        private String allowedExtensions;
 
-    @Min(1)
-    @JsonProperty("demo_video_max_length")
-    private Integer demoVideoMaxLength;
+        @Min(1)
+        @Max(5368709120L)
+        @JsonProperty("max_file_size_bytes")
+        private Long maxFileSizeBytes;
 
-    @JsonProperty("git_repo_mode")
-    private String gitRepoMode;
-
-    @Min(1)
-    @JsonProperty("git_repo_max_length")
-    private Integer gitRepoMaxLength;
+        @Min(1)
+        @Max(1000)
+        @JsonProperty("max_length")
+        private Integer maxLength;
+    }
 }

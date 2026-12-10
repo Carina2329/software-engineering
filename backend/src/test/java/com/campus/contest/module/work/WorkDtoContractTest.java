@@ -2,6 +2,8 @@ package com.campus.contest.module.work;
 
 import com.campus.contest.module.work.dto.FileUploadResult;
 import com.campus.contest.module.work.dto.UploadDtos;
+import com.campus.contest.module.work.vo.WorkFileVO;
+import com.campus.contest.module.work.vo.WorkSubmissionVersionVO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -69,5 +71,30 @@ class WorkDtoContractTest {
 
         assertThat(json.path("file_name").asText()).isEqualTo("demo.pdf");
         assertThat(json.path("file_id").asText()).isEqualTo("9");
+    }
+
+    @Test
+    @DisplayName("作品创建响应包含冻结材料版本")
+    void workVersionResponseUsesMaterialVersion() {
+        WorkSubmissionVersionVO response =
+                new WorkSubmissionVersionVO("20", "DRAFT", 0, 1, 3);
+
+        JsonNode json = objectMapper.valueToTree(response);
+
+        assertThat(json.path("material_version").asInt()).isEqualTo(3);
+        assertThat(json.path("version_no").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("动态材料文件使用合同字段且不再返回固定 file_type")
+    void materialFileUsesDynamicContract() {
+        WorkFileVO file = new WorkFileVO("9", "work.pdf", "application/pdf", 1024);
+
+        JsonNode json = objectMapper.valueToTree(file);
+
+        assertThat(json.path("file_id").asText()).isEqualTo("9");
+        assertThat(json.path("file_name").asText()).isEqualTo("work.pdf");
+        assertThat(json.path("file_size").asLong()).isEqualTo(1024);
+        assertThat(json.has("file_type")).isFalse();
     }
 }

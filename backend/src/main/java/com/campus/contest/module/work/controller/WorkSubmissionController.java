@@ -10,6 +10,7 @@ import com.campus.contest.module.work.service.WorkSubmissionService;
 import com.campus.contest.module.work.vo.WorkSubmissionDetailVO;
 import com.campus.contest.module.work.vo.WorkSubmissionPageVO;
 import com.campus.contest.module.work.vo.WorkSubmissionVersionVO;
+import com.campus.contest.module.work.vo.WorkMaterialFilesVO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -105,31 +106,34 @@ public class WorkSubmissionController {
         ));
     }
 
-    /** EP-041，按 file_type 整体替换当前草稿附件。 */
-    @PutMapping("/submissions/{submission_id}/files/{file_type}")
+    /** EP-041，按材料快照整体替换当前草稿文件集合。 */
+    @PutMapping("/submissions/{submission_id}/materials/{submission_material_id}/files")
     @PreAuthorize("hasAuthority('submission:file:add')")
-    public Result<WorkSubmissionVersionVO> setFile(
+    public Result<WorkMaterialFilesVO> setFiles(
             @PathVariable("submission_id") Long submissionId,
-            @PathVariable("file_type") String fileType,
+            @PathVariable("submission_material_id") Long submissionMaterialId,
             @Valid @RequestBody WorkFileSetRequest request,
             @RequestHeader("Idempotency-Key") String idempotencyKey
     ) {
-        return Result.ok(submissionService.setFile(
-                submissionId, fileType, request, idempotencyKey
+        return Result.ok(submissionService.setFiles(
+                submissionId, submissionMaterialId, request, idempotencyKey
         ));
     }
 
-    /** 移除当前草稿附件。 */
-    @DeleteMapping("/submissions/{submission_id}/files/{file_type}")
+    /** EP-112，移除材料中的单个文件。 */
+    @DeleteMapping(
+            "/submissions/{submission_id}/materials/{submission_material_id}/files/{file_id}"
+    )
     @PreAuthorize("hasAuthority('submission:file:add')")
-    public Result<WorkSubmissionVersionVO> removeFile(
+    public Result<WorkMaterialFilesVO> removeFile(
             @PathVariable("submission_id") Long submissionId,
-            @PathVariable("file_type") String fileType,
+            @PathVariable("submission_material_id") Long submissionMaterialId,
+            @PathVariable("file_id") Long fileId,
             @RequestParam("version") Integer version,
             @RequestHeader("Idempotency-Key") String idempotencyKey
     ) {
         return Result.ok(submissionService.removeFile(
-                submissionId, fileType, version, idempotencyKey
+                submissionId, submissionMaterialId, fileId, version, idempotencyKey
         ));
     }
 }

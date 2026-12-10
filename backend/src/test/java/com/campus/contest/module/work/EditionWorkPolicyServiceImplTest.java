@@ -1,18 +1,20 @@
 package com.campus.contest.module.work;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.campus.contest.TestInfrastructure;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
-import com.campus.contest.common.idempotency.IdempotencyService;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.mapper.ContestAccessMapper;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.work.dto.EditionWorkPolicyUpdateRequest;
-import com.campus.contest.module.work.entity.EditionWorkPolicyDO;
-import com.campus.contest.module.work.mapper.EditionWorkPolicyMapper;
-import com.campus.contest.module.work.mapper.WorkSubmissionMapper;
+import com.campus.contest.module.work.entity.EditionWorkConfigDO;
+import com.campus.contest.module.work.entity.EditionWorkMaterialDO;
+import com.campus.contest.module.work.mapper.EditionWorkConfigMapper;
+import com.campus.contest.module.work.mapper.EditionWorkMaterialMapper;
 import com.campus.contest.module.work.service.WorkAuditService;
 import com.campus.contest.module.work.service.impl.EditionWorkPolicyServiceImpl;
 import com.campus.contest.security.CurrentUserProvider;
@@ -21,8 +23,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,11 +43,12 @@ class EditionWorkPolicyServiceImplTest {
 
     private static final Long EDITION_ID = 30L;
     private static final Long OPERATOR_ID = 7L;
+    private static final Long CONFIG_ID = 40L;
 
     @Mock
-    private EditionWorkPolicyMapper policyMapper;
+    private EditionWorkConfigMapper configMapper;
     @Mock
-    private WorkSubmissionMapper submissionMapper;
+    private EditionWorkMaterialMapper materialMapper;
     @Mock
     private ContestEditionMapper editionMapper;
     @Mock
@@ -56,75 +64,141 @@ class EditionWorkPolicyServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        IdempotencyService idempotencyService =
-                TestInfrastructure.passthroughIdempotencyService();
+        MapperBuilderAssistant assistant =
+                new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, EditionWorkConfigDO.class);
+        TableInfoHelper.initTableInfo(assistant, EditionWorkMaterialDO.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-12-10T04:00:00Z"),
+                ZoneId.of("Asia/Shanghai"));
         service = new EditionWorkPolicyServiceImpl(
-                policyMapper,
-                submissionMapper,
+                configMapper,
+                materialMapper,
                 editionMapper,
                 accessMapper,
                 authorizationService,
                 currentUserProvider,
-                idempotencyService,
+                TestInfrastructure.passthroughIdempotencyService(),
                 auditService,
-                TestInfrastructure.transactionTemplate()
+                TestInfrastructure.transactionTemplate(),
+                clock
         );
     }
 
     @Test
-    void studentPolicyDoesNotExposeDisabledMaterials() {
-        ContestAccessCriteria criteria = new ContestAccessCriteria();
-        when(authorizationService.currentAccessCriteria()).thenReturn(criteria);
+    void studentPolicyReturnsOnlyEnabledDynamicMaterials() {
+        when(authorizationService.currentAccessCriteria())
+                .thenReturn(new ContestAccessCriteria());
         when(accessMapper.selectEditionById(any())).thenReturn(edition());
-        EditionWorkPolicyDO policy = EditionWorkPolicyDO.defaults(
-                EDITION_ID, OPERATOR_ID, LocalDateTime.now()
-        );
-        policy.setMainMaterialMode("DISABLED");
-        policy.setMainMaterialName(null);
-        policy.setMainMaterialExtensions(null);
-        policy.setMainMaterialMaxMb(null);
-        when(policyMapper.selectByEditionId(EDITION_ID)).thenReturn(policy);
-        when(submissionMapper.countByEdition(EDITION_ID)).thenReturn(0L);
+        when(configMapper.selectByEditionId(EDITION_ID)).thenReturn(config(null));
+        when(materialMapper.selectActiveByConfigId(CONFIG_ID)).thenReturn(List.of(
+                material(1L, "主文件", "FILE", "OPTIONAL", 1),
+                material(2L, "关闭材料", "URL", "DISABLED", 2),
+                material(3L, "演示视频", "URL", "REQUIRED", 3)
+        ));
 
         var response = service.getStudentPolicy(EDITION_ID);
 
-        assertThat(response.mainMaterialMode()).isNull();
-        assertThat(response.mainMaterialName()).isNull();
-        assertThat(response.codeArchiveMode()).isEqualTo("OPTIONAL");
-        assertThat(response.configFrozen()).isFalse();
+        assertThat(response.materialVersion()).isEqualTo(3);
+        assertThat(response.materials()).extracting(item -> item.materialName())
+                .containsExactly("主文件", "演示视频");
     }
 
     @Test
-    void policyUpdateIsFrozenAfterAnyWorkDataExists() {
+    void policyUpdateIsFrozenAfterFirstDraftSnapshot() {
         when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
         when(currentUserProvider.requireUserId()).thenReturn(OPERATOR_ID);
-        EditionWorkPolicyDO policy = EditionWorkPolicyDO.defaults(
-                EDITION_ID, OPERATOR_ID, LocalDateTime.now()
-        );
-        when(policyMapper.selectByEditionIdForUpdate(EDITION_ID)).thenReturn(policy);
-        when(submissionMapper.countByEdition(EDITION_ID)).thenReturn(1L);
+        when(configMapper.selectByEditionIdForUpdate(EDITION_ID))
+                .thenReturn(config(LocalDateTime.now()));
 
         assertThatThrownBy(() ->
                 service.update(EDITION_ID, validUpdate(), "policy-frozen")
         ).isInstanceOfSatisfying(BizException.class, error ->
-                assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_CONFLICT.getCode()));
-        verify(policyMapper, never()).update(any(), any());
+                assertThat(error.getCode()).isEqualTo(
+                        ErrorCode.BUSINESS_CONFLICT.getCode()
+                ));
+        verify(materialMapper, never()).insert(any(EditionWorkMaterialDO.class));
+        verify(configMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void policyUpdateReplacesDynamicMaterialsAndIncrementsVersion() {
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        when(currentUserProvider.requireUserId()).thenReturn(OPERATOR_ID);
+        EditionWorkConfigDO locked = config(null);
+        when(configMapper.selectByEditionIdForUpdate(EDITION_ID)).thenReturn(locked);
+        EditionWorkMaterialDO existing = material(
+                1L, "主文件", "FILE", "OPTIONAL", 1
+        );
+        when(materialMapper.selectActiveByConfigIdForUpdate(CONFIG_ID))
+                .thenReturn(List.of(existing));
+        when(materialMapper.update(any(), any())).thenReturn(1);
+        when(configMapper.update(any(), any())).thenReturn(1);
+        EditionWorkConfigDO updated = config(null);
+        updated.setMaterialVersion(4);
+        when(configMapper.selectByEditionId(EDITION_ID)).thenReturn(updated);
+        EditionWorkMaterialDO refreshed = material(
+                1L, "主文件", "FILE", "REQUIRED", 1
+        );
+        refreshed.setVersion(1);
+        when(materialMapper.selectActiveByConfigId(CONFIG_ID))
+                .thenReturn(List.of(refreshed));
+
+        var response = service.update(EDITION_ID, validUpdate(), "policy-update");
+
+        assertThat(response.materialVersion()).isEqualTo(4);
+        assertThat(response.materials()).singleElement().satisfies(item ->
+                assertThat(item.materialMode()).isEqualTo("REQUIRED"));
+    }
+
+    private EditionWorkConfigDO config(LocalDateTime frozenAt) {
+        EditionWorkConfigDO config = new EditionWorkConfigDO();
+        config.setId(CONFIG_ID);
+        config.setEditionId(EDITION_ID);
+        config.setMaterialVersion(3);
+        config.setMaterialFrozenAt(frozenAt);
+        config.setRubricVersion(0);
+        return config;
+    }
+
+    private EditionWorkMaterialDO material(
+            Long id,
+            String name,
+            String type,
+            String mode,
+            int sortNo
+    ) {
+        EditionWorkMaterialDO material = new EditionWorkMaterialDO();
+        material.setId(id);
+        material.setConfigId(CONFIG_ID);
+        material.setMaterialName(name);
+        material.setMaterialType(type);
+        material.setMaterialMode(mode);
+        material.setVisibility("BLIND_REVIEW");
+        material.setSortNo(sortNo);
+        material.setVersion(0);
+        if ("FILE".equals(type)) {
+            material.setAllowedExtensions("pdf");
+            material.setMaxFileSizeBytes(1024L);
+        } else {
+            material.setMaxLength(1000);
+        }
+        return material;
     }
 
     private EditionWorkPolicyUpdateRequest validUpdate() {
-        EditionWorkPolicyUpdateRequest request = new EditionWorkPolicyUpdateRequest();
-        request.setVersion(0);
-        request.setMainMaterialMode("OPTIONAL");
-        request.setMainMaterialName("作品主文件");
-        request.setMainMaterialExtensions("pdf");
-        request.setMainMaterialMaxMb(50);
-        request.setCodeArchiveMode("OPTIONAL");
-        request.setCodeArchiveExtensions("zip");
-        request.setCodeArchiveMaxMb(500);
-        request.setDemoVideoMode("OPTIONAL");
-        request.setDemoVideoMaxLength(1000);
-        request.setGitRepoMode("OPTIONAL");
-        request.setGitRepoMaxLength(500);
+        EditionWorkPolicyUpdateRequest request =
+                new EditionWorkPolicyUpdateRequest();
+        request.setMaterialVersion(3);
+        EditionWorkPolicyUpdateRequest.MaterialRequest material =
+                new EditionWorkPolicyUpdateRequest.MaterialRequest();
+        material.setMaterialName("主文件");
+        material.setMaterialType("FILE");
+        material.setMaterialMode("OPTIONAL");
+        material.setVisibility("BLIND_REVIEW");
+        material.setSortNo(1);
+        material.setAllowedExtensions("pdf");
+        material.setMaxFileSizeBytes(1024L);
+        request.setMaterials(List.of(material));
         return request;
     }
 

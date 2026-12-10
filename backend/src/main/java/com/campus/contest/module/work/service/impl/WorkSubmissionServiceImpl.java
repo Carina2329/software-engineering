@@ -24,31 +24,37 @@ import com.campus.contest.module.team.mapper.TeamRegistrationMapper;
 import com.campus.contest.module.team.service.TeamAuthorizationService;
 import com.campus.contest.module.team.service.TeamReadScope;
 import com.campus.contest.module.work.dto.WorkFileSetRequest;
+import com.campus.contest.module.work.dto.WorkMaterialUrlUpdateRequest;
 import com.campus.contest.module.work.dto.WorkSubmissionCreateRequest;
 import com.campus.contest.module.work.dto.WorkSubmissionPageQuery;
 import com.campus.contest.module.work.dto.WorkSubmissionUpdateRequest;
-import com.campus.contest.module.work.entity.EditionWorkPolicyDO;
+import com.campus.contest.module.work.entity.EditionWorkConfigDO;
+import com.campus.contest.module.work.entity.EditionWorkMaterialDO;
 import com.campus.contest.module.work.entity.FileDO;
 import com.campus.contest.module.work.entity.UploadTaskDO;
 import com.campus.contest.module.work.entity.WorkContentLockDO;
 import com.campus.contest.module.work.entity.WorkFileDO;
 import com.campus.contest.module.work.entity.WorkSubmissionDO;
-import com.campus.contest.module.work.enums.WorkFileType;
+import com.campus.contest.module.work.entity.WorkSubmissionMaterialDO;
 import com.campus.contest.module.work.enums.WorkMaterialMode;
 import com.campus.contest.module.work.enums.WorkSubmissionStatus;
-import com.campus.contest.module.work.mapper.EditionWorkPolicyMapper;
+import com.campus.contest.module.work.mapper.EditionWorkConfigMapper;
+import com.campus.contest.module.work.mapper.EditionWorkMaterialMapper;
 import com.campus.contest.module.work.mapper.FileMapper;
 import com.campus.contest.module.work.mapper.UploadTaskMapper;
 import com.campus.contest.module.work.mapper.WorkContentLockMapper;
 import com.campus.contest.module.work.mapper.WorkFileMapper;
 import com.campus.contest.module.work.mapper.WorkSubmissionMapper;
+import com.campus.contest.module.work.mapper.WorkSubmissionMaterialMapper;
 import com.campus.contest.module.work.service.WorkAuditService;
 import com.campus.contest.module.work.service.WorkSubmissionService;
 import com.campus.contest.module.work.vo.WorkFileVO;
 import com.campus.contest.module.work.vo.WorkSubmissionDetailVO;
 import com.campus.contest.module.work.vo.WorkSubmissionItemVO;
 import com.campus.contest.module.work.vo.WorkSubmissionPageVO;
+import com.campus.contest.module.work.vo.WorkSubmissionMaterialVO;
 import com.campus.contest.module.work.vo.WorkSubmissionVersionVO;
+import com.campus.contest.module.work.vo.WorkMaterialFilesVO;
 import com.campus.contest.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -82,6 +88,12 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
     private static final int UPLOAD_COMPLETED = 3;
+    private static final int MAX_MATERIALS = 20;
+    private static final int MAX_FILES_PER_MATERIAL = 20;
+    private static final int MAX_FILES_PER_SUBMISSION = 100;
+    private static final long MAX_FILE_BYTES = 5L * 1024L * 1024L * 1024L;
+    private static final long MAX_SUBMISSION_BYTES = 20L * 1024L * 1024L * 1024L;
+    private static final int MAX_URL_LENGTH = 1000;
     private static final Set<String> ADMIN_ROLES = Set.of(
             "ADMIN",
             "SCHOOL_ADMIN",
@@ -94,7 +106,9 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
     private final WorkSubmissionMapper submissionMapper;
     private final WorkFileMapper workFileMapper;
     private final WorkContentLockMapper contentLockMapper;
-    private final EditionWorkPolicyMapper policyMapper;
+    private final EditionWorkConfigMapper configMapper;
+    private final EditionWorkMaterialMapper materialMapper;
+    private final WorkSubmissionMaterialMapper submissionMaterialMapper;
     private final TeamMapper teamMapper;
     private final TeamRegistrationMapper registrationMapper;
     private final ContestEditionMapper editionMapper;
@@ -261,9 +275,9 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
     }
 
     @Override
-    public WorkSubmissionVersionVO setFile(
+    public WorkMaterialFilesVO setFiles(
             Long submissionId,
-            String fileType,
+            Long submissionMaterialId,
             WorkFileSetRequest request,
             String idempotencyKey
     ) {
@@ -272,44 +286,59 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         }
         requireVersion(request.getVersion());
         requireIdempotencyKey(idempotencyKey);
-        WorkFileType type = parseFileType(fileType);
-        Long fileId = parseId(request.getFileId(), "file_id");
+        requirePositiveId(submissionMaterialId, "submission_material_id");
+        List<Long> fileIds = parseFileIds(request.getFileIds());
         Long operatorId = currentUserProvider.requireUserId();
         Map<String, Object> fingerprint = new LinkedHashMap<>();
         fingerprint.put("submission_id", String.valueOf(submissionId));
-        fingerprint.put("file_type", type.name());
-        fingerprint.put("file_id", String.valueOf(fileId));
+        fingerprint.put("submission_material_id", String.valueOf(submissionMaterialId));
+        fingerprint.put("file_ids", fileIds);
         fingerprint.put("version", request.getVersion());
         return executeIdempotently(
-                operatorId, "WORK_FILE_SET", idempotencyKey, fingerprint,
-                WorkSubmissionVersionVO.class,
+                operatorId, "WORK_MATERIAL_FILES_SET", idempotencyKey, fingerprint,
+                WorkMaterialFilesVO.class,
                 () -> transactionTemplate.execute(status ->
-                        doSetFile(submissionId, type, fileId, request.getVersion(), operatorId)
+                        doSetFiles(
+                                submissionId,
+                                submissionMaterialId,
+                                fileIds,
+                                request.getVersion(),
+                                operatorId
+                        )
                 )
         );
     }
 
     @Override
-    public WorkSubmissionVersionVO removeFile(
+    public WorkMaterialFilesVO removeFile(
             Long submissionId,
-            String fileType,
+            Long submissionMaterialId,
+            Long fileId,
             Integer version,
             String idempotencyKey
     ) {
         requireVersion(version);
         requireIdempotencyKey(idempotencyKey);
-        WorkFileType type = parseFileType(fileType);
+        requirePositiveId(submissionMaterialId, "submission_material_id");
+        requirePositiveId(fileId, "file_id");
         Long operatorId = currentUserProvider.requireUserId();
         Map<String, Object> fingerprint = Map.of(
                 "submission_id", String.valueOf(submissionId),
-                "file_type", type.name(),
+                "submission_material_id", String.valueOf(submissionMaterialId),
+                "file_id", String.valueOf(fileId),
                 "version", version
         );
         return executeIdempotently(
-                operatorId, "WORK_FILE_REMOVE", idempotencyKey, fingerprint,
-                WorkSubmissionVersionVO.class,
+                operatorId, "WORK_MATERIAL_FILE_REMOVE", idempotencyKey, fingerprint,
+                WorkMaterialFilesVO.class,
                 () -> transactionTemplate.execute(status ->
-                        doRemoveFile(submissionId, type, version, operatorId)
+                        doRemoveFile(
+                                submissionId,
+                                submissionMaterialId,
+                                fileId,
+                                version,
+                                operatorId
+                        )
                 )
         );
     }
@@ -334,8 +363,12 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         boolean canWithdraw = leader
                 && status == WorkSubmissionStatus.SUBMITTED
                 && writable(team, edition, submission);
-        List<WorkFileVO> files = listFiles(submission.getId());
-        return detailResponse(submission, files, canEdit, canSubmit, canWithdraw);
+        List<WorkSubmissionMaterialVO> materials = listMaterialSnapshots(
+                submission.getId()
+        );
+        return detailResponse(
+                submission, materials, canEdit, canSubmit, canWithdraw
+        );
     }
 
     private WorkSubmissionVersionVO doCreate(
@@ -361,10 +394,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         validateRegistrationForWrite(team, registration);
         ContestEditionDO edition = requireEdition(registration.getEditionId());
         requireSubmissionWindow(edition);
-        EditionWorkPolicyDO policy = policyMapper.selectByEditionIdForUpdate(edition.getId());
-        if (policy == null) {
-            throw notFound("届次作品材料配置不存在");
-        }
         WorkSubmissionDO draft = submissionMapper.selectByRegistrationAndStatusForUpdate(
                 registration.getId(),
                 WorkSubmissionStatus.DRAFT.databaseValue()
@@ -385,6 +414,9 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         }
 
         LocalDateTime now = LocalDateTime.now(clock.withZone(BUSINESS_ZONE));
+        PreparedMaterials materials = lockAndPrepareMaterials(
+                edition.getId(), operatorId, now
+        );
         WorkSubmissionDO entity = new WorkSubmissionDO();
         entity.setTeamId(teamId);
         entity.setEditionId(edition.getId());
@@ -401,7 +433,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 requestFields(request),
                 track,
                 null,
-                policy,
                 now
         );
         entity.setCreatedAt(now);
@@ -411,13 +442,15 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         entity.setDeleted(0);
         entity.setVersion(0);
         submissionMapper.insert(entity);
+        insertMaterialSnapshots(entity.getId(), materials.materials(), operatorId, now);
         auditService.record(operatorId, "WORK_SUBMISSION_CREATE", Map.of(
                 "team_id", String.valueOf(teamId),
                 "registration_id", String.valueOf(registration.getId()),
                 "submission_id", String.valueOf(entity.getId()),
-                "version_no", entity.getVersionNo()
+                "version_no", entity.getVersionNo(),
+                "material_version", materials.materialVersion()
         ));
-        return versionResponse(entity);
+        return versionResponse(entity, materials.materialVersion());
     }
 
     private WorkSubmissionVersionVO doUpdate(
@@ -446,7 +479,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         requireDraft(locked);
         ContestEditionDO edition = requireEdition(locked.getEditionId());
         requireSubmissionWindow(edition);
-        EditionWorkPolicyDO policy = requirePolicy(edition.getId());
         ContestTrackDO track = requireTrack(locked.getTrackIdSnapshot());
         WorkContentLockDO lock = contentLockMapper.selectByRegistrationForUpdate(
                 registration.getId()
@@ -457,7 +489,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 requestFields(request),
                 track,
                 lock,
-                policy,
                 now
         );
         int updated = submissionMapper.update(
@@ -489,8 +520,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                         .set(WorkSubmissionDO::getTechKeywords, locked.getTechKeywords())
                         .set(WorkSubmissionDO::getInnovationSummary,
                                 locked.getInnovationSummary())
-                        .set(WorkSubmissionDO::getDemoVideoUrl, locked.getDemoVideoUrl())
-                        .set(WorkSubmissionDO::getGitRepoUrl, locked.getGitRepoUrl())
                         .set(WorkSubmissionDO::getUpdatedAt, now)
                         .set(WorkSubmissionDO::getUpdatedBy, operatorId)
                         .set(WorkSubmissionDO::getVersion, request.getVersion() + 1)
@@ -498,6 +527,12 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         if (updated != 1) {
             throw conflict("数据已被他人修改，请刷新后重试");
         }
+        updateMaterialUrls(
+                submissionId,
+                request.getMaterialUrls(),
+                operatorId,
+                now
+        );
         auditService.record(operatorId, "WORK_SUBMISSION_UPDATE", Map.of(
                 "submission_id", String.valueOf(submissionId),
                 "version", request.getVersion() + 1
@@ -530,9 +565,8 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         requireCurrentRegistration(team, locked, registration);
         ContestEditionDO edition = requireEdition(locked.getEditionId());
         requireSubmissionWindow(edition);
-        EditionWorkPolicyDO policy = requirePolicy(edition.getId());
         ContestTrackDO track = requireTrack(locked.getTrackIdSnapshot());
-        validateSubmissionContent(locked, track, registration, policy);
+        validateSubmissionContent(locked, track);
 
         if (TrackTopicMode.PRESET_TOPICS.name().equals(locked.getTopicModeSnapshot())) {
             lockPresetTopic(locked, track, registration);
@@ -622,134 +656,140 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         return versionResponse(locked);
     }
 
-    private WorkSubmissionVersionVO doSetFile(
+    private WorkMaterialFilesVO doSetFiles(
             Long submissionId,
-            WorkFileType type,
-            Long fileId,
+            Long submissionMaterialId,
+            List<Long> fileIds,
             Integer expectedVersion,
             Long operatorId
     ) {
-        WorkSubmissionDO snapshot = requireSubmission(submissionId);
-        TeamRegistrationDO registration = registrationMapper.selectActiveByIdForUpdate(
-                snapshot.getRegistrationId()
-        );
-        WorkSubmissionDO locked = submissionMapper.selectByIdForUpdate(submissionId);
-        if (locked == null || registration == null) {
-            throw notFound("作品或报名轮次不存在");
-        }
-        if (!Objects.equals(locked.getVersion(), expectedVersion)) {
-            throw conflict("数据已被他人修改，请刷新后重试");
-        }
-        TeamDO team = requireTeam(locked.getTeamId());
-        teamAuthorizationService.requireLeader(team);
-        requireDraft(locked);
-        validateRegistrationForWrite(team, registration);
-        requireCurrentRegistration(team, locked, registration);
-        ContestEditionDO edition = requireEdition(locked.getEditionId());
-        requireSubmissionWindow(edition);
-        EditionWorkPolicyDO policy = requirePolicy(edition.getId());
-        MaterialRule rule = materialRule(policy, type);
-        if (WorkMaterialMode.DISABLED.name().equals(rule.mode())) {
-            throw invalid("该届次未启用此作品材料");
-        }
-        FileDO file = fileMapper.selectById(fileId);
-        requireCompletedFile(file, operatorId, team.getId(), type, rule);
-        WorkFileDO existing = workFileMapper.selectBySubmissionAndTypeForUpdate(
+        LockedDraft locked = lockDraftForFileWrite(submissionId, expectedVersion, operatorId);
+        WorkSubmissionMaterialDO material = requireWritableFileMaterial(
                 submissionId,
-                type.databaseValue()
+                submissionMaterialId
         );
-        if (existing != null && Objects.equals(existing.getFileId(), fileId)) {
-            return versionResponse(locked);
+        EditionWorkMaterialDO definition = requireMaterialDefinition(material);
+        List<WorkFileDO> existing = workFileMapper
+                .selectBySubmissionMaterialIdForUpdate(submissionMaterialId);
+        List<Long> existingIds = existing.stream()
+                .map(WorkFileDO::getFileId)
+                .sorted()
+                .toList();
+        List<Long> requestedIds = fileIds.stream().sorted().toList();
+        if (existingIds.equals(requestedIds)) {
+            return materialFilesResponse(
+                    submissionId,
+                    submissionMaterialId,
+                    existing,
+                    locked.submission().getVersion()
+            );
         }
+
+        List<FileDO> files = new ArrayList<>();
+        for (Long fileId : fileIds) {
+            FileDO file = fileMapper.selectById(fileId);
+            requireCompletedFile(
+                    file,
+                    operatorId,
+                    locked.team().getId(),
+                    definition
+            );
+            files.add(file);
+        }
+        validateSubmissionFileLimits(
+                submissionId,
+                existing,
+                files,
+                definition
+        );
+
         LocalDateTime now = LocalDateTime.now(clock.withZone(BUSINESS_ZONE));
-        if (existing == null) {
+        for (WorkFileDO link : existing) {
+            workFileMapper.deleteById(link.getId());
+        }
+        for (int index = 0; index < fileIds.size(); index++) {
             WorkFileDO inserted = new WorkFileDO();
-            inserted.setSubmissionId(submissionId);
-            inserted.setFileId(fileId);
-            inserted.setFileType(type.databaseValue());
-            inserted.setSortNo(0);
+            inserted.setSubmissionMaterialId(submissionMaterialId);
+            inserted.setFileId(fileIds.get(index));
+            inserted.setSortNo(index + 1);
             inserted.setCreatedAt(now);
             inserted.setCreatedBy(operatorId);
             inserted.setVersion(0);
             workFileMapper.insert(inserted);
-        } else {
-            int updated = workFileMapper.update(
-                    null,
-                    Wrappers.<WorkFileDO>lambdaUpdate()
-                            .eq(WorkFileDO::getId, existing.getId())
-                            .set(WorkFileDO::getFileId, fileId)
-                            .set(WorkFileDO::getVersion, existing.getVersion() + 1)
-            );
-            if (updated != 1) {
-                throw conflict("附件状态已变化，请刷新后重试");
-            }
         }
-        int touched = submissionMapper.touch(submissionId, expectedVersion, operatorId, now);
+        int touched = submissionMapper.touch(
+                submissionId, expectedVersion, operatorId, now
+        );
         if (touched != 1) {
             throw conflict("作品状态已变化，请刷新后重试");
         }
-        auditService.record(operatorId, "WORK_FILE_SET", Map.of(
+        auditService.record(operatorId, "WORK_MATERIAL_FILES_SET", Map.of(
                 "submission_id", String.valueOf(submissionId),
-                "file_type", type.name(),
-                "file_id", String.valueOf(fileId),
+                "submission_material_id", String.valueOf(submissionMaterialId),
+                "file_ids", fileIds,
                 "version", expectedVersion + 1
         ));
-        locked.setVersion(expectedVersion + 1);
-        locked.setUpdatedAt(now);
-        return versionResponse(locked);
+        return new WorkMaterialFilesVO(
+                String.valueOf(submissionId),
+                String.valueOf(submissionMaterialId),
+                fileIds.stream().map(String::valueOf).toList(),
+                expectedVersion + 1
+        );
     }
 
-    private WorkSubmissionVersionVO doRemoveFile(
+    private WorkMaterialFilesVO doRemoveFile(
             Long submissionId,
-            WorkFileType type,
+            Long submissionMaterialId,
+            Long fileId,
             Integer expectedVersion,
             Long operatorId
     ) {
-        WorkSubmissionDO snapshot = requireSubmission(submissionId);
-        TeamRegistrationDO registration = registrationMapper.selectActiveByIdForUpdate(
-                snapshot.getRegistrationId()
+        LockedDraft locked = lockDraftForFileWrite(submissionId, expectedVersion, operatorId);
+        requireWritableFileMaterial(submissionId, submissionMaterialId);
+        WorkFileDO existing = workFileMapper.selectByMaterialAndFileForUpdate(
+                submissionMaterialId,
+                fileId
         );
-        WorkSubmissionDO locked = submissionMapper.selectByIdForUpdate(submissionId);
-        if (locked == null || registration == null) {
-            throw notFound("作品或报名轮次不存在");
-        }
-        if (!Objects.equals(locked.getVersion(), expectedVersion)) {
-            throw conflict("数据已被他人修改，请刷新后重试");
-        }
-        TeamDO team = requireTeam(locked.getTeamId());
-        teamAuthorizationService.requireLeader(team);
-        requireDraft(locked);
-        validateRegistrationForWrite(team, registration);
-        requireCurrentRegistration(team, locked, registration);
-        ContestEditionDO edition = requireEdition(locked.getEditionId());
-        requireSubmissionWindow(edition);
-        WorkFileDO existing = workFileMapper.selectBySubmissionAndTypeForUpdate(
-                submissionId,
-                type.databaseValue()
+        List<WorkFileDO> current = workFileMapper.selectBySubmissionMaterialId(
+                submissionMaterialId
         );
+        if (existing == null) {
+            return materialFilesResponse(
+                    submissionId,
+                    submissionMaterialId,
+                    current,
+                    locked.submission().getVersion()
+            );
+        }
         LocalDateTime now = LocalDateTime.now(clock.withZone(BUSINESS_ZONE));
-        if (existing != null) {
-            workFileMapper.deleteById(existing.getId());
-            int touched = submissionMapper.touch(submissionId, expectedVersion, operatorId, now);
-            if (touched != 1) {
-                throw conflict("作品状态已变化，请刷新后重试");
-            }
-            auditService.record(operatorId, "WORK_FILE_REMOVE", Map.of(
-                    "submission_id", String.valueOf(submissionId),
-                    "file_type", type.name(),
-                    "version", expectedVersion + 1
-            ));
-            locked.setVersion(expectedVersion + 1);
-            locked.setUpdatedAt(now);
+        workFileMapper.deleteById(existing.getId());
+        int touched = submissionMapper.touch(
+                submissionId, expectedVersion, operatorId, now
+        );
+        if (touched != 1) {
+            throw conflict("作品状态已变化，请刷新后重试");
         }
-        return versionResponse(locked);
+        auditService.record(operatorId, "WORK_MATERIAL_FILE_REMOVE", Map.of(
+                "submission_id", String.valueOf(submissionId),
+                "submission_material_id", String.valueOf(submissionMaterialId),
+                "file_id", String.valueOf(fileId),
+                "version", expectedVersion + 1
+        ));
+        List<String> remaining = current.stream()
+                .filter(link -> !Objects.equals(link.getFileId(), fileId))
+                .map(link -> String.valueOf(link.getFileId()))
+                .toList();
+        return new WorkMaterialFilesVO(
+                String.valueOf(submissionId),
+                String.valueOf(submissionMaterialId),
+                remaining,
+                expectedVersion + 1
+        );
     }
 
     private void validateSubmissionContent(
             WorkSubmissionDO submission,
-            ContestTrackDO track,
-            TeamRegistrationDO registration,
-            EditionWorkPolicyDO policy
+            ContestTrackDO track
     ) {
         if (!hasText(submission.getWorkTitle())) {
             throw invalid("作品标题不能为空");
@@ -779,41 +819,77 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 }
             }
         }
-        List<WorkFileDO> files = workFileMapper.selectBySubmissionId(submission.getId());
-        validateRequiredMaterial(
-                WorkFileType.MAIN_DOCUMENT,
-                policy.getMainMaterialMode(),
-                files.stream().anyMatch(file ->
-                        Integer.valueOf(WorkFileType.MAIN_DOCUMENT.databaseValue())
-                                .equals(file.getFileType()))
-        );
-        validateRequiredMaterial(
-                WorkFileType.CODE_ARCHIVE,
-                policy.getCodeArchiveMode(),
-                files.stream().anyMatch(file ->
-                        Integer.valueOf(WorkFileType.CODE_ARCHIVE.databaseValue())
-                                .equals(file.getFileType()))
-        );
-        validateMaterialValue(
-                policy.getDemoVideoMode(),
-                submission.getDemoVideoUrl(),
-                "演示视频链接"
-        );
-        validateMaterialValue(
-                policy.getGitRepoMode(),
-                submission.getGitRepoUrl(),
-                "Git 仓库地址"
-        );
-        validateUrl(
-                submission.getDemoVideoUrl(),
-                policy.getDemoVideoMaxLength(),
-                "演示视频链接"
-        );
-        validateUrl(
-                submission.getGitRepoUrl(),
-                policy.getGitRepoMaxLength(),
-                "Git 仓库地址"
-        );
+        List<WorkSubmissionMaterialDO> materials =
+                submissionMaterialMapper.selectBySubmissionId(submission.getId());
+        if (materials.size() > MAX_MATERIALS) {
+            throw conflict("作品材料数量超过届次限制");
+        }
+        int totalFiles = 0;
+        long totalBytes = 0;
+        for (WorkSubmissionMaterialDO material : materials) {
+            EditionWorkMaterialDO definition = requireMaterialDefinition(material);
+            WorkMaterialMode materialMode = parseMaterialMode(
+                    material.getMaterialModeSnapshot()
+            );
+            List<WorkFileDO> links = workFileMapper
+                    .selectBySubmissionMaterialId(material.getId());
+            if (links.size() > MAX_FILES_PER_MATERIAL) {
+                throw conflict(material.getMaterialNameSnapshot()
+                        + " 文件数量超过 20");
+            }
+            totalFiles += links.size();
+            for (WorkFileDO link : links) {
+                FileDO file = fileMapper.selectById(link.getFileId());
+                if (file == null || Integer.valueOf(1).equals(file.getDeleted())) {
+                    throw conflict(material.getMaterialNameSnapshot()
+                            + " 包含已失效文件");
+                }
+                totalBytes = Math.addExact(
+                        totalBytes,
+                        file.getFileSize() == null ? 0 : file.getFileSize()
+                );
+            }
+            if ("FILE".equals(material.getMaterialTypeSnapshot())) {
+                if (hasText(material.getUrlValue())) {
+                    throw conflict(material.getMaterialNameSnapshot()
+                            + " 是文件材料，不能保存 URL");
+                }
+                if (materialMode == WorkMaterialMode.DISABLED && !links.isEmpty()) {
+                    throw conflict(material.getMaterialNameSnapshot() + " 已关闭");
+                }
+                if (materialMode == WorkMaterialMode.REQUIRED && links.isEmpty()) {
+                    throw invalid("必须完成材料：" + material.getMaterialNameSnapshot());
+                }
+            } else {
+                if (!links.isEmpty()) {
+                    throw conflict(material.getMaterialNameSnapshot()
+                            + " 是 URL 材料，不能保存文件");
+                }
+                if (materialMode == WorkMaterialMode.DISABLED
+                        && hasText(material.getUrlValue())) {
+                    throw conflict(material.getMaterialNameSnapshot() + " 已关闭");
+                }
+                if (materialMode == WorkMaterialMode.REQUIRED
+                        && !hasText(material.getUrlValue())) {
+                    throw invalid("必须填写材料：" + material.getMaterialNameSnapshot());
+                }
+                if (hasText(material.getUrlValue())) {
+                    int maxLength = definition.getMaxLength() == null
+                            ? MAX_URL_LENGTH : definition.getMaxLength();
+                    validateUrl(
+                            material.getUrlValue(),
+                            maxLength,
+                            material.getMaterialNameSnapshot()
+                    );
+                }
+            }
+        }
+        if (totalFiles > MAX_FILES_PER_SUBMISSION) {
+            throw conflict("作品文件总数不能超过 100");
+        }
+        if (totalBytes > MAX_SUBMISSION_BYTES) {
+            throw conflict("作品文件总大小不能超过 20 GiB");
+        }
     }
 
     private void lockPresetTopic(
@@ -852,7 +928,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
             RequestContent values,
             ContestTrackDO track,
             WorkContentLockDO lock,
-            EditionWorkPolicyDO policy,
             LocalDateTime now
     ) {
         entity.setWorkTitle(values.workTitle());
@@ -907,27 +982,235 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 // No topic or project content.
             }
         }
-        requireMaterialEnabled(
-                policy.getDemoVideoMode(),
-                values.demoVideoUrl(),
-                "演示视频链接"
-        );
-        requireMaterialEnabled(
-                policy.getGitRepoMode(),
-                values.gitRepoUrl(),
-                "Git 仓库地址"
-        );
-        entity.setDemoVideoUrl(validateUrl(
-                values.demoVideoUrl(),
-                policy.getDemoVideoMaxLength(),
-                "演示视频链接"
-        ));
-        entity.setGitRepoUrl(validateUrl(
-                values.gitRepoUrl(),
-                policy.getGitRepoMaxLength(),
-                "Git 仓库地址"
-        ));
         entity.setUpdatedAt(now);
+    }
+
+    private PreparedMaterials lockAndPrepareMaterials(
+            Long editionId,
+            Long operatorId,
+            LocalDateTime now
+    ) {
+        EditionWorkConfigDO config = configMapper.selectByEditionIdForUpdate(editionId);
+        if (config == null) {
+            config = new EditionWorkConfigDO();
+            config.setEditionId(editionId);
+            config.setMaterialVersion(0);
+            config.setRubricVersion(0);
+            config.setCreatedAt(now);
+            config.setCreatedBy(operatorId);
+            config.setUpdatedAt(now);
+            config.setUpdatedBy(operatorId);
+            configMapper.insert(config);
+        }
+        List<EditionWorkMaterialDO> materials = materialMapper
+                .selectActiveByConfigIdForUpdate(config.getId()).stream()
+                .filter(material -> parseMaterialMode(material.getMaterialMode())
+                        != WorkMaterialMode.DISABLED)
+                .toList();
+        if (materials.size() > MAX_MATERIALS) {
+            throw conflict("动态作品材料数量超过 20");
+        }
+        if (config.getMaterialFrozenAt() == null) {
+            int updated = configMapper.update(
+                    null,
+                    Wrappers.<EditionWorkConfigDO>lambdaUpdate()
+                            .eq(EditionWorkConfigDO::getId, config.getId())
+                            .isNull(EditionWorkConfigDO::getMaterialFrozenAt)
+                            .set(EditionWorkConfigDO::getMaterialFrozenAt, now)
+                            .set(EditionWorkConfigDO::getUpdatedAt, now)
+                            .set(EditionWorkConfigDO::getUpdatedBy, operatorId)
+            );
+            if (updated != 1) {
+                throw conflict("作品材料配置已变化，请刷新后重试");
+            }
+            config.setMaterialFrozenAt(now);
+        }
+        return new PreparedMaterials(config.getMaterialVersion(), materials);
+    }
+
+    private void insertMaterialSnapshots(
+            Long submissionId,
+            List<EditionWorkMaterialDO> materials,
+            Long operatorId,
+            LocalDateTime now
+    ) {
+        for (EditionWorkMaterialDO material : materials) {
+            WorkSubmissionMaterialDO snapshot = new WorkSubmissionMaterialDO();
+            snapshot.setSubmissionId(submissionId);
+            snapshot.setEditionMaterialId(material.getId());
+            snapshot.setMaterialNameSnapshot(material.getMaterialName());
+            snapshot.setMaterialTypeSnapshot(material.getMaterialType());
+            snapshot.setMaterialModeSnapshot(material.getMaterialMode());
+            snapshot.setVisibilitySnapshot(material.getVisibility());
+            snapshot.setSortNoSnapshot(material.getSortNo());
+            snapshot.setCreatedAt(now);
+            snapshot.setCreatedBy(operatorId);
+            snapshot.setUpdatedAt(now);
+            snapshot.setUpdatedBy(operatorId);
+            snapshot.setDeleted(0);
+            snapshot.setVersion(0);
+            submissionMaterialMapper.insert(snapshot);
+        }
+    }
+
+    private void updateMaterialUrls(
+            Long submissionId,
+            List<WorkMaterialUrlUpdateRequest> updates,
+            Long operatorId,
+            LocalDateTime now
+    ) {
+        if (updates == null) {
+            return;
+        }
+        List<WorkSubmissionMaterialDO> snapshots =
+                submissionMaterialMapper.selectBySubmissionIdForUpdate(submissionId);
+        Map<Long, WorkSubmissionMaterialDO> byId = snapshots.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        WorkSubmissionMaterialDO::getId,
+                        value -> value
+                ));
+        Set<Long> seen = new java.util.HashSet<>();
+        for (WorkMaterialUrlUpdateRequest update : updates) {
+            if (update == null) {
+                throw invalid("material_urls 项不能为空");
+            }
+            Long snapshotId = parseId(
+                    update.getSubmissionMaterialId(),
+                    "submission_material_id"
+            );
+            if (!seen.add(snapshotId)) {
+                throw invalid("material_urls 中 submission_material_id 不能重复");
+            }
+            WorkSubmissionMaterialDO snapshot = byId.get(snapshotId);
+            if (snapshot == null) {
+                throw notFound("作品材料不存在或对当前用户不可见");
+            }
+            if (!"URL".equals(snapshot.getMaterialTypeSnapshot())) {
+                throw invalid(snapshot.getMaterialNameSnapshot() + " 不是 URL 材料");
+            }
+            if (parseMaterialMode(snapshot.getMaterialModeSnapshot())
+                    == WorkMaterialMode.DISABLED) {
+                throw conflict(snapshot.getMaterialNameSnapshot() + " 已关闭");
+            }
+            EditionWorkMaterialDO definition = requireMaterialDefinition(snapshot);
+            int maxLength = definition.getMaxLength() == null
+                    ? MAX_URL_LENGTH : definition.getMaxLength();
+            String normalized = validateUrl(
+                    update.getUrlValue(),
+                    maxLength,
+                    snapshot.getMaterialNameSnapshot()
+            );
+            int updated = submissionMaterialMapper.update(
+                    null,
+                    Wrappers.<WorkSubmissionMaterialDO>lambdaUpdate()
+                            .eq(WorkSubmissionMaterialDO::getId, snapshotId)
+                            .eq(WorkSubmissionMaterialDO::getVersion,
+                                    snapshot.getVersion())
+                            .set(WorkSubmissionMaterialDO::getUrlValue, normalized)
+                            .set(WorkSubmissionMaterialDO::getUpdatedAt, now)
+                            .set(WorkSubmissionMaterialDO::getUpdatedBy, operatorId)
+                            .set(WorkSubmissionMaterialDO::getVersion,
+                                    snapshot.getVersion() + 1)
+            );
+            if (updated != 1) {
+                throw conflict("作品材料已变化，请刷新后重试");
+            }
+        }
+    }
+
+    private LockedDraft lockDraftForFileWrite(
+            Long submissionId,
+            Integer expectedVersion,
+            Long operatorId
+    ) {
+        WorkSubmissionDO snapshot = requireSubmission(submissionId);
+        TeamRegistrationDO registration = registrationMapper.selectActiveByIdForUpdate(
+                snapshot.getRegistrationId()
+        );
+        WorkSubmissionDO locked = submissionMapper.selectByIdForUpdate(submissionId);
+        if (locked == null || registration == null) {
+            throw notFound("作品或报名轮次不存在");
+        }
+        if (!Objects.equals(locked.getVersion(), expectedVersion)) {
+            throw conflict("数据已被他人修改，请刷新后重试");
+        }
+        TeamDO team = requireTeam(locked.getTeamId());
+        teamAuthorizationService.requireLeader(team);
+        requireDraft(locked);
+        validateRegistrationForWrite(team, registration);
+        requireCurrentRegistration(team, locked, registration);
+        ContestEditionDO edition = requireEdition(locked.getEditionId());
+        requireSubmissionWindow(edition);
+        return new LockedDraft(locked, team);
+    }
+
+    private WorkSubmissionMaterialDO requireWritableFileMaterial(
+            Long submissionId,
+            Long submissionMaterialId
+    ) {
+        WorkSubmissionMaterialDO material =
+                submissionMaterialMapper.selectBySubmissionAndIdForUpdate(
+                        submissionId, submissionMaterialId
+                );
+        if (material == null) {
+            throw notFound("作品材料不存在或对当前用户不可见");
+        }
+        if (!"FILE".equals(material.getMaterialTypeSnapshot())) {
+            throw invalid("该材料不是文件类型");
+        }
+        if (parseMaterialMode(material.getMaterialModeSnapshot())
+                == WorkMaterialMode.DISABLED) {
+            throw conflict("该作品材料已关闭");
+        }
+        return material;
+    }
+
+    private EditionWorkMaterialDO requireMaterialDefinition(
+            WorkSubmissionMaterialDO snapshot
+    ) {
+        EditionWorkMaterialDO definition =
+                materialMapper.selectById(snapshot.getEditionMaterialId());
+        if (definition == null) {
+            throw conflict("作品材料配置定义不存在");
+        }
+        return definition;
+    }
+
+    private void validateSubmissionFileLimits(
+            Long submissionId,
+            List<WorkFileDO> existing,
+            List<FileDO> replacements,
+            EditionWorkMaterialDO material
+    ) {
+        long currentTotalBytes = workFileMapper.sumFileSizeBySubmission(submissionId);
+        long existingBytes = 0;
+        for (WorkFileDO link : existing) {
+            FileDO file = fileMapper.selectById(link.getFileId());
+            existingBytes += file == null || file.getFileSize() == null
+                    ? 0 : file.getFileSize();
+        }
+        long replacementBytes = 0;
+        long maxBytes = material.getMaxFileSizeBytes() == null
+                ? MAX_FILE_BYTES
+                : Math.min(material.getMaxFileSizeBytes(), MAX_FILE_BYTES);
+        for (FileDO file : replacements) {
+            if (file.getFileSize() == null || file.getFileSize() <= 0) {
+                throw invalid("文件内容为空");
+            }
+            if (file.getFileSize() > maxBytes) {
+                throw invalid("文件大小超过材料限制");
+            }
+            replacementBytes += file.getFileSize();
+        }
+        long totalCount = workFileMapper.countBySubmission(submissionId)
+                - existing.size() + replacements.size();
+        if (totalCount > MAX_FILES_PER_SUBMISSION) {
+            throw conflict("作品文件总数不能超过 100");
+        }
+        if (currentTotalBytes - existingBytes + replacementBytes
+                > MAX_SUBMISSION_BYTES) {
+            throw conflict("作品文件总大小不能超过 20 GiB");
+        }
     }
 
     private RequestContent requestFields(WorkSubmissionCreateRequest request) {
@@ -939,9 +1222,7 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 normalizeOptional(request.getProjectDirection(), 64),
                 normalizeOptional(request.getProjectDescription(), 1000),
                 normalizeOptional(request.getTechKeywords(), 512),
-                normalizeOptional(request.getInnovationSummary(), 500),
-                normalizeOptional(request.getDemoVideoUrl(), 1000),
-                normalizeOptional(request.getGitRepoUrl(), 1000)
+                normalizeOptional(request.getInnovationSummary(), 500)
         );
     }
 
@@ -954,9 +1235,7 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 normalizeOptional(request.getProjectDirection(), 64),
                 normalizeOptional(request.getProjectDescription(), 1000),
                 normalizeOptional(request.getTechKeywords(), 512),
-                normalizeOptional(request.getInnovationSummary(), 500),
-                normalizeOptional(request.getDemoVideoUrl(), 1000),
-                normalizeOptional(request.getGitRepoUrl(), 1000)
+                normalizeOptional(request.getInnovationSummary(), 500)
         );
     }
 
@@ -964,8 +1243,7 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
             FileDO file,
             Long uploaderId,
             Long teamId,
-            WorkFileType type,
-            MaterialRule rule
+            EditionWorkMaterialDO material
     ) {
         if (file == null || Integer.valueOf(1).equals(file.getDeleted())) {
             throw notFound("文件不存在或对当前用户不可见");
@@ -989,22 +1267,45 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         ) == 0) {
             throw conflict("文件尚未完成上传或分片合并");
         }
-        fileContentValidator.validate(file, type, rule.extensions(), rule.maxMb());
+        long maxBytes = material.getMaxFileSizeBytes() == null
+                ? MAX_FILE_BYTES
+                : Math.min(material.getMaxFileSizeBytes(), MAX_FILE_BYTES);
+        fileContentValidator.validate(
+                file,
+                material.getAllowedExtensions(),
+                maxBytes
+        );
     }
 
-    private List<WorkFileVO> listFiles(Long submissionId) {
-        List<WorkFileVO> result = new ArrayList<>();
-        for (WorkFileDO link : workFileMapper.selectBySubmissionId(submissionId)) {
-            FileDO file = fileMapper.selectById(link.getFileId());
-            if (file == null || Integer.valueOf(1).equals(file.getDeleted())) {
-                continue;
+    private List<WorkSubmissionMaterialVO> listMaterialSnapshots(
+            Long submissionId
+    ) {
+        List<WorkSubmissionMaterialVO> result = new ArrayList<>();
+        for (WorkSubmissionMaterialDO material :
+                submissionMaterialMapper.selectBySubmissionId(submissionId)) {
+            List<WorkFileVO> files = new ArrayList<>();
+            for (WorkFileDO link :
+                    workFileMapper.selectBySubmissionMaterialId(material.getId())) {
+                FileDO file = fileMapper.selectById(link.getFileId());
+                if (file == null || Integer.valueOf(1).equals(file.getDeleted())) {
+                    continue;
+                }
+                files.add(new WorkFileVO(
+                        String.valueOf(file.getId()),
+                        file.getOriginalName(),
+                        file.getMimeType(),
+                        file.getFileSize() == null ? 0 : file.getFileSize()
+                ));
             }
-            result.add(new WorkFileVO(
-                    String.valueOf(file.getId()),
-                    fileTypeName(link.getFileType()),
-                    file.getOriginalName(),
-                    file.getMimeType(),
-                    file.getFileSize() == null ? 0 : file.getFileSize()
+            result.add(new WorkSubmissionMaterialVO(
+                    String.valueOf(material.getId()),
+                    material.getMaterialNameSnapshot(),
+                    material.getMaterialTypeSnapshot(),
+                    material.getMaterialModeSnapshot(),
+                    material.getVisibilitySnapshot(),
+                    material.getSortNoSnapshot(),
+                    material.getUrlValue(),
+                    files
             ));
         }
         return result;
@@ -1012,7 +1313,7 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
 
     private WorkSubmissionDetailVO detailResponse(
             WorkSubmissionDO submission,
-            List<WorkFileVO> files,
+            List<WorkSubmissionMaterialVO> materials,
             boolean canEdit,
             boolean canSubmit,
             boolean canWithdraw
@@ -1041,9 +1342,7 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 submission.getProjectDescription(),
                 submission.getTechKeywords(),
                 submission.getInnovationSummary(),
-                submission.getDemoVideoUrl(),
-                submission.getGitRepoUrl(),
-                files,
+                materials,
                 offset(submission.getSubmitTime()),
                 offset(submission.getLockTime()),
                 offset(submission.getWithdrawnAt()),
@@ -1055,11 +1354,36 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
     }
 
     private WorkSubmissionVersionVO versionResponse(WorkSubmissionDO submission) {
+        return versionResponse(submission, null);
+    }
+
+    private WorkSubmissionVersionVO versionResponse(
+            WorkSubmissionDO submission,
+            Integer materialVersion
+    ) {
         return new WorkSubmissionVersionVO(
                 String.valueOf(submission.getId()),
                 WorkSubmissionStatus.fromDatabaseValue(submission.getStatus()).name(),
                 submission.getVersion(),
-                submission.getVersionNo()
+                submission.getVersionNo(),
+                materialVersion
+        );
+    }
+
+    private WorkMaterialFilesVO materialFilesResponse(
+            Long submissionId,
+            Long submissionMaterialId,
+            List<WorkFileDO> files,
+            int submissionVersion
+    ) {
+        return new WorkMaterialFilesVO(
+                String.valueOf(submissionId),
+                String.valueOf(submissionMaterialId),
+                files.stream()
+                        .sorted(Comparator.comparing(WorkFileDO::getSortNo))
+                        .map(file -> String.valueOf(file.getFileId()))
+                        .toList(),
+                submissionVersion
         );
     }
 
@@ -1139,7 +1463,8 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
     private void requireSubmissionWindow(ContestEditionDO edition) {
         LocalDateTime now = LocalDateTime.now(clock.withZone(BUSINESS_ZONE));
         if (!submissionOpen(edition, now)) {
-            if (edition.getWorkDeadline() != null && now.isAfter(edition.getWorkDeadline())) {
+            if (edition.getWorkDeadline() != null
+                    && !now.isBefore(edition.getWorkDeadline())) {
                 throw new BizException(
                         ErrorCode.BUSINESS_DEADLINE_PASSED.getCode(),
                         "作品提交已截止"
@@ -1153,7 +1478,7 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         EditionStatus status = EditionStatus.fromDatabaseValue(edition.getStatus());
         return (status == EditionStatus.REGISTERING || status == EditionStatus.SUBMITTING)
                 && edition.getWorkDeadline() != null
-                && !now.isAfter(edition.getWorkDeadline());
+                && now.isBefore(edition.getWorkDeadline());
     }
 
     private void requireDraft(WorkSubmissionDO submission) {
@@ -1169,38 +1494,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 || !Integer.valueOf(1).equals(topic.getStatus())
                 || !Objects.equals(topic.getTrackId(), track.getId())) {
             throw conflict("所选固定赛题不存在、已停用或不属于当前赛道");
-        }
-    }
-
-    private void validateRequiredMaterial(
-            WorkFileType type,
-            String modeValue,
-            boolean present
-    ) {
-        WorkMaterialMode mode = parseMaterialMode(modeValue);
-        if (mode == WorkMaterialMode.DISABLED && present) {
-            throw conflict(type.name() + " 已在当前届次禁用");
-        }
-        if (mode == WorkMaterialMode.REQUIRED && !present) {
-            throw invalid(type == WorkFileType.MAIN_DOCUMENT
-                    ? "必须上传作品主文件"
-                    : "必须上传代码/作品压缩包");
-        }
-    }
-
-    private void validateMaterialValue(String modeValue, String value, String label) {
-        WorkMaterialMode mode = parseMaterialMode(modeValue);
-        if (mode == WorkMaterialMode.DISABLED && hasText(value)) {
-            throw conflict(label + " 已在当前届次禁用");
-        }
-        if (mode == WorkMaterialMode.REQUIRED && !hasText(value)) {
-            throw invalid("必须填写" + label);
-        }
-    }
-
-    private void requireMaterialEnabled(String modeValue, String value, String label) {
-        if (parseMaterialMode(modeValue) == WorkMaterialMode.DISABLED && hasText(value)) {
-            throw conflict(label + " 已在当前届次禁用");
         }
     }
 
@@ -1221,21 +1514,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         } catch (IllegalArgumentException exception) {
             throw invalid(label + " 必须为合法 HTTP/HTTPS URL");
         }
-    }
-
-    private MaterialRule materialRule(EditionWorkPolicyDO policy, WorkFileType type) {
-        if (type == WorkFileType.MAIN_DOCUMENT) {
-            return new MaterialRule(
-                    policy.getMainMaterialMode(),
-                    policy.getMainMaterialExtensions(),
-                    policy.getMainMaterialMaxMb()
-            );
-        }
-        return new MaterialRule(
-                policy.getCodeArchiveMode(),
-                policy.getCodeArchiveExtensions(),
-                policy.getCodeArchiveMaxMb()
-        );
     }
 
     private String contentSummary(WorkSubmissionDO submission) {
@@ -1280,14 +1558,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         return track;
     }
 
-    private EditionWorkPolicyDO requirePolicy(Long editionId) {
-        EditionWorkPolicyDO policy = policyMapper.selectByEditionId(editionId);
-        if (policy == null) {
-            throw conflict("届次作品材料尚未配置");
-        }
-        return policy;
-    }
-
     private WorkSubmissionStatus parseOptionalStatus(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -1313,23 +1583,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         } catch (IllegalArgumentException exception) {
             throw conflict("作品材料配置非法");
         }
-    }
-
-    private WorkFileType parseFileType(String value) {
-        try {
-            return WorkFileType.parse(value);
-        } catch (IllegalArgumentException exception) {
-            throw invalid(exception.getMessage());
-        }
-    }
-
-    private String fileTypeName(Integer fileType) {
-        for (WorkFileType type : WorkFileType.values()) {
-            if (Integer.valueOf(type.databaseValue()).equals(fileType)) {
-                return type.name();
-            }
-        }
-        return String.valueOf(fileType);
     }
 
     private boolean containsKeyword(TeamDO team, WorkSubmissionDO submission, String keyword) {
@@ -1396,6 +1649,29 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         }
     }
 
+    private List<Long> parseFileIds(List<String> values) {
+        if (values == null) {
+            throw invalid("file_ids 不能为空");
+        }
+        if (values.size() > MAX_FILES_PER_MATERIAL) {
+            throw invalid("每项材料最多 20 个文件");
+        }
+        Set<Long> unique = new java.util.LinkedHashSet<>();
+        for (String value : values) {
+            Long id = parseId(value, "file_id");
+            if (!unique.add(id)) {
+                throw invalid("file_ids 不能重复");
+            }
+        }
+        return List.copyOf(unique);
+    }
+
+    private void requirePositiveId(Long value, String fieldName) {
+        if (value == null || value <= 0) {
+            throw invalid(fieldName + " 必须为正整数");
+        }
+    }
+
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
@@ -1430,8 +1706,6 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         result.put("project_description", request.getProjectDescription());
         result.put("tech_keywords", request.getTechKeywords());
         result.put("innovation_summary", request.getInnovationSummary());
-        result.put("demo_video_url", request.getDemoVideoUrl());
-        result.put("git_repo_url", request.getGitRepoUrl());
         return result;
     }
 
@@ -1455,8 +1729,7 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         result.put("project_description", request.getProjectDescription());
         result.put("tech_keywords", request.getTechKeywords());
         result.put("innovation_summary", request.getInnovationSummary());
-        result.put("demo_video_url", request.getDemoVideoUrl());
-        result.put("git_repo_url", request.getGitRepoUrl());
+        result.put("material_urls", request.getMaterialUrls());
         return result;
     }
 
@@ -1514,16 +1787,19 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
             String projectDirection,
             String projectDescription,
             String techKeywords,
-            String innovationSummary,
-            String demoVideoUrl,
-            String gitRepoUrl
+            String innovationSummary
     ) {
     }
 
-    private record MaterialRule(
-            String mode,
-            String extensions,
-            Integer maxMb
+    private record PreparedMaterials(
+            int materialVersion,
+            List<EditionWorkMaterialDO> materials
+    ) {
+    }
+
+    private record LockedDraft(
+            WorkSubmissionDO submission,
+            TeamDO team
     ) {
     }
 }

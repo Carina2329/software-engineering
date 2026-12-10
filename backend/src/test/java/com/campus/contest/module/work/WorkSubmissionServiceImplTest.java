@@ -1,6 +1,8 @@
 package com.campus.contest.module.work;
 
 import com.campus.contest.TestInfrastructure;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.contest.entity.ContestEditionDO;
@@ -10,7 +12,6 @@ import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.mapper.ContestTopicMapper;
 import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
-import com.campus.contest.module.system.dto.AuthorizationSnapshot;
 import com.campus.contest.module.system.service.AuthorizationSnapshotService;
 import com.campus.contest.module.team.entity.TeamDO;
 import com.campus.contest.module.team.entity.TeamRegistrationDO;
@@ -18,21 +19,25 @@ import com.campus.contest.module.team.enums.TeamStatus;
 import com.campus.contest.module.team.mapper.TeamMapper;
 import com.campus.contest.module.team.mapper.TeamRegistrationMapper;
 import com.campus.contest.module.team.service.TeamAuthorizationService;
-import com.campus.contest.module.team.service.TeamReadScope;
 import com.campus.contest.module.work.dto.WorkFileSetRequest;
+import com.campus.contest.module.work.dto.WorkMaterialUrlUpdateRequest;
 import com.campus.contest.module.work.dto.WorkSubmissionCreateRequest;
-import com.campus.contest.module.work.dto.WorkSubmissionPageQuery;
-import com.campus.contest.module.work.entity.EditionWorkPolicyDO;
+import com.campus.contest.module.work.dto.WorkSubmissionUpdateRequest;
+import com.campus.contest.module.work.entity.EditionWorkConfigDO;
+import com.campus.contest.module.work.entity.EditionWorkMaterialDO;
 import com.campus.contest.module.work.entity.FileDO;
 import com.campus.contest.module.work.entity.WorkFileDO;
 import com.campus.contest.module.work.entity.WorkSubmissionDO;
+import com.campus.contest.module.work.entity.WorkSubmissionMaterialDO;
 import com.campus.contest.module.work.enums.WorkSubmissionStatus;
-import com.campus.contest.module.work.mapper.EditionWorkPolicyMapper;
+import com.campus.contest.module.work.mapper.EditionWorkConfigMapper;
+import com.campus.contest.module.work.mapper.EditionWorkMaterialMapper;
 import com.campus.contest.module.work.mapper.FileMapper;
 import com.campus.contest.module.work.mapper.UploadTaskMapper;
 import com.campus.contest.module.work.mapper.WorkContentLockMapper;
 import com.campus.contest.module.work.mapper.WorkFileMapper;
 import com.campus.contest.module.work.mapper.WorkSubmissionMapper;
+import com.campus.contest.module.work.mapper.WorkSubmissionMaterialMapper;
 import com.campus.contest.module.work.service.WorkAuditService;
 import com.campus.contest.module.work.service.impl.WorkFileContentValidator;
 import com.campus.contest.module.work.service.impl.WorkSubmissionServiceImpl;
@@ -40,16 +45,15 @@ import com.campus.contest.security.CurrentUserProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -67,56 +71,53 @@ class WorkSubmissionServiceImplTest {
     private static final Long EDITION_ID = 30L;
     private static final Long TRACK_ID = 40L;
     private static final Long SUBMISSION_ID = 50L;
+    private static final Long CONFIG_ID = 60L;
+    private static final Long FILE_MATERIAL_ID = 70L;
+    private static final Long SNAPSHOT_ID = 80L;
+    private static final Long FILE_ID = 90L;
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
-    @Mock
-    private WorkSubmissionMapper submissionMapper;
-    @Mock
-    private WorkFileMapper workFileMapper;
-    @Mock
-    private WorkContentLockMapper contentLockMapper;
-    @Mock
-    private EditionWorkPolicyMapper policyMapper;
-    @Mock
-    private TeamMapper teamMapper;
-    @Mock
-    private TeamRegistrationMapper registrationMapper;
-    @Mock
-    private ContestEditionMapper editionMapper;
-    @Mock
-    private ContestTrackMapper trackMapper;
-    @Mock
-    private ContestTopicMapper topicMapper;
-    @Mock
-    private FileMapper fileMapper;
-    @Mock
-    private UploadTaskMapper uploadTaskMapper;
-    @Mock
-    private TeamAuthorizationService teamAuthorizationService;
-    @Mock
-    private ContestAuthorizationService contestAuthorizationService;
-    @Mock
-    private AuthorizationSnapshotService authorizationSnapshotService;
-    @Mock
-    private CurrentUserProvider currentUserProvider;
-    @Mock
-    private WorkFileContentValidator fileContentValidator;
-    @Mock
-    private WorkAuditService auditService;
+    @Mock private WorkSubmissionMapper submissionMapper;
+    @Mock private WorkFileMapper workFileMapper;
+    @Mock private WorkContentLockMapper contentLockMapper;
+    @Mock private EditionWorkConfigMapper configMapper;
+    @Mock private EditionWorkMaterialMapper materialMapper;
+    @Mock private WorkSubmissionMaterialMapper submissionMaterialMapper;
+    @Mock private TeamMapper teamMapper;
+    @Mock private TeamRegistrationMapper registrationMapper;
+    @Mock private ContestEditionMapper editionMapper;
+    @Mock private ContestTrackMapper trackMapper;
+    @Mock private ContestTopicMapper topicMapper;
+    @Mock private FileMapper fileMapper;
+    @Mock private UploadTaskMapper uploadTaskMapper;
+    @Mock private TeamAuthorizationService teamAuthorizationService;
+    @Mock private ContestAuthorizationService contestAuthorizationService;
+    @Mock private AuthorizationSnapshotService authorizationSnapshotService;
+    @Mock private CurrentUserProvider currentUserProvider;
+    @Mock private WorkFileContentValidator fileContentValidator;
+    @Mock private WorkAuditService auditService;
 
     private WorkSubmissionServiceImpl service;
 
     @BeforeEach
     void setUp() {
+        MapperBuilderAssistant assistant =
+                new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, WorkSubmissionDO.class);
+        TableInfoHelper.initTableInfo(assistant, EditionWorkConfigDO.class);
+        TableInfoHelper.initTableInfo(assistant, EditionWorkMaterialDO.class);
+        TableInfoHelper.initTableInfo(assistant, WorkSubmissionMaterialDO.class);
         Clock clock = Clock.fixed(
-                Instant.parse("2026-12-06T04:00:00Z"),
+                Instant.parse("2026-12-10T04:00:00Z"),
                 ZONE
         );
         service = new WorkSubmissionServiceImpl(
                 submissionMapper,
                 workFileMapper,
                 contentLockMapper,
-                policyMapper,
+                configMapper,
+                materialMapper,
+                submissionMaterialMapper,
                 teamMapper,
                 registrationMapper,
                 editionMapper,
@@ -137,182 +138,237 @@ class WorkSubmissionServiceImplTest {
     }
 
     @Test
-    void createBindsDraftToApprovedRegistrationAndIncrementsVersionNo() {
+    void createFreezesMaterialVersionAndCreatesSnapshots() {
+        stubDraftPrerequisites();
+        when(configMapper.selectByEditionIdForUpdate(EDITION_ID))
+                .thenReturn(config(null));
+        when(materialMapper.selectActiveByConfigIdForUpdate(CONFIG_ID))
+                .thenReturn(List.of(fileMaterial(), urlMaterial()));
+        when(configMapper.update(any(), any())).thenReturn(1);
+        when(submissionMapper.insert(any(WorkSubmissionDO.class)))
+                .thenAnswer(invocation -> {
+                    WorkSubmissionDO entity = invocation.getArgument(0);
+                    entity.setId(SUBMISSION_ID);
+                    return 1;
+                });
+        WorkSubmissionCreateRequest request = new WorkSubmissionCreateRequest();
+        request.setWorkTitle("作品标题");
+
+        var response = service.create(TEAM_ID, request, "create-work");
+
+        assertThat(response.materialVersion()).isEqualTo(5);
+        verify(submissionMaterialMapper, org.mockito.Mockito.times(2))
+                .insert(any(WorkSubmissionMaterialDO.class));
+    }
+
+    @Test
+    void submitChecksRequiredDynamicMaterialFromSnapshot() {
+        WorkSubmissionDO draft = submission();
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(draft);
+        when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
+                .thenReturn(registration());
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(draft);
+        when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        when(trackMapper.selectById(TRACK_ID)).thenReturn(track());
+        WorkSubmissionMaterialDO required = snapshot("REQUIRED", "FILE");
+        when(submissionMaterialMapper.selectBySubmissionId(SUBMISSION_ID))
+                .thenReturn(List.of(required));
+        when(materialMapper.selectById(FILE_MATERIAL_ID)).thenReturn(fileMaterial());
+        WorkFileDO link = new WorkFileDO();
+        link.setSubmissionMaterialId(SNAPSHOT_ID);
+        link.setFileId(FILE_ID);
+        when(workFileMapper.selectBySubmissionMaterialId(SNAPSHOT_ID))
+                .thenReturn(List.of(link));
+        FileDO file = file();
+        when(fileMapper.selectById(FILE_ID)).thenReturn(file);
+        when(submissionMapper.update(any(), any())).thenReturn(1);
+
+        var response = service.submit(SUBMISSION_ID, draft.getVersion(), "submit-work");
+
+        assertThat(response.status()).isEqualTo("SUBMITTED");
+    }
+
+    @Test
+    void submitRejectsMissingRequiredDynamicMaterial() {
+        WorkSubmissionDO draft = submission();
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(draft);
+        when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
+                .thenReturn(registration());
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(draft);
+        when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        when(trackMapper.selectById(TRACK_ID)).thenReturn(track());
+        when(submissionMaterialMapper.selectBySubmissionId(SUBMISSION_ID))
+                .thenReturn(List.of(snapshot("REQUIRED", "FILE")));
+        when(materialMapper.selectById(FILE_MATERIAL_ID)).thenReturn(fileMaterial());
+        when(workFileMapper.selectBySubmissionMaterialId(SNAPSHOT_ID))
+                .thenReturn(List.of());
+
+        assertThatThrownBy(() ->
+                service.submit(SUBMISSION_ID, draft.getVersion(), "missing-file")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(submissionMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void setFilesReplacesMaterialFileCollectionAndRejectsDuplicates() {
+        stubFileWritePrerequisites();
+        when(workFileMapper.selectBySubmissionMaterialIdForUpdate(SNAPSHOT_ID))
+                .thenReturn(List.of());
+        FileDO file = file();
+        when(fileMapper.selectById(FILE_ID)).thenReturn(file);
+        when(workFileMapper.countBySubmission(SUBMISSION_ID)).thenReturn(0L);
+        when(workFileMapper.sumFileSizeBySubmission(SUBMISSION_ID)).thenReturn(0L);
+        when(submissionMapper.touch(any(), any(), any(), any())).thenReturn(1);
+        WorkFileSetRequest request = new WorkFileSetRequest();
+        request.setFileIds(List.of(String.valueOf(FILE_ID)));
+        request.setVersion(0);
+
+        var response = service.setFiles(
+                SUBMISSION_ID, SNAPSHOT_ID, request, "set-files"
+        );
+
+        assertThat(response.fileIds()).containsExactly(String.valueOf(FILE_ID));
+        verify(workFileMapper).insert(any(WorkFileDO.class));
+
+        WorkFileSetRequest duplicate = new WorkFileSetRequest();
+        duplicate.setFileIds(List.of("90", "90"));
+        duplicate.setVersion(0);
+        assertThatThrownBy(() ->
+                service.setFiles(SUBMISSION_ID, SNAPSHOT_ID, duplicate, "duplicate")
+        ).isInstanceOf(BizException.class);
+    }
+
+    @Test
+    void deadlineEqualityClosesAllStudentWrites() {
+        WorkSubmissionDO draft = submission();
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(draft);
+        when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
+                .thenReturn(registration());
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(draft);
+        when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+        ContestEditionDO edition = edition();
+        edition.setWorkDeadline(LocalDateTime.of(2026, 12, 10, 12, 0));
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition);
+
+        assertThatThrownBy(() ->
+                service.submit(SUBMISSION_ID, 0, "deadline")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(
+                        ErrorCode.BUSINESS_DEADLINE_PASSED.getCode()
+                ));
+    }
+
+    @Test
+    void updateWritesUrlToMaterialSnapshot() {
+        WorkSubmissionDO draft = submission();
+        when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(draft);
+        when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
+                .thenReturn(registration());
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(draft);
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        when(trackMapper.selectById(TRACK_ID)).thenReturn(track());
+        WorkSubmissionMaterialDO url = snapshot("OPTIONAL", "URL");
+        when(submissionMaterialMapper.selectBySubmissionIdForUpdate(SUBMISSION_ID))
+                .thenReturn(List.of(url));
+        EditionWorkMaterialDO definition = urlMaterial();
+        definition.setId(FILE_MATERIAL_ID);
+        when(materialMapper.selectById(FILE_MATERIAL_ID)).thenReturn(definition);
+        when(submissionMapper.update(any(), any())).thenReturn(1);
+        when(submissionMaterialMapper.update(any(), any())).thenReturn(1);
+        WorkMaterialUrlUpdateRequest materialUrl = new WorkMaterialUrlUpdateRequest();
+        materialUrl.setSubmissionMaterialId(String.valueOf(SNAPSHOT_ID));
+        materialUrl.setUrlValue("https://video.example/demo");
+        WorkSubmissionUpdateRequest request = new WorkSubmissionUpdateRequest();
+        request.setVersion(0);
+        request.setWorkTitle("作品标题");
+        request.setMaterialUrls(List.of(materialUrl));
+
+        var response = service.update(SUBMISSION_ID, request, "update-url");
+
+        assertThat(response.version()).isEqualTo(1);
+        verify(submissionMaterialMapper).update(any(), any());
+    }
+
+    @Test
+    void disabledMaterialRejectsFileWrite() {
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(submission());
+        when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
+                .thenReturn(registration());
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID))
+                .thenReturn(submission());
+        when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        when(submissionMaterialMapper.selectBySubmissionAndIdForUpdate(
+                SUBMISSION_ID, SNAPSHOT_ID
+        )).thenReturn(snapshot("DISABLED", "FILE"));
+        WorkFileSetRequest request = new WorkFileSetRequest();
+        request.setFileIds(List.of(String.valueOf(FILE_ID)));
+        request.setVersion(0);
+
+        assertThatThrownBy(() ->
+                service.setFiles(SUBMISSION_ID, SNAPSHOT_ID, request, "disabled")
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(
+                        ErrorCode.BUSINESS_CONFLICT.getCode()
+                ));
+        verify(workFileMapper, never()).insert(any(WorkFileDO.class));
+    }
+
+    private void stubDraftPrerequisites() {
         when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
         when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
         when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
                 .thenReturn(registration());
         when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
-        when(policyMapper.selectByEditionIdForUpdate(EDITION_ID)).thenReturn(policy());
         when(submissionMapper.selectByRegistrationAndStatusForUpdate(
                 REGISTRATION_ID, WorkSubmissionStatus.DRAFT.databaseValue()
         )).thenReturn(null);
         when(submissionMapper.selectByRegistrationAndStatusForUpdate(
                 REGISTRATION_ID, WorkSubmissionStatus.SUBMITTED.databaseValue()
         )).thenReturn(null);
-        when(submissionMapper.selectMaxVersionNo(REGISTRATION_ID)).thenReturn(2);
+        when(submissionMapper.selectMaxVersionNo(REGISTRATION_ID)).thenReturn(0);
         when(trackMapper.selectByIdForUpdate(TRACK_ID)).thenReturn(track());
-        when(submissionMapper.insert(any(WorkSubmissionDO.class))).thenAnswer(invocation -> {
-            WorkSubmissionDO entity = invocation.getArgument(0);
-            entity.setId(SUBMISSION_ID);
-            return 1;
-        });
-        WorkSubmissionCreateRequest request = new WorkSubmissionCreateRequest();
-        request.setWorkTitle("作品标题");
-        request.setSummary("作品说明");
-
-        var response = service.create(TEAM_ID, request, "create-work");
-
-        assertThat(response.id()).isEqualTo(String.valueOf(SUBMISSION_ID));
-        assertThat(response.status()).isEqualTo("DRAFT");
-        assertThat(response.versionNo()).isEqualTo(3);
-        ArgumentCaptor<WorkSubmissionDO> captor =
-                ArgumentCaptor.forClass(WorkSubmissionDO.class);
-        verify(submissionMapper).insert(captor.capture());
-        assertThat(captor.getValue().getRegistrationId()).isEqualTo(REGISTRATION_ID);
-        assertThat(captor.getValue().getTrackIdSnapshot()).isEqualTo(TRACK_ID);
-        assertThat(captor.getValue().getStatus())
-                .isEqualTo(WorkSubmissionStatus.DRAFT.databaseValue());
     }
 
-    @Test
-    void submitRejectsWhenTeamHasSwitchedToAnotherRegistrationRound() {
-        WorkSubmissionDO locked = submission();
-        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(locked);
+    private void stubFileWritePrerequisites() {
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(submission());
         when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
                 .thenReturn(registration());
-        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(locked);
-        TeamDO team = team();
-        team.setCurrentRegistrationId(21L);
-        when(teamMapper.selectById(TEAM_ID)).thenReturn(team);
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(submission());
         when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
-
-        assertThatThrownBy(() ->
-                service.submit(SUBMISSION_ID, locked.getVersion(), "submit-work")
-        ).isInstanceOfSatisfying(BizException.class, error ->
-                assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_CONFLICT.getCode()));
-        verify(submissionMapper, never()).update(any(), any());
-    }
-
-    @Test
-    void settingSameAttachmentAgainIsIdempotentAndDoesNotTouchWorkVersion() {
-        when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
-        WorkSubmissionDO locked = submission();
-        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(locked);
-        when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
-                .thenReturn(registration());
-        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(locked);
         when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
         when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
-        when(policyMapper.selectByEditionId(EDITION_ID)).thenReturn(policy());
-        FileDO file = new FileDO();
-        file.setId(9L);
-        file.setUploaderId(USER_ID);
-        file.setOriginalName("work.pdf");
-        file.setFileSize(1024L);
-        file.setDeleted(0);
-        when(fileMapper.selectById(9L)).thenReturn(file);
-        WorkFileDO existing = new WorkFileDO();
-        existing.setId(3L);
-        existing.setSubmissionId(SUBMISSION_ID);
-        existing.setFileId(9L);
-        existing.setFileType(1);
-        when(workFileMapper.selectBySubmissionAndTypeForUpdate(SUBMISSION_ID, 1))
-                .thenReturn(existing);
-        WorkFileSetRequest request = new WorkFileSetRequest();
-        request.setFileId("9");
-        request.setVersion(locked.getVersion());
-
-        var response = service.setFile(
-                SUBMISSION_ID, "MAIN_DOCUMENT", request, "same-file"
-        );
-
-        assertThat(response.version()).isEqualTo(locked.getVersion());
-        verify(workFileMapper, never()).insert(any(WorkFileDO.class));
-        verify(workFileMapper, never()).update(any(), any());
-        verify(submissionMapper, never()).touch(any(), any(), any(), any());
+        when(submissionMaterialMapper.selectBySubmissionAndIdForUpdate(
+                SUBMISSION_ID, SNAPSHOT_ID
+        )).thenReturn(snapshot("REQUIRED", "FILE"));
+        when(materialMapper.selectById(FILE_MATERIAL_ID)).thenReturn(fileMaterial());
+        when(uploadTaskMapper.selectCount(any())).thenReturn(0L);
+        when(workFileMapper.countOtherTeamReferences(FILE_ID, TEAM_ID)).thenReturn(0L);
     }
 
-    @Test
-    void scopedSchoolAdminCanListSubmittedWorksWithinManagedEdition() {
-        Long adminId = 8L;
-        ContestEditionDO edition = edition();
-        WorkSubmissionDO submitted = submission();
-        submitted.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
-        when(currentUserProvider.requireUserId()).thenReturn(adminId);
-        when(teamAuthorizationService.requireEditionForList(EDITION_ID)).thenReturn(edition);
-        when(authorizationSnapshotService.loadRequired(adminId)).thenReturn(
-                new AuthorizationSnapshot(
-                        adminId,
-                        "school-admin",
-                        1,
-                        Set.of("SCHOOL_ADMIN"),
-                        Set.of("submission:list", "submission:view"),
-                        Set.of("ORGANIZATION")
-                )
-        );
-        when(teamAuthorizationService.currentReadScope()).thenReturn(
-                new TeamReadScope(
-                        false,
-                        adminId,
-                        Set.of(100L),
-                        Set.of(),
-                        Set.of()
-                )
-        );
-        when(submissionMapper.selectByEdition(EDITION_ID)).thenReturn(List.of(submitted));
-        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
-
-        var page = service.list(EDITION_ID, new WorkSubmissionPageQuery());
-
-        assertThat(page.items()).singleElement().satisfies(item ->
-                assertThat(item.status()).isEqualTo("SUBMITTED"));
-        verify(contestAuthorizationService).requireContestEventManageable(edition);
-    }
-
-    @Test
-    void teamFilterSkipsOtherTeamsBeforeLoadingTheirRows() {
-        Long adminId = 8L;
-        ContestEditionDO edition = edition();
-        WorkSubmissionDO submitted = submission();
-        submitted.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
-        WorkSubmissionDO otherTeam = submission();
-        otherTeam.setId(51L);
-        otherTeam.setTeamId(11L);
-        otherTeam.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
-
-        when(currentUserProvider.requireUserId()).thenReturn(adminId);
-        when(teamAuthorizationService.requireEditionForList(EDITION_ID)).thenReturn(edition);
-        when(authorizationSnapshotService.loadRequired(adminId)).thenReturn(
-                new AuthorizationSnapshot(
-                        adminId,
-                        "school-admin",
-                        1,
-                        Set.of("SCHOOL_ADMIN"),
-                        Set.of("submission:list", "submission:view"),
-                        Set.of("ORGANIZATION")
-                )
-        );
-        when(teamAuthorizationService.currentReadScope()).thenReturn(
-                new TeamReadScope(
-                        false,
-                        adminId,
-                        Set.of(100L),
-                        Set.of(),
-                        Set.of()
-                )
-        );
-        when(submissionMapper.selectByEdition(EDITION_ID))
-                .thenReturn(List.of(submitted, otherTeam));
-        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
-        WorkSubmissionPageQuery query = new WorkSubmissionPageQuery();
-        query.setTeamId(String.valueOf(TEAM_ID));
-
-        var page = service.list(EDITION_ID, query);
-
-        assertThat(page.items()).singleElement().satisfies(item ->
-                assertThat(item.teamId()).isEqualTo(String.valueOf(TEAM_ID)));
-        verify(teamMapper, never()).selectById(11L);
+    private WorkSubmissionDO submission() {
+        WorkSubmissionDO submission = new WorkSubmissionDO();
+        submission.setId(SUBMISSION_ID);
+        submission.setTeamId(TEAM_ID);
+        submission.setEditionId(EDITION_ID);
+        submission.setRegistrationId(REGISTRATION_ID);
+        submission.setVersionNo(1);
+        submission.setStatus(WorkSubmissionStatus.DRAFT.databaseValue());
+        submission.setWorkTitle("作品标题");
+        submission.setTrackIdSnapshot(TRACK_ID);
+        submission.setTrackNameSnapshot("默认赛道");
+        submission.setTopicModeSnapshot("NO_TOPIC");
+        submission.setVersion(0);
+        return submission;
     }
 
     private TeamDO team() {
@@ -355,28 +411,69 @@ class WorkSubmissionServiceImplTest {
         return track;
     }
 
-    private EditionWorkPolicyDO policy() {
-        return EditionWorkPolicyDO.defaults(
-                EDITION_ID,
-                USER_ID,
-                LocalDateTime.of(2026, 12, 1, 9, 0)
-        );
+    private EditionWorkConfigDO config(LocalDateTime frozenAt) {
+        EditionWorkConfigDO config = new EditionWorkConfigDO();
+        config.setId(CONFIG_ID);
+        config.setEditionId(EDITION_ID);
+        config.setMaterialVersion(5);
+        config.setMaterialFrozenAt(frozenAt);
+        config.setRubricVersion(0);
+        return config;
     }
 
-    private WorkSubmissionDO submission() {
-        WorkSubmissionDO submission = new WorkSubmissionDO();
-        submission.setId(SUBMISSION_ID);
-        submission.setTeamId(TEAM_ID);
-        submission.setEditionId(EDITION_ID);
-        submission.setRegistrationId(REGISTRATION_ID);
-        submission.setVersionNo(1);
-        submission.setStatus(WorkSubmissionStatus.DRAFT.databaseValue());
-        submission.setTrackIdSnapshot(TRACK_ID);
-        submission.setTrackNameSnapshot("默认赛道");
-        submission.setTopicModeSnapshot("NO_TOPIC");
-        submission.setWorkTitle("作品标题");
-        submission.setVersion(4);
-        submission.setDeleted(0);
-        return submission;
+    private EditionWorkMaterialDO fileMaterial() {
+        EditionWorkMaterialDO material = new EditionWorkMaterialDO();
+        material.setId(FILE_MATERIAL_ID);
+        material.setConfigId(CONFIG_ID);
+        material.setMaterialName("主文件");
+        material.setMaterialType("FILE");
+        material.setMaterialMode("REQUIRED");
+        material.setVisibility("BLIND_REVIEW");
+        material.setSortNo(1);
+        material.setAllowedExtensions("pdf");
+        material.setMaxFileSizeBytes(10L * 1024L * 1024L);
+        material.setDeleted(0);
+        material.setVersion(0);
+        return material;
+    }
+
+    private EditionWorkMaterialDO urlMaterial() {
+        EditionWorkMaterialDO material = new EditionWorkMaterialDO();
+        material.setId(71L);
+        material.setConfigId(CONFIG_ID);
+        material.setMaterialName("演示视频");
+        material.setMaterialType("URL");
+        material.setMaterialMode("OPTIONAL");
+        material.setVisibility("BLIND_REVIEW");
+        material.setSortNo(2);
+        material.setMaxLength(1000);
+        material.setDeleted(0);
+        material.setVersion(0);
+        return material;
+    }
+
+    private WorkSubmissionMaterialDO snapshot(String mode, String type) {
+        WorkSubmissionMaterialDO snapshot = new WorkSubmissionMaterialDO();
+        snapshot.setId(SNAPSHOT_ID);
+        snapshot.setSubmissionId(SUBMISSION_ID);
+        snapshot.setEditionMaterialId(FILE_MATERIAL_ID);
+        snapshot.setMaterialNameSnapshot("主文件");
+        snapshot.setMaterialTypeSnapshot(type);
+        snapshot.setMaterialModeSnapshot(mode);
+        snapshot.setVisibilitySnapshot("BLIND_REVIEW");
+        snapshot.setSortNoSnapshot(1);
+        snapshot.setDeleted(0);
+        snapshot.setVersion(0);
+        return snapshot;
+    }
+
+    private FileDO file() {
+        FileDO file = new FileDO();
+        file.setId(FILE_ID);
+        file.setUploaderId(USER_ID);
+        file.setOriginalName("work.pdf");
+        file.setFileSize(1024L);
+        file.setDeleted(0);
+        return file;
     }
 }

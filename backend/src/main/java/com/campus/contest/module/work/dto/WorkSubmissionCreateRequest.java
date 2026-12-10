@@ -37,11 +37,4 @@ public class WorkSubmissionCreateRequest {
     @JsonProperty("innovation_summary")
     private String innovationSummary;
 
-    @Size(max = 1000)
-    @JsonProperty("demo_video_url")
-    private String demoVideoUrl;
-
-    @Size(max = 1000)
-    @JsonProperty("git_repo_url")
-    private String gitRepoUrl;
 }
