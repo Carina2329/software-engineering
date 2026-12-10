@@ -13,7 +13,7 @@ const assert = (condition, message) => {
 const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
 assert(openapi.info.version === '1.9.0', 'OpenAPI version must be 1.9.0')
 assert(openapi['x-business-baseline']?.source_branch === 'develop@63c2a14', 'business baseline must use PR12 develop')
-assert(openapi['x-database-tables'] === 29, 'OpenAPI database table count must be 29')
+assert(openapi['x-database-tables'] === 32, 'OpenAPI database table count must be 32')
 assert(openapi['x-endpoint-count'] === 109, 'OpenAPI endpoint count must be 109')
 
 const operationIds = new Set()
