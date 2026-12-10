@@ -157,6 +157,36 @@ async function verifyAccount(account, index) {
       })
       const searchInput = document.querySelector('.search-native-input')
       const queryButton = document.querySelector('.filter-panel__actions .el-button--primary')
+      const clippedButtons = buttons.flatMap((button) => {
+        const buttonRect = button.getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(button)
+        const textRects = Array.from(range.getClientRects())
+        const clipped = textRects.some((rect) =>
+          rect.left < buttonRect.left - 1
+          || rect.right > buttonRect.right + 1
+          || rect.top < buttonRect.top - 1
+          || rect.bottom > buttonRect.bottom + 1
+        )
+        return clipped
+          ? [{
+              text: button.textContent.trim(),
+              className: button.className,
+            }]
+          : []
+      })
+      const maskedOverflow = Array.from(document.querySelectorAll('*'))
+        .filter((element) => {
+          if (element === document.documentElement || element === document.body) return false
+          const style = getComputedStyle(element)
+          return style.overflowX === 'hidden' && element.scrollWidth > element.clientWidth + 1
+        })
+        .map((element) => ({
+          tag: element.tagName,
+          className: element.className,
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+        }))
       return {
         heading: document.querySelector('.role-home h1')?.textContent.trim() ?? '',
         role: document.querySelector('.workspace-user__role')?.textContent.trim() ?? '',
@@ -174,6 +204,8 @@ async function verifyAccount(account, index) {
         filterFieldBeforeAction: searchInput && queryButton
           ? searchInput.getBoundingClientRect().top < queryButton.getBoundingClientRect().top
           : null,
+        clippedButtons,
+        maskedOverflow,
       }
     })()`)
     const screenshot = await send('Page.captureScreenshot', {
@@ -186,6 +218,8 @@ async function verifyAccount(account, index) {
   }
 
   const desktop = await capture(1280, 1000, '1280')
+  const midDesktop = await capture(1024, 900, '1024')
+  const tablet = await capture(768, 900, '768')
   const mobile = await capture(375, 900, '375')
   const routes = []
   if (account.id === 'student_a') {
@@ -203,6 +237,8 @@ async function verifyAccount(account, index) {
     expectedRoleLabel: account.role,
     expectedNav: account.nav,
     desktop,
+    midDesktop,
+    tablet,
     mobile,
     routes,
     runtimeErrors,
@@ -215,10 +251,12 @@ for (let index = 0; index < accounts.length; index += 1) {
 }
 
 const failures = results.flatMap((result) =>
-  [result.desktop, result.mobile, ...result.routes]
+  [result.desktop, result.midDesktop, result.tablet, result.mobile, ...result.routes]
     .filter((item) =>
       item.pageOverflow
       || item.shortButtons.length > 0
+      || item.clippedButtons.length > 0
+      || item.maskedOverflow.length > 0
       || item.role !== result.expectedRoleLabel
       || JSON.stringify(item.nav) !== JSON.stringify(result.expectedNav)
       || (item.screenshotPath.endsWith('contests-375.png') && item.filterFieldBeforeAction !== true)
@@ -231,6 +269,8 @@ const failures = results.flatMap((result) =>
       role: item.role,
       nav: item.nav,
       filterFieldBeforeAction: item.filterFieldBeforeAction,
+      clippedButtons: item.clippedButtons,
+      maskedOverflow: item.maskedOverflow,
     }))
 )
 

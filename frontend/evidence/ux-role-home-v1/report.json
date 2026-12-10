@@ -1,6 +1,6 @@
 {
   "appUrl": "http://127.0.0.1:5173/#/",
-  "generatedAt": "2026-12-09T15:48:54.349Z",
+  "generatedAt": "2026-12-10T10:29:16.550Z",
   "failures": [],
   "results": [
     {
@@ -25,7 +25,43 @@
         "pageOverflow": false,
         "shortButtons": [],
         "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1280.png"
+      },
+      "midDesktop": {
+        "heading": "演示学生 A，下午好",
+        "role": "学生",
+        "nav": [
+          "首页",
+          "竞赛中心",
+          "我的队伍"
+        ],
+        "viewportWidth": 1024,
+        "scrollWidth": 1024,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1024.png"
+      },
+      "tablet": {
+        "heading": "演示学生 A，下午好",
+        "role": "学生",
+        "nav": [
+          "首页",
+          "竞赛中心",
+          "我的队伍"
+        ],
+        "viewportWidth": 768,
+        "scrollWidth": 768,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-768.png"
       },
       "mobile": {
         "heading": "演示学生 A，下午好",
@@ -40,6 +76,8 @@
         "pageOverflow": false,
         "shortButtons": [],
         "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-375.png"
       },
       "routes": [
@@ -56,6 +94,8 @@
           "pageOverflow": false,
           "shortButtons": [],
           "filterFieldBeforeAction": false,
+          "clippedButtons": [],
+          "maskedOverflow": [],
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-contests-1280.png"
         },
         {
@@ -71,6 +111,8 @@
           "pageOverflow": false,
           "shortButtons": [],
           "filterFieldBeforeAction": true,
+          "clippedButtons": [],
+          "maskedOverflow": [],
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-contests-375.png"
         },
         {
@@ -86,6 +128,8 @@
           "pageOverflow": false,
           "shortButtons": [],
           "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-profile-1280.png"
         }
       ],
@@ -113,7 +157,43 @@
         "pageOverflow": false,
         "shortButtons": [],
         "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1280.png"
+      },
+      "midDesktop": {
+        "heading": "演示管理员，下午好",
+        "role": "管理员",
+        "nav": [
+          "首页",
+          "管理后台",
+          "平台总览"
+        ],
+        "viewportWidth": 1024,
+        "scrollWidth": 1024,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1024.png"
+      },
+      "tablet": {
+        "heading": "演示管理员，下午好",
+        "role": "管理员",
+        "nav": [
+          "首页",
+          "管理后台",
+          "平台总览"
+        ],
+        "viewportWidth": 768,
+        "scrollWidth": 768,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-768.png"
       },
       "mobile": {
         "heading": "演示管理员，下午好",
@@ -128,6 +208,8 @@
         "pageOverflow": false,
         "shortButtons": [],
         "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-375.png"
       },
       "routes": [],
@@ -151,7 +233,39 @@
         "pageOverflow": false,
         "shortButtons": [],
         "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1280.png"
+      },
+      "midDesktop": {
+        "heading": "联调评审，下午好",
+        "role": "评委",
+        "nav": [
+          "首页"
+        ],
+        "viewportWidth": 1024,
+        "scrollWidth": 1024,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1024.png"
+      },
+      "tablet": {
+        "heading": "联调评审，下午好",
+        "role": "评委",
+        "nav": [
+          "首页"
+        ],
+        "viewportWidth": 768,
+        "scrollWidth": 768,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-768.png"
       },
       "mobile": {
         "heading": "联调评审，下午好",
@@ -164,6 +278,8 @@
         "pageOverflow": false,
         "shortButtons": [],
         "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-375.png"
       },
       "routes": [],

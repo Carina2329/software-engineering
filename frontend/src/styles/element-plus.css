@@ -48,10 +48,19 @@
 }
 
 .el-button {
+  height: auto;
   min-height: 44px;
+  padding: 0 var(--space-4);
+  line-height: var(--line-height-normal);
+  white-space: nowrap;
+}
+
+.el-button > span {
+  line-height: inherit;
 }
 
 .el-button.is-link {
+  min-width: 44px;
   padding: var(--space-2) var(--space-1);
 }
 

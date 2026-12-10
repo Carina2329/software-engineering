@@ -225,6 +225,7 @@ const quickLinks = computed<HomeLink[]>(() => {
   width: min(1240px, 100%);
   margin: 0 auto;
   padding: clamp(32px, 5vw, 64px) var(--space-6) 80px;
+  box-sizing: border-box;
 }
 
 .role-home__header {
@@ -261,6 +262,9 @@ const quickLinks = computed<HomeLink[]>(() => {
 .focus-panel {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   gap: var(--space-6);
   padding: clamp(24px, 4vw, 40px);
   border: 1px solid #c8d8d1;
@@ -298,8 +302,14 @@ const quickLinks = computed<HomeLink[]>(() => {
   line-height: var(--line-height-relaxed);
 }
 
+.focus-panel__copy {
+  min-width: 0;
+}
+
 .focus-panel :deep(.el-button) {
+  width: fit-content;
   min-height: 44px;
+  max-width: 100%;
   padding: 0 var(--space-5);
 }
 
@@ -363,19 +373,28 @@ const quickLinks = computed<HomeLink[]>(() => {
 }
 
 .quick-list {
-  overflow: hidden;
+  width: 100%;
+  min-width: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-surface);
+  box-sizing: border-box;
 }
 
 .quick-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(132px, auto);
   align-items: center;
   gap: var(--space-5);
+  width: 100%;
+  min-width: 0;
   min-height: 92px;
   padding: var(--space-4) var(--space-5);
+  box-sizing: border-box;
+}
+
+.quick-row > div {
+  min-width: 0;
 }
 
 .quick-row + .quick-row {
@@ -394,7 +413,11 @@ const quickLinks = computed<HomeLink[]>(() => {
 }
 
 .quick-row :deep(.el-button) {
+  min-width: 132px;
   min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  line-height: var(--line-height-normal);
 }
 
 @media (max-width: 900px) {
@@ -429,6 +452,7 @@ const quickLinks = computed<HomeLink[]>(() => {
 
   .quick-row :deep(.el-button) {
     width: 100%;
+    min-width: 0;
   }
 }
 </style>

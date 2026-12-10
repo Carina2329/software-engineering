@@ -6,19 +6,22 @@
 
 - 学生、管理员、评委使用真实本地账号资料渲染角色首页；
 - 导航项按角色变化，不出现无权限或不存在页面的假入口；
-- 1280px 与 375px 均无整页横向溢出；
+- 375、768、1024、1280 均无整页横向溢出；
 - 可见按钮满足至少 44px 触控高度；
+- 按钮文字完全位于按钮边界内；
+- 没有非预期的容器内部裁切或 `overflow: hidden` 掩盖溢出；
 - 页面没有 JavaScript 运行时异常。
 - 学生进入竞赛中心和个人资料页后，公共导航仍然存在；
 - 竞赛中心分页与个人资料操作按钮满足 44px 触控高度。
 
 证据：
 
-- `student_a-1280.png`、`student_a-375.png`
+- `student_a-1280.png`、`student_a-1024.png`、`student_a-768.png`、`student_a-375.png`
 - `student_a-contests-1280.png`
+- `student_a-contests-375.png`
 - `student_a-profile-1280.png`
-- `admin_demo-1280.png`、`admin_demo-375.png`
-- `it_reviewer-1280.png`、`it_reviewer-375.png`
+- `admin_demo-1280.png`、`admin_demo-1024.png`、`admin_demo-768.png`、`admin_demo-375.png`
+- `it_reviewer-1280.png`、`it_reviewer-1024.png`、`it_reviewer-768.png`、`it_reviewer-375.png`
 - `report.json`
 
 验证边界：
