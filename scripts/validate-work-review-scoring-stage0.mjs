@@ -60,6 +60,16 @@ assert(!doc.paths['/submissions/{submission_id}/files/{file_type}'], 'legacy fix
 assert(!doc.paths['/search/contests/suggest']?.get?.operationId?.includes('109'), 'search suggest must not reuse EP-109')
 assert(!doc.paths['/search/contests']?.get?.operationId?.includes('110'), 'search must not reuse EP-110')
 
+const rubricDeleteParameters = doc.paths['/rubrics/{rubric_id}'].delete.parameters
+assert(
+  rubricDeleteParameters.some(parameter => parameter.name === 'rubric_version' && parameter.in === 'query'),
+  'EP-114 must use query parameter rubric_version'
+)
+const cancelBody =
+  doc.paths['/review-assignments/{assignment_id}/cancel'].post.requestBody.content['application/json'].schema
+assert(cancelBody.required.includes('cancel_reason'), 'EP-116 must require cancel_reason')
+assert(cancelBody.properties.cancel_reason?.maxLength === 500, 'EP-116 cancel_reason maxLength must be 500')
+
 const createProperties =
   doc.paths['/teams/{team_id}/submissions'].post.requestBody.content['application/json'].schema.properties
 assert(!('demo_video_url' in createProperties), 'EP-037 must not accept demo_video_url')

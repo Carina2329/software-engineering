@@ -8702,10 +8702,10 @@
             }
           },
           {
-            "name": "version",
+            "name": "rubric_version",
             "in": "query",
             "required": true,
-            "description": "维度乐观锁版本",
+            "description": "评分维度乐观锁版本",
             "schema": {
               "type": "integer",
               "minimum": 0
@@ -15548,15 +15548,17 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "version"
+                  "version",
+                  "cancel_reason"
                 ],
                 "properties": {
                   "version": {
                     "type": "integer",
                     "minimum": 0
                   },
-                  "reason": {
+                  "cancel_reason": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 500
                   }
                 }
