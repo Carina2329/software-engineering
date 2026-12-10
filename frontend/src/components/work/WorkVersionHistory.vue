@@ -47,7 +47,7 @@ function formatTime(value: string | null): string {
   <section class="version-history">
     <div class="history-heading">
       <div>
-        <p class="eyebrow">VERSION HISTORY</p>
+        <p class="eyebrow">历史版本</p>
         <h2>{{ title }}</h2>
         <p>{{ description }}</p>
       </div>
@@ -59,7 +59,7 @@ function formatTime(value: string | null): string {
       :title="emptyTitle"
       :description="emptyDescription"
     />
-    <div v-else class="table-wrap">
+    <div v-else class="history-table table-wrap">
       <el-table :data="items" border row-key="id">
         <el-table-column label="版本" width="90">
           <template #default="{ row }">V{{ row.version_no }}</template>
@@ -97,6 +97,32 @@ function formatTime(value: string | null): string {
           </template>
         </el-table-column>
       </el-table>
+    </div>
+    <div v-if="items.length" class="history-mobile-list">
+      <article v-for="row in items" :key="row.id" class="history-mobile-item">
+        <div class="history-mobile-item__heading">
+          <div>
+            <strong>{{ row.work_title || '未填写标题' }}</strong>
+            <span>版本 V{{ row.version_no }}</span>
+          </div>
+          <StatusTag
+            :label="WORK_SUBMISSION_STATUS_LABELS[row.status as keyof typeof WORK_SUBMISSION_STATUS_LABELS]"
+            :tone="WORK_SUBMISSION_STATUS_TONES[row.status as keyof typeof WORK_SUBMISSION_STATUS_TONES]"
+          />
+        </div>
+        <dl>
+          <div><dt>赛道</dt><dd>{{ row.track_name || '未记录' }}</dd></div>
+          <div><dt>提交时间</dt><dd>{{ formatTime(row.submit_time) }}</dd></div>
+          <div><dt>最近更新</dt><dd>{{ formatTime(row.updated_at) }}</dd></div>
+        </dl>
+        <el-button
+          plain
+          :disabled="row.id === currentId"
+          @click="emit('view', row.id)"
+        >
+          {{ row.id === currentId ? currentLabel : '查看版本' }}
+        </el-button>
+      </article>
     </div>
   </section>
 </template>
@@ -139,5 +165,83 @@ function formatTime(value: string | null): string {
 .table-wrap :deep(.el-table .el-button.is-link) {
   min-width: 44px;
   min-height: 44px;
+}
+
+.history-mobile-list {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .history-table {
+    display: none;
+  }
+
+  .history-mobile-list {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .history-mobile-item {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-subtle);
+  }
+
+  .history-mobile-item__heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .history-mobile-item__heading > div {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  .history-mobile-item__heading strong {
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .history-mobile-item__heading span {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .history-mobile-item dl {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .history-mobile-item dl > div {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .history-mobile-item dt {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .history-mobile-item dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .history-mobile-item :deep(.el-button) {
+    width: 100%;
+    min-height: 44px;
+    margin-left: 0;
+  }
 }
 </style>

@@ -264,7 +264,7 @@ function formatSize(size: number): string {
     <section class="editor-section">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">WORK CONTENT</p>
+          <p class="eyebrow">作品内容</p>
           <h2>作品内容</h2>
           <p>{{ submission.track_name_snapshot }} · {{ modeLabel }}</p>
         </div>
@@ -384,7 +384,7 @@ function formatSize(size: number): string {
     <section class="editor-section">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">MATERIALS</p>
+          <p class="eyebrow">提交材料</p>
           <h2>作品材料</h2>
           <p>文件上传成功后会立即关联到当前草稿，刷新后仍然保留。</p>
         </div>
@@ -476,7 +476,7 @@ function formatSize(size: number): string {
     <section v-if="videoEnabled || repoEnabled" class="editor-section">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">LINKS</p>
+          <p class="eyebrow">相关链接</p>
           <h2>在线材料</h2>
           <p>平台只保存链接，不抓取视频或 Git 仓库内容。</p>
         </div>

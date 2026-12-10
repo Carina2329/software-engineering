@@ -168,7 +168,6 @@ function back(): void {
     <PageHeader
       title="作品版本"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '查看正式提交和撤回的作品版本'"
-      eyebrow="WORK REVIEW"
       :back-label="fromAdminApproval ? '返回报名终审' : '返回队伍详情'"
       show-back
       sticky

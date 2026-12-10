@@ -163,6 +163,12 @@ export const TEAM_STATUS_LABELS: Record<TeamStatus, string> = {
   DRAFT: '草稿', PENDING_TEACHER: '待教师确认', PENDING_ADMIN: '待管理员终审',
   APPROVED: '已通过', REJECTED: '已驳回', WITHDRAWN: '已撤回',
 }
+export const TEACHER_APPLICATION_STATUS_LABELS: Record<TeacherApplicationStatus, string> = {
+  PENDING: '待教师确认',
+  ACCEPTED: '教师已确认',
+  REJECTED: '教师已驳回',
+  WITHDRAWN: '已撤回',
+}
 export const TEAM_STATUS_TAG_TYPES: Record<TeamStatus, 'info' | 'warning' | 'success' | 'danger' | 'primary'> = {
   DRAFT: 'info', PENDING_TEACHER: 'warning', PENDING_ADMIN: 'primary',
   APPROVED: 'success', REJECTED: 'danger', WITHDRAWN: 'info',

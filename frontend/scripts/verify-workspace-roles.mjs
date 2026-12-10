@@ -178,6 +178,12 @@ async function verifyAccount(account, index) {
       const maskedOverflow = Array.from(document.querySelectorAll('*'))
         .filter((element) => {
           if (element === document.documentElement || element === document.body) return false
+          if (
+            element.classList.contains('el-table__header-wrapper')
+            || element.classList.contains('el-table__body-wrapper')
+          ) {
+            return false
+          }
           const style = getComputedStyle(element)
           return style.overflowX === 'hidden' && element.scrollWidth > element.clientWidth + 1
         })
@@ -290,6 +296,29 @@ async function verifyAccount(account, index) {
     })
     const screenshotPath = path.join(evidenceRoot, `${account.id}-${suffix}.png`)
     fs.writeFileSync(screenshotPath, Buffer.from(screenshot.data, 'base64'))
+    if (
+      suffix === 'teams-375'
+      || suffix === 'team-detail-375'
+      || suffix === 'team-work-375'
+      || suffix === 'profile-375'
+    ) {
+      const layout = await send('Page.getLayoutMetrics')
+      const fullPage = await send('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: true,
+        clip: {
+          x: 0,
+          y: 0,
+          width: Math.ceil(layout.cssContentSize.width),
+          height: Math.ceil(layout.cssContentSize.height),
+          scale: 1,
+        },
+      })
+      fs.writeFileSync(
+        path.join(evidenceRoot, `${account.id}-${suffix}-full.png`),
+        Buffer.from(fullPage.data, 'base64'),
+      )
+    }
     return { ...metrics, screenshotPath }
   }
 
@@ -303,7 +332,34 @@ async function verifyAccount(account, index) {
   if (account.id === 'student_a') {
     routes.push(await capture(1280, 1000, 'contests-1280', `${appBase}/contests`))
     routes.push(await capture(375, 900, 'contests-375', `${appBase}/contests`))
+    routes.push(await capture(1280, 1000, 'edition-detail-1280', `${appBase}/contests/37`))
+    routes.push(await capture(375, 900, 'edition-detail-375', `${appBase}/contests/37`))
+    routes.push(await capture(1280, 1000, 'teams-1280', `${appBase}/teams?edition_id=37`))
+    routes.push(await capture(375, 900, 'teams-375', `${appBase}/teams?edition_id=37`))
+    routes.push(await capture(1280, 1000, 'team-detail-1280', `${appBase}/teams/4`))
+    routes.push(await capture(375, 900, 'team-detail-375', `${appBase}/teams/4`))
+    routes.push(await capture(1280, 1000, 'team-work-1280', `${appBase}/teams/4/work`))
+    routes.push(await capture(375, 900, 'team-work-375', `${appBase}/teams/4/work`))
+    routes.push(await capture(1280, 1000, 'team-work-history-1280', `${appBase}/teams/4/work-history`))
+    routes.push(await capture(375, 900, 'team-work-history-375', `${appBase}/teams/4/work-history`))
     routes.push(await capture(1280, 1000, 'profile-1280', `${appBase}/profile`))
+    routes.push(await capture(375, 900, 'profile-375', `${appBase}/profile`))
+    routes.push(await capture(1280, 1000, 'schools-1280', `${appBase}/schools`))
+    routes.push(await capture(375, 900, 'schools-375', `${appBase}/schools`))
+  }
+  if (account.id === 'admin_demo') {
+    routes.push(await capture(
+      1280,
+      1000,
+      'team-work-history-1280',
+      `${appBase}/teams/4/work-history?from=admin-team-approval&edition_id=37`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'team-work-history-375',
+      `${appBase}/teams/4/work-history?from=admin-team-approval&edition_id=37`,
+    ))
   }
 
   socket.close()

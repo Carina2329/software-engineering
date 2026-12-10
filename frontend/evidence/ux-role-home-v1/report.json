@@ -1,11 +1,10 @@
 {
   "appUrl": "http://127.0.0.1:5173/#/",
-  "generatedAt": "2026-12-10T10:56:58.167Z",
+  "generatedAt": "2026-12-10T11:23:10.725Z",
   "failures": [],
   "results": [
     {
       "account": "student_a",
-      "expectedRole": "STUDENT",
       "expectedRoleLabel": "学生",
       "expectedNav": [
         "首页",
@@ -725,14 +724,403 @@
           "quickButtonRightGap": null,
           "buttonWidthBeforeLongText": null,
           "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-edition-detail-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-edition-detail-375.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-teams-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-teams-375.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-team-detail-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-team-detail-375.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-team-work-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-team-work-375.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-team-work-history-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-team-work-history-375.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-profile-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-profile-375.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-schools-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "学生",
+          "nav": [
+            "首页",
+            "竞赛中心",
+            "我的队伍"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-schools-375.png"
         }
       ],
       "runtimeErrors": []
     },
     {
       "account": "admin_demo",
-      "expectedRole": "ADMIN",
       "expectedRoleLabel": "管理员",
       "expectedNav": [
         "首页",
@@ -1363,7 +1751,68 @@
         "buttonWidthAfterLongText": null,
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-375.png"
       },
-      "routes": [],
+      "routes": [
+        {
+          "heading": "",
+          "role": "管理员",
+          "nav": [
+            "首页",
+            "管理后台",
+            "平台总览"
+          ],
+          "viewportWidth": 1280,
+          "scrollWidth": 1280,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-team-work-history-1280.png"
+        },
+        {
+          "heading": "",
+          "role": "管理员",
+          "nav": [
+            "首页",
+            "管理后台",
+            "平台总览"
+          ],
+          "viewportWidth": 375,
+          "scrollWidth": 375,
+          "pageOverflow": false,
+          "shortButtons": [],
+          "filterFieldBeforeAction": null,
+          "clippedButtons": [],
+          "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
+          "quickRowDebug": null,
+          "quickRowPaddingRight": null,
+          "quickButtonRightGap": null,
+          "buttonWidthBeforeLongText": null,
+          "buttonWidthAfterLongText": null,
+          "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-team-work-history-375.png"
+        }
+      ],
       "runtimeErrors": []
     },
     {

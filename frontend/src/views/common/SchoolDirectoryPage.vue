@@ -72,7 +72,6 @@ onMounted(loadSchools)
   <main class="school-page">
     <PageHeader
       class="school-header"
-      eyebrow="School directory"
       title="学校目录"
       subtitle="仅展示已启用且省份有效的学校。"
       :show-back="true"

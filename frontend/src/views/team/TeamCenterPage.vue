@@ -65,20 +65,60 @@ onMounted(async () => { await ensureCurrentMenus(); await load() })
         <el-form-item label="队伍"><el-input v-model="filter.keyword" clearable placeholder="队伍名称或编码" @keyup.enter="search" /></el-form-item>
         <el-form-item><el-button type="primary" @click="search">查询</el-button></el-form-item>
       </el-form>
-      <el-table v-loading="loading" :data="teams" border row-key="id">
+      <el-table v-loading="loading" :data="teams" border row-key="id" class="team-table">
         <el-table-column prop="team_name" label="队伍名称" min-width="220" /><el-table-column prop="team_code" label="队伍编码" width="150"><template #default="{ row }"><code>{{ row.team_code }}</code></template></el-table-column>
         <el-table-column prop="member_count" label="人数" width="80" /><el-table-column label="状态" width="130"><template #default="{ row }"><el-tag :type="TEAM_STATUS_TAG_TYPES[row.status as TeamStatus]" effect="plain">{{ TEAM_STATUS_LABELS[row.status as TeamStatus] }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="100"><template #default="{ row }"><el-button link type="primary" @click="openTeam(row.id)">查看</el-button></template></el-table-column>
       </el-table>
+      <div v-if="teams.length" class="team-mobile-list">
+        <article v-for="team in teams" :key="team.id" class="team-mobile-item">
+          <div class="team-mobile-item__heading">
+            <div>
+              <strong>{{ team.team_name }}</strong>
+              <span>{{ team.team_code }}</span>
+            </div>
+            <el-tag :type="TEAM_STATUS_TAG_TYPES[team.status]" effect="plain">
+              {{ TEAM_STATUS_LABELS[team.status] }}
+            </el-tag>
+          </div>
+          <div class="team-mobile-item__footer">
+            <span>{{ team.member_count }} 人</span>
+            <el-button link type="primary" @click="openTeam(team.id)">查看队伍</el-button>
+          </div>
+        </article>
+      </div>
+      <el-empty v-else-if="!loading" description="当前筛选下没有队伍" :image-size="72" />
       <div class="pagination"><el-pagination v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next" background @current-change="load" @size-change="search" /></div>
     </el-card>
-    <el-dialog v-model="dialogVisible" title="创建队伍" width="480px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" title="创建队伍" width="min(480px, 92vw)" destroy-on-close>
       <el-form label-position="top"><el-form-item label="队伍名称" required><el-input v-model="teamName" maxlength="64" show-word-limit placeholder="请输入队伍名称" /></el-form-item></el-form>
-      <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="creating" @click="submitCreate">创建 DRAFT 队伍</el-button></template>
+      <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="creating" @click="submitCreate">创建队伍</el-button></template>
     </el-dialog>
   </div>
 </template>
 <style scoped>
 .team-center-page { display: grid; gap: 16px; width: min(1120px, 100%); margin: 0 auto; padding: clamp(24px, 4vw, 44px) var(--space-4) 80px; }
 .filter-row { margin-bottom: 4px; }.status-select { width: 150px; }.pagination { display: flex; justify-content: flex-end; margin-top: 18px; } code { color: #47665c; font-family: Consolas, monospace; }
+.team-mobile-list { display: none; }
+@media (max-width: 720px) {
+  .filter-row { display: grid; }
+  .filter-row :deep(.el-form-item) { display: grid; margin-right: 0; }
+  .filter-row :deep(.el-form-item__content),
+  .filter-row :deep(.el-input),
+  .filter-row :deep(.el-select),
+  .status-select { width: 100%; }
+  .team-table { display: none; }
+  .team-mobile-list { display: grid; }
+  .team-mobile-item { display: grid; gap: var(--space-3); padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
+  .team-mobile-item__heading,
+  .team-mobile-item__footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .team-mobile-item__heading > div { display: grid; min-width: 0; gap: 2px; }
+  .team-mobile-item__heading strong { overflow-wrap: anywhere; color: var(--color-text-primary); }
+  .team-mobile-item__heading span,
+  .team-mobile-item__footer > span { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+  .team-mobile-item :deep(.el-button.is-link) { min-height: 44px; padding: 0; }
+  .pagination { justify-content: flex-start; }
+  .pagination :deep(.el-pagination) { flex-wrap: wrap; justify-content: flex-start; row-gap: var(--space-2); }
+  .pagination :deep(.el-pagination__sizes) { display: none; }
+}
 </style>
