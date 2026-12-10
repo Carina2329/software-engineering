@@ -8260,7 +8260,7 @@
           "评审管理"
         ],
         "summary": "查询评分维度",
-        "description": "返回 1～10 个有效评分维度；每项固定 0-100 分，权重合计 100.00，按 sort_no 排序。评委只读，管理员可编辑；首次成功分配后冻结。",
+        "description": "返回 1～10 个有效评分维度并按 sort_no 排序。每项固定 0-100 分；首次分配前允许权重合计暂时小于 100.00，首次成功分配并冻结时必须为 100.00。评委只读，管理员可编辑。",
         "operationId": "ep_052",
         "security": [
           {
@@ -8386,7 +8386,7 @@
           "评审管理"
         ],
         "summary": "新增评分维度",
-        "description": "管理员新增评分维度。每次成功保存后有效维度必须为 1～10 个，权重合计 100.00；维度冻结时间非空时返回 409。软删除维度允许重新创建同名维度。",
+        "description": "管理员新增评分维度。保存后有效维度必须为 1～10 个；首次分配评审任务前允许权重合计暂时小于 100.00，冻结时必须为 100.00。维度冻结时间非空时返回 409。软删除维度允许重新创建同名维度。",
         "operationId": "ep_053",
         "security": [
           {
@@ -8505,7 +8505,7 @@
                   },
                   "weight": {
                     "type": "string",
-                    "description": "0.01～100.00；最终有效权重合计必须为 100.00"
+                    "description": "0.01～100.00；首次分配并冻结时有效权重合计必须为 100.00"
                   },
                   "description": {
                     "type": "string",
@@ -8529,7 +8529,7 @@
           "评审管理"
         ],
         "summary": "修改评分维度",
-        "description": "管理员修改未冻结评分维度；必须提交 rubric 的 version。冻结后不可修改。分数范围固定 0-100，不再接受 score_range 变更。",
+        "description": "管理员修改未冻结评分维度；必须提交 rubric 的 version。冻结后不可修改。分数范围固定 0-100，不再接受 score_range 变更；首次分配前允许权重合计暂时小于 100.00。",
         "operationId": "ep_054",
         "security": [
           {
@@ -8684,7 +8684,7 @@
           "评审管理"
         ],
         "summary": "删除评分维度",
-        "description": "管理员软删除未冻结评分维度并写审计。删除后有效维度数仍必须在 1～10，权重合计仍为 100.00；冻结后返回 409，已有评分快照不得丢失。",
+        "description": "管理员软删除未冻结评分维度并写审计。不能删除最后一个有效维度，删除后有效维度数必须保持 1～10；删除后允许权重合计暂时小于 100.00，权重合计 100.00 只在第一次分配评审任务、冻结维度时校验。冻结后返回 409，已有评分快照不得丢失。",
         "operationId": "ep_114",
         "security": [
           {
@@ -9014,7 +9014,7 @@
           "评审管理"
         ],
         "summary": "分配评审任务",
-        "description": "管理员只能为届次范围内当前 SUBMITTED 作品分配 2～3 名无冲突评委。同一作品和评委只允许一条历史任务；补分配后有效评委仍不得超过 3 名。首次成功分配在同一事务中冻结评分维度。",
+        "description": "管理员按作品配置评委，不使用全局 submission_ids 与 reviewer_ids 笛卡尔积。items 最多 100 件；每件作品 reviewer_ids 为 1～3 个。首次分配后有效评委为 2～3 名；补分配允许只增加 1 名，最终不得超过 3 名。同一作品和评委只允许一条历史任务；首次成功分配在同一事务中冻结评分维度。",
         "operationId": "ep_056",
         "security": [
           {
@@ -9123,29 +9123,38 @@
                 "additionalProperties": false,
                 "required": [
                   "edition_id",
-                  "submission_ids",
-                  "reviewer_ids"
+                  "items"
                 ],
                 "properties": {
                   "edition_id": {
                     "type": "string"
                   },
-                  "submission_ids": {
+                  "items": {
                     "type": "array",
                     "minItems": 1,
                     "maxItems": 100,
                     "uniqueItems": true,
                     "items": {
-                      "type": "string"
-                    }
-                  },
-                  "reviewer_ids": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 3,
-                    "uniqueItems": true,
-                    "items": {
-                      "type": "string"
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "submission_id",
+                        "reviewer_ids"
+                      ],
+                      "properties": {
+                        "submission_id": {
+                          "type": "string"
+                        },
+                        "reviewer_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -15376,7 +15385,7 @@
           "评审管理"
         ],
         "summary": "查询可分配评委",
-        "description": "管理员查询当前 SUBMITTED 作品可新增的评委候选。只返回启用 REVIEWER 且不与本队队长、当前或历史指导教师、成员学校+学号快照冲突，并且该作品尚无有效历史任务的人员。",
+        "description": "管理员查询当前 SUBMITTED 作品可新增的评委候选。只返回启用 REVIEWER，并排除本队队长、本队当前指导教师、学校与学号同时匹配任一成员快照的账号、历史遗留非空 team_member.user_id 对应账号，以及该作品已存在历史任务的评委。",
         "operationId": "ep_115",
         "security": [
           {
@@ -15501,7 +15510,8 @@
           "sys_user",
           "team",
           "team_member",
-          "team_registration"
+          "team_registration",
+          "team_teacher_application"
         ]
       }
     },

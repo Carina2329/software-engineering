@@ -422,7 +422,7 @@ BEGIN
     AND (
       rr.weight <= 0.00
       OR rr.weight > 100.00
-      OR rr.score_range <> '0-100'
+      OR rr.score_range NOT IN ('0', '0-100')
       OR rr.sort_no < 0
     );
 
@@ -445,6 +445,11 @@ BEGIN
     CONCAT('active_weight_total=', CAST(SUM(rr.weight) AS CHAR))
   FROM review_rubric rr
   WHERE rr.deleted = 0
+    AND EXISTS (
+      SELECT 1
+        FROM review_assignment ra
+       WHERE ra.edition_id = rr.edition_id
+    )
   GROUP BY rr.edition_id
   HAVING SUM(rr.weight) <> 100.00;
 

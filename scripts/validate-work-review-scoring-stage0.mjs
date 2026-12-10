@@ -65,10 +65,45 @@ assert(
   rubricDeleteParameters.some(parameter => parameter.name === 'rubric_version' && parameter.in === 'query'),
   'EP-114 must use query parameter rubric_version'
 )
+const rubricDeleteDescription = doc.paths['/rubrics/{rubric_id}'].delete.description
+assert(
+  rubricDeleteDescription.includes('不能删除最后一个有效维度'),
+  'EP-114 must reject deleting the last active rubric'
+)
+assert(
+  rubricDeleteDescription.includes('允许权重合计暂时小于 100.00'),
+  'EP-114 must allow the unfrozen weight total to remain below 100'
+)
 const cancelBody =
   doc.paths['/review-assignments/{assignment_id}/cancel'].post.requestBody.content['application/json'].schema
 assert(cancelBody.required.includes('cancel_reason'), 'EP-116 must require cancel_reason')
 assert(cancelBody.properties.cancel_reason?.maxLength === 500, 'EP-116 cancel_reason maxLength must be 500')
+
+const assignmentBody =
+  doc.paths['/review-assignments'].post.requestBody.content['application/json'].schema
+assert(
+  JSON.stringify(assignmentBody.required) === JSON.stringify(['edition_id', 'items']),
+  'EP-056 must use edition_id plus per-submission items'
+)
+assert(!assignmentBody.properties.submission_ids, 'EP-056 must not accept global submission_ids')
+assert(!assignmentBody.properties.reviewer_ids, 'EP-056 must not accept global reviewer_ids')
+assert(assignmentBody.properties.items?.maxItems === 100, 'EP-056 items must have maxItems=100')
+assert(
+  assignmentBody.properties.items?.items?.properties?.reviewer_ids?.maxItems === 3,
+  'EP-056 reviewer_ids per submission must have maxItems=3'
+)
+
+const reviewerDescription =
+  doc.paths['/submissions/{submission_id}/available-reviewers'].get.description
+for (const requiredText of [
+  '本队队长',
+  '本队当前指导教师',
+  '学校与学号同时匹配任一成员快照',
+  '历史遗留非空 team_member.user_id'
+]) {
+  assert(reviewerDescription.includes(requiredText), `EP-115 conflict description is missing ${requiredText}`)
+}
+assert(!reviewerDescription.includes('历史指导教师'), 'EP-115 must not permanently exclude historical teachers')
 
 const createProperties =
   doc.paths['/teams/{team_id}/submissions'].post.requestBody.content['application/json'].schema.properties
@@ -102,6 +137,16 @@ for (const check of [
   assert(preflight.includes(`'${check}'`), `preflight is missing check ${check}`)
 }
 assert(preflight.includes("SIGNAL SQLSTATE '45000'"), 'preflight must fail closed with SQLSTATE 45000')
+assert(
+  preflight.includes("rr.score_range NOT IN ('0', '0-100')"),
+  'preflight must accept legacy score_range=0 until migration'
+)
+assert(
+  /'rubric_weight_total_invalid'[\s\S]*?AND EXISTS \([\s\S]*?WHERE ra\.edition_id = rr\.edition_id[\s\S]*?HAVING SUM\(rr\.weight\) <> 100\.00/.test(
+    preflight
+  ),
+  'rubric weight total must only be enforced for editions with assignment history'
+)
 
 const summary = read(summaryPath)
 assert(summary.includes('- 文档版本：1.9.0'), 'interface summary version must be 1.9.0')
@@ -115,6 +160,8 @@ assert(summary.includes('| EP-116 | POST | `/review-assignments/{assignment_id}/
 assert(summary.includes('| EP-117 | GET | `/editions/{edition_id}/review-progress`'), 'summary is missing EP-117')
 assert(summary.includes('| EP-118 | GET | `/search/contests/suggest`'), 'summary is missing EP-118')
 assert(summary.includes('| EP-119 | GET | `/search/contests`'), 'summary is missing EP-119')
+assert(summary.includes('冻结前允许权重合计小于 100'), 'summary must document pre-freeze rubric weights')
+assert(summary.includes('按作品逐项配置评委'), 'summary must document EP-056 per-submission assignment')
 
 console.log(
   JSON.stringify(
