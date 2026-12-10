@@ -92,6 +92,10 @@ assert(
   assignmentBody.properties.items?.items?.properties?.reviewer_ids?.maxItems === 3,
   'EP-056 reviewer_ids per submission must have maxItems=3'
 )
+assert(
+  doc.paths['/review-assignments'].post.description.includes('重复的 submission_id 必须拒绝'),
+  'EP-056 must reject duplicate submission_id values in items'
+)
 
 const reviewerDescription =
   doc.paths['/submissions/{submission_id}/available-reviewers'].get.description
