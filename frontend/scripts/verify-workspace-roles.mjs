@@ -187,6 +187,17 @@ async function verifyAccount(account, index) {
           clientWidth: element.clientWidth,
           scrollWidth: element.scrollWidth,
         }))
+      const summarizeRect = (element) => {
+        if (!element) return null
+        const rect = element.getBoundingClientRect()
+        return {
+          left: Math.round(rect.left * 10) / 10,
+          right: Math.round(rect.right * 10) / 10,
+          width: Math.round(rect.width * 10) / 10,
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+        }
+      }
       return {
         heading: document.querySelector('.role-home h1')?.textContent.trim() ?? '',
         role: document.querySelector('.workspace-user__role')?.textContent.trim() ?? '',
@@ -206,6 +217,14 @@ async function verifyAccount(account, index) {
           : null,
         clippedButtons,
         maskedOverflow,
+        geometry: {
+          viewport: window.innerWidth,
+          roleHome: summarizeRect(document.querySelector('.role-home')),
+          focusPanel: summarizeRect(document.querySelector('.focus-panel')),
+          quickList: summarizeRect(document.querySelector('.quick-list')),
+          quickRow: summarizeRect(document.querySelector('.quick-row')),
+          quickButton: summarizeRect(document.querySelector('.quick-row .el-button')),
+        },
       }
     })()`)
     const screenshot = await send('Page.captureScreenshot', {
@@ -218,6 +237,8 @@ async function verifyAccount(account, index) {
   }
 
   const desktop = await capture(1280, 1000, '1280')
+  const wide = await capture(1440, 900, '1440')
+  const ultrawide = await capture(1920, 1080, '1920')
   const midDesktop = await capture(1024, 900, '1024')
   const tablet = await capture(768, 900, '768')
   const mobile = await capture(375, 900, '375')
@@ -237,6 +258,8 @@ async function verifyAccount(account, index) {
     expectedRoleLabel: account.role,
     expectedNav: account.nav,
     desktop,
+    wide,
+    ultrawide,
     midDesktop,
     tablet,
     mobile,
@@ -251,7 +274,7 @@ for (let index = 0; index < accounts.length; index += 1) {
 }
 
 const failures = results.flatMap((result) =>
-  [result.desktop, result.midDesktop, result.tablet, result.mobile, ...result.routes]
+  [result.desktop, result.wide, result.ultrawide, result.midDesktop, result.tablet, result.mobile, ...result.routes]
     .filter((item) =>
       item.pageOverflow
       || item.shortButtons.length > 0

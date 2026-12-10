@@ -1,6 +1,6 @@
 {
   "appUrl": "http://127.0.0.1:5173/#/",
-  "generatedAt": "2026-12-10T10:29:16.550Z",
+  "generatedAt": "2026-12-10T10:42:14.873Z",
   "failures": [],
   "results": [
     {
@@ -27,7 +27,155 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1280,
+          "roleHome": {
+            "left": 20,
+            "right": 1260,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 44,
+            "right": 1236,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": {
+            "left": 44,
+            "right": 1236,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickRow": {
+            "left": 45,
+            "right": 1235,
+            "width": 1190,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickButton": {
+            "left": 1103,
+            "right": 1235,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1280.png"
+      },
+      "wide": {
+        "heading": "演示学生 A，下午好",
+        "role": "学生",
+        "nav": [
+          "首页",
+          "竞赛中心",
+          "我的队伍"
+        ],
+        "viewportWidth": 1440,
+        "scrollWidth": 1440,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1440,
+          "roleHome": {
+            "left": 100,
+            "right": 1340,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 124,
+            "right": 1316,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": {
+            "left": 124,
+            "right": 1316,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickRow": {
+            "left": 125,
+            "right": 1315,
+            "width": 1190,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickButton": {
+            "left": 1183,
+            "right": 1315,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1440.png"
+      },
+      "ultrawide": {
+        "heading": "演示学生 A，下午好",
+        "role": "学生",
+        "nav": [
+          "首页",
+          "竞赛中心",
+          "我的队伍"
+        ],
+        "viewportWidth": 1920,
+        "scrollWidth": 1920,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1920,
+          "roleHome": {
+            "left": 340,
+            "right": 1580,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 364,
+            "right": 1556,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": {
+            "left": 364,
+            "right": 1556,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickRow": {
+            "left": 365,
+            "right": 1555,
+            "width": 1190,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickButton": {
+            "left": 1423,
+            "right": 1555,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1920.png"
       },
       "midDesktop": {
         "heading": "演示学生 A，下午好",
@@ -44,6 +192,44 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1024,
+          "roleHome": {
+            "left": 0,
+            "right": 1024,
+            "width": 1024,
+            "clientWidth": 1024,
+            "scrollWidth": 1024
+          },
+          "focusPanel": {
+            "left": 24,
+            "right": 1000,
+            "width": 976,
+            "clientWidth": 974,
+            "scrollWidth": 974
+          },
+          "quickList": {
+            "left": 24,
+            "right": 1000,
+            "width": 976,
+            "clientWidth": 974,
+            "scrollWidth": 974
+          },
+          "quickRow": {
+            "left": 25,
+            "right": 999,
+            "width": 974,
+            "clientWidth": 974,
+            "scrollWidth": 974
+          },
+          "quickButton": {
+            "left": 867,
+            "right": 999,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-1024.png"
       },
       "tablet": {
@@ -61,6 +247,44 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 768,
+          "roleHome": {
+            "left": 0,
+            "right": 768,
+            "width": 768,
+            "clientWidth": 768,
+            "scrollWidth": 768
+          },
+          "focusPanel": {
+            "left": 24,
+            "right": 744,
+            "width": 720,
+            "clientWidth": 718,
+            "scrollWidth": 718
+          },
+          "quickList": {
+            "left": 24,
+            "right": 744,
+            "width": 720,
+            "clientWidth": 718,
+            "scrollWidth": 718
+          },
+          "quickRow": {
+            "left": 25,
+            "right": 743,
+            "width": 718,
+            "clientWidth": 718,
+            "scrollWidth": 718
+          },
+          "quickButton": {
+            "left": 611,
+            "right": 743,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-768.png"
       },
       "mobile": {
@@ -78,6 +302,44 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 375,
+          "roleHome": {
+            "left": 0,
+            "right": 375,
+            "width": 375,
+            "clientWidth": 375,
+            "scrollWidth": 375
+          },
+          "focusPanel": {
+            "left": 16,
+            "right": 359,
+            "width": 343,
+            "clientWidth": 341,
+            "scrollWidth": 341
+          },
+          "quickList": {
+            "left": 16,
+            "right": 359,
+            "width": 343,
+            "clientWidth": 341,
+            "scrollWidth": 341
+          },
+          "quickRow": {
+            "left": 17,
+            "right": 358,
+            "width": 341,
+            "clientWidth": 341,
+            "scrollWidth": 341
+          },
+          "quickButton": {
+            "left": 17,
+            "right": 358,
+            "width": 341,
+            "clientWidth": 339,
+            "scrollWidth": 339
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-375.png"
       },
       "routes": [
@@ -96,6 +358,14 @@
           "filterFieldBeforeAction": false,
           "clippedButtons": [],
           "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-contests-1280.png"
         },
         {
@@ -113,6 +383,14 @@
           "filterFieldBeforeAction": true,
           "clippedButtons": [],
           "maskedOverflow": [],
+          "geometry": {
+            "viewport": 375,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-contests-375.png"
         },
         {
@@ -130,6 +408,14 @@
           "filterFieldBeforeAction": null,
           "clippedButtons": [],
           "maskedOverflow": [],
+          "geometry": {
+            "viewport": 1280,
+            "roleHome": null,
+            "focusPanel": null,
+            "quickList": null,
+            "quickRow": null,
+            "quickButton": null
+          },
           "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\student_a-profile-1280.png"
         }
       ],
@@ -159,7 +445,155 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1280,
+          "roleHome": {
+            "left": 20,
+            "right": 1260,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 44,
+            "right": 1236,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": {
+            "left": 44,
+            "right": 1236,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickRow": {
+            "left": 45,
+            "right": 1235,
+            "width": 1190,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickButton": {
+            "left": 1103,
+            "right": 1235,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1280.png"
+      },
+      "wide": {
+        "heading": "演示管理员，下午好",
+        "role": "管理员",
+        "nav": [
+          "首页",
+          "管理后台",
+          "平台总览"
+        ],
+        "viewportWidth": 1440,
+        "scrollWidth": 1440,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1440,
+          "roleHome": {
+            "left": 100,
+            "right": 1340,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 124,
+            "right": 1316,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": {
+            "left": 124,
+            "right": 1316,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickRow": {
+            "left": 125,
+            "right": 1315,
+            "width": 1190,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickButton": {
+            "left": 1183,
+            "right": 1315,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1440.png"
+      },
+      "ultrawide": {
+        "heading": "演示管理员，下午好",
+        "role": "管理员",
+        "nav": [
+          "首页",
+          "管理后台",
+          "平台总览"
+        ],
+        "viewportWidth": 1920,
+        "scrollWidth": 1920,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1920,
+          "roleHome": {
+            "left": 340,
+            "right": 1580,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 364,
+            "right": 1556,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": {
+            "left": 364,
+            "right": 1556,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickRow": {
+            "left": 365,
+            "right": 1555,
+            "width": 1190,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickButton": {
+            "left": 1423,
+            "right": 1555,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1920.png"
       },
       "midDesktop": {
         "heading": "演示管理员，下午好",
@@ -176,6 +610,44 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1024,
+          "roleHome": {
+            "left": 0,
+            "right": 1024,
+            "width": 1024,
+            "clientWidth": 1024,
+            "scrollWidth": 1024
+          },
+          "focusPanel": {
+            "left": 24,
+            "right": 1000,
+            "width": 976,
+            "clientWidth": 974,
+            "scrollWidth": 974
+          },
+          "quickList": {
+            "left": 24,
+            "right": 1000,
+            "width": 976,
+            "clientWidth": 974,
+            "scrollWidth": 974
+          },
+          "quickRow": {
+            "left": 25,
+            "right": 999,
+            "width": 974,
+            "clientWidth": 974,
+            "scrollWidth": 974
+          },
+          "quickButton": {
+            "left": 867,
+            "right": 999,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-1024.png"
       },
       "tablet": {
@@ -193,6 +665,44 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 768,
+          "roleHome": {
+            "left": 0,
+            "right": 768,
+            "width": 768,
+            "clientWidth": 768,
+            "scrollWidth": 768
+          },
+          "focusPanel": {
+            "left": 24,
+            "right": 744,
+            "width": 720,
+            "clientWidth": 718,
+            "scrollWidth": 718
+          },
+          "quickList": {
+            "left": 24,
+            "right": 744,
+            "width": 720,
+            "clientWidth": 718,
+            "scrollWidth": 718
+          },
+          "quickRow": {
+            "left": 25,
+            "right": 743,
+            "width": 718,
+            "clientWidth": 718,
+            "scrollWidth": 718
+          },
+          "quickButton": {
+            "left": 611,
+            "right": 743,
+            "width": 132,
+            "clientWidth": 130,
+            "scrollWidth": 130
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-768.png"
       },
       "mobile": {
@@ -210,6 +720,44 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 375,
+          "roleHome": {
+            "left": 0,
+            "right": 375,
+            "width": 375,
+            "clientWidth": 375,
+            "scrollWidth": 375
+          },
+          "focusPanel": {
+            "left": 16,
+            "right": 359,
+            "width": 343,
+            "clientWidth": 341,
+            "scrollWidth": 341
+          },
+          "quickList": {
+            "left": 16,
+            "right": 359,
+            "width": 343,
+            "clientWidth": 341,
+            "scrollWidth": 341
+          },
+          "quickRow": {
+            "left": 17,
+            "right": 358,
+            "width": 341,
+            "clientWidth": 341,
+            "scrollWidth": 341
+          },
+          "quickButton": {
+            "left": 17,
+            "right": 358,
+            "width": 341,
+            "clientWidth": 339,
+            "scrollWidth": 339
+          }
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\admin_demo-375.png"
       },
       "routes": [],
@@ -235,7 +783,97 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1280,
+          "roleHome": {
+            "left": 20,
+            "right": 1260,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 44,
+            "right": 1236,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": null,
+          "quickRow": null,
+          "quickButton": null
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1280.png"
+      },
+      "wide": {
+        "heading": "联调评审，下午好",
+        "role": "评委",
+        "nav": [
+          "首页"
+        ],
+        "viewportWidth": 1440,
+        "scrollWidth": 1440,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1440,
+          "roleHome": {
+            "left": 100,
+            "right": 1340,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 124,
+            "right": 1316,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": null,
+          "quickRow": null,
+          "quickButton": null
+        },
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1440.png"
+      },
+      "ultrawide": {
+        "heading": "联调评审，下午好",
+        "role": "评委",
+        "nav": [
+          "首页"
+        ],
+        "viewportWidth": 1920,
+        "scrollWidth": 1920,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "filterFieldBeforeAction": null,
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1920,
+          "roleHome": {
+            "left": 340,
+            "right": 1580,
+            "width": 1240,
+            "clientWidth": 1240,
+            "scrollWidth": 1240
+          },
+          "focusPanel": {
+            "left": 364,
+            "right": 1556,
+            "width": 1192,
+            "clientWidth": 1190,
+            "scrollWidth": 1190
+          },
+          "quickList": null,
+          "quickRow": null,
+          "quickButton": null
+        },
+        "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1920.png"
       },
       "midDesktop": {
         "heading": "联调评审，下午好",
@@ -250,6 +888,26 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 1024,
+          "roleHome": {
+            "left": 0,
+            "right": 1024,
+            "width": 1024,
+            "clientWidth": 1024,
+            "scrollWidth": 1024
+          },
+          "focusPanel": {
+            "left": 24,
+            "right": 1000,
+            "width": 976,
+            "clientWidth": 974,
+            "scrollWidth": 974
+          },
+          "quickList": null,
+          "quickRow": null,
+          "quickButton": null
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-1024.png"
       },
       "tablet": {
@@ -265,6 +923,26 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 768,
+          "roleHome": {
+            "left": 0,
+            "right": 768,
+            "width": 768,
+            "clientWidth": 768,
+            "scrollWidth": 768
+          },
+          "focusPanel": {
+            "left": 24,
+            "right": 744,
+            "width": 720,
+            "clientWidth": 718,
+            "scrollWidth": 718
+          },
+          "quickList": null,
+          "quickRow": null,
+          "quickButton": null
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-768.png"
       },
       "mobile": {
@@ -280,6 +958,26 @@
         "filterFieldBeforeAction": null,
         "clippedButtons": [],
         "maskedOverflow": [],
+        "geometry": {
+          "viewport": 375,
+          "roleHome": {
+            "left": 0,
+            "right": 375,
+            "width": 375,
+            "clientWidth": 375,
+            "scrollWidth": 375
+          },
+          "focusPanel": {
+            "left": 16,
+            "right": 359,
+            "width": 343,
+            "clientWidth": 341,
+            "scrollWidth": 341
+          },
+          "quickList": null,
+          "quickRow": null,
+          "quickButton": null
+        },
         "screenshotPath": "D:\\codex\\se\\develop-regression\\frontend\\evidence\\ux-role-home-v1\\it_reviewer-375.png"
       },
       "routes": [],
