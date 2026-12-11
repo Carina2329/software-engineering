@@ -78,7 +78,8 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
         BigDecimal weight = weight(request.getWeight());
         String name = text(request.getDimensionName(), "dimension_name", 100);
         Map<String, Object> fp = Map.of("edition_id", editionId, "name", name,
-                "weight", weight, "sort", request.getSortNo());
+                "weight", weight, "sort", request.getSortNo(),
+                "description", Objects.toString(request.getDescription(), ""));
         return execute(userId, "REVIEW_RUBRIC_CREATE", key, fp,
                 ReviewVos.RubricVersionVO.class,
                 () -> transactionTemplate.execute(s -> doCreateRubric(
@@ -117,6 +118,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
     public ReviewVos.RubricVersionVO updateRubric(
             Long rubricId, ReviewDtos.RubricUpdateRequest request, String key) {
         requireKey(key);
+        requireVersion(request == null ? null : request.getVersion());
         Long userId = currentUserProvider.requireUserId();
         ReviewRubricDO snapshot = requireRubric(rubricId);
         managedEdition(snapshot.getEditionId());
@@ -128,21 +130,24 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
         return execute(userId, "REVIEW_RUBRIC_UPDATE", key, fp,
                 ReviewVos.RubricVersionVO.class,
                 () -> transactionTemplate.execute(s -> doUpdateRubric(
-                        rubricId, request, userId)));
+                        rubricId, snapshot.getEditionId(), request, userId)));
     }
 
     private ReviewVos.RubricVersionVO doUpdateRubric(
-            Long id, ReviewDtos.RubricUpdateRequest request, Long userId) {
-        ReviewRubricDO row = rubricMapper.selectById(id);
-        if (row == null) throw notFound("评分维度不存在");
-        EditionWorkConfigDO config = lockConfig(row.getEditionId());
+            Long id, Long editionId, ReviewDtos.RubricUpdateRequest request, Long userId) {
+        EditionWorkConfigDO config = lockConfig(editionId);
         requireUnfrozen(config);
-        List<ReviewRubricDO> rows = rubricMapper.selectActiveByEditionForUpdate(row.getEditionId());
+        ReviewRubricDO row = rubricMapper.selectByIdForUpdate(id);
+        if (row == null || !Objects.equals(row.getEditionId(), editionId))
+            throw notFound("评分维度不存在");
+        List<ReviewRubricDO> rows = rubricMapper.selectActiveByEditionForUpdate(editionId);
         String name = request.getDimensionName() == null ? row.getDimensionName()
                 : text(request.getDimensionName(), "dimension_name", 100);
         BigDecimal weight = request.getWeight() == null ? row.getWeight()
                 : weight(request.getWeight());
         int sort = request.getSortNo() == null ? row.getSortNo() : request.getSortNo();
+        String description = request.getDescription() == null
+                ? row.getDescription() : trim(request.getDescription());
         if (rows.stream().anyMatch(r -> !r.getId().equals(id)
                 && r.getDimensionName().equals(name))) throw conflict("评分维度名称已存在");
         if (rows.stream().anyMatch(r -> !r.getId().equals(id)
@@ -152,7 +157,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 .eq(ReviewRubricDO::getId, id).eq(ReviewRubricDO::getVersion, request.getVersion())
                 .set(ReviewRubricDO::getDimensionName, name)
                 .set(ReviewRubricDO::getWeight, weight)
-                .set(ReviewRubricDO::getDescription, trim(request.getDescription()))
+                .set(ReviewRubricDO::getDescription, description)
                 .set(ReviewRubricDO::getSortNo, sort)
                 .set(ReviewRubricDO::getUpdatedAt, now)
                 .set(ReviewRubricDO::getUpdatedBy, userId)
@@ -167,6 +172,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
     public ReviewVos.RubricDeleteVO deleteRubric(
             Long rubricId, Integer rubricVersion, String key) {
         requireKey(key);
+        requireVersion(rubricVersion);
         ReviewRubricDO snapshot = requireRubric(rubricId);
         managedEdition(snapshot.getEditionId());
         Long userId = currentUserProvider.requireUserId();
@@ -174,22 +180,25 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 Map.of("rubric_id", rubricId, "rubric_version", rubricVersion),
                 ReviewVos.RubricDeleteVO.class,
                 () -> transactionTemplate.execute(s -> {
-                    ReviewRubricDO row = rubricMapper.selectById(rubricId);
-                    if (row == null) throw notFound("评分维度不存在");
-                    EditionWorkConfigDO config = lockConfig(row.getEditionId());
+                    EditionWorkConfigDO config = lockConfig(snapshot.getEditionId());
                     requireUnfrozen(config);
+                    if (!Objects.equals(config.getRubricVersion(), rubricVersion))
+                        throw conflict("评分维度配置版本冲突");
+                    ReviewRubricDO row = rubricMapper.selectByIdForUpdate(rubricId);
+                    if (row == null || !Objects.equals(row.getEditionId(), snapshot.getEditionId()))
+                        throw notFound("评分维度不存在");
                     List<ReviewRubricDO> rows = rubricMapper.selectActiveByEditionForUpdate(
-                            row.getEditionId());
+                            snapshot.getEditionId());
                     if (rows.size() <= 1) throw conflict("不能删除最后一个评分维度");
                     LocalDateTime now = now();
                     int updated = rubricMapper.update(null, Wrappers.<ReviewRubricDO>lambdaUpdate()
                             .eq(ReviewRubricDO::getId, rubricId)
-                            .eq(ReviewRubricDO::getVersion, rubricVersion)
+                            .eq(ReviewRubricDO::getVersion, row.getVersion())
                             .set(ReviewRubricDO::getDeleted, 1)
                             .set(ReviewRubricDO::getDeletedAt, now)
                             .set(ReviewRubricDO::getUpdatedAt, now)
                             .set(ReviewRubricDO::getUpdatedBy, userId)
-                            .set(ReviewRubricDO::getVersion, rubricVersion + 1));
+                            .set(ReviewRubricDO::getVersion, row.getVersion() + 1));
                     if (updated != 1) throw conflict("评分维度已变化");
                     int version = bumpRubricVersion(config, userId, now);
                     audit(userId, "REVIEW_RUBRIC_DELETE", rubricId, row.getEditionId());
@@ -213,19 +222,43 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
         List<ReviewAssignmentDO> rows = admin
                 ? assignmentMapper.selectAll()
                 : assignmentMapper.selectByReviewer(userId);
-        List<ReviewAssignmentDO> filtered = rows.stream()
+        List<ReviewAssignmentDO> filtered = new ArrayList<>(rows.stream()
                 .filter(r -> !admin || canManage(r.getEditionId()))
                 .filter(r -> editionId == null || r.getEditionId().equals(editionId))
                 .filter(r -> reviewerId == null || r.getReviewerId().equals(reviewerId))
                 .filter(r -> statusValue == null || r.getStatus().equals(statusValue))
                 .filter(r -> admin || r.getReviewerId().equals(userId))
-                .toList();
+                .toList());
+        applyAssignmentSort(filtered, sort);
         int from = Math.min((page - 1) * size, filtered.size());
         int to = Math.min(from + size, filtered.size());
         List<ReviewVos.AssignmentItemVO> items = filtered.subList(from, to).stream()
                 .map(this::assignmentVO).toList();
         return new ReviewVos.AssignmentPageVO(items, filtered.size(), page, size,
                 to < filtered.size());
+    }
+
+    private void applyAssignmentSort(List<ReviewAssignmentDO> rows, String sort) {
+        String value = trim(sort);
+        if (value == null) {
+            rows.sort(Comparator.comparing(ReviewAssignmentDO::getCreatedAt,
+                    Comparator.nullsLast(Comparator.reverseOrder())));
+            return;
+        }
+        boolean descending = value.startsWith("-");
+        String field = descending ? value.substring(1) : value;
+        Comparator<ReviewAssignmentDO> comparator = switch (field) {
+            case "created_at" -> Comparator.comparing(ReviewAssignmentDO::getCreatedAt,
+                    Comparator.nullsLast(Comparator.naturalOrder()));
+            case "updated_at" -> Comparator.comparing(ReviewAssignmentDO::getUpdatedAt,
+                    Comparator.nullsLast(Comparator.naturalOrder()));
+            case "submitted_at" -> Comparator.comparing(ReviewAssignmentDO::getSubmittedAt,
+                    Comparator.nullsLast(Comparator.naturalOrder()));
+            case "status" -> Comparator.comparing(ReviewAssignmentDO::getStatus,
+                    Comparator.nullsLast(Comparator.naturalOrder()));
+            default -> throw invalid("sort 只允许 created_at、updated_at、submitted_at、status");
+        };
+        rows.sort(descending ? comparator.reversed() : comparator);
     }
 
     private boolean canManage(Long editionId) {
@@ -256,9 +289,12 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
             ContestEditionDO edition, List<NormalizedAssignmentItem> items, Long userId) {
         LocalDateTime now = now();
         if (edition.getWorkDeadline() == null || edition.getPublishStart() == null
+                || edition.getReviewStart() == null
+                || !edition.getWorkDeadline().isBefore(edition.getReviewStart())
+                || !edition.getReviewStart().isBefore(edition.getPublishStart())
                 || now.isBefore(edition.getWorkDeadline())
                 || !now.isBefore(edition.getPublishStart()))
-            throw conflict("当前不在评审分配窗口");
+            throw conflict("作品截止、评审开始、公示开始必须完整且满足 work_deadline < review_start < publish_start，当前还必须处于分配窗口");
         EditionWorkConfigDO config = lockConfig(edition.getId());
         List<ReviewRubricDO> rubrics = rubricMapper.selectActiveByEditionForUpdate(edition.getId());
         validateRubricFreeze(rubrics);
@@ -272,7 +308,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
             List<ReviewAssignmentDO> existing = assignmentMapper
                     .selectBySubmissionForUpdate(submission.getId());
             long effective = existing.stream().filter(r -> r.getStatus() != 4).count();
-            if (existing.isEmpty()) {
+            if (effective == 0) {
                 if (item.reviewerIds().size() < 2 || item.reviewerIds().size() > 3)
                     throw invalid("首次分配每件作品必须选择 2-3 名评委");
             } else if (item.reviewerIds().size() != 1 || effective + 1 > 3) {
@@ -332,9 +368,12 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
     public ReviewVos.CancelVO cancel(
             Long assignmentId, ReviewDtos.CancelRequest request, String key) {
         requireKey(key);
+        requireVersion(request == null ? null : request.getVersion());
+        text(request.getCancelReason(), "cancel_reason", 500);
         Long userId = currentUserProvider.requireUserId();
         return execute(userId, "REVIEW_ASSIGNMENT_CANCEL", key,
-                Map.of("assignment_id", assignmentId, "version", request.getVersion()),
+                Map.of("assignment_id", assignmentId, "version", request.getVersion(),
+                        "cancel_reason", Objects.toString(request.getCancelReason(), "")),
                 ReviewVos.CancelVO.class,
                 () -> transactionTemplate.execute(s -> {
                     ReviewAssignmentDO row = assignmentMapper.selectByIdForUpdate(assignmentId);
@@ -426,9 +465,11 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
         Set<Long> submissions = new HashSet<>();
         List<NormalizedAssignmentItem> result = new ArrayList<>();
         for (ReviewDtos.AssignmentItem item : items) {
+            if (item == null) throw invalid("items 项不能为空");
             Long sid = parseId(item.getSubmissionId(), "submission_id");
             if (!submissions.add(sid)) throw invalid("items 中 submission_id 不能重复");
             Set<Long> reviewerIds = new LinkedHashSet<>();
+            if (item.getReviewerIds() == null) throw invalid("reviewer_ids 不能为空");
             for (String value : item.getReviewerIds())
                 if (!reviewerIds.add(parseId(value, "reviewer_id")))
                     throw invalid("reviewer_ids 不能重复");
@@ -481,6 +522,9 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
     private void requireKey(String key) {
         if (key == null || key.isBlank() || key.length() > 64)
             throw invalid("Idempotency-Key 必须为 1-64 位");
+    }
+    private void requireVersion(Integer version) {
+        if (version == null || version < 0) throw invalid("version 必须为非负整数");
     }
     private LocalDateTime now() { return LocalDateTime.now(clock.withZone(ZONE)); }
     private <T> T execute(Long userId, String operation, String key, Object fp,

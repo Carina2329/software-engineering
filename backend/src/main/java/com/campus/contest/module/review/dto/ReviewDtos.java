@@ -1,6 +1,7 @@
 package com.campus.contest.module.review.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 import java.util.List;
@@ -39,7 +40,7 @@ public final class ReviewDtos {
         @JsonProperty("edition_id")
         private String editionId;
         @NotNull @Size(min = 1, max = 100)
-        private List<AssignmentItem> items;
+        private List<@NotNull @Valid AssignmentItem> items;
     }
 
     @Data

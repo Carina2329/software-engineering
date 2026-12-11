@@ -9,6 +9,13 @@ import java.util.List;
 public interface ReviewRubricMapper extends BaseMapper<ReviewRubricDO> {
     @Select("""
             SELECT * FROM review_rubric
+             WHERE id = #{id} AND deleted = 0
+             LIMIT 1 FOR UPDATE
+            """)
+    ReviewRubricDO selectByIdForUpdate(@Param("id") Long id);
+
+    @Select("""
+            SELECT * FROM review_rubric
              WHERE edition_id = #{editionId} AND deleted = 0
              ORDER BY sort_no, id
             """)
