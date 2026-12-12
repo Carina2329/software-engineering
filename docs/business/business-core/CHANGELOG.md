@@ -1,5 +1,12 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-12 - 评分、盲评与文件权限阶段 4 后端
+
+- 完成 EP-057 类型化盲评视图、EP-058 覆盖保存评分、EP-059 全部维度确认和 EP-117 评审进度结果。
+- `review_score` 增加评分时维度名称与权重快照。
+- ASSIGNED 仅允许未取消任务访问 `BLIND_REVIEW` 材料，GUIDED 仅允许指导教师访问 `BLIND_REVIEW` 材料。
+- CANCELLED 任务不进入有效完成数和平均分；全部有效任务确认前不释放个人评分与平均分。
+
 ## 2026-12-10 - 评分维度与评审任务阶段 3 后端
 
 - 新增 `review:rubric:*`、`review:assignment:*`、`review:progress:view`、`review:result:view` 和 `review:score:submit` 权限种子。

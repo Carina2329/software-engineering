@@ -51,7 +51,7 @@ class FileAccessScopeMapperSqlTest {
     }
 
     @Test
-    @DisplayName("GUIDED SQL 要求队伍未逻辑删除，并且按 teacher_id 命中")
+    @DisplayName("GUIDED SQL 只允许指导教师访问 BLIND_REVIEW 材料")
     void guidedSqlRequiresUndeletedTeam() throws Exception {
         String sql = sqlOf("countGuidedAccess");
 
@@ -63,10 +63,11 @@ class FileAccessScopeMapperSqlTest {
         );
         assertThat(sql).contains("ws.deleted = 0");
         assertThat(sql).contains("ws.status in (1, 2)");
+        assertThat(sql).contains("material.visibility_snapshot = 'blind_review'");
     }
 
     @Test
-    @DisplayName("ASSIGNED SQL 要求评审指派记录未逻辑删除")
+    @DisplayName("ASSIGNED SQL 只允许有效任务访问 BLIND_REVIEW 材料")
     void assignedSqlRequiresUndeletedAssignment() throws Exception {
         String sql = sqlOf("countAssignedAccess");
 
@@ -75,6 +76,8 @@ class FileAccessScopeMapperSqlTest {
         assertThat(sql).contains("ra.reviewer_id = #{userid}");
         assertThat(sql).contains("ra.submission_id = material.submission_id");
         assertThat(sql).contains("ws.status = 1");
+        assertThat(sql).contains("ra.status <> 4");
+        assertThat(sql).contains("material.visibility_snapshot = 'blind_review'");
     }
 
     @Test

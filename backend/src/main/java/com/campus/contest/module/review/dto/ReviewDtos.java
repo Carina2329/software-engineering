@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.Data;
+import java.math.BigDecimal;
 import java.util.List;
 
 public final class ReviewDtos {
@@ -60,5 +61,35 @@ public final class ReviewDtos {
         @NotBlank @Size(max = 500)
         @JsonProperty("cancel_reason")
         private String cancelReason;
+    }
+
+    @Data
+    public static class ScoreSaveRequest {
+        @NotNull @Size(max = 10)
+        private List<@NotNull @Valid ScoreItem> scores;
+        @Size(max = 1000)
+        private String comment;
+        @NotNull @Min(0)
+        private Integer version;
+    }
+
+    @Data
+    public static class ScoreItem {
+        @NotBlank
+        @JsonProperty("rubric_id")
+        private String rubricId;
+        @NotNull
+        @DecimalMin("0.00")
+        @DecimalMax("100.00")
+        @Digits(integer = 3, fraction = 2)
+        private BigDecimal score;
+        @Size(max = 500)
+        private String comment;
+    }
+
+    @Data
+    public static class ReviewSubmitRequest {
+        @NotNull @Min(0)
+        private Integer version;
     }
 }

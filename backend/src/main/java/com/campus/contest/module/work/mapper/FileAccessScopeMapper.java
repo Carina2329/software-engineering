@@ -111,6 +111,7 @@ public interface FileAccessScopeMapper {
             WHERE wf.file_id = #{fileId}
               AND t.teacher_id = #{userId}
               AND ws.status IN (1, 2)
+              AND material.visibility_snapshot = 'BLIND_REVIEW'
             """)
     long countGuidedAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 
@@ -129,7 +130,9 @@ public interface FileAccessScopeMapper {
              AND ra.deleted = 0
             WHERE wf.file_id = #{fileId}
               AND ra.reviewer_id = #{userId}
+              AND ra.status <> 4
               AND ws.status = 1
+              AND material.visibility_snapshot = 'BLIND_REVIEW'
             """)
     long countAssignedAccess(@Param("fileId") Long fileId, @Param("userId") Long userId);
 }

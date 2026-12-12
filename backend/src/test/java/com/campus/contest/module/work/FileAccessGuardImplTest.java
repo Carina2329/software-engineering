@@ -240,6 +240,30 @@ class FileAccessGuardImplTest {
     }
 
     @Test
+    @DisplayName("ASSIGNED 不能访问 ADMIN_ONLY 或已取消任务文件")
+    void assignedReviewerCannotAccessAdminOnlyOrCancelledFile() {
+        login(6L, Set.of("REVIEWER"), Set.of("ASSIGNED"));
+        when(fileAccessScopeMapper.countFormalReferences(FILE_ID)).thenReturn(1L);
+        when(fileAccessScopeMapper.countAssignedAccess(FILE_ID, 6L)).thenReturn(0L);
+
+        assertThatThrownBy(() -> guard.requireDownloadable(file(STUDENT_B)))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    @DisplayName("GUIDED 不能访问 ADMIN_ONLY 材料")
+    void guidedTeacherCannotAccessAdminOnlyFile() {
+        login(5L, Set.of("TEACHER"), Set.of("GUIDED"));
+        when(fileAccessScopeMapper.countFormalReferences(FILE_ID)).thenReturn(1L);
+        when(fileAccessScopeMapper.countGuidedAccess(FILE_ID, 5L)).thenReturn(0L);
+
+        assertThatThrownBy(() -> guard.requireDownloadable(file(STUDENT_B)))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+    }
+
+    @Test
     @DisplayName("没有对应数据范围时不去查库，直接 404")
     void scopeNotGrantedDoesNotQueryDatabase() {
         login(6L, Set.of("REVIEWER"), Set.of("SELF"));

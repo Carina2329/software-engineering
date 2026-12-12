@@ -65,4 +65,93 @@ public final class ReviewVos {
             String status,
             int version
     ) {}
+
+    public record BlindFileVO(
+            @JsonProperty("file_id") String fileId,
+            @JsonProperty("mime_type") String mimeType,
+            @JsonProperty("file_size") long fileSize,
+            @JsonProperty("sort_no") int sortNo
+    ) {}
+
+    public record BlindMaterialVO(
+            @JsonProperty("submission_material_id") String submissionMaterialId,
+            @JsonProperty("material_name") String materialName,
+            @JsonProperty("material_type") String materialType,
+            @JsonProperty("sort_no") int sortNo,
+            @JsonProperty("url_value") String urlValue,
+            List<BlindFileVO> files
+    ) {}
+
+    public record ScoreVO(
+            @JsonProperty("rubric_id") String rubricId,
+            String score,
+            String comment
+    ) {}
+
+    public record BlindSubmissionVO(
+            @JsonProperty("assignment_id") String assignmentId,
+            String status,
+            @JsonProperty("submission_id") String submissionId,
+            @JsonProperty("version_no") int versionNo,
+            @JsonProperty("work_title") String workTitle,
+            String summary,
+            @JsonProperty("track_name_snapshot") String trackNameSnapshot,
+            @JsonProperty("topic_mode_snapshot") String topicModeSnapshot,
+            @JsonProperty("single_topic_title_snapshot") String singleTopicTitleSnapshot,
+            @JsonProperty("single_topic_description_snapshot") String singleTopicDescriptionSnapshot,
+            @JsonProperty("topic_name_snapshot") String topicNameSnapshot,
+            @JsonProperty("topic_description_snapshot") String topicDescriptionSnapshot,
+            @JsonProperty("project_name") String projectName,
+            @JsonProperty("project_direction") String projectDirection,
+            @JsonProperty("project_description") String projectDescription,
+            @JsonProperty("tech_keywords") String techKeywords,
+            @JsonProperty("innovation_summary") String innovationSummary,
+            List<BlindMaterialVO> materials,
+            List<RubricVO> dimensions,
+            List<ScoreVO> scores,
+            @JsonProperty("total_score") String totalScore,
+            String comment,
+            int version,
+            @JsonProperty("can_score") boolean canScore,
+            @JsonProperty("read_only") boolean readOnly
+    ) {}
+
+    public record ScoreSaveVO(
+            @JsonProperty("assignment_id") String assignmentId,
+            @JsonProperty("total_score") String totalScore,
+            String status,
+            int version
+    ) {}
+
+    public record ReviewSubmitVO(
+            @JsonProperty("assignment_id") String assignmentId,
+            String status
+    ) {}
+
+    public record AssignmentResultVO(
+            @JsonProperty("assignment_id") String assignmentId,
+            @JsonProperty("reviewer_id") String reviewerId,
+            String status,
+            @JsonProperty("total_score") String totalScore,
+            List<ScoreVO> scores
+    ) {}
+
+    public record SubmissionProgressVO(
+            @JsonProperty("submission_id") String submissionId,
+            @JsonProperty("work_title") String workTitle,
+            @JsonProperty("effective_assignment_count") long effectiveAssignmentCount,
+            @JsonProperty("submitted_count") long submittedCount,
+            @JsonProperty("cancelled_count") long cancelledCount,
+            @JsonProperty("results_released") boolean resultsReleased,
+            @JsonProperty("average_score") String averageScore,
+            @JsonProperty("assignment_results") List<AssignmentResultVO> assignmentResults
+    ) {}
+
+    public record ReviewProgressPageVO(
+            List<SubmissionProgressVO> items,
+            long total,
+            int page,
+            int size,
+            @JsonProperty("has_more") boolean hasMore
+    ) {}
 }

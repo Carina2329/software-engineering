@@ -40,4 +40,11 @@ public interface ReviewAssignmentMapper extends BaseMapper<ReviewAssignmentDO> {
              ORDER BY created_at DESC, id DESC
             """)
     List<ReviewAssignmentDO> selectByReviewer(@Param("reviewerId") Long reviewerId);
+
+    @Select("""
+            SELECT * FROM review_assignment
+             WHERE edition_id = #{editionId} AND deleted = 0
+             ORDER BY submission_id, id
+            """)
+    List<ReviewAssignmentDO> selectByEdition(@Param("editionId") Long editionId);
 }

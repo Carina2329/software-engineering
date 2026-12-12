@@ -89,4 +89,39 @@ public class ReviewController {
             @RequestHeader("Idempotency-Key") String key) {
         return Result.ok(service.cancel(assignmentId, request, key));
     }
+
+    @GetMapping("/review-assignments/{assignment_id}")
+    @PreAuthorize("hasAuthority('review:assignment:view')")
+    public Result<ReviewVos.BlindSubmissionVO> blindSubmission(
+            @PathVariable("assignment_id") Long assignmentId) {
+        return Result.ok(service.blindSubmission(assignmentId));
+    }
+
+    @PutMapping("/review-assignments/{assignment_id}/scores")
+    @PreAuthorize("hasAuthority('review:score:submit')")
+    public Result<ReviewVos.ScoreSaveVO> saveScores(
+            @PathVariable("assignment_id") Long assignmentId,
+            @Valid @RequestBody ReviewDtos.ScoreSaveRequest request,
+            @RequestHeader("Idempotency-Key") String key) {
+        return Result.ok(service.saveScores(assignmentId, request, key));
+    }
+
+    @PostMapping("/review-assignments/{assignment_id}/submit")
+    @PreAuthorize("hasAuthority('review:score:submit')")
+    public Result<ReviewVos.ReviewSubmitVO> submitReview(
+            @PathVariable("assignment_id") Long assignmentId,
+            @Valid @RequestBody ReviewDtos.ReviewSubmitRequest request,
+            @RequestHeader("Idempotency-Key") String key) {
+        return Result.ok(service.submitReview(assignmentId, request, key));
+    }
+
+    @GetMapping("/editions/{edition_id}/review-progress")
+    @PreAuthorize("hasAuthority('review:progress:view') and hasAuthority('review:result:view')")
+    public Result<ReviewVos.ReviewProgressPageVO> reviewProgress(
+            @PathVariable("edition_id") Long editionId,
+            @RequestParam(value = "submission_id", required = false) Long submissionId,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return Result.ok(service.reviewProgress(editionId, submissionId, page, size));
+    }
 }
