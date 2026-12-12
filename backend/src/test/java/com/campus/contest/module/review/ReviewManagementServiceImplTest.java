@@ -132,12 +132,23 @@ class ReviewManagementServiceImplTest {
         });
         when(configMapper.update(isNull(), any())).thenReturn(1);
 
-        ReviewDtos.RubricCreateRequest request = rubricCreateRequest("论文质量", "100.00");
+        ReviewDtos.RubricCreateRequest request = rubricCreateRequest("a".repeat(64), "100.00");
         var result = service.createRubric(EDITION, request, "create-rubric");
 
         assertThat(result.version()).isZero();
         assertThat(result.rubricVersion()).isEqualTo(5);
         verify(auditService).record(eq(USER), eq("REVIEW_RUBRIC_CREATE"), any());
+    }
+
+    @Test
+    @DisplayName("评分维度名称 65 字符返回 400")
+    void createRubricRejectsNameLongerThan64() {
+        ReviewDtos.RubricCreateRequest request = rubricCreateRequest("a".repeat(65), "100.00");
+
+        assertThatThrownBy(() -> service.createRubric(EDITION, request, "too-long"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(configMapper, never()).selectByEditionIdForUpdate(any());
     }
 
     @Test
@@ -756,6 +767,69 @@ class ReviewManagementServiceImplTest {
             assertThat(item.averageScore()).isEqualTo("85.00");
             assertThat(item.assignmentResults()).hasSize(2);
         });
+    }
+
+    @Test
+    @DisplayName("EP-117 1 名提交 + 1 名取消时不释放结果")
+    void progressDoesNotReleaseSingleEffectiveAssignment() {
+        ReviewAssignmentDO submitted = assignment(1L, 101L, SUBMITTED);
+        submitted.setTotalScore(new BigDecimal("90.00"));
+        ReviewAssignmentDO cancelled = assignment(2L, 102L, CANCELLED);
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(List.of(submitted, cancelled));
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+
+        var item = service.reviewProgress(EDITION, null, 1, 20).items().get(0);
+
+        assertThat(item.effectiveAssignmentCount()).isEqualTo(1);
+        assertThat(item.resultsReleased()).isFalse();
+        assertThat(item.averageScore()).isNull();
+        assertThat(item.assignmentResults()).isNull();
+    }
+
+    @Test
+    @DisplayName("EP-117 3 名有效评委全部确认时释放结果")
+    void progressReleasesThreeCompletedAssignments() {
+        ReviewAssignmentDO first = assignment(1L, 101L, SUBMITTED);
+        first.setTotalScore(new BigDecimal("90.00"));
+        ReviewAssignmentDO second = assignment(2L, 102L, SUBMITTED);
+        second.setTotalScore(new BigDecimal("80.00"));
+        ReviewAssignmentDO third = assignment(3L, 103L, SUBMITTED);
+        third.setTotalScore(new BigDecimal("70.00"));
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(
+                List.of(first, second, third));
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+        when(scoreMapper.selectActiveByAssignmentId(1L))
+                .thenReturn(List.of(score(RUBRIC, "90.00", "100.00")));
+        when(scoreMapper.selectActiveByAssignmentId(2L))
+                .thenReturn(List.of(score(RUBRIC, "80.00", "100.00")));
+        when(scoreMapper.selectActiveByAssignmentId(3L))
+                .thenReturn(List.of(score(RUBRIC, "70.00", "100.00")));
+
+        var item = service.reviewProgress(EDITION, null, 1, 20).items().get(0);
+
+        assertThat(item.resultsReleased()).isTrue();
+        assertThat(item.averageScore()).isEqualTo("80.00");
+        assertThat(item.assignmentResults()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("EP-117 4 名异常有效任务全部确认时仍不释放结果")
+    void progressDoesNotReleaseFourEffectiveAssignments() {
+        List<ReviewAssignmentDO> rows = new ArrayList<>();
+        for (long id = 1; id <= 4; id++) {
+            ReviewAssignmentDO row = assignment(id, 100L + id, SUBMITTED);
+            row.setTotalScore(new BigDecimal("90.00"));
+            rows.add(row);
+        }
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(rows);
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+
+        var item = service.reviewProgress(EDITION, null, 1, 20).items().get(0);
+
+        assertThat(item.effectiveAssignmentCount()).isEqualTo(4);
+        assertThat(item.resultsReleased()).isFalse();
+        assertThat(item.averageScore()).isNull();
+        assertThat(item.assignmentResults()).isNull();
     }
 
     private ReviewManagementServiceImpl serviceWith(IdempotencyService idempotencyService) {

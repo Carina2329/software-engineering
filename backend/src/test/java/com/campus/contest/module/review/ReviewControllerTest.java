@@ -88,6 +88,40 @@ class ReviewControllerTest {
     }
 
     @Test
+    @DisplayName("评分维度名称 64 字符可由 HTTP 接口成功提交")
+    void rubricNameAllows64Characters() throws Exception {
+        String name = "a".repeat(64);
+        when(service.createRubric(eq(30L), any(), eq("rubric-64")))
+                .thenReturn(new ReviewVos.RubricVersionVO("50", 0, 1));
+
+        mockMvc.perform(post("/api/v1/editions/30/rubrics")
+                        .header("Idempotency-Key", "rubric-64")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"dimension_name": "%s", "weight": "100.00", "sort_no": 1}
+                                """.formatted(name)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rubric_version").value(1));
+    }
+
+    @Test
+    @DisplayName("评分维度名称 65 字符由 Bean Validation 返回 400")
+    void rubricNameRejects65Characters() throws Exception {
+        String name = "a".repeat(65);
+
+        mockMvc.perform(post("/api/v1/editions/30/rubrics")
+                        .header("Idempotency-Key", "rubric-65")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"dimension_name": "%s", "weight": "100.00", "sort_no": 1}
+                                """.formatted(name)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(10001));
+
+        verify(service, never()).createRubric(eq(30L), any(), eq("rubric-65"));
+    }
+
+    @Test
     @DisplayName("EP-057 返回类型化盲评视图")
     void blindSubmissionUsesTypedResponse() throws Exception {
         when(service.blindSubmission(1L)).thenReturn(new ReviewVos.BlindSubmissionVO(

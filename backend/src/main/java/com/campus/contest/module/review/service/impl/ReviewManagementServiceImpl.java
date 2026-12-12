@@ -93,7 +93,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
         ContestEditionDO edition = managedEdition(editionId);
         Long userId = currentUserProvider.requireUserId();
         BigDecimal weight = weight(request.getWeight());
-        String name = text(request.getDimensionName(), "dimension_name", 100);
+        String name = text(request.getDimensionName(), "dimension_name", 64);
         Map<String, Object> fp = Map.of("edition_id", editionId, "name", name,
                 "weight", weight, "sort", request.getSortNo(),
                 "description", Objects.toString(request.getDescription(), ""));
@@ -159,7 +159,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
             throw notFound("评分维度不存在");
         List<ReviewRubricDO> rows = rubricMapper.selectActiveByEditionForUpdate(editionId);
         String name = request.getDimensionName() == null ? row.getDimensionName()
-                : text(request.getDimensionName(), "dimension_name", 100);
+                : text(request.getDimensionName(), "dimension_name", 64);
         BigDecimal weight = request.getWeight() == null ? row.getWeight()
                 : weight(request.getWeight());
         int sort = request.getSortNo() == null ? row.getSortNo() : request.getSortNo();
@@ -637,7 +637,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
         long effective = assignments.stream().filter(row -> row.getStatus() != CANCELLED).count();
         long submitted = assignments.stream().filter(row -> row.getStatus() == SUBMITTED).count();
         long cancelled = assignments.stream().filter(row -> row.getStatus() == CANCELLED).count();
-        boolean released = effective > 0 && effective == submitted;
+        boolean released = effective >= 2 && effective <= 3 && effective == submitted;
         String average = null;
         List<ReviewVos.AssignmentResultVO> results = null;
         if (released) {

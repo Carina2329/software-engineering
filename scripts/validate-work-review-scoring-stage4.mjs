@@ -37,6 +37,7 @@ const serviceTest = read(
   'backend/src/test/java/com/campus/contest/module/review/ReviewManagementServiceImplTest.java'
 )
 const changelog = read('docs/business/business-core/CHANGELOG.md')
+const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
 
 for (const endpoint of [
   '"/review-assignments/{assignment_id}"',
@@ -108,6 +109,13 @@ for (const unitToken of [
 }
 assert(changelog.includes('评分、盲评与文件权限阶段 4 后端'),
   'stage 4 changelog entry is missing')
+
+const rubricCreate = openapi.paths['/editions/{edition_id}/rubrics'].post
+  .requestBody.content['application/json'].schema.properties.dimension_name
+const rubricUpdate = openapi.paths['/rubrics/{rubric_id}'].patch
+  .requestBody.content['application/json'].schema.properties.dimension_name
+assert(rubricCreate.maxLength === 64, 'EP-053 dimension_name maxLength must be 64')
+assert(rubricUpdate.maxLength === 64, 'EP-054 dimension_name maxLength must be 64')
 
 console.log(JSON.stringify({
   ok: true,

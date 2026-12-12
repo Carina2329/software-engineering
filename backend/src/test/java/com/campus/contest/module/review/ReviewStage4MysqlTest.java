@@ -237,6 +237,49 @@ class ReviewStage4MysqlTest {
         });
     }
 
+    @Test
+    @DisplayName("真实 MySQL：仅 2～3 个有效且全部提交时释放结果")
+    void progressReleaseRequiresTwoToThreeEffectiveAssignments() {
+        seedBaseFixture();
+        insertAssignment(9_801_421L, 9_801_121L, 3, 0);
+        insertAssignment(9_801_422L, 9_801_122L, 4, 0);
+        jdbc.update("UPDATE review_assignment SET total_score=90.00 WHERE id=9801421");
+
+        var oneEffective = service.reviewProgress(EDITION, SUBMISSION, 1, 20)
+                .items().get(0);
+        assertThat(oneEffective.resultsReleased()).isFalse();
+        assertThat(oneEffective.averageScore()).isNull();
+        assertThat(oneEffective.assignmentResults()).isNull();
+
+        jdbc.update("""
+                UPDATE review_assignment
+                   SET status=3, total_score=80.00, version=version+1
+                 WHERE id=9801422
+                """);
+        var twoEffective = service.reviewProgress(EDITION, SUBMISSION, 1, 20)
+                .items().get(0);
+        assertThat(twoEffective.resultsReleased()).isTrue();
+        assertThat(twoEffective.averageScore()).isEqualTo("85.00");
+        assertThat(twoEffective.assignmentResults()).hasSize(2);
+
+        insertAssignment(9_801_423L, 9_801_123L, 3, 0);
+        jdbc.update("UPDATE review_assignment SET total_score=70.00 WHERE id=9801423");
+        var threeEffective = service.reviewProgress(EDITION, SUBMISSION, 1, 20)
+                .items().get(0);
+        assertThat(threeEffective.resultsReleased()).isTrue();
+        assertThat(threeEffective.averageScore()).isEqualTo("80.00");
+        assertThat(threeEffective.assignmentResults()).hasSize(3);
+
+        insertAssignment(9_801_424L, 9_801_124L, 3, 0);
+        jdbc.update("UPDATE review_assignment SET total_score=60.00 WHERE id=9801424");
+        var fourEffective = service.reviewProgress(EDITION, SUBMISSION, 1, 20)
+                .items().get(0);
+        assertThat(fourEffective.effectiveAssignmentCount()).isEqualTo(4);
+        assertThat(fourEffective.resultsReleased()).isFalse();
+        assertThat(fourEffective.averageScore()).isNull();
+        assertThat(fourEffective.assignmentResults()).isNull();
+    }
+
     private void seedBaseFixture() {
         jdbc.update("""
                 UPDATE contest_edition

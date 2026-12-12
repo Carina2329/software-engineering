@@ -12,7 +12,7 @@ public final class ReviewDtos {
 
     @Data
     public static class RubricCreateRequest {
-        @NotBlank @Size(max = 100)
+        @NotBlank @Size(max = 64)
         @JsonProperty("dimension_name")
         private String dimensionName;
         @NotBlank private String weight;
@@ -24,7 +24,7 @@ public final class ReviewDtos {
 
     @Data
     public static class RubricUpdateRequest {
-        @Size(max = 100)
+        @Size(max = 64)
         @JsonProperty("dimension_name")
         private String dimensionName;
         private String weight;

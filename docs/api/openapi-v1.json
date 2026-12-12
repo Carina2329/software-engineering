@@ -8501,7 +8501,7 @@
                   "dimension_name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 64
                   },
                   "weight": {
                     "type": "string",
@@ -8654,7 +8654,7 @@
                   "dimension_name": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 64
                   },
                   "weight": {
                     "type": "string",
