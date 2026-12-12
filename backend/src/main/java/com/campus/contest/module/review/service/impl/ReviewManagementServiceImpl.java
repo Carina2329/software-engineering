@@ -12,18 +12,26 @@ import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.review.dto.ReviewDtos;
 import com.campus.contest.module.review.entity.ReviewAssignmentDO;
 import com.campus.contest.module.review.entity.ReviewRubricDO;
+import com.campus.contest.module.review.entity.ReviewScoreDO;
 import com.campus.contest.module.review.mapper.AvailableReviewerMapper;
 import com.campus.contest.module.review.mapper.AvailableReviewerRow;
 import com.campus.contest.module.review.mapper.ReviewAssignmentMapper;
 import com.campus.contest.module.review.mapper.ReviewRubricMapper;
+import com.campus.contest.module.review.mapper.ReviewScoreMapper;
 import com.campus.contest.module.review.service.ReviewManagementService;
 import com.campus.contest.module.review.vo.ReviewVos;
 import com.campus.contest.module.system.dto.AuthorizationSnapshot;
 import com.campus.contest.module.system.service.AuthorizationSnapshotService;
 import com.campus.contest.module.work.entity.EditionWorkConfigDO;
+import com.campus.contest.module.work.entity.FileDO;
+import com.campus.contest.module.work.entity.WorkFileDO;
 import com.campus.contest.module.work.entity.WorkSubmissionDO;
+import com.campus.contest.module.work.entity.WorkSubmissionMaterialDO;
 import com.campus.contest.module.work.mapper.EditionWorkConfigMapper;
+import com.campus.contest.module.work.mapper.FileMapper;
+import com.campus.contest.module.work.mapper.WorkFileMapper;
 import com.campus.contest.module.work.mapper.WorkSubmissionMapper;
+import com.campus.contest.module.work.mapper.WorkSubmissionMaterialMapper;
 import com.campus.contest.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -48,13 +56,22 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
     private static final Map<Integer, String> STATUS = Map.of(
             1, "PENDING", 2, "IN_PROGRESS", 3, "SUBMITTED", 4, "CANCELLED"
     );
+    private static final int PENDING = 1;
+    private static final int IN_PROGRESS = 2;
+    private static final int SUBMITTED = 3;
+    private static final int CANCELLED = 4;
+    private static final String BLIND_REVIEW = "BLIND_REVIEW";
 
     private final ReviewRubricMapper rubricMapper;
     private final ReviewAssignmentMapper assignmentMapper;
+    private final ReviewScoreMapper scoreMapper;
     private final AvailableReviewerMapper reviewerMapper;
     private final EditionWorkConfigMapper configMapper;
     private final ContestEditionMapper editionMapper;
     private final WorkSubmissionMapper submissionMapper;
+    private final WorkSubmissionMaterialMapper submissionMaterialMapper;
+    private final WorkFileMapper workFileMapper;
+    private final FileMapper fileMapper;
     private final ContestAuthorizationService authorizationService;
     private final AuthorizationSnapshotService snapshotService;
     private final CurrentUserProvider currentUserProvider;
@@ -76,7 +93,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
         ContestEditionDO edition = managedEdition(editionId);
         Long userId = currentUserProvider.requireUserId();
         BigDecimal weight = weight(request.getWeight());
-        String name = text(request.getDimensionName(), "dimension_name", 100);
+        String name = text(request.getDimensionName(), "dimension_name", 64);
         Map<String, Object> fp = Map.of("edition_id", editionId, "name", name,
                 "weight", weight, "sort", request.getSortNo(),
                 "description", Objects.toString(request.getDescription(), ""));
@@ -142,7 +159,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
             throw notFound("评分维度不存在");
         List<ReviewRubricDO> rows = rubricMapper.selectActiveByEditionForUpdate(editionId);
         String name = request.getDimensionName() == null ? row.getDimensionName()
-                : text(request.getDimensionName(), "dimension_name", 100);
+                : text(request.getDimensionName(), "dimension_name", 64);
         BigDecimal weight = request.getWeight() == null ? row.getWeight()
                 : weight(request.getWeight());
         int sort = request.getSortNo() == null ? row.getSortNo() : request.getSortNo();
@@ -407,6 +424,415 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 }));
     }
 
+    @Override
+    public ReviewVos.BlindSubmissionVO blindSubmission(Long assignmentId) {
+        ReviewAssignmentDO assignment = requireOwnedAssignment(assignmentId);
+        WorkSubmissionDO submission = submissionMapper.selectById(assignment.getSubmissionId());
+        if (submission == null || submission.getDeleted() != 0
+                || submission.getStatus() != 1
+                || !Objects.equals(submission.getEditionId(), assignment.getEditionId()))
+            throw notFound("评审任务不存在");
+        ContestEditionDO edition = requireEdition(assignment.getEditionId());
+        List<ReviewRubricDO> dimensions = rubricMapper.selectActiveByEdition(edition.getId());
+        List<ReviewScoreDO> scores = scoreMapper.selectActiveByAssignmentId(assignment.getId());
+        List<ReviewVos.BlindMaterialVO> materials = blindMaterials(submission.getId());
+        boolean canScore = scoreWindow(edition, now())
+                && (assignment.getStatus() == PENDING || assignment.getStatus() == IN_PROGRESS);
+        return new ReviewVos.BlindSubmissionVO(
+                String.valueOf(assignment.getId()),
+                STATUS.getOrDefault(assignment.getStatus(), "UNKNOWN"),
+                String.valueOf(submission.getId()),
+                submission.getVersionNo(),
+                submission.getWorkTitle(),
+                submission.getSummary(),
+                submission.getTrackNameSnapshot(),
+                submission.getTopicModeSnapshot(),
+                submission.getSingleTopicTitleSnapshot(),
+                submission.getSingleTopicDescriptionSnapshot(),
+                submission.getTopicNameSnapshot(),
+                submission.getTopicDescriptionSnapshot(),
+                submission.getProjectName(),
+                submission.getProjectDirection(),
+                submission.getProjectDescription(),
+                submission.getTechKeywords(),
+                submission.getInnovationSummary(),
+                materials,
+                dimensions.stream().map(this::rubricVO).toList(),
+                scores.stream().map(this::scoreVO).toList(),
+                moneyOrNull(assignment.getTotalScore()),
+                assignment.getComment(),
+                assignment.getVersion(),
+                canScore,
+                !canScore
+        );
+    }
+
+    @Override
+    public ReviewVos.ScoreSaveVO saveScores(
+            Long assignmentId, ReviewDtos.ScoreSaveRequest request, String key) {
+        requireKey(key);
+        if (request == null) throw invalid("请求体不能为空");
+        requireVersion(request.getVersion());
+        List<NormalizedScore> scores = normalizeScores(request.getScores());
+        String comment = optionalText(request.getComment(), "comment", 1000);
+        ReviewAssignmentDO snapshot = requireOwnedAssignment(assignmentId);
+        Long userId = currentUserProvider.requireUserId();
+        Map<String, Object> fingerprint = new LinkedHashMap<>();
+        fingerprint.put("assignment_id", assignmentId);
+        fingerprint.put("version", request.getVersion());
+        fingerprint.put("comment", Objects.toString(comment, ""));
+        fingerprint.put("scores", scores);
+        return execute(userId, "REVIEW_SCORE_SAVE", key, fingerprint,
+                ReviewVos.ScoreSaveVO.class,
+                () -> transactionTemplate.execute(s -> doSaveScores(
+                        assignmentId, snapshot.getEditionId(), scores, comment,
+                        request.getVersion(), userId)));
+    }
+
+    private ReviewVos.ScoreSaveVO doSaveScores(
+            Long assignmentId, Long editionId, List<NormalizedScore> requested,
+            String comment, Integer expectedVersion, Long userId) {
+        EditionWorkConfigDO config = lockConfig(editionId);
+        if (config.getRubricFrozenAt() == null)
+            throw conflict("评分维度尚未冻结");
+        List<ReviewRubricDO> rubrics = rubricMapper.selectActiveByEditionForUpdate(editionId);
+        Map<Long, ReviewRubricDO> rubricById = rubrics.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        ReviewRubricDO::getId, value -> value));
+        ContestEditionDO edition = requireEdition(editionId);
+        LocalDateTime now = now();
+        requireScoreWindow(edition, now);
+        WorkSubmissionDO submission = submissionMapper.selectByIdForUpdate(
+                requireOwnedAssignment(assignmentId).getSubmissionId());
+        if (submission == null || submission.getDeleted() != 0
+                || submission.getStatus() != 1
+                || !Objects.equals(submission.getEditionId(), editionId))
+            throw notFound("评审任务不存在");
+        ReviewAssignmentDO assignment = assignmentMapper.selectByIdForUpdate(assignmentId);
+        requireWritableAssignment(assignment, userId, expectedVersion);
+        if (requested.stream().anyMatch(item -> !rubricById.containsKey(item.rubricId())))
+            throw invalid("评分维度不存在或已停用");
+        List<ReviewScoreDO> existing = scoreMapper.selectAllByAssignmentIdForUpdate(assignmentId);
+        Map<Long, ReviewScoreDO> existingByRubric = existing.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        ReviewScoreDO::getRubricId, value -> value));
+        Set<Long> requestedRubricIds = requested.stream()
+                .map(NormalizedScore::rubricId)
+                .collect(java.util.stream.Collectors.toSet());
+        for (ReviewScoreDO row : existing) {
+            if (row.getDeleted() == 0 && !requestedRubricIds.contains(row.getRubricId()))
+                softDeleteScore(row, userId, now);
+        }
+        for (NormalizedScore item : requested) {
+            ReviewRubricDO rubric = rubricById.get(item.rubricId());
+            writeScore(existingByRubric.get(item.rubricId()), assignmentId,
+                    rubric, item, userId, now);
+        }
+        BigDecimal total = weightedTotal(requested, rubricById);
+        int nextVersion = expectedVersion + 1;
+        int updated = assignmentMapper.update(null,
+                Wrappers.<ReviewAssignmentDO>lambdaUpdate()
+                        .eq(ReviewAssignmentDO::getId, assignmentId)
+                        .eq(ReviewAssignmentDO::getVersion, expectedVersion)
+                        .set(ReviewAssignmentDO::getStatus, IN_PROGRESS)
+                        .set(ReviewAssignmentDO::getTotalScore, total)
+                        .set(ReviewAssignmentDO::getComment, comment)
+                        .set(ReviewAssignmentDO::getUpdatedAt, now)
+                        .set(ReviewAssignmentDO::getUpdatedBy, userId)
+                        .set(ReviewAssignmentDO::getVersion, nextVersion));
+        if (updated != 1) throw conflict("评审任务已变化");
+        audit(userId, "REVIEW_SCORE_SAVE", assignmentId, editionId);
+        return new ReviewVos.ScoreSaveVO(
+                String.valueOf(assignmentId), money(total), "IN_PROGRESS", nextVersion);
+    }
+
+    @Override
+    public ReviewVos.ReviewSubmitVO submitReview(
+            Long assignmentId, ReviewDtos.ReviewSubmitRequest request, String key) {
+        requireKey(key);
+        if (request == null) throw invalid("请求体不能为空");
+        requireVersion(request.getVersion());
+        ReviewAssignmentDO snapshot = requireOwnedAssignment(assignmentId);
+        Long userId = currentUserProvider.requireUserId();
+        return execute(userId, "REVIEW_SCORE_SUBMIT", key,
+                Map.of("assignment_id", assignmentId, "version", request.getVersion()),
+                ReviewVos.ReviewSubmitVO.class,
+                () -> transactionTemplate.execute(s -> doSubmitReview(
+                        assignmentId, snapshot.getEditionId(), request.getVersion(), userId)));
+    }
+
+    private ReviewVos.ReviewSubmitVO doSubmitReview(
+            Long assignmentId, Long editionId, Integer expectedVersion, Long userId) {
+        lockConfig(editionId);
+        List<ReviewRubricDO> rubrics = rubricMapper.selectActiveByEditionForUpdate(editionId);
+        Map<Long, ReviewRubricDO> rubricById = rubrics.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        ReviewRubricDO::getId, value -> value));
+        ContestEditionDO edition = requireEdition(editionId);
+        LocalDateTime now = now();
+        requireScoreWindow(edition, now);
+        ReviewAssignmentDO snapshot = requireOwnedAssignment(assignmentId);
+        WorkSubmissionDO submission = submissionMapper.selectByIdForUpdate(
+                snapshot.getSubmissionId());
+        if (submission == null || submission.getDeleted() != 0
+                || submission.getStatus() != 1
+                || !Objects.equals(submission.getEditionId(), editionId))
+            throw notFound("评审任务不存在");
+        ReviewAssignmentDO assignment = assignmentMapper.selectByIdForUpdate(assignmentId);
+        requireWritableAssignment(assignment, userId, expectedVersion);
+        List<ReviewScoreDO> activeScores = scoreMapper.selectActiveByAssignmentId(assignmentId);
+        Map<Long, ReviewScoreDO> scoreByRubric = activeScores.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        ReviewScoreDO::getRubricId, value -> value));
+        if (rubrics.isEmpty() || !scoreByRubric.keySet().containsAll(rubricById.keySet()))
+            throw conflict("全部有效评分维度完成后才能提交");
+        BigDecimal total = weightedTotalFromScores(activeScores, rubricById);
+        int updated = assignmentMapper.update(null,
+                Wrappers.<ReviewAssignmentDO>lambdaUpdate()
+                        .eq(ReviewAssignmentDO::getId, assignmentId)
+                        .eq(ReviewAssignmentDO::getVersion, expectedVersion)
+                        .set(ReviewAssignmentDO::getStatus, SUBMITTED)
+                        .set(ReviewAssignmentDO::getTotalScore, total)
+                        .set(ReviewAssignmentDO::getSubmittedAt, now)
+                        .set(ReviewAssignmentDO::getUpdatedAt, now)
+                        .set(ReviewAssignmentDO::getUpdatedBy, userId)
+                        .set(ReviewAssignmentDO::getVersion, expectedVersion + 1));
+        if (updated != 1) throw conflict("评审任务已变化");
+        audit(userId, "REVIEW_SCORE_SUBMIT", assignmentId, editionId);
+        return new ReviewVos.ReviewSubmitVO(String.valueOf(assignmentId), "SUBMITTED");
+    }
+
+    @Override
+    public ReviewVos.ReviewProgressPageVO reviewProgress(
+            Long editionId, Long submissionId, int page, int size) {
+        if (page < 1 || size < 1 || size > 100) throw invalid("page/size 参数非法");
+        managedEdition(editionId);
+        List<ReviewAssignmentDO> rows = assignmentMapper.selectByEdition(editionId).stream()
+                .filter(row -> submissionId == null
+                        || Objects.equals(row.getSubmissionId(), submissionId))
+                .toList();
+        Map<Long, List<ReviewAssignmentDO>> grouped = new LinkedHashMap<>();
+        for (ReviewAssignmentDO row : rows)
+            grouped.computeIfAbsent(row.getSubmissionId(), ignored -> new ArrayList<>()).add(row);
+        Set<Long> ids = grouped.keySet();
+        Map<Long, WorkSubmissionDO> submissions = ids.isEmpty()
+                ? Map.of()
+                : submissionMapper.selectBatchIds(ids).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        WorkSubmissionDO::getId, value -> value));
+        List<ReviewVos.SubmissionProgressVO> progress = grouped.entrySet().stream()
+                .map(entry -> progressVO(entry.getKey(), entry.getValue(),
+                        submissions.get(entry.getKey())))
+                .toList();
+        int from = Math.min((page - 1) * size, progress.size());
+        int to = Math.min(from + size, progress.size());
+        return new ReviewVos.ReviewProgressPageVO(
+                progress.subList(from, to), progress.size(), page, size,
+                to < progress.size());
+    }
+
+    private ReviewVos.SubmissionProgressVO progressVO(
+            Long submissionId, List<ReviewAssignmentDO> assignments,
+            WorkSubmissionDO submission) {
+        long effective = assignments.stream().filter(row -> row.getStatus() != CANCELLED).count();
+        long submitted = assignments.stream().filter(row -> row.getStatus() == SUBMITTED).count();
+        long cancelled = assignments.stream().filter(row -> row.getStatus() == CANCELLED).count();
+        boolean released = effective >= 2 && effective <= 3 && effective == submitted;
+        String average = null;
+        List<ReviewVos.AssignmentResultVO> results = null;
+        if (released) {
+            List<ReviewAssignmentDO> submittedRows = assignments.stream()
+                    .filter(row -> row.getStatus() == SUBMITTED)
+                    .toList();
+            BigDecimal total = submittedRows.stream()
+                    .map(ReviewAssignmentDO::getTotalScore)
+                    .filter(Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (!submittedRows.isEmpty())
+                average = total.divide(
+                        BigDecimal.valueOf(submittedRows.size()), 2, RoundingMode.HALF_UP)
+                        .toPlainString();
+            results = submittedRows.stream()
+                    .map(row -> new ReviewVos.AssignmentResultVO(
+                            String.valueOf(row.getId()), String.valueOf(row.getReviewerId()),
+                            "SUBMITTED", money(row.getTotalScore()),
+                            scoreMapper.selectActiveByAssignmentId(row.getId()).stream()
+                                    .map(this::scoreVO).toList()))
+                    .toList();
+        }
+        return new ReviewVos.SubmissionProgressVO(
+                String.valueOf(submissionId),
+                submission == null ? null : submission.getWorkTitle(),
+                effective, submitted, cancelled, released, average, results);
+    }
+
+    private ReviewAssignmentDO requireOwnedAssignment(Long assignmentId) {
+        ReviewAssignmentDO assignment = assignmentId == null
+                ? null : assignmentMapper.selectById(assignmentId);
+        Long userId = currentUserProvider.requireUserId();
+        if (assignment == null || assignment.getDeleted() != 0
+                || assignment.getStatus() == CANCELLED
+                || !Objects.equals(assignment.getReviewerId(), userId))
+            throw notFound("评审任务不存在");
+        return assignment;
+    }
+
+    private void requireWritableAssignment(
+            ReviewAssignmentDO assignment, Long userId, Integer expectedVersion) {
+        if (assignment == null || assignment.getDeleted() != 0
+                || assignment.getStatus() == CANCELLED
+                || !Objects.equals(assignment.getReviewerId(), userId))
+            throw notFound("评审任务不存在");
+        if (!Objects.equals(assignment.getVersion(), expectedVersion))
+            throw conflict("评审任务版本冲突");
+        if (assignment.getStatus() != PENDING && assignment.getStatus() != IN_PROGRESS)
+            throw conflict("当前评审任务不可修改");
+    }
+
+    private void requireScoreWindow(ContestEditionDO edition, LocalDateTime now) {
+        if (!scoreWindow(edition, now))
+            throw conflict("当前不在评分写入窗口");
+    }
+
+    private boolean scoreWindow(ContestEditionDO edition, LocalDateTime now) {
+        return edition.getReviewStart() != null
+                && edition.getPublishStart() != null
+                && !now.isBefore(edition.getReviewStart())
+                && now.isBefore(edition.getPublishStart());
+    }
+
+    private List<ReviewVos.BlindMaterialVO> blindMaterials(Long submissionId) {
+        List<ReviewVos.BlindMaterialVO> result = new ArrayList<>();
+        for (WorkSubmissionMaterialDO material
+                : submissionMaterialMapper.selectBySubmissionId(submissionId)) {
+            if (!BLIND_REVIEW.equals(material.getVisibilitySnapshot())) continue;
+            List<WorkFileDO> links = workFileMapper
+                    .selectBySubmissionMaterialId(material.getId());
+            Set<Long> fileIds = links.stream().map(WorkFileDO::getFileId)
+                    .collect(java.util.stream.Collectors.toSet());
+            Map<Long, FileDO> files = fileIds.isEmpty()
+                    ? Map.of()
+                    : fileMapper.selectBatchIds(fileIds).stream()
+                    .filter(file -> file.getDeleted() == 0)
+                    .collect(java.util.stream.Collectors.toMap(FileDO::getId, value -> value));
+            List<ReviewVos.BlindFileVO> visibleFiles = links.stream()
+                    .map(link -> {
+                        FileDO file = files.get(link.getFileId());
+                        if (file == null) return null;
+                        return new ReviewVos.BlindFileVO(
+                                String.valueOf(file.getId()), file.getMimeType(),
+                                file.getFileSize() == null ? 0L : file.getFileSize(),
+                                link.getSortNo());
+                    })
+                    .filter(Objects::nonNull)
+                    .toList();
+            result.add(new ReviewVos.BlindMaterialVO(
+                    String.valueOf(material.getId()), material.getMaterialNameSnapshot(),
+                    material.getMaterialTypeSnapshot(), material.getSortNoSnapshot(),
+                    material.getUrlValue(), visibleFiles));
+        }
+        return result;
+    }
+
+    private List<NormalizedScore> normalizeScores(List<ReviewDtos.ScoreItem> items) {
+        if (items == null || items.size() > 10) throw invalid("scores 必须为 0-10 项");
+        Map<Long, NormalizedScore> normalized = new TreeMap<>();
+        for (ReviewDtos.ScoreItem item : items) {
+            if (item == null) throw invalid("scores 项不能为空");
+            Long rubricId = parseId(item.getRubricId(), "rubric_id");
+            BigDecimal value = score(item.getScore());
+            String comment = optionalText(item.getComment(), "comment", 500);
+            if (normalized.putIfAbsent(
+                    rubricId, new NormalizedScore(rubricId, value, comment)) != null)
+                throw invalid("scores 中 rubric_id 不能重复");
+        }
+        return List.copyOf(normalized.values());
+    }
+
+    private void writeScore(
+            ReviewScoreDO existing, Long assignmentId, ReviewRubricDO rubric,
+            NormalizedScore item, Long userId, LocalDateTime now) {
+        if (existing == null) {
+            ReviewScoreDO row = new ReviewScoreDO();
+            row.setAssignmentId(assignmentId);
+            row.setRubricId(rubric.getId());
+            row.setDimensionName(rubric.getDimensionName());
+            row.setWeight(rubric.getWeight());
+            row.setScore(item.score());
+            row.setComment(item.comment());
+            row.setCreatedAt(now);
+            row.setCreatedBy(userId);
+            row.setUpdatedAt(now);
+            row.setUpdatedBy(userId);
+            row.setDeleted(0);
+            row.setVersion(0);
+            scoreMapper.insert(row);
+            return;
+        }
+        int version = existing.getVersion() == null ? 0 : existing.getVersion();
+        int updated = scoreMapper.updateSnapshot(
+                existing.getId(), version, rubric.getDimensionName(), rubric.getWeight(),
+                item.score(), item.comment(), now, userId);
+        if (updated != 1) throw conflict("评分已变化");
+    }
+
+    private void softDeleteScore(ReviewScoreDO row, Long userId, LocalDateTime now) {
+        int version = row.getVersion() == null ? 0 : row.getVersion();
+        int updated = scoreMapper.softDelete(row.getId(), version, now, userId);
+        if (updated != 1) throw conflict("评分已变化");
+    }
+
+    private BigDecimal weightedTotal(
+            List<NormalizedScore> scores, Map<Long, ReviewRubricDO> rubrics) {
+        return scores.stream()
+                .map(item -> item.score().multiply(
+                        rubrics.get(item.rubricId()).getWeight()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(new BigDecimal("100.00"), 2, RoundingMode.UNNECESSARY);
+    }
+
+    private BigDecimal weightedTotalFromScores(
+            List<ReviewScoreDO> scores, Map<Long, ReviewRubricDO> rubrics) {
+        return scores.stream()
+                .filter(score -> rubrics.containsKey(score.getRubricId()))
+                .map(score -> score.getScore().multiply(score.getWeight()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(new BigDecimal("100.00"), 2, RoundingMode.UNNECESSARY);
+    }
+
+    private ReviewVos.ScoreVO scoreVO(ReviewScoreDO score) {
+        return new ReviewVos.ScoreVO(
+                String.valueOf(score.getRubricId()), money(score.getScore()),
+                score.getComment());
+    }
+
+    private String money(BigDecimal value) {
+        return value == null ? "0.00" : value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private String moneyOrNull(BigDecimal value) {
+        return value == null ? null : value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private BigDecimal score(BigDecimal value) {
+        try {
+            BigDecimal normalized = value.setScale(2, RoundingMode.UNNECESSARY);
+            if (normalized.compareTo(BigDecimal.ZERO) < 0
+                    || normalized.compareTo(new BigDecimal("100.00")) > 0)
+                throw new ArithmeticException();
+            return normalized;
+        } catch (Exception exception) {
+            throw invalid("score 必须为 0.00-100.00 的两位小数");
+        }
+    }
+
+    private String optionalText(String value, String field, int max) {
+        String normalized = trim(value);
+        if (normalized != null && normalized.length() > max)
+            throw invalid(field + " 长度非法");
+        return normalized;
+    }
+
     private void requireRubricRead(Long editionId) {
         Long userId = currentUserProvider.requireUserId();
         AuthorizationSnapshot snapshot = snapshotService.loadRequired(userId);
@@ -541,4 +967,5 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
     private BizException conflict(String m) { return new BizException(ErrorCode.BUSINESS_CONFLICT.getCode(), m); }
     private BizException notFound(String m) { return new BizException(ErrorCode.RESOURCE_NOT_FOUND.getCode(), m); }
     private record NormalizedAssignmentItem(Long submissionId, List<Long> reviewerIds) {}
+    private record NormalizedScore(Long rubricId, BigDecimal score, String comment) {}
 }

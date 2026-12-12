@@ -14,4 +14,11 @@ public interface ReviewManagementService {
     ReviewVos.AssignmentCreateVO assign(ReviewDtos.AssignmentCreateRequest request, String key);
     ReviewVos.AvailableReviewerPageVO availableReviewers(Long submissionId, String q, int size);
     ReviewVos.CancelVO cancel(Long assignmentId, ReviewDtos.CancelRequest request, String key);
+    ReviewVos.BlindSubmissionVO blindSubmission(Long assignmentId);
+    ReviewVos.ScoreSaveVO saveScores(
+            Long assignmentId, ReviewDtos.ScoreSaveRequest request, String key);
+    ReviewVos.ReviewSubmitVO submitReview(
+            Long assignmentId, ReviewDtos.ReviewSubmitRequest request, String key);
+    ReviewVos.ReviewProgressPageVO reviewProgress(
+            Long editionId, Long submissionId, int page, int size);
 }

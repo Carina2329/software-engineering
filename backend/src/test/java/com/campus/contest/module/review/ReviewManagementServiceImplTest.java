@@ -15,17 +15,25 @@ import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.review.dto.ReviewDtos;
 import com.campus.contest.module.review.entity.ReviewAssignmentDO;
 import com.campus.contest.module.review.entity.ReviewRubricDO;
+import com.campus.contest.module.review.entity.ReviewScoreDO;
 import com.campus.contest.module.review.mapper.AvailableReviewerMapper;
 import com.campus.contest.module.review.mapper.AvailableReviewerRow;
 import com.campus.contest.module.review.mapper.ReviewAssignmentMapper;
 import com.campus.contest.module.review.mapper.ReviewRubricMapper;
+import com.campus.contest.module.review.mapper.ReviewScoreMapper;
 import com.campus.contest.module.review.service.impl.ReviewManagementServiceImpl;
 import com.campus.contest.module.system.dto.AuthorizationSnapshot;
 import com.campus.contest.module.system.service.AuthorizationSnapshotService;
 import com.campus.contest.module.work.entity.EditionWorkConfigDO;
+import com.campus.contest.module.work.entity.FileDO;
+import com.campus.contest.module.work.entity.WorkFileDO;
 import com.campus.contest.module.work.entity.WorkSubmissionDO;
+import com.campus.contest.module.work.entity.WorkSubmissionMaterialDO;
 import com.campus.contest.module.work.mapper.EditionWorkConfigMapper;
+import com.campus.contest.module.work.mapper.FileMapper;
+import com.campus.contest.module.work.mapper.WorkFileMapper;
 import com.campus.contest.module.work.mapper.WorkSubmissionMapper;
+import com.campus.contest.module.work.mapper.WorkSubmissionMaterialMapper;
 import com.campus.contest.security.CurrentUserProvider;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,14 +83,24 @@ class ReviewManagementServiceImplTest {
     private static final Long CONFIG = 40L;
     private static final Long RUBRIC = 50L;
     private static final Long SUBMISSION = 60L;
+    private static final int PENDING = 1;
+    private static final int IN_PROGRESS = 2;
+    private static final int SUBMITTED = 3;
+    private static final int CANCELLED = 4;
+    private static final String BLIND_MATERIAL = "盲评材料";
+    private static final String BLIND_VISIBILITY = "BLIND_REVIEW";
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 10, 12, 0);
 
     @Mock private ReviewRubricMapper rubricMapper;
     @Mock private ReviewAssignmentMapper assignmentMapper;
+    @Mock private ReviewScoreMapper scoreMapper;
     @Mock private AvailableReviewerMapper reviewerMapper;
     @Mock private EditionWorkConfigMapper configMapper;
     @Mock private ContestEditionMapper editionMapper;
     @Mock private WorkSubmissionMapper submissionMapper;
+    @Mock private WorkSubmissionMaterialMapper submissionMaterialMapper;
+    @Mock private WorkFileMapper workFileMapper;
+    @Mock private FileMapper fileMapper;
     @Mock private ContestAuthorizationService authorizationService;
     @Mock private AuthorizationSnapshotService snapshotService;
     @Mock private CurrentUserProvider currentUserProvider;
@@ -96,6 +114,7 @@ class ReviewManagementServiceImplTest {
                 new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, ReviewRubricDO.class);
         TableInfoHelper.initTableInfo(assistant, ReviewAssignmentDO.class);
+        TableInfoHelper.initTableInfo(assistant, ReviewScoreDO.class);
         TableInfoHelper.initTableInfo(assistant, EditionWorkConfigDO.class);
         service = serviceWith(TestInfrastructure.passthroughIdempotencyService());
         lenient().when(currentUserProvider.requireUserId()).thenReturn(USER);
@@ -113,12 +132,23 @@ class ReviewManagementServiceImplTest {
         });
         when(configMapper.update(isNull(), any())).thenReturn(1);
 
-        ReviewDtos.RubricCreateRequest request = rubricCreateRequest("论文质量", "100.00");
+        ReviewDtos.RubricCreateRequest request = rubricCreateRequest("a".repeat(64), "100.00");
         var result = service.createRubric(EDITION, request, "create-rubric");
 
         assertThat(result.version()).isZero();
         assertThat(result.rubricVersion()).isEqualTo(5);
         verify(auditService).record(eq(USER), eq("REVIEW_RUBRIC_CREATE"), any());
+    }
+
+    @Test
+    @DisplayName("评分维度名称 65 字符返回 400")
+    void createRubricRejectsNameLongerThan64() {
+        ReviewDtos.RubricCreateRequest request = rubricCreateRequest("a".repeat(65), "100.00");
+
+        assertThatThrownBy(() -> service.createRubric(EDITION, request, "too-long"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        verify(configMapper, never()).selectByEditionIdForUpdate(any());
     }
 
     @Test
@@ -547,14 +577,273 @@ class ReviewManagementServiceImplTest {
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
     }
 
+    @Test
+    @DisplayName("EP-057 盲评只返回 BLIND_REVIEW 材料且不暴露原始文件名")
+    void blindSubmissionOnlyReturnsBlindReviewMaterials() {
+        ReviewAssignmentDO assignment = assignment(1L, USER, IN_PROGRESS);
+        assignment.setVersion(2);
+        assignment.setTotalScore(new BigDecimal("88.00"));
+        when(assignmentMapper.selectById(1L)).thenReturn(assignment);
+        when(submissionMapper.selectById(SUBMISSION)).thenReturn(submission());
+        when(editionMapper.selectById(EDITION)).thenReturn(scoringEdition());
+        when(rubricMapper.selectActiveByEdition(EDITION)).thenReturn(List.of(rubric(0)));
+        when(scoreMapper.selectActiveByAssignmentId(1L))
+                .thenReturn(List.of(score(RUBRIC, "90.00", "80.00")));
+        WorkSubmissionMaterialDO blind = material(61L, BLIND_VISIBILITY);
+        WorkSubmissionMaterialDO adminOnly = material(62L, "ADMIN_ONLY");
+        when(submissionMaterialMapper.selectBySubmissionId(SUBMISSION))
+                .thenReturn(List.of(blind, adminOnly));
+        WorkFileDO link = new WorkFileDO();
+        link.setSubmissionMaterialId(61L);
+        link.setFileId(99L);
+        link.setSortNo(2);
+        when(workFileMapper.selectBySubmissionMaterialId(61L)).thenReturn(List.of(link));
+        FileDO file = new FileDO();
+        file.setId(99L);
+        file.setOriginalName("secret-original-name.pdf");
+        file.setMimeType("application/pdf");
+        file.setFileSize(1024L);
+        file.setDeleted(0);
+        when(fileMapper.selectBatchIds(any())).thenReturn(List.of(file));
+
+        var result = service.blindSubmission(1L);
+
+        assertThat(result.materials()).singleElement().satisfies(material -> {
+            assertThat(material.materialName()).isEqualTo(BLIND_MATERIAL);
+            assertThat(material.files()).singleElement().satisfies(blindFile -> {
+                assertThat(blindFile.fileId()).isEqualTo("99");
+                assertThat(blindFile.mimeType()).isEqualTo("application/pdf");
+            });
+        });
+        assertThat(result.canScore()).isTrue();
+        assertThat(result.trackNameSnapshot()).isEqualTo("校赛赛道");
+    }
+
+    @Test
+    @DisplayName("EP-057 已取消任务统一返回 404")
+    void cancelledBlindSubmissionIsNotFound() {
+        ReviewAssignmentDO assignment = assignment(1L, USER, CANCELLED);
+        when(assignmentMapper.selectById(1L)).thenReturn(assignment);
+
+        assertThatThrownBy(() -> service.blindSubmission(1L))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    @DisplayName("EP-058 覆盖保存会清空省略维度并写入快照和加权总分")
+    void saveScoresClearsOmittedDimensionAndSnapshotsFields() {
+        ReviewRubricDO first = rubric(0);
+        first.setWeight(new BigDecimal("60.00"));
+        ReviewRubricDO second = rubric(0);
+        second.setId(51L);
+        second.setDimensionName("创新性");
+        second.setWeight(new BigDecimal("40.00"));
+        second.setSortNo(2);
+        ReviewScoreDO firstScore = score(RUBRIC, "70.00", "60.00");
+        firstScore.setId(70L);
+        ReviewScoreDO secondScore = score(51L, "80.00", "40.00");
+        secondScore.setId(71L);
+        stubScoreSave(first, second, List.of(firstScore, secondScore));
+        when(scoreMapper.updateSnapshot(
+                any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(1);
+        when(scoreMapper.softDelete(any(), any(), any(), any())).thenReturn(1);
+        when(assignmentMapper.update(isNull(), any())).thenReturn(1);
+        ReviewDtos.ScoreSaveRequest request = scoreRequest(0,
+                scoreItem(String.valueOf(RUBRIC), "90.00", "重点评分"));
+
+        var result = service.saveScores(1L, request, "save-scores");
+
+        assertThat(result.totalScore()).isEqualTo("54.00");
+        assertThat(result.status()).isEqualTo("IN_PROGRESS");
+        verify(scoreMapper).updateSnapshot(
+                any(), any(), any(), any(), any(), any(), any(), any());
+        verify(scoreMapper).softDelete(any(), any(), any(), any());
+        verify(auditService).record(eq(USER), eq("REVIEW_SCORE_SAVE"), any());
+    }
+
+    @Test
+    @DisplayName("EP-058 review_start 前禁止写入评分")
+    void saveScoresRejectedBeforeReviewStart() {
+        ContestEditionDO edition = scoringEdition();
+        edition.setReviewStart(NOW.plusHours(1));
+        when(editionMapper.selectById(EDITION)).thenReturn(edition);
+        stubScoreSave(rubric(0), null, List.of());
+        ReviewDtos.ScoreSaveRequest request = scoreRequest(0);
+
+        assertThatThrownBy(() -> service.saveScores(1L, request, "too-early"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_CONFLICT.getCode()));
+        verify(scoreMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("EP-059 缺失任一有效维度评分时不能提交")
+    void submitRequiresEveryActiveDimension() {
+        ReviewRubricDO second = rubric(0);
+        second.setId(51L);
+        second.setDimensionName("创新性");
+        second.setWeight(new BigDecimal("40.00"));
+        stubSubmitReview(rubric(0), second,
+                List.of(score(RUBRIC, "90.00", "60.00")));
+        ReviewDtos.ReviewSubmitRequest request = new ReviewDtos.ReviewSubmitRequest();
+        request.setVersion(0);
+
+        assertThatThrownBy(() -> service.submitReview(1L, request, "incomplete"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_CONFLICT.getCode()));
+        verify(assignmentMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("EP-059 全部维度确认后写入加权总分并固定 SUBMITTED")
+    void submitCalculatesWeightedTotal() {
+        ReviewRubricDO first = rubric(0);
+        first.setWeight(new BigDecimal("60.00"));
+        ReviewRubricDO second = rubric(0);
+        second.setId(51L);
+        second.setDimensionName("创新性");
+        second.setWeight(new BigDecimal("40.00"));
+        stubSubmitReview(first, second, List.of(
+                score(RUBRIC, "90.00", "60.00"),
+                score(51L, "80.00", "40.00")
+        ));
+        when(assignmentMapper.update(isNull(), any())).thenReturn(1);
+        ReviewDtos.ReviewSubmitRequest request = new ReviewDtos.ReviewSubmitRequest();
+        request.setVersion(0);
+
+        var result = service.submitReview(1L, request, "submit-all");
+
+        assertThat(result.status()).isEqualTo("SUBMITTED");
+        ArgumentCaptor<AbstractWrapper> captor = assignmentWrapperCaptor();
+        verify(assignmentMapper).update(isNull(), captor.capture());
+        assertThat(captor.getValue().getParamNameValuePairs().values())
+                .contains(new BigDecimal("86.00"), SUBMITTED);
+        verify(auditService).record(eq(USER), eq("REVIEW_SCORE_SUBMIT"), any());
+    }
+
+    @Test
+    @DisplayName("EP-117 有效任务未全部完成前不返回评分和平均分")
+    void progressHidesResultsUntilAllEffectiveAssignmentsSubmitted() {
+        ReviewAssignmentDO submitted = assignment(1L, 101L, SUBMITTED);
+        submitted.setTotalScore(new BigDecimal("90.00"));
+        ReviewAssignmentDO pending = assignment(2L, 102L, PENDING);
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(List.of(submitted, pending));
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+
+        var result = service.reviewProgress(EDITION, null, 1, 20);
+
+        assertThat(result.items()).singleElement().satisfies(item -> {
+            assertThat(item.effectiveAssignmentCount()).isEqualTo(2);
+            assertThat(item.submittedCount()).isEqualTo(1);
+            assertThat(item.resultsReleased()).isFalse();
+            assertThat(item.averageScore()).isNull();
+            assertThat(item.assignmentResults()).isNull();
+        });
+    }
+
+    @Test
+    @DisplayName("EP-117 CANCELLED 不计入分母并释放有效任务平均分")
+    void progressExcludesCancelledFromAverage() {
+        ReviewAssignmentDO first = assignment(1L, 101L, SUBMITTED);
+        first.setTotalScore(new BigDecimal("90.00"));
+        ReviewAssignmentDO second = assignment(2L, 102L, SUBMITTED);
+        second.setTotalScore(new BigDecimal("80.00"));
+        ReviewAssignmentDO cancelled = assignment(3L, 103L, CANCELLED);
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(
+                List.of(first, second, cancelled));
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+        when(scoreMapper.selectActiveByAssignmentId(1L))
+                .thenReturn(List.of(score(RUBRIC, "90.00", "100.00")));
+        when(scoreMapper.selectActiveByAssignmentId(2L))
+                .thenReturn(List.of(score(RUBRIC, "80.00", "100.00")));
+
+        var result = service.reviewProgress(EDITION, null, 1, 20);
+
+        assertThat(result.items()).singleElement().satisfies(item -> {
+            assertThat(item.effectiveAssignmentCount()).isEqualTo(2);
+            assertThat(item.cancelledCount()).isEqualTo(1);
+            assertThat(item.resultsReleased()).isTrue();
+            assertThat(item.averageScore()).isEqualTo("85.00");
+            assertThat(item.assignmentResults()).hasSize(2);
+        });
+    }
+
+    @Test
+    @DisplayName("EP-117 1 名提交 + 1 名取消时不释放结果")
+    void progressDoesNotReleaseSingleEffectiveAssignment() {
+        ReviewAssignmentDO submitted = assignment(1L, 101L, SUBMITTED);
+        submitted.setTotalScore(new BigDecimal("90.00"));
+        ReviewAssignmentDO cancelled = assignment(2L, 102L, CANCELLED);
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(List.of(submitted, cancelled));
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+
+        var item = service.reviewProgress(EDITION, null, 1, 20).items().get(0);
+
+        assertThat(item.effectiveAssignmentCount()).isEqualTo(1);
+        assertThat(item.resultsReleased()).isFalse();
+        assertThat(item.averageScore()).isNull();
+        assertThat(item.assignmentResults()).isNull();
+    }
+
+    @Test
+    @DisplayName("EP-117 3 名有效评委全部确认时释放结果")
+    void progressReleasesThreeCompletedAssignments() {
+        ReviewAssignmentDO first = assignment(1L, 101L, SUBMITTED);
+        first.setTotalScore(new BigDecimal("90.00"));
+        ReviewAssignmentDO second = assignment(2L, 102L, SUBMITTED);
+        second.setTotalScore(new BigDecimal("80.00"));
+        ReviewAssignmentDO third = assignment(3L, 103L, SUBMITTED);
+        third.setTotalScore(new BigDecimal("70.00"));
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(
+                List.of(first, second, third));
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+        when(scoreMapper.selectActiveByAssignmentId(1L))
+                .thenReturn(List.of(score(RUBRIC, "90.00", "100.00")));
+        when(scoreMapper.selectActiveByAssignmentId(2L))
+                .thenReturn(List.of(score(RUBRIC, "80.00", "100.00")));
+        when(scoreMapper.selectActiveByAssignmentId(3L))
+                .thenReturn(List.of(score(RUBRIC, "70.00", "100.00")));
+
+        var item = service.reviewProgress(EDITION, null, 1, 20).items().get(0);
+
+        assertThat(item.resultsReleased()).isTrue();
+        assertThat(item.averageScore()).isEqualTo("80.00");
+        assertThat(item.assignmentResults()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("EP-117 4 名异常有效任务全部确认时仍不释放结果")
+    void progressDoesNotReleaseFourEffectiveAssignments() {
+        List<ReviewAssignmentDO> rows = new ArrayList<>();
+        for (long id = 1; id <= 4; id++) {
+            ReviewAssignmentDO row = assignment(id, 100L + id, SUBMITTED);
+            row.setTotalScore(new BigDecimal("90.00"));
+            rows.add(row);
+        }
+        when(assignmentMapper.selectByEdition(EDITION)).thenReturn(rows);
+        when(submissionMapper.selectBatchIds(any())).thenReturn(List.of(submission()));
+
+        var item = service.reviewProgress(EDITION, null, 1, 20).items().get(0);
+
+        assertThat(item.effectiveAssignmentCount()).isEqualTo(4);
+        assertThat(item.resultsReleased()).isFalse();
+        assertThat(item.averageScore()).isNull();
+        assertThat(item.assignmentResults()).isNull();
+    }
+
     private ReviewManagementServiceImpl serviceWith(IdempotencyService idempotencyService) {
         return new ReviewManagementServiceImpl(
                 rubricMapper,
                 assignmentMapper,
+                scoreMapper,
                 reviewerMapper,
                 configMapper,
                 editionMapper,
                 submissionMapper,
+                submissionMaterialMapper,
+                workFileMapper,
+                fileMapper,
                 authorizationService,
                 snapshotService,
                 currentUserProvider,
@@ -587,6 +876,83 @@ class ReviewManagementServiceImplTest {
                     .setId(sequence.getAndIncrement());
             return 1;
         });
+    }
+
+    private void stubScoreSave(
+            ReviewRubricDO first, ReviewRubricDO second, List<ReviewScoreDO> existing) {
+        when(assignmentMapper.selectById(1L)).thenReturn(assignment(1L, USER, PENDING));
+        when(editionMapper.selectById(EDITION)).thenReturn(scoringEdition());
+        when(configMapper.selectByEditionIdForUpdate(EDITION))
+                .thenReturn(config(5, NOW.minusDays(1)));
+        when(rubricMapper.selectActiveByEditionForUpdate(EDITION)).thenReturn(
+                second == null ? List.of(first) : List.of(first, second));
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION)).thenReturn(submission());
+        when(assignmentMapper.selectByIdForUpdate(1L))
+                .thenReturn(assignment(1L, USER, PENDING));
+        when(scoreMapper.selectAllByAssignmentIdForUpdate(1L)).thenReturn(existing);
+    }
+
+    private void stubSubmitReview(
+            ReviewRubricDO first, ReviewRubricDO second, List<ReviewScoreDO> scores) {
+        when(assignmentMapper.selectById(1L)).thenReturn(assignment(1L, USER, IN_PROGRESS));
+        when(editionMapper.selectById(EDITION)).thenReturn(scoringEdition());
+        when(configMapper.selectByEditionIdForUpdate(EDITION))
+                .thenReturn(config(5, NOW.minusDays(1)));
+        when(rubricMapper.selectActiveByEditionForUpdate(EDITION)).thenReturn(
+                List.of(first, second));
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION)).thenReturn(submission());
+        when(assignmentMapper.selectByIdForUpdate(1L))
+                .thenReturn(assignment(1L, USER, IN_PROGRESS));
+        when(scoreMapper.selectActiveByAssignmentId(1L)).thenReturn(scores);
+    }
+
+    private ContestEditionDO scoringEdition() {
+        ContestEditionDO edition = edition();
+        edition.setReviewStart(NOW.minusHours(1));
+        edition.setPublishStart(NOW.plusDays(1));
+        return edition;
+    }
+
+    private WorkSubmissionMaterialDO material(Long id, String visibility) {
+        WorkSubmissionMaterialDO material = new WorkSubmissionMaterialDO();
+        material.setId(id);
+        material.setSubmissionId(SUBMISSION);
+        material.setMaterialNameSnapshot("盲评材料");
+        material.setMaterialTypeSnapshot(id == 62L ? "URL" : "FILE");
+        material.setMaterialModeSnapshot("REQUIRED");
+        material.setVisibilitySnapshot(visibility);
+        material.setSortNoSnapshot(1);
+        material.setUrlValue(id == 62L ? "https://hidden.example" : null);
+        material.setDeleted(0);
+        return material;
+    }
+
+    private ReviewScoreDO score(Long rubricId, String value, String weight) {
+        ReviewScoreDO score = new ReviewScoreDO();
+        score.setAssignmentId(1L);
+        score.setRubricId(rubricId);
+        score.setDimensionName(String.valueOf(rubricId));
+        score.setWeight(new BigDecimal(weight));
+        score.setScore(new BigDecimal(value));
+        score.setDeleted(0);
+        score.setVersion(0);
+        return score;
+    }
+
+    private ReviewDtos.ScoreItem scoreItem(String rubricId, String value, String comment) {
+        ReviewDtos.ScoreItem item = new ReviewDtos.ScoreItem();
+        item.setRubricId(rubricId);
+        item.setScore(new BigDecimal(value));
+        item.setComment(comment);
+        return item;
+    }
+
+    private ReviewDtos.ScoreSaveRequest scoreRequest(
+            int version, ReviewDtos.ScoreItem... items) {
+        ReviewDtos.ScoreSaveRequest request = new ReviewDtos.ScoreSaveRequest();
+        request.setVersion(version);
+        request.setScores(List.of(items));
+        return request;
     }
 
     private ReviewDtos.RubricCreateRequest rubricCreateRequest(String name, String weight) {
@@ -636,6 +1002,9 @@ class ReviewManagementServiceImplTest {
         submission.setId(SUBMISSION);
         submission.setEditionId(EDITION);
         submission.setStatus(1);
+        submission.setVersionNo(1);
+        submission.setWorkTitle("测试作品");
+        submission.setTrackNameSnapshot("校赛赛道");
         submission.setDeleted(0);
         return submission;
     }
