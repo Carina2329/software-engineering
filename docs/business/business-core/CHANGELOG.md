@@ -1,5 +1,15 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-10 - 评分维度与评审任务阶段 3 后端
+
+- 新增 `review:rubric:*`、`review:assignment:*`、`review:progress:view`、`review:result:view` 和 `review:score:submit` 权限种子。
+- EP-052～EP-054、EP-114 实现 1～10 个固定 0-100 分维度、软删除同名重建、`rubric_version` 乐观并发和冻结后禁止修改；权重合计 100 在首次分配时校验。
+- EP-055 按评委本人或赛事管理范围返回任务列表，支持 CANCELLED 历史状态。
+- EP-056 按作品 `items[]` 分配，拒绝重复 `submission_id`；首次 2～3 名、补分配只增加 1 名且最终不超过 3 名。
+- EP-115 只返回启用 REVIEWER，并排除队长、当前教师、成员学校+学号冲突、历史 `team_member.user_id` 和已有任务评委。
+- EP-116 在公示开始前取消 PENDING / IN_PROGRESS 任务，保存取消原因和时间并写审计。
+- 维度配置、首次冻结、任务分配、审计和幂等在统一事务中完成；同一作品和评委由数据库唯一键保证历史唯一。
+
 ## 2026-12-10 - 作品动态材料阶段 2 后端
 
 - EP-109～EP-111 改为读写 `edition_work_config` 和 `edition_work_material`，支持 0～20 项 `FILE / URL` 动态材料及三态、可见性、排序和文件/URL 约束。
