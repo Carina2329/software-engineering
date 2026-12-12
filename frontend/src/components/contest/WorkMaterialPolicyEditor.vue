@@ -299,7 +299,6 @@ function serialize(value: PolicyForm): string {
     <template v-else-if="policy">
       <header class="policy-heading">
         <div class="policy-heading__copy">
-          <p class="policy-eyebrow">WORK MATERIALS</p>
           <h2 id="work-policy-title">作品材料要求</h2>
           <p>
             报名表在报名阶段在线填写，不在这里配置。这里只设置正式提交作品时需要上传或填写的材料。

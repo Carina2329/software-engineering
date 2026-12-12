@@ -4,97 +4,36 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getApiErrorMessage } from '../api/request'
 import { useWorkspaceRole } from '../composables/useWorkspaceRole'
-
-interface WorkspaceNavItem {
-  label: string
-  to: string
-}
+import {
+  buildWorkspaceNavItems,
+  isWorkspaceNavItemActive,
+} from './workspaceNavigation'
+import type { WorkspaceNavItem } from './workspaceNavigation'
 
 const router = useRouter()
 const route = useRoute()
 const { auth, role, roleLabel } = useWorkspaceRole()
 const loggingOut = ref(false)
 
-const adminManagePermissions = [
-  'system:user:list',
-  'system:role:list',
-  'system:menu:list',
-  'organization:list',
-  'school:affiliation:list',
-  'contest:create',
-  'contest:update',
-  'edition:create',
-  'edition:update',
-  'edition:publish',
-  'team:approve',
-  'team:eligibility:manage',
-]
+// 管理员跨首页、业务页和个人资料时始终使用同一宽版应用壳。
+// 公共导航不能因为进入某个非业务路由而突然缩窄。
+const isAdminArea = computed(() => role.value === 'ADMIN')
 
-const contestManagePermissions = [
-  'contest:create',
-  'contest:update',
-  'edition:create',
-  'edition:update',
-  'edition:publish',
-  'edition:milestone:create',
-  'edition:milestone:update',
-]
-
-const canManageContest = computed(
-  () => contestManagePermissions.some((permission) => auth.can(permission)),
-)
-const canManageRegistration = computed(
-  () => auth.can('team:approve') || auth.can('team:eligibility:manage'),
-)
-const canManageAdminBackend = computed(
-  () => role.value === 'ADMIN'
-    && adminManagePermissions.some((permission) => auth.can(permission)),
-)
-
-const navItems = computed<WorkspaceNavItem[]>(() => {
-  const items: WorkspaceNavItem[] = [{ label: '首页', to: '/' }]
-
-  if (role.value === 'STUDENT') {
-    items.push({ label: '竞赛中心', to: '/contests' })
-  }
-
-  if (role.value === 'STUDENT' && auth.can('team:list')) {
-    items.push({ label: '我的队伍', to: '/teams' })
-  }
-
-  if (role.value === 'TEACHER' && auth.can('team:approve')) {
-    items.push({ label: '报名确认', to: '/team-approvals' })
-  }
-
-  if (role.value === 'TEACHER' && auth.can('team:list')) {
-    items.push({ label: '指导队伍', to: '/teams' })
-  }
-
-  if (role.value === 'ADMIN' && canManageContest.value) {
-    items.push({ label: '赛事配置', to: '/admin/contests' })
-  }
-
-  if (role.value === 'ADMIN' && canManageRegistration.value) {
-    items.push({ label: '报名审核', to: '/admin/team-registration' })
-  }
-
-  return items
-})
+const navItems = computed(() => buildWorkspaceNavItems(
+  role.value,
+  auth.can,
+  (routeName) => router.hasRoute(routeName),
+))
 
 const avatarText = computed(
   () => auth.displayName.trim().slice(0, 1).toUpperCase() || '用',
 )
 
-function isActive(to: string): boolean {
-  if (to === '/') return route.path === '/'
-  return route.path === to || route.path.startsWith(`${to}/`)
+function isActive(item: WorkspaceNavItem): boolean {
+  return isWorkspaceNavItemActive(route.path, item)
 }
 
 async function handleUserCommand(command: string): Promise<void> {
-  if (command === 'admin') {
-    await router.push('/admin')
-    return
-  }
   if (command === 'profile') {
     await router.push({ name: 'profile' })
     return
@@ -115,7 +54,7 @@ async function handleUserCommand(command: string): Promise<void> {
 </script>
 
 <template>
-  <div class="workspace-shell">
+  <div class="workspace-shell" :class="{ 'is-admin-area': isAdminArea }">
     <header class="workspace-header">
       <div class="workspace-header__inner">
         <button class="workspace-brand" type="button" aria-label="返回首页" @click="router.push('/')">
@@ -131,11 +70,12 @@ async function handleUserCommand(command: string): Promise<void> {
             v-for="item in navItems"
             :key="item.to"
             class="workspace-nav__item"
-            :class="{ 'is-active': isActive(item.to) }"
+            :class="{ 'is-active': isActive(item) }"
             :to="item.to"
-            :aria-current="isActive(item.to) ? 'page' : undefined"
+            :data-label="item.label"
+            :aria-current="isActive(item) ? 'page' : undefined"
           >
-            {{ item.label }}
+            <span class="workspace-nav__label">{{ item.label }}</span>
           </router-link>
         </nav>
 
@@ -147,9 +87,6 @@ async function handleUserCommand(command: string): Promise<void> {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-if="canManageAdminBackend" command="admin">
-                  管理后台
-                </el-dropdown-item>
                 <el-dropdown-item command="profile">个人资料</el-dropdown-item>
                 <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
@@ -191,6 +128,14 @@ async function handleUserCommand(command: string): Promise<void> {
   min-height: 68px;
   margin: 0 auto;
   padding: 0 var(--space-6);
+}
+
+.workspace-shell.is-admin-area .workspace-header__inner {
+  width: min(1680px, 100%);
+}
+
+.workspace-shell.is-admin-area :deep(.role-home) {
+  width: min(1680px, 100%);
 }
 
 .workspace-brand {
@@ -254,7 +199,7 @@ async function handleUserCommand(command: string): Promise<void> {
 
 .workspace-nav__item {
   position: relative;
-  display: inline-flex;
+  display: inline-grid;
   align-items: center;
   flex: 0 0 auto;
   min-height: 44px;
@@ -264,6 +209,21 @@ async function handleUserCommand(command: string): Promise<void> {
   background: transparent;
   text-decoration: none;
   cursor: pointer;
+}
+
+.workspace-nav__item::before {
+  grid-area: 1 / 1;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-label);
+  font-weight: var(--font-weight-semibold);
+  pointer-events: none;
+  user-select: none;
+}
+
+.workspace-nav__label {
+  grid-area: 1 / 1;
 }
 
 .workspace-nav__item::after {
@@ -284,6 +244,9 @@ async function handleUserCommand(command: string): Promise<void> {
 
 .workspace-nav__item.is-active {
   color: var(--color-primary);
+}
+
+.workspace-nav__item.is-active .workspace-nav__label {
   font-weight: var(--font-weight-semibold);
 }
 

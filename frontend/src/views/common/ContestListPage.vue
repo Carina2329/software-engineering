@@ -22,7 +22,6 @@ import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import SearchResultCard from '../../components/search/SearchResultCard.vue'
 import SearchSuggestInput from '../../components/search/SearchSuggestInput.vue'
-import { useContextualReturn } from '../../composables/useContextualReturn'
 import { useAuthStore } from '../../stores/auth'
 import {
   CONTEST_LEVEL_LABELS,
@@ -57,11 +56,6 @@ interface SearchFilters {
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
-const { returnLabel, handleReturn } = useContextualReturn({
-  defaultLabel: '返回首页',
-  defaultFallback: '/',
-  matchesPrevious: (path) => path === '/',
-})
 
 const filters = reactive<SearchFilters>({
   query: '',
@@ -572,9 +566,6 @@ onBeforeUnmount(() => {
       class="contest-page-header"
       title="竞赛中心"
       subtitle="查找赛事，查看报名资格和截止时间。"
-      :show-back="true"
-      :back-label="returnLabel"
-      @back="handleReturn"
     />
 
     <FilterPanel

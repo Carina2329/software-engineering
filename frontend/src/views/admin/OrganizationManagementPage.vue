@@ -340,7 +340,6 @@ onBeforeUnmount(() => {
   <div class="organization-page">
     <PageHeader
       class="organization-header"
-      eyebrow="Organization & schools"
       title="组织与学校"
       subtitle="省份编码使用 CN_PROVINCE，如四川省为 510000。"
     >

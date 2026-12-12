@@ -81,8 +81,7 @@ onMounted(async () => {
   <div class="team-registration-entry">
     <section class="hero-card">
       <div>
-        <span class="eyebrow">TEAM REGISTRATION OPERATIONS</span>
-        <h1>报名组织工作台</h1>
+        <h1>报名组织</h1>
         <p>选择竞赛和具体届次，再进入报名终审或比赛资格名单。</p>
       </div>
       <el-tag size="large" effect="plain">{{ editions.length }} 个届次</el-tag>
@@ -91,7 +90,6 @@ onMounted(async () => {
     <el-card shadow="never">
       <div class="workspace-heading">
         <div>
-          <span class="eyebrow">WORKSPACE</span>
           <h2>{{ selectedContest?.contest_name || '选择竞赛' }}</h2>
           <p>{{ selectedContest?.series_code || '请选择要处理报名组织的竞赛系列。' }}</p>
         </div>

@@ -257,7 +257,6 @@ onMounted(() => {
   <div class="contest-admin-page">
     <section class="hero-card">
       <div>
-        <p class="eyebrow">Contest master data</p>
         <h1>竞赛与届次</h1>
         <p>竞赛主档记录赛事的稳定信息；每一届的时间、人数与赛题规则在届次下独立配置。</p>
       </div>

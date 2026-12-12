@@ -599,7 +599,6 @@ function editionToForm(detail: EditionDetail): EditionForm {
   <div class="edition-admin-page">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">Edition configuration</p>
         <h1>{{ contest?.contest_name || '竞赛届次' }}</h1>
         <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
         <p>每届独立配置时间、人数、教师指导上限和赛道；草稿只有管理员可见。</p>

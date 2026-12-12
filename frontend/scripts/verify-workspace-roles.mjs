@@ -6,7 +6,7 @@ import path from 'node:path'
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const appBase = `${process.env.UX_AUDIT_ORIGIN || 'http://127.0.0.1:5173'}/#`
 const appUrl = `${appBase}/`
-const evidenceRoot = path.resolve('evidence/ux-role-home-v1')
+const evidenceRoot = path.resolve(process.env.UX_EVIDENCE_DIR || 'evidence/ux-role-home-v1')
 const sessionArgIndex = process.argv.indexOf('--session-dir')
 const sessionDir = sessionArgIndex >= 0
   ? path.resolve(process.argv[sessionArgIndex + 1])
@@ -14,10 +14,31 @@ const sessionDir = sessionArgIndex >= 0
 const accounts = [
   { id: 'student_a', role: '学生', nav: ['首页', '竞赛中心', '我的队伍'] },
   { id: 'it_teacher', role: '教师', nav: ['首页', '报名确认', '指导队伍'] },
-  { id: 'admin_demo', role: '管理员', nav: ['首页', '赛事配置', '报名审核'] },
-  { id: 'school_admin', role: '管理员', nav: ['首页', '赛事配置', '报名审核'] },
+  { id: 'admin_demo', role: '管理员', nav: ['首页', '赛事配置', '报名与队伍', '管理后台'] },
+  { id: 'school_admin', role: '管理员', nav: ['首页', '赛事配置', '报名与队伍', '管理后台'] },
   { id: 'it_reviewer', role: '评委', nav: ['首页'] },
 ]
+const accountFilter = String(process.env.UX_ACCOUNT_FILTER || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
+const selectedAccounts = accountFilter.length > 0
+  ? accounts.filter((account) => accountFilter.includes(account.id))
+  : accounts
+const expectedAdminSections = new Map([
+  ['admin-contests-1280', '竞赛与届次'],
+  ['admin-contests-1440', '竞赛与届次'],
+  ['admin-contests-1920', '竞赛与届次'],
+  ['admin-contests-1024', '竞赛与届次'],
+  ['admin-contests-768', '竞赛与届次'],
+  ['admin-contests-375', '竞赛与届次'],
+  ['admin-registration-1280', '报名组织'],
+  ['admin-registration-1024', '报名组织'],
+  ['admin-registration-768', '报名组织'],
+  ['admin-registration-375', '报名组织'],
+  ['admin-users-1280', '用户管理'],
+  ['admin-users-375', '用户管理'],
+])
 
 if (!sessionDir) {
   throw new Error('Missing --session-dir argument with local role session JSON files')
@@ -272,6 +293,27 @@ async function verifyAccount(account, index) {
         buttonWidthAfterLongText = Math.round(firstQuickButton.getBoundingClientRect().width)
         label.textContent = originalText
       }
+      const navActivationShift = (() => {
+        const items = Array.from(document.querySelectorAll('.workspace-nav__item'))
+        if (items.length < 2) return 0
+        const originalActive = items.map((item) => item.classList.contains('is-active'))
+        const states = items.map((_, activeIndex) => {
+          items.forEach((item, itemIndex) => {
+            item.classList.toggle('is-active', itemIndex === activeIndex)
+          })
+          return items.map((item) => item.getBoundingClientRect().left)
+        })
+        items.forEach((item, itemIndex) => {
+          item.classList.toggle('is-active', originalActive[itemIndex])
+        })
+        let maxShift = 0
+        for (const state of states) {
+          state.forEach((left, itemIndex) => {
+            maxShift = Math.max(maxShift, Math.abs(left - states[0][itemIndex]))
+          })
+        }
+        return Math.round(maxShift * 10) / 10
+      })()
       const matchingQuickRowRules = []
       for (const sheet of Array.from(document.styleSheets)) {
         let rules = []
@@ -291,8 +333,38 @@ async function verifyAccount(account, index) {
         pageTitle: document.querySelector('.page-header__title')?.textContent.trim() ?? '',
         locationHash: window.location.hash,
         workspaceShell: Boolean(document.querySelector('.workspace-header')),
+        workspaceHeaderWidth: (() => {
+          const header = document.querySelector('.workspace-header__inner')
+          return header ? Math.round(header.getBoundingClientRect().width) : null
+        })(),
+        redundantHomeReturns: Array.from(document.querySelectorAll('.page-header__back'))
+          .filter((item) => item.textContent.replace(/\s+/g, ' ').trim() === '← 返回首页')
+          .length,
+        navActivationShift,
         role: document.querySelector('.workspace-user__role')?.textContent.trim() ?? '',
         nav: Array.from(document.querySelectorAll('.workspace-nav__item')).map((item) => item.textContent.trim()),
+        adminLocalSection: document.querySelector(
+          '.admin-local-nav__heading h2, .admin-local-mobile-bar strong',
+        )?.textContent.trim()
+          ?? document.querySelector('.admin-local-nav__item.is-active')?.textContent.trim()
+          ?? '',
+        adminLocalNav: Array.from(document.querySelectorAll('.admin-local-nav__item'))
+          .filter((item) => {
+            const rect = item.getBoundingClientRect()
+            return rect.width > 0 && rect.height > 0
+          })
+          .map((item) => item.textContent.trim()),
+        adminNavOverlap: (() => {
+          const top = Array.from(document.querySelectorAll('.workspace-nav__item'))
+            .map((item) => item.textContent.trim())
+          const local = Array.from(document.querySelectorAll('.admin-local-nav__item'))
+            .filter((item) => {
+              const rect = item.getBoundingClientRect()
+              return rect.width > 0 && rect.height > 0
+            })
+            .map((item) => item.textContent.trim())
+          return top.filter((label) => local.includes(label))
+        })(),
         activeNavHasCurrent: Array.from(document.querySelectorAll('.workspace-nav__item.is-active'))
           .every((item) => item.getAttribute('aria-current') === 'page'),
         mainLandmarkCount: document.querySelectorAll('main').length,
@@ -355,6 +427,7 @@ async function verifyAccount(account, index) {
       || suffix === 'team-detail-375'
       || suffix === 'team-work-375'
       || suffix === 'profile-375'
+      || suffix === 'admin-profile-375'
     ) {
       const layout = await send('Page.getLayoutMetrics')
       const fullPage = await send('Page.captureScreenshot', {
@@ -372,6 +445,87 @@ async function verifyAccount(account, index) {
         path.join(evidenceRoot, `${account.id}-${suffix}-full.png`),
         Buffer.from(fullPage.data, 'base64'),
       )
+    }
+    if (suffix === 'admin-contests-375') {
+      await evaluate(`document.querySelector('.admin-local-mobile-bar__menu')?.click()`)
+      await sleep(400)
+      metrics.adminDrawer = await evaluate(`(() => {
+        const drawer = document.querySelector('.admin-local-drawer')
+        const items = Array.from(document.querySelectorAll(
+          '.admin-local-drawer .admin-local-nav__item',
+        ))
+        if (!drawer) return null
+        const rect = drawer.getBoundingClientRect()
+        return {
+          width: Math.round(rect.width),
+          fitsViewport: rect.left >= -1 && rect.right <= window.innerWidth + 1,
+          itemCount: items.length,
+        }
+      })()`)
+      const drawerScreenshot = await send('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: false,
+      })
+      fs.writeFileSync(
+        path.join(evidenceRoot, `${account.id}-${suffix}-menu-open.png`),
+        Buffer.from(drawerScreenshot.data, 'base64'),
+      )
+      await evaluate(`
+        Array.from(document.querySelectorAll('.admin-local-drawer .el-button'))
+          .find((button) => button.getAttribute('aria-label') === '关闭当前模块菜单')
+          ?.click()
+      `)
+      await sleep(120)
+    }
+    if (suffix === 'admin-profile-1920') {
+      await evaluate(`(async () => {
+        const { ElMessage } = await import('/node_modules/.vite/deps/element-plus.js')
+        ElMessage.info('没有需要保存的修改')
+      })()`)
+      await sleep(350)
+      metrics.messageStyle = await evaluate(`(() => {
+        const message = document.querySelector('.el-message--info')
+        if (!message) return null
+        const content = message.querySelector('.el-message__content')
+        const icon = message.querySelector('.el-message-icon--info')
+        return {
+          text: content?.textContent.trim() ?? '',
+          background: getComputedStyle(message).backgroundColor,
+          border: getComputedStyle(message).borderColor,
+          contentColor: content ? getComputedStyle(content).color : '',
+          iconColor: icon ? getComputedStyle(icon).color : '',
+        }
+      })()`)
+      const messageScreenshot = await send('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: false,
+      })
+      const messageScreenshotPath = path.join(
+        evidenceRoot,
+        `${account.id}-${suffix}-message.png`,
+      )
+      fs.writeFileSync(messageScreenshotPath, Buffer.from(messageScreenshot.data, 'base64'))
+      metrics.messageScreenshotPath = messageScreenshotPath
+      await evaluate(`(async () => {
+        document.querySelectorAll('.el-message').forEach((message) => message.remove())
+        const { ElMessage } = await import('/node_modules/.vite/deps/element-plus.js')
+        ElMessage.success('资料已保存')
+        ElMessage.info('没有需要保存的修改')
+        ElMessage.warning('请先填写必填项')
+        ElMessage.error('保存失败，请重试')
+      })()`)
+      await sleep(350)
+      const paletteScreenshot = await send('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: false,
+      })
+      const paletteScreenshotPath = path.join(
+        evidenceRoot,
+        `${account.id}-${suffix}-message-palette.png`,
+      )
+      fs.writeFileSync(paletteScreenshotPath, Buffer.from(paletteScreenshot.data, 'base64'))
+      metrics.messagePaletteScreenshotPath = paletteScreenshotPath
+      await evaluate(`document.querySelectorAll('.el-message').forEach((message) => message.remove())`)
     }
     if (suffix === 'team-work-1280' || suffix === 'team-work-375') {
       await evaluate('window.scrollTo(0, 600)')
@@ -422,22 +576,20 @@ async function verifyAccount(account, index) {
     routes.push(await capture(375, 900, 'approvals-picker-375', `${appBase}/team-approvals`))
   }
   if (account.id === 'admin_demo') {
+    routes.push(await capture(1920, 1080, 'admin-profile-1920', `${appBase}/profile`))
+    routes.push(await capture(375, 900, 'admin-profile-375', `${appBase}/profile`))
     routes.push(await capture(1280, 1000, 'admin-contests-1280', `${appBase}/admin/contests`))
+    routes.push(await capture(1440, 900, 'admin-contests-1440', `${appBase}/admin/contests`))
+    routes.push(await capture(1920, 1080, 'admin-contests-1920', `${appBase}/admin/contests`))
+    routes.push(await capture(1024, 900, 'admin-contests-1024', `${appBase}/admin/contests`))
+    routes.push(await capture(768, 900, 'admin-contests-768', `${appBase}/admin/contests`))
     routes.push(await capture(375, 900, 'admin-contests-375', `${appBase}/admin/contests`))
     routes.push(await capture(1280, 1000, 'admin-registration-1280', `${appBase}/admin/team-registration`))
+    routes.push(await capture(1024, 900, 'admin-registration-1024', `${appBase}/admin/team-registration`))
+    routes.push(await capture(768, 900, 'admin-registration-768', `${appBase}/admin/team-registration`))
     routes.push(await capture(375, 900, 'admin-registration-375', `${appBase}/admin/team-registration`))
-    routes.push(await capture(
-      1280,
-      1000,
-      'team-work-history-1280',
-      `${appBase}/teams/4/work-history?from=admin-team-approval&edition_id=37`,
-    ))
-    routes.push(await capture(
-      375,
-      900,
-      'team-work-history-375',
-      `${appBase}/teams/4/work-history?from=admin-team-approval&edition_id=37`,
-    ))
+    routes.push(await capture(1280, 1000, 'admin-users-1280', `${appBase}/admin/users`))
+    routes.push(await capture(375, 900, 'admin-users-375', `${appBase}/admin/users`))
   }
 
   socket.close()
@@ -460,8 +612,8 @@ async function verifyAccount(account, index) {
 }
 
 const results = []
-for (let index = 0; index < accounts.length; index += 1) {
-  results.push(await verifyAccount(accounts[index], index))
+for (let index = 0; index < selectedAccounts.length; index += 1) {
+  results.push(await verifyAccount(selectedAccounts[index], index))
 }
 
 const failures = results.flatMap((result) =>
@@ -471,9 +623,41 @@ const failures = results.flatMap((result) =>
       || item.shortButtons.length > 0
       || item.clippedButtons.length > 0
       || item.maskedOverflow.length > 0
+      || item.redundantHomeReturns > 0
+      || item.navActivationShift > 0.5
       || item.activeNavHasCurrent === false
       || item.mainLandmarkCount > 1
       || item.stickyHeaderOverlap === true
+      || (
+        Array.from(expectedAdminSections.entries()).some(([suffix, title]) => (
+          item.screenshotPath.endsWith(`${suffix}.png`)
+          && item.adminLocalSection !== title
+        ))
+      )
+      || (
+        item.viewportWidth >= 1024
+        && Array.from(expectedAdminSections.keys()).some((suffix) => (
+          item.screenshotPath.endsWith(`${suffix}.png`)
+        ))
+        && item.adminLocalNav.length === 0
+      )
+      || item.adminNavOverlap.length > 0
+      || (
+        item.screenshotPath.endsWith('admin_demo-admin-profile-1920.png')
+        && item.workspaceHeaderWidth !== 1680
+      )
+      || (
+        item.screenshotPath.endsWith('admin_demo-admin-profile-1920.png')
+        && item.messageStyle?.text !== '没有需要保存的修改'
+      )
+      || (
+        item.adminDrawer !== null
+        && item.adminDrawer !== undefined
+        && (
+          !item.adminDrawer.fitsViewport
+          || item.adminDrawer.itemCount === 0
+        )
+      )
       || (item.quickRowPaddingRight !== null && item.quickRowPaddingRight < 16)
       || (item.quickButtonRightGap !== null && Math.abs(item.quickButtonRightGap) > 1)
       || (
@@ -496,10 +680,19 @@ const failures = results.flatMap((result) =>
       account: result.account,
       width: item.viewportWidth,
       workspaceShell: item.workspaceShell,
+      workspaceHeaderWidth: item.workspaceHeaderWidth,
+      redundantHomeReturns: item.redundantHomeReturns,
+      navActivationShift: item.navActivationShift,
+      messageStyle: item.messageStyle ?? null,
+      messageScreenshotPath: item.messageScreenshotPath ?? null,
       pageOverflow: item.pageOverflow,
       shortButtons: item.shortButtons,
       role: item.role,
       nav: item.nav,
+      adminLocalSection: item.adminLocalSection,
+      adminLocalNav: item.adminLocalNav,
+      adminNavOverlap: item.adminNavOverlap,
+      adminDrawer: item.adminDrawer ?? null,
       filterFieldBeforeAction: item.filterFieldBeforeAction,
       clippedButtons: item.clippedButtons,
       maskedOverflow: item.maskedOverflow,

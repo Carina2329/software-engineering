@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { adminChildRoutes } from './adminRoutes'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -118,6 +119,15 @@ const router = createRouter({
             title: '学校目录',
           },
         },
+        {
+          path: 'admin',
+          component: () => import('../layouts/AdminSectionLayout.vue'),
+          meta: {
+            requiresAuth: true,
+            title: '管理后台',
+          },
+          children: adminChildRoutes,
+        },
       ],
     },
     {
@@ -146,139 +156,6 @@ const router = createRouter({
         guestOnly: true,
         title: '找回密码',
       },
-    },
-    {
-      path: '/admin',
-      component: () => import('../layouts/AdminLayout.vue'),
-      meta: {
-        requiresAuth: true,
-        title: '权限管理',
-      },
-      children: [
-        {
-          path: '',
-          name: 'admin-entry',
-          component: () => import('../views/admin/AdminEntryPage.vue'),
-          meta: {
-            requiresAuth: true,
-            title: '管理后台',
-          },
-        },
-        {
-          path: 'users',
-          name: 'admin-users',
-          component: () => import('../views/admin/UserManagementPage.vue'),
-          meta: {
-            requiresAuth: true,
-            permissions: ['system:user:list'],
-            title: '用户管理',
-          },
-        },
-        {
-          path: 'roles',
-          name: 'admin-roles',
-          component: () => import('../views/admin/RoleManagementPage.vue'),
-          meta: {
-            requiresAuth: true,
-            permissions: ['system:role:list'],
-            title: '角色管理',
-          },
-        },
-        {
-          path: 'menus',
-          name: 'admin-menus',
-          component: () => import('../views/admin/PermissionResourcePage.vue'),
-          meta: {
-            requiresAuth: true,
-            permissions: ['system:menu:list'],
-            title: '权限资源',
-          },
-        },
-        {
-          path: 'organizations',
-          name: 'admin-organizations',
-          component: () => import('../views/admin/OrganizationManagementPage.vue'),
-          meta: {
-            requiresAuth: true,
-            permissions: ['organization:list'],
-            title: '组织与学校',
-          },
-        },
-        {
-          path: 'school-affiliations',
-          name: 'admin-school-affiliations',
-          component: () => import('../views/admin/SchoolAffiliationReviewPage.vue'),
-          meta: {
-            requiresAuth: true,
-            permissions: ['school:affiliation:list'],
-            title: '学校归属审核',
-          },
-        },
-        {
-          path: 'contests',
-          name: 'admin-contests',
-          component: () => import('../views/admin/ContestManagementPage.vue'),
-          meta: {
-            requiresAuth: true,
-            anyPermissions: [
-              'contest:create',
-              'contest:update',
-              'edition:create',
-              'edition:update',
-              'edition:publish',
-              'edition:milestone:create',
-              'edition:milestone:update',
-            ],
-            title: '竞赛管理',
-          },
-        },
-        {
-          path: 'team-approvals',
-          name: 'admin-team-approvals',
-          component: () => import('../views/admin/team/TeamApprovalPage.vue'),
-          meta: {
-            requiresAuth: true,
-            permissions: ['team:approve'],
-            title: '报名终审',
-          },
-        },
-        {
-          path: 'team-registration',
-          name: 'admin-team-registration',
-          component: () => import('../views/admin/team/TeamRegistrationEntryPage.vue'),
-          meta: {
-            requiresAuth: true,
-            anyPermissions: ['team:approve', 'team:eligibility:manage'],
-            title: '报名组织',
-          },
-        },
-        {
-          path: 'editions/:editionId/entry-grants',
-          name: 'admin-entry-grants',
-          component: () => import('../views/admin/team/EntryGrantManagementPage.vue'),
-          meta: {
-            requiresAuth: true,
-            permissions: ['team:eligibility:manage'],
-            title: '比赛资格名单',
-          },
-        },
-        {
-          path: 'contests/:contestId/editions',
-          name: 'admin-contest-editions',
-          component: () => import('../views/admin/EditionEditorPage.vue'),
-          meta: {
-            requiresAuth: true,
-            anyPermissions: [
-              'edition:create',
-              'edition:update',
-              'edition:publish',
-              'edition:milestone:create',
-              'edition:milestone:update',
-            ],
-            title: '届次配置',
-          },
-        },
-      ],
     },
     {
       path: '/dashboard',
