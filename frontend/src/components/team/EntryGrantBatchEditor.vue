@@ -36,7 +36,7 @@ defineExpose({ clearQueue })
 </script>
 <template>
   <section class="grant-editor">
-    <div class="heading"><div><span class="eyebrow">BATCH OPERATIONS</span><h3>批量维护资格</h3></div><el-tag type="info" effect="plain">待提交 {{ queue.length }} 条</el-tag></div>
+    <div class="heading"><div><h3>批量维护资格</h3></div><el-tag type="info" effect="plain">待提交 {{ queue.length }} 条</el-tag></div>
     <el-radio-group v-model="mode" :disabled="readOnly"><el-radio-button value="UPSERT">新增 / 更新</el-radio-button><el-radio-button value="REVOKE">撤销资格</el-radio-button></el-radio-group>
     <div v-if="mode === 'UPSERT'" class="form-grid">
       <el-select v-model="upsert.grant_type" :disabled="readOnly"><el-option v-for="(label, value) in ENTRY_GRANT_TYPE_LABELS" :key="value" :value="value" :label="label" /></el-select>

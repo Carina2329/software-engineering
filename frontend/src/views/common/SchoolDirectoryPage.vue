@@ -3,16 +3,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { listSchools } from '../../api/organization'
 import { getErrorMessage } from '../../api/adminRbac'
 import type { SchoolItem, SchoolListQuery } from '../../types/organization'
-import { useContextualReturn } from '../../composables/useContextualReturn'
 import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import FilterPanel from '../../components/common/FilterPanel.vue'
-
-const { returnLabel, handleReturn } = useContextualReturn({
-  defaultLabel: '返回首页',
-  defaultFallback: '/',
-  matchesPrevious: (path) => path === '/',
-})
 
 const loading = ref(false)
 const loaded = ref(false)
@@ -74,9 +67,6 @@ onMounted(loadSchools)
       class="school-header"
       title="学校目录"
       subtitle="仅展示已启用且省份有效的学校。"
-      :show-back="true"
-      :back-label="returnLabel"
-      @back="handleReturn"
     />
 
     <FilterPanel title="筛选条件" aria-label="学校目录筛选" :loading="loading" :disabled="loading">

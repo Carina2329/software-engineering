@@ -34,7 +34,7 @@ defineExpose({ validate })
 </script>
 <template>
   <section class="quota-editor">
-    <div class="heading"><div><span class="eyebrow">SCHOOL QUOTAS</span><h3>学校名额配置</h3></div>
+    <div class="heading"><div><h3>学校名额配置</h3></div>
       <div class="heading-actions"><el-button :disabled="readOnly" @click="clearAll">清空配置</el-button><el-button type="primary" plain :disabled="readOnly" @click="addRow">添加学校名额</el-button></div>
     </div>
     <div v-if="rows.length" class="quota-list">

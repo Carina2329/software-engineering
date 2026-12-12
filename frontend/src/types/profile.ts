@@ -70,7 +70,6 @@ export interface ProfileFieldDefinition {
   maxLength: number
   required: boolean
   placeholder: string
-  hint: string
 }
 
 /** 与服务端 ProfileServiceImpl 的长度和必填规则保持一致 */
@@ -81,7 +80,6 @@ export const PROFILE_FIELD_DEFINITIONS: Record<ProfileFieldKey, ProfileFieldDefi
     maxLength: 32,
     required: true,
     placeholder: '请输入真实姓名',
-    hint: '学生和教师均可修改，保存后不可留空',
   },
   student_no: {
     key: 'student_no',
@@ -89,7 +87,6 @@ export const PROFILE_FIELD_DEFINITIONS: Record<ProfileFieldKey, ProfileFieldDefi
     maxLength: 20,
     required: true,
     placeholder: '请输入本人学号',
-    hint: '仅学生档案可修改，同一学校内唯一，不能包含空格',
   },
   college: {
     key: 'college',
@@ -97,7 +94,6 @@ export const PROFILE_FIELD_DEFINITIONS: Record<ProfileFieldKey, ProfileFieldDefi
     maxLength: 64,
     required: true,
     placeholder: '请输入所在学院',
-    hint: '学生和教师均可修改',
   },
   major: {
     key: 'major',
@@ -105,7 +101,6 @@ export const PROFILE_FIELD_DEFINITIONS: Record<ProfileFieldKey, ProfileFieldDefi
     maxLength: 64,
     required: true,
     placeholder: '请输入所学专业',
-    hint: '仅学生档案可修改',
   },
   grade: {
     key: 'grade',
@@ -113,7 +108,6 @@ export const PROFILE_FIELD_DEFINITIONS: Record<ProfileFieldKey, ProfileFieldDefi
     maxLength: 8,
     required: true,
     placeholder: '如 2024',
-    hint: '仅学生档案可修改',
   },
   title: {
     key: 'title',
@@ -121,7 +115,6 @@ export const PROFILE_FIELD_DEFINITIONS: Record<ProfileFieldKey, ProfileFieldDefi
     maxLength: 32,
     required: true,
     placeholder: '如 副教授',
-    hint: '仅教师档案可修改，学生页面不会出现该字段',
   },
 }
 

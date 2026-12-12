@@ -234,7 +234,6 @@ onMounted(() => {
   <div class="user-page">
     <PageHeader
       class="user-header"
-      eyebrow="Identity & access"
       title="用户管理"
       subtitle="管理账号状态、角色和范围授权；真实权限仍由后端校验。"
     />
