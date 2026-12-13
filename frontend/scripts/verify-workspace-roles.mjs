@@ -38,7 +38,31 @@ const expectedAdminSections = new Map([
   ['admin-registration-375', '报名组织'],
   ['admin-users-1280', '用户管理'],
   ['admin-users-375', '用户管理'],
+  ['admin-organizations-1280', '组织列表'],
+  ['admin-organizations-375', '组织列表'],
+  ['admin-schools-1024', '学校目录'],
+  ['admin-schools-1280', '学校目录'],
+  ['admin-schools-375', '学校目录'],
+  ['admin-school-affiliations-1280', '学校归属审核'],
+  ['admin-school-affiliations-375', '学校归属审核'],
 ])
+const adminManagementGroups = ['组织管理', '账号与权限']
+const adminManagementItems = [
+  '组织列表',
+  '学校目录',
+  '学校归属审核',
+  '用户管理',
+  '角色管理',
+  '权限资源',
+]
+const groupedAdminScreenshotSuffixes = [
+  'admin-users-1280',
+  'admin-organizations-1280',
+  'admin-schools-1024',
+  'admin-schools-1280',
+  'admin-school-affiliations-1280',
+]
+const expectedGroupedDrawerSuffixes = ['admin-users-375', 'admin-schools-375']
 
 if (!sessionDir) {
   throw new Error('Missing --session-dir argument with local role session JSON files')
@@ -348,6 +372,9 @@ async function verifyAccount(account, index) {
         )?.textContent.trim()
           ?? document.querySelector('.admin-local-nav__item.is-active')?.textContent.trim()
           ?? '',
+        adminLocalGroups: Array.from(document.querySelectorAll('.admin-local-section__title'))
+          .filter((item) => item.getBoundingClientRect().width > 0)
+          .map((item) => item.textContent.trim()),
         adminLocalNav: Array.from(document.querySelectorAll('.admin-local-nav__item'))
           .filter((item) => {
             const rect = item.getBoundingClientRect()
@@ -446,7 +473,11 @@ async function verifyAccount(account, index) {
         Buffer.from(fullPage.data, 'base64'),
       )
     }
-    if (suffix === 'admin-contests-375') {
+    if (
+      suffix === 'admin-contests-375'
+      || suffix === 'admin-users-375'
+      || suffix === 'admin-schools-375'
+    ) {
       await evaluate(`document.querySelector('.admin-local-mobile-bar__menu')?.click()`)
       await sleep(400)
       metrics.adminDrawer = await evaluate(`(() => {
@@ -460,6 +491,8 @@ async function verifyAccount(account, index) {
           width: Math.round(rect.width),
           fitsViewport: rect.left >= -1 && rect.right <= window.innerWidth + 1,
           itemCount: items.length,
+          groups: Array.from(drawer.querySelectorAll('.admin-local-section__title'))
+            .map((item) => item.textContent.trim()),
         }
       })()`)
       const drawerScreenshot = await send('Page.captureScreenshot', {
@@ -590,6 +623,13 @@ async function verifyAccount(account, index) {
     routes.push(await capture(375, 900, 'admin-registration-375', `${appBase}/admin/team-registration`))
     routes.push(await capture(1280, 1000, 'admin-users-1280', `${appBase}/admin/users`))
     routes.push(await capture(375, 900, 'admin-users-375', `${appBase}/admin/users`))
+    routes.push(await capture(1280, 1000, 'admin-organizations-1280', `${appBase}/admin/organizations`))
+    routes.push(await capture(375, 900, 'admin-organizations-375', `${appBase}/admin/organizations`))
+    routes.push(await capture(1024, 900, 'admin-schools-1024', `${appBase}/admin/schools`))
+    routes.push(await capture(1280, 1000, 'admin-schools-1280', `${appBase}/admin/schools`))
+    routes.push(await capture(375, 900, 'admin-schools-375', `${appBase}/admin/schools`))
+    routes.push(await capture(1280, 1000, 'admin-school-affiliations-1280', `${appBase}/admin/school-affiliations`))
+    routes.push(await capture(375, 900, 'admin-school-affiliations-375', `${appBase}/admin/school-affiliations`))
   }
 
   socket.close()
@@ -643,6 +683,16 @@ const failures = results.flatMap((result) =>
       )
       || item.adminNavOverlap.length > 0
       || (
+        item.viewportWidth >= 1024
+        && groupedAdminScreenshotSuffixes.some((suffix) => (
+          item.screenshotPath.endsWith(`${suffix}.png`)
+        ))
+        && (
+          JSON.stringify(item.adminLocalGroups) !== JSON.stringify(adminManagementGroups)
+          || JSON.stringify(item.adminLocalNav) !== JSON.stringify(adminManagementItems)
+        )
+      )
+      || (
         item.screenshotPath.endsWith('admin_demo-admin-profile-1920.png')
         && item.workspaceHeaderWidth !== 1680
       )
@@ -656,6 +706,17 @@ const failures = results.flatMap((result) =>
         && (
           !item.adminDrawer.fitsViewport
           || item.adminDrawer.itemCount === 0
+        )
+      )
+      || (
+        item.adminDrawer !== null
+        && item.adminDrawer !== undefined
+        && expectedGroupedDrawerSuffixes.some((suffix) => (
+          item.screenshotPath.endsWith(`${suffix}.png`)
+        ))
+        && (
+          JSON.stringify(item.adminDrawer.groups) !== JSON.stringify(adminManagementGroups)
+          || item.adminDrawer.itemCount !== adminManagementItems.length
         )
       )
       || (item.quickRowPaddingRight !== null && item.quickRowPaddingRight < 16)
@@ -690,6 +751,7 @@ const failures = results.flatMap((result) =>
       role: item.role,
       nav: item.nav,
       adminLocalSection: item.adminLocalSection,
+      adminLocalGroups: item.adminLocalGroups,
       adminLocalNav: item.adminLocalNav,
       adminNavOverlap: item.adminNavOverlap,
       adminDrawer: item.adminDrawer ?? null,

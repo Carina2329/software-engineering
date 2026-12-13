@@ -29,6 +29,10 @@ onMounted(async () => {
     await router.replace('/admin/organizations')
     return
   }
+  if (auth.can('school:list')) {
+    await router.replace('/admin/schools')
+    return
+  }
   if (auth.can('system:role:list')) {
     await router.replace('/admin/roles')
     return

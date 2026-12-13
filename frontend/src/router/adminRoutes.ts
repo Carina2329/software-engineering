@@ -47,7 +47,17 @@ export const adminChildRoutes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       permissions: ['organization:list'],
-      title: '组织与学校',
+      title: '组织列表',
+    },
+  },
+  {
+    path: 'schools',
+    name: 'admin-schools',
+    component: () => import('../views/common/SchoolDirectoryPage.vue'),
+    meta: {
+      requiresAuth: true,
+      permissions: ['school:list'],
+      title: '学校目录',
     },
   },
   {

@@ -108,7 +108,7 @@ onMounted(loadSchools)
 </template>
 
 <style scoped>
-.school-page { display: grid; gap: var(--space-4); min-height: 100vh; padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-8)); background: var(--color-bg-page); }
+.school-page { display: grid; align-content: start; gap: var(--space-4); min-height: 100vh; padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-8)); background: var(--color-bg-page); }
 .school-header, .filter-panel, .result-card { width: 100%; max-width: 1180px; margin: 0 auto; }
 .result-card { border-color: var(--color-border); border-radius: var(--radius-lg); }
 .result-card :deep(.page-state .el-button) { min-width: 44px; min-height: 44px; }

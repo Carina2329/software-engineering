@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
   <div class="organization-page">
     <PageHeader
       class="organization-header"
-      title="组织与学校"
+      title="组织列表"
       subtitle="省份编码使用 CN_PROVINCE，如四川省为 510000。"
     >
       <template #actions>
@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
       </template>
     </PageHeader>
 
-    <FilterPanel aria-label="组织与学校筛选" :loading="loading" :disabled="loading">
+    <FilterPanel aria-label="组织列表筛选" :loading="loading" :disabled="loading">
       <el-form :inline="true" class="filter-form" @submit.prevent>
         <el-form-item label="组织类型">
           <el-select v-model="filters.org_type" placeholder="全部" clearable class="filter-select">

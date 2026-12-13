@@ -103,7 +103,7 @@ const homeContent = computed<RoleHomeContent>(() => {
       tag: '管理任务',
       title: '进入管理后台',
       summary: '以下入口按你的权限显示，可直接进入已开放的管理任务。',
-      description: '查看当前管理员角色开放的组织、学校归属或系统管理功能。',
+      description: '查看当前管理员角色开放的组织管理或账号权限功能。',
       actionLabel: '进入管理后台',
       actionTo: '/admin',
       steps: ['选择要处理的功能', '完成审核或配置', '回到管理列表继续处理'],
