@@ -134,4 +134,24 @@ export const adminChildRoutes: RouteRecordRaw[] = [
       title: '届次配置',
     },
   },
+  {
+    path: 'contests/:contestId/editions/:editionId/materials',
+    name: 'admin-edition-materials',
+    component: () => import('../views/admin/EditionMaterialsPage.vue'),
+    meta: {
+      requiresAuth: true,
+      permissions: ['edition:update'],
+      title: '作品材料',
+    },
+  },
+  {
+    path: 'contests/:contestId/editions/:editionId/rubrics',
+    name: 'admin-edition-rubrics',
+    component: () => import('../views/admin/EditionRubricsPage.vue'),
+    meta: {
+      requiresAuth: true,
+      permissions: ['review:rubric:list'],
+      title: '评分维度',
+    },
+  },
 ]

@@ -40,12 +40,13 @@ import type {
   TeamSizeMode,
 } from '../../types/contest'
 import { listOrganizations, listSchools } from '../../api/organization'
+import { getEditionWorkPolicyConfig, listEditionRubrics } from '../../api/review'
 import type { OrganizationItem, SchoolItem } from '../../types/organization'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 import SchoolQuotaEditor from '../../components/team/SchoolQuotaEditor.vue'
 import TrackEditor from '../../components/contest/TrackEditor.vue'
-import WorkMaterialPolicyEditor from '../../components/contest/WorkMaterialPolicyEditor.vue'
 import type { SchoolQuotaItem } from '../../types/team'
+import type { EditionWorkPolicyConfig, ReviewRubric } from '../../types/review'
 
 interface EditionForm {
   edition_name: string
@@ -89,6 +90,7 @@ const canCreateMilestone = computed(() => hasPermission('edition:milestone:creat
 const canUpdateMilestone = computed(() => hasPermission('edition:milestone:update'))
 const canReviewTeams = computed(() => hasPermission('team:approve'))
 const canManageEligibility = computed(() => hasPermission('team:eligibility:manage'))
+const canViewRubrics = computed(() => hasPermission('review:rubric:list'))
 
 const contestId = computed(() => {
   const value = route.params.contestId
@@ -112,6 +114,10 @@ const saving = ref(false)
 const formError = ref('')
 const formRef = ref<FormInstance>()
 const selectedEdition = ref<EditionDetail | null>(null)
+const materialConfig = ref<EditionWorkPolicyConfig | null>(null)
+const rubricItems = ref<ReviewRubric[]>([])
+const configSummaryLoading = ref(false)
+const configSummaryError = ref('')
 const schoolQuotas = ref<SchoolQuotaItem[]>([])
 const schoolQuotaEditorRef = ref<{ validate: () => boolean }>()
 const idempotencyKey = ref('')
@@ -164,6 +170,24 @@ const availableOwners = computed(() => {
  * 且不会进入相似竞赛推荐。
  */
 const contestCategoryLabel = computed(() => contest.value?.category_name || '未分类')
+const rubricWeightTotal = computed(() => rubricItems.value.reduce(
+  (total, item) => total + (Number(item.weight) || 0),
+  0,
+))
+const materialSummary = computed(() => {
+  if (!materialConfig.value) return '尚未取得材料配置'
+  const frozen = materialConfig.value.material_frozen_at ? '已冻结' : '可编辑'
+  return `${materialConfig.value.materials.length} 项材料 · 版本 ${materialConfig.value.material_version} · ${frozen}`
+})
+const rubricSummary = computed(() => {
+  if (!canViewRubrics.value) return '当前账号无评分维度查看权限'
+  const frozen = !canUpdate.value
+    ? '只读'
+    : materialConfig.value?.rubric_frozen_at
+      ? '已冻结'
+      : '可编辑'
+  return `${rubricItems.value.length} 个维度 · 权重 ${rubricWeightTotal.value.toFixed(2)}% · ${frozen}`
+})
 
 const provinceOptions = computed(() => {
   const values = new Map<string, string>()
@@ -232,6 +256,9 @@ const loadAll = async (): Promise<void> => {
 const openCreate = (): void => {
   editorMode.value = 'create'
   selectedEdition.value = null
+  materialConfig.value = null
+  rubricItems.value = []
+  configSummaryError.value = ''
   schoolQuotas.value = []
   milestones.value = []
   Object.assign(form, emptyEditionForm())
@@ -254,10 +281,60 @@ const openEdit = async (row: EditionItem): Promise<void> => {
     }))
     Object.assign(form, editionToForm(detail))
     editorVisible.value = true
-    await loadMilestones()
+    await Promise.all([
+      loadMilestones(),
+      loadConfigSummaries(detail.id),
+    ])
   } catch (error) {
     ElMessage.error(getContestErrorMessage(error, '届次详情加载失败'))
   }
+}
+
+const loadConfigSummaries = async (editionId: string): Promise<void> => {
+  configSummaryLoading.value = true
+  configSummaryError.value = ''
+  materialConfig.value = null
+  rubricItems.value = []
+  try {
+    const tasks: Promise<void>[] = []
+    if (canUpdate.value) {
+      tasks.push(getEditionWorkPolicyConfig(editionId).then((policy) => {
+        materialConfig.value = policy
+      }))
+    }
+    if (canViewRubrics.value) {
+      tasks.push(listEditionRubrics(editionId).then((rubrics) => {
+        rubricItems.value = rubrics
+      }))
+    }
+    await Promise.all(tasks)
+  } catch (error) {
+    configSummaryError.value = getContestErrorMessage(error, '材料与评分维度摘要加载失败')
+  } finally {
+    configSummaryLoading.value = false
+  }
+}
+
+const openMaterialConfig = (): void => {
+  if (!selectedEdition.value) return
+  void router.push({
+    name: 'admin-edition-materials',
+    params: {
+      contestId: contestId.value,
+      editionId: selectedEdition.value.id,
+    },
+  })
+}
+
+const openRubricConfig = (): void => {
+  if (!selectedEdition.value) return
+  void router.push({
+    name: 'admin-edition-rubrics',
+    params: {
+      contestId: contestId.value,
+      editionId: selectedEdition.value.id,
+    },
+  })
 }
 
 const normalizeTeamSize = (): void => {
@@ -970,12 +1047,60 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
       </el-form>
 
-      <section v-if="selectedEdition" class="form-section policy-section">
-        <WorkMaterialPolicyEditor
-          :key="selectedEdition.id"
-          :edition-id="selectedEdition.id"
-          :read-only="!editable"
+      <section v-if="selectedEdition" class="form-section config-summary-section">
+        <div class="section-heading-row">
+          <div>
+            <h2>作品材料与评分维度</h2>
+            <p class="section-hint">
+              两项配置已迁移到独立页面，避免在同一届次表单中重复维护。
+            </p>
+          </div>
+          <el-button
+            v-if="configSummaryError"
+            link
+            type="primary"
+            @click="loadConfigSummaries(selectedEdition.id)"
+          >
+            重新加载摘要
+          </el-button>
+        </div>
+        <el-alert
+          v-if="configSummaryError"
+          :title="configSummaryError"
+          type="error"
+          show-icon
+          :closable="false"
         />
+        <div v-else class="config-summary-grid" :aria-busy="configSummaryLoading">
+          <article class="config-summary-item">
+            <div>
+              <span>作品材料</span>
+              <strong>{{ configSummaryLoading ? '正在加载…' : materialSummary }}</strong>
+            </div>
+            <el-button
+              v-if="canUpdate"
+              type="primary"
+              plain
+              @click="openMaterialConfig"
+            >
+              配置作品材料
+            </el-button>
+          </article>
+          <article class="config-summary-item">
+            <div>
+              <span>评分维度</span>
+              <strong>{{ configSummaryLoading ? '正在加载…' : rubricSummary }}</strong>
+            </div>
+            <el-button
+              v-if="canViewRubrics"
+              type="primary"
+              plain
+              @click="openRubricConfig"
+            >
+              配置评分维度
+            </el-button>
+          </article>
+        </div>
       </section>
 
       <section v-if="selectedEdition" class="milestone-section">
@@ -1252,6 +1377,46 @@ function editionToForm(detail: EditionDetail): EditionForm {
   gap: 16px;
 }
 
+.config-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.config-summary-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+
+.config-summary-item > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.config-summary-item span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.config-summary-item strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.config-summary-item :deep(.el-button) {
+  flex: 0 0 auto;
+}
+
 @media (max-width: 760px) {
   .page-heading,
   .filter-row {
@@ -1261,6 +1426,15 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
   .two-column {
     grid-template-columns: 1fr;
+  }
+
+  .config-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .config-summary-item {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
 </style>
