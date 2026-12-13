@@ -25,6 +25,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   apply: [material: EditionWorkMaterial]
   closed: []
+  'dirty-change': [value: boolean]
 }>()
 
 interface MaterialForm {
@@ -45,6 +46,12 @@ const errors = ref({ name: '', sort: '', extensions: '', size: '', length: '' })
 
 const dirty = computed(() => serialize(form.value) !== savedSnapshot.value)
 const title = computed(() => props.mode === 'create' ? '新增作品材料' : '编辑作品材料')
+
+watch(
+  [dirty, () => props.modelValue],
+  ([value, visible]) => emit('dirty-change', visible && value),
+  { immediate: true },
+)
 
 watch(
   () => props.modelValue,

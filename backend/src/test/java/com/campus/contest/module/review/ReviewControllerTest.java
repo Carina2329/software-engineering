@@ -122,6 +122,25 @@ class ReviewControllerTest {
     }
 
     @Test
+    @DisplayName("EP-052 返回全局 rubric_version、冻结时间和维度列表")
+    void rubricListReturnsConfigurationMetadata() throws Exception {
+        when(service.listRubrics(30L)).thenReturn(new ReviewVos.RubricPageVO(
+                4,
+                null,
+                List.of(new ReviewVos.RubricVO(
+                        "50", "创新性", "100.00", "0-100", "说明", 1, 2
+                ))
+        ));
+
+        mockMvc.perform(get("/api/v1/editions/30/rubrics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rubric_version").value(4))
+                .andExpect(jsonPath("$.data.rubric_frozen_at").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].id").value("50"))
+                .andExpect(jsonPath("$.data.items[0].version").value(2));
+    }
+
+    @Test
     @DisplayName("EP-057 返回类型化盲评视图")
     void blindSubmissionUsesTypedResponse() throws Exception {
         when(service.blindSubmission(1L)).thenReturn(new ReviewVos.BlindSubmissionVO(

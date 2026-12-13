@@ -81,9 +81,20 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
     private final Clock clock;
 
     @Override
-    public List<ReviewVos.RubricVO> listRubrics(Long editionId) {
+    public ReviewVos.RubricPageVO listRubrics(Long editionId) {
         requireRubricRead(editionId);
-        return rubricMapper.selectActiveByEdition(editionId).stream().map(this::rubricVO).toList();
+        EditionWorkConfigDO config = configMapper.selectByEditionId(editionId);
+        List<ReviewVos.RubricVO> items = rubricMapper.selectActiveByEdition(editionId)
+                .stream()
+                .map(this::rubricVO)
+                .toList();
+        return new ReviewVos.RubricPageVO(
+                config == null ? 0 : config.getRubricVersion(),
+                config == null || config.getRubricFrozenAt() == null
+                        ? null
+                        : config.getRubricFrozenAt().atOffset(OFFSET),
+                items
+        );
     }
 
     @Override

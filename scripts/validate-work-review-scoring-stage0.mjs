@@ -27,7 +27,7 @@ for (const [endpointPath, item] of Object.entries(doc.paths)) {
   }
 }
 
-assert(doc.info.version === '1.9.0', `unexpected OpenAPI version: ${doc.info.version}`)
+assert(doc.info.version === '1.9.1', `unexpected OpenAPI version: ${doc.info.version}`)
 assert(operations.length === 109, `expected 109 endpoints, got ${operations.length}`)
 assert(doc['x-endpoint-count'] === 109, `unexpected endpoint count metadata: ${doc['x-endpoint-count']}`)
 
@@ -121,9 +121,11 @@ assert(policyData.required.includes('rubric_version'), 'work policy must expose 
 assert(policyData.required.includes('rubric_frozen_at'), 'work policy must expose rubric_frozen_at')
 assert(policyData.properties.materials.maxItems === 20, 'work policy materials must have maxItems=20')
 
-const rubricItems = doc.paths['/editions/{edition_id}/rubrics'].get.responses['200'].content['application/json']
+const rubricData = doc.paths['/editions/{edition_id}/rubrics'].get.responses['200'].content['application/json']
   .schema.properties.data
-assert(rubricItems.maxItems === 10, 'rubric list must expose at most 10 dimensions')
+assert(rubricData.required.includes('rubric_version'), 'EP-052 must expose rubric_version')
+assert(rubricData.required.includes('rubric_frozen_at'), 'EP-052 must expose rubric_frozen_at')
+assert(rubricData.properties.items.maxItems === 10, 'rubric list must expose at most 10 dimensions')
 
 const preflight = read(preflightPath)
 for (const check of [
@@ -153,7 +155,7 @@ assert(
 )
 
 const summary = read(summaryPath)
-assert(summary.includes('- 文档版本：1.9.0'), 'interface summary version must be 1.9.0')
+assert(summary.includes('- 文档版本：1.9.1'), 'interface summary version must be 1.9.1')
 assert(summary.includes('- 接口数量：109'), 'interface summary must declare 109 endpoints')
 const summaryIds = [...summary.matchAll(/^\| (EP-\d{3}) \|/gm)].map(match => match[1])
 assert(summaryIds.length === 109, `interface summary must contain 109 rows, got ${summaryIds.length}`)

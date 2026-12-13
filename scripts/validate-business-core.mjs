@@ -11,7 +11,7 @@ const assert = (condition, message) => {
 }
 
 const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
-assert(openapi.info.version === '1.9.0', 'OpenAPI version must be 1.9.0')
+assert(openapi.info.version === '1.9.1', 'OpenAPI version must be 1.9.1')
 assert(openapi['x-business-baseline']?.source_branch === 'develop@63c2a14', 'business baseline must use PR12 develop')
 assert(openapi['x-database-tables'] === 32, 'OpenAPI database table count must be 32')
 assert(openapi['x-endpoint-count'] === 109, 'OpenAPI endpoint count must be 109')
@@ -257,7 +257,7 @@ assert(
 )
 
 const summary = read('docs/api/接口汇总.md')
-assert(summary.includes('文档版本：1.9.0'), 'interface summary version is not 1.9.0')
+assert(summary.includes('文档版本：1.9.1'), 'interface summary version is not 1.9.1')
 assert(summary.includes('接口数量：109'), 'interface summary operation count is not 109')
 assert(summary.includes('| EP-114 |'), 'interface summary is missing EP-114')
 assert(summary.includes('| EP-115 |'), 'interface summary is missing EP-115')

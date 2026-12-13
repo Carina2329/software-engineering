@@ -268,6 +268,8 @@ review:score:submit
 
 评审管理权限必须叠加赛事管理范围。评委接口只允许任务所属评委访问。
 
+EP-052 同时返回届次全局 `rubric_version`、`rubric_frozen_at` 和 `items`。评分维度页面通过 `review:rubric:list` 获取配置状态，不得借用 `edition:update` 或 EP-110；新增、修改和删除仍分别使用 `review:rubric:create/update/delete`。
+
 ## 12. 事务和幂等
 
 - 材料配置、评分维度、分配、取消、保存和确认使用 `Idempotency-Key`。

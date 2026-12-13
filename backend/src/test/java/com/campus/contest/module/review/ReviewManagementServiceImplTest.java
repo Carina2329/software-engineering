@@ -122,6 +122,40 @@ class ReviewManagementServiceImplTest {
     }
 
     @Test
+    @DisplayName("EP-052 使用 rubric:list 读取全局版本和冻结时间")
+    void listRubricsReturnsGlobalConfigurationMetadata() {
+        when(snapshotService.loadRequired(USER)).thenReturn(snapshot("ADMIN"));
+        when(configMapper.selectByEditionId(EDITION)).thenReturn(config(5, NOW));
+        when(rubricMapper.selectActiveByEdition(EDITION)).thenReturn(List.of(rubric(2)));
+
+        var result = service.listRubrics(EDITION);
+
+        assertThat(result.rubricVersion()).isEqualTo(5);
+        assertThat(result.rubricFrozenAt()).isEqualTo(NOW.atOffset(java.time.ZoneOffset.ofHours(8)));
+        assertThat(result.items()).singleElement().satisfies(item -> {
+            assertThat(item.id()).isEqualTo(String.valueOf(RUBRIC));
+            assertThat(item.version()).isEqualTo(2);
+        });
+        verify(authorizationService).requireContestEventManageable(any());
+    }
+
+    @Test
+    @DisplayName("EP-052 评委只凭 rubric:list 和本人任务读取维度元数据")
+    void reviewerCanReadRubricMetadataWithoutEditionUpdateAuthority() {
+        when(snapshotService.loadRequired(USER)).thenReturn(snapshot("REVIEWER"));
+        when(assignmentMapper.selectByReviewer(USER))
+                .thenReturn(List.of(assignment(1L, USER, PENDING)));
+        when(configMapper.selectByEditionId(EDITION)).thenReturn(config(2, null));
+        when(rubricMapper.selectActiveByEdition(EDITION)).thenReturn(List.of(rubric(1)));
+
+        var result = service.listRubrics(EDITION);
+
+        assertThat(result.rubricVersion()).isEqualTo(2);
+        assertThat(result.items()).hasSize(1);
+        verify(authorizationService, never()).requireContestEventManageable(any());
+    }
+
+    @Test
     @DisplayName("EP-053 创建维度返回独立行版本并递增届次全局 rubric_version")
     void createRubricTracksIndependentGlobalVersion() {
         when(configMapper.selectByEditionIdForUpdate(EDITION)).thenReturn(config(4, null));
@@ -1051,7 +1085,7 @@ class ReviewManagementServiceImplTest {
                 "tester",
                 1,
                 Set.of(role),
-                Set.of("review:assignment:list"),
+                Set.of("review:assignment:list", "review:rubric:list"),
                 Set.of("ASSIGNED")
         );
     }

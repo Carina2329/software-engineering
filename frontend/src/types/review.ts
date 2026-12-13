@@ -51,6 +51,12 @@ export interface ReviewRubric {
   version: number
 }
 
+export interface ReviewRubricPage {
+  rubric_version: number
+  rubric_frozen_at: string | null
+  items: ReviewRubric[]
+}
+
 export interface ReviewRubricCreateRequest {
   dimension_name: string
   weight: string

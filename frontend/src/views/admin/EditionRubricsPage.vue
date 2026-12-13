@@ -7,7 +7,6 @@ import {
   createEditionRubric,
   createReviewIdempotencyKey,
   deleteEditionRubric,
-  getEditionWorkPolicyConfig,
   getReviewConfigErrorMessage,
   listEditionRubrics,
   updateEditionRubric,
@@ -19,7 +18,7 @@ import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
 import RubricEditorDrawer from '../../components/review/RubricEditorDrawer.vue'
 import type { ContestDetail, EditionDetail } from '../../types/contest'
-import type { EditionWorkPolicyConfig, ReviewRubric } from '../../types/review'
+import type { ReviewRubric } from '../../types/review'
 
 interface RubricSubmitValue {
   dimension_name: string
@@ -43,7 +42,8 @@ const forbidden = ref(false)
 const loadError = ref('')
 const contest = ref<ContestDetail | null>(null)
 const edition = ref<EditionDetail | null>(null)
-const policy = ref<EditionWorkPolicyConfig | null>(null)
+const rubricVersion = ref(0)
+const rubricFrozenAt = ref<string | null>(null)
 const rubrics = ref<ReviewRubric[]>([])
 
 const drawerVisible = ref(false)
@@ -55,16 +55,17 @@ const actionIdempotencyKey = ref(createReviewIdempotencyKey())
 const deletingId = ref('')
 let drawerTrigger: HTMLElement | null = null
 
-const canUpdateEdition = computed(() => hasPermission('edition:update'))
+const canConfigureMaterials = computed(() => hasPermission('edition:update'))
 const canCreate = computed(() => hasPermission('review:rubric:create'))
 const canUpdate = computed(() => hasPermission('review:rubric:update'))
 const canDelete = computed(() => hasPermission('review:rubric:delete'))
-const frozen = computed(() => Boolean(policy.value?.rubric_frozen_at))
-const readOnly = computed(() => !canUpdateEdition.value || frozen.value)
+const frozen = computed(() => Boolean(rubricFrozenAt.value))
+const readOnly = computed(() => frozen.value)
 const canCreateNow = computed(() =>
   canCreate.value && !readOnly.value && rubrics.value.length < 10)
 const canUpdateNow = computed(() => canUpdate.value && !readOnly.value)
 const canDeleteNow = computed(() => canDelete.value && !readOnly.value)
+const canAnyWrite = computed(() => canCreate.value || canUpdate.value || canDelete.value)
 const seenRubrics = computed(() =>
   [...rubrics.value].sort((left, right) =>
     left.sort_no - right.sort_no || left.dimension_name.localeCompare(right.dimension_name)),
@@ -83,12 +84,12 @@ const weightDelta = computed(() => Number((100 - weightTotal.value).toFixed(2)))
 const weightBalanced = computed(() => Math.abs(weightTotal.value - 100) < 0.005)
 const stateLabel = computed(() => {
   if (frozen.value) return '已冻结'
-  if (readOnly.value) return '只读'
+  if (!canAnyWrite.value) return '只读'
   return '可编辑'
 })
 const stateTone = computed<'success' | 'warning' | 'info'>(() => {
   if (frozen.value) return 'warning'
-  if (readOnly.value) return 'info'
+  if (!canAnyWrite.value) return 'info'
   return 'success'
 })
 const subtitle = computed(() => {
@@ -114,24 +115,20 @@ async function loadPage(initial: boolean): Promise<void> {
   loadError.value = ''
   forbidden.value = false
   try {
-    const requests: Promise<unknown>[] = [
+    const [contestData, editionData, rubricData] = await Promise.all([
       getContest(contestId.value),
       getContestEdition(editionId.value),
       listEditionRubrics(editionId.value),
-    ]
-    if (canUpdateEdition.value) {
-      requests.push(getEditionWorkPolicyConfig(editionId.value))
-    }
-    const [contestData, editionData, rubricData, policyData] = await Promise.all(requests) as [
+    ]) as [
       ContestDetail,
       EditionDetail,
-      ReviewRubric[],
-      EditionWorkPolicyConfig | undefined,
+      Awaited<ReturnType<typeof listEditionRubrics>>,
     ]
     contest.value = contestData
     edition.value = editionData
-    rubrics.value = rubricData
-    policy.value = policyData ?? policy.value
+    rubrics.value = rubricData.items
+    rubricVersion.value = rubricData.rubric_version
+    rubricFrozenAt.value = rubricData.rubric_frozen_at
     loaded.value = true
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) {
@@ -222,11 +219,6 @@ async function submitRubric(value: RubricSubmitValue): Promise<void> {
 
 async function removeRubric(rubric: ReviewRubric): Promise<void> {
   if (!canDeleteNow.value || deletingId.value || rubrics.value.length <= 1) return
-  const rubricVersion = policy.value?.rubric_version
-  if (rubricVersion === undefined) {
-    ElMessage.error('尚未取得评分维度配置版本，请刷新后重试')
-    return
-  }
   try {
     await ElMessageBox.confirm(
       `确认删除评分维度“${rubric.dimension_name}”？已有评分快照不会丢失。`,
@@ -245,7 +237,7 @@ async function removeRubric(rubric: ReviewRubric): Promise<void> {
   try {
     await deleteEditionRubric(
       rubric.id,
-      rubricVersion,
+      rubricVersion.value,
       createReviewIdempotencyKey(),
     )
     ElMessage.success('评分维度已删除')
@@ -302,14 +294,20 @@ function routeParam(name: 'contestId' | 'editionId') {
       :subtitle="subtitle"
       eyebrow="赛事配置"
       show-back
-      back-label="返回竞赛与届次"
+      back-label="返回届次列表"
       @back="goBack"
     >
       <template #actions>
         <StatusTag :label="stateLabel" :tone="stateTone" />
-        <el-button v-if="canUpdateEdition" plain @click="openMaterials">配置作品材料</el-button>
+        <el-button plain @click="goBack">切换届次</el-button>
+        <el-button v-if="canConfigureMaterials" plain @click="openMaterials">配置作品材料</el-button>
       </template>
     </PageHeader>
+
+    <div class="page-width current-context" aria-label="当前竞赛与届次">
+      <span>当前届次</span>
+      <strong>{{ contest?.contest_name || '加载中' }} / {{ edition?.edition_name || '加载中' }}</strong>
+    </div>
 
     <el-alert
       v-if="frozen"
@@ -321,13 +319,13 @@ function routeParam(name: 'contestId' | 'editionId') {
       description="首次成功分配评委后，当前维度配置已用于评审任务，不能再新增、修改或删除。"
     />
     <el-alert
-      v-else-if="loaded && !canUpdateEdition"
+      v-else-if="loaded && !canAnyWrite"
       class="page-width"
       type="info"
       show-icon
       :closable="false"
       title="当前账号只能查看评分维度"
-      description="配置修改需要同时具备届次管理范围和对应维度权限。"
+      description="新增、修改和删除分别使用独立的评分维度权限。"
     />
 
     <section class="page-width weight-strip" :class="{ 'is-complete': weightBalanced }">
@@ -392,7 +390,7 @@ function routeParam(name: 'contestId' | 'editionId') {
           </el-button>
         </template>
       </PageState>
-      <div v-else class="table-wrap">
+      <div v-else class="table-wrap desktop-rubric-table">
         <el-table :data="seenRubrics" row-key="id" border :aria-busy="refreshing">
           <el-table-column prop="dimension_name" label="维度名称" min-width="160" />
           <el-table-column label="说明" min-width="250">
@@ -438,6 +436,35 @@ function routeParam(name: 'contestId' | 'editionId') {
           </el-table-column>
         </el-table>
       </div>
+      <ul v-if="seenRubrics.length > 0" class="mobile-rubric-list" aria-label="评分维度列表">
+        <li v-for="rubric in seenRubrics" :key="rubric.id" class="mobile-rubric-card">
+          <div class="mobile-rubric-card__heading">
+            <strong>{{ rubric.dimension_name }}</strong>
+            <StatusTag :label="`${rubric.weight}%`" tone="primary" />
+          </div>
+          <p>{{ rubric.description || '未填写说明' }}</p>
+          <dl>
+            <div><dt>排序</dt><dd>{{ rubric.sort_no }}</dd></div>
+            <div><dt>分值</dt><dd>{{ rubric.score_range }} · 步长 1</dd></div>
+            <div><dt>状态</dt><dd>{{ frozen ? '已冻结' : '可编辑' }}</dd></div>
+          </dl>
+          <div v-if="canUpdateNow || canDeleteNow" class="mobile-rubric-card__actions">
+            <el-button v-if="canUpdateNow" type="primary" plain @click="openEdit(rubric)">
+              编辑
+            </el-button>
+            <el-button
+              v-if="canDeleteNow"
+              type="danger"
+              plain
+              :loading="deletingId === rubric.id"
+              :disabled="deletingId !== '' || seenRubrics.length <= 1"
+              @click="removeRubric(rubric)"
+            >
+              删除
+            </el-button>
+          </div>
+        </li>
+      </ul>
     </el-card>
 
     <RubricEditorDrawer
@@ -467,6 +494,29 @@ function routeParam(name: 'contestId' | 'editionId') {
   min-width: 0;
   max-width: 1180px;
   margin-inline: auto;
+}
+
+.current-context {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.current-context span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.current-context strong {
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .weight-strip {
@@ -552,6 +602,82 @@ function routeParam(name: 'contestId' | 'editionId') {
   font-variant-numeric: tabular-nums;
 }
 
+.mobile-rubric-list {
+  display: none;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.mobile-rubric-card {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.mobile-rubric-card__heading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mobile-rubric-card__heading strong {
+  min-width: 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mobile-rubric-card p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.mobile-rubric-card dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.mobile-rubric-card dl > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.mobile-rubric-card dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.mobile-rubric-card dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.mobile-rubric-card__actions {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.mobile-rubric-card__actions .el-button {
+  flex: 1 1 0;
+}
+
 @media (max-width: 1100px) {
   .weight-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -578,6 +704,14 @@ function routeParam(name: 'contestId' | 'editionId') {
   .toolbar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .desktop-rubric-table {
+    display: none;
+  }
+
+  .mobile-rubric-list {
+    display: grid;
   }
 }
 </style>

@@ -2,10 +2,10 @@ import type { AxiosRequestConfig } from 'axios'
 import request, { getApiErrorMessage } from './request'
 import type {
   EditionWorkPolicyConfig,
-  ReviewRubric,
   ReviewRubricCreateRequest,
   ReviewRubricDeleteResult,
   ReviewRubricMutationResult,
+  ReviewRubricPage,
   ReviewRubricUpdateRequest,
   WorkMaterialSaveRequest,
 } from '../types/review'
@@ -50,7 +50,7 @@ export const saveEditionWorkPolicyConfig = (
     idempotencyConfig(idempotencyKey),
   )
 
-export const listEditionRubrics = (editionId: string): Promise<ReviewRubric[]> =>
+export const listEditionRubrics = (editionId: string): Promise<ReviewRubricPage> =>
   get(`/editions/${encodeURIComponent(editionId)}/rubrics`)
 
 export const createEditionRubric = (

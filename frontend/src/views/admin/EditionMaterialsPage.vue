@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError } from '../../api/request'
 import {
@@ -54,6 +54,7 @@ const drawerVisible = ref(false)
 const drawerMode = ref<'create' | 'edit'>('create')
 const editingIndex = ref(-1)
 const editingMaterial = ref<EditionWorkMaterial | null>(null)
+const drawerDirty = ref(false)
 let drawerTrigger: HTMLElement | null = null
 
 const canUpdate = computed(() => hasPermission('edition:update'))
@@ -74,16 +75,8 @@ const usedSorts = computed(() => materials.value
     || item.id !== editingMaterial.value.id)
   .map((item) => item.sort_no))
 const dirty = computed(() => serializeMaterials(sortedMaterials.value) !== savedSnapshot.value)
-const stateLabel = computed(() => {
-  if (frozen.value) return '已冻结'
-  if (!canUpdate.value) return '只读'
-  return dirty.value ? '有未保存修改' : '已保存'
-})
-const stateTone = computed<'success' | 'warning' | 'info'>(() => {
-  if (frozen.value) return 'warning'
-  if (!canUpdate.value) return 'info'
-  return dirty.value ? 'warning' : 'success'
-})
+const hasUnsavedChanges = computed(() =>
+  dirty.value || (drawerVisible.value && drawerDirty.value))
 const subtitle = computed(() => {
   const contestName = contest.value?.contest_name || '当前竞赛'
   const editionName = edition.value?.edition_name || '当前届次'
@@ -91,8 +84,35 @@ const subtitle = computed(() => {
 })
 
 onMounted(async () => {
+  window.addEventListener('beforeunload', handleBeforeUnload)
   await ensureCurrentMenus().catch(() => undefined)
   await loadPage()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+})
+
+onBeforeRouteLeave(async () => {
+  if (saving.value) {
+    ElMessage.warning('材料配置正在保存，请等待保存完成后再离开')
+    return false
+  }
+  if (!hasUnsavedChanges.value) return true
+  try {
+    await ElMessageBox.confirm(
+      '当前材料配置有未保存修改，离开后这些修改会丢失。是否继续？',
+      '离开作品材料配置',
+      {
+        type: 'warning',
+        confirmButtonText: '仍然离开',
+        cancelButtonText: '继续编辑',
+      },
+    )
+    return true
+  } catch {
+    return false
+  }
 })
 
 async function loadPage(): Promise<void> {
@@ -244,10 +264,17 @@ async function saveMaterials(): Promise<void> {
 }
 
 function restoreDrawerFocus(): void {
+  drawerDirty.value = false
   void nextTick(() => {
     drawerTrigger?.focus()
     drawerTrigger = null
   })
+}
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!hasUnsavedChanges.value && !saving.value) return
+  event.preventDefault()
+  event.returnValue = ''
 }
 
 function goBack(): void {
@@ -349,14 +376,23 @@ function routeParam(name: 'contestId' | 'editionId') {
       :subtitle="subtitle"
       eyebrow="赛事配置"
       show-back
-      back-label="返回竞赛与届次"
+      back-label="返回届次列表"
       @back="goBack"
     >
       <template #actions>
-        <StatusTag :label="stateLabel" :tone="stateTone" />
+        <StatusTag
+          :label="frozen ? '已冻结' : !canUpdate ? '只读' : dirty ? '有未保存修改' : '已保存'"
+          :tone="frozen ? 'warning' : !canUpdate ? 'info' : dirty ? 'warning' : 'success'"
+        />
+        <el-button plain @click="goBack">切换届次</el-button>
         <el-button v-if="canViewRubrics" plain @click="openRubrics">配置评分维度</el-button>
       </template>
     </PageHeader>
+
+    <div class="page-width current-context" aria-label="当前竞赛与届次">
+      <span>当前届次</span>
+      <strong>{{ contest?.contest_name || '加载中' }} / {{ edition?.edition_name || '加载中' }}</strong>
+    </div>
 
     <el-alert
       v-if="frozen"
@@ -436,7 +472,7 @@ function routeParam(name: 'contestId' | 'editionId') {
           <el-button v-if="!readOnly" type="primary" @click="openCreate">添加第一项材料</el-button>
         </template>
       </PageState>
-      <div v-else class="table-wrap">
+      <div v-else class="table-wrap desktop-material-table">
         <el-table
           v-loading="saving"
           :data="sortedMaterials"
@@ -482,6 +518,36 @@ function routeParam(name: 'contestId' | 'editionId') {
           </el-table-column>
         </el-table>
       </div>
+      <ul v-if="sortedMaterials.length > 0" class="mobile-material-list" aria-label="作品材料列表">
+        <li v-for="(material, index) in sortedMaterials" :key="materialRowKey(material)" class="mobile-material-card">
+          <div class="mobile-material-card__heading">
+            <strong>{{ material.material_name }}</strong>
+            <StatusTag :label="typeLabel(material.material_type)" tone="info" effect="plain" />
+          </div>
+          <dl>
+            <div><dt>要求</dt><dd>{{ modeLabel(material.material_mode) }}</dd></div>
+            <div><dt>可见范围</dt><dd>{{ visibilityLabel(material.visibility) }}</dd></div>
+            <div><dt>排序</dt><dd>{{ material.sort_no }}</dd></div>
+            <div><dt>格式与上限</dt><dd>{{ detailText(material) }}</dd></div>
+          </dl>
+          <div v-if="!readOnly" class="mobile-material-card__actions">
+            <el-button
+              type="primary"
+              plain
+              @click="openEdit(index)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              type="danger"
+              plain
+              @click="removeMaterial(index)"
+            >
+              删除
+            </el-button>
+          </div>
+        </li>
+      </ul>
     </el-card>
 
     <div v-if="!readOnly && loaded && !forbidden && !loadError" class="page-width save-bar">
@@ -509,6 +575,7 @@ function routeParam(name: 'contestId' | 'editionId') {
       :used-names="usedNames"
       :used-sorts="usedSorts"
       @apply="applyMaterial"
+      @dirty-change="drawerDirty = $event"
       @closed="restoreDrawerFocus"
     />
   </div>
@@ -527,6 +594,29 @@ function routeParam(name: 'contestId' | 'editionId') {
   min-width: 0;
   max-width: 1180px;
   margin-inline: auto;
+}
+
+.current-context {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.current-context span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.current-context strong {
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .result-card {
@@ -579,6 +669,74 @@ function routeParam(name: 'contestId' | 'editionId') {
   line-height: var(--line-height-normal);
 }
 
+.mobile-material-list {
+  display: none;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.mobile-material-card {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.mobile-material-card__heading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mobile-material-card__heading strong {
+  min-width: 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mobile-material-card dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.mobile-material-card dl > div {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.mobile-material-card dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.mobile-material-card dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.mobile-material-card__actions {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.mobile-material-card__actions .el-button {
+  flex: 1 1 0;
+}
+
 .save-bar {
   display: flex;
   align-items: center;
@@ -623,6 +781,14 @@ function routeParam(name: 'contestId' | 'editionId') {
 
   .save-bar__actions .el-button {
     flex: 1 1 0;
+  }
+
+  .desktop-material-table {
+    display: none;
+  }
+
+  .mobile-material-list {
+    display: grid;
   }
 }
 </style>
