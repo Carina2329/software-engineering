@@ -64,10 +64,8 @@ const ADMIN_BACKEND_PERMISSIONS = [
   'system:role:list',
   'system:menu:list',
   'organization:list',
+  'school:list',
   'school:affiliation:list',
-  ...CONTEST_MANAGE_PERMISSIONS,
-  ...TEAM_REVIEW_PERMISSIONS,
-  ...REVIEW_MANAGE_PERMISSIONS,
 ]
 
 function canAny(can: CanFn, permissions: string[]): boolean {
@@ -148,6 +146,7 @@ export function buildWorkspaceNavItems(
           '/admin/roles',
           '/admin/menus',
           '/admin/organizations',
+          '/admin/schools',
           '/admin/school-affiliations',
         ],
       })
@@ -216,14 +215,20 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
   },
   {
     id: 'organization',
-    title: '组织与权限',
-    pathPrefixes: ['/admin/organizations', '/admin/school-affiliations'],
+    title: '组织管理',
+    pathPrefixes: ['/admin/organizations', '/admin/schools', '/admin/school-affiliations'],
     items: [
       {
-        label: '组织与学校',
+        label: '组织列表',
         to: '/admin/organizations',
         routeName: 'admin-organizations',
         anyPermissions: ['organization:list'],
+      },
+      {
+        label: '学校目录',
+        to: '/admin/schools',
+        routeName: 'admin-schools',
+        anyPermissions: ['school:list'],
       },
       {
         label: '学校归属审核',
@@ -235,7 +240,7 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
   },
   {
     id: 'system',
-    title: '系统管理',
+    title: '账号与权限',
     pathPrefixes: ['/admin/users', '/admin/roles', '/admin/menus'],
     items: [
       {
@@ -260,12 +265,14 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
   },
 ]
 
-const ADMIN_FALLBACK_SECTION: AdminLocalSection = {
-  id: 'admin',
-  title: '管理后台',
-  pathPrefixes: ['/admin'],
-  items: ADMIN_LOCAL_SECTIONS.flatMap((section) => section.items),
-}
+const ADMIN_MANAGEMENT_PATH_PREFIXES = [
+  '/admin/users',
+  '/admin/roles',
+  '/admin/menus',
+  '/admin/organizations',
+  '/admin/schools',
+  '/admin/school-affiliations',
+]
 
 function matchesPath(path: string, prefixes: string[] | undefined, fallback: string): boolean {
   const values = prefixes?.length ? prefixes : [fallback]
@@ -288,20 +295,30 @@ export function isAdminLocalNavItemActive(
   return matchesPath(path, item.matchPrefixes, item.to)
 }
 
-export function resolveAdminLocalSection(
+export function isAdminManagementPath(path: string): boolean {
+  return path === '/admin' || ADMIN_MANAGEMENT_PATH_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  )
+}
+
+export function resolveAdminLocalSections(
   path: string,
   can: CanFn,
   hasRoute: HasRouteFn,
-): AdminLocalSection {
-  const section = ADMIN_LOCAL_SECTIONS.find((candidate) => (
-    candidate.pathPrefixes.some((prefix) => path === prefix || path.startsWith(prefix))
-  )) ?? ADMIN_FALLBACK_SECTION
+): AdminLocalSection[] {
+  const sections = isAdminManagementPath(path)
+    ? ADMIN_LOCAL_SECTIONS.filter((section) => (
+      section.id === 'organization' || section.id === 'system'
+    ))
+    : ADMIN_LOCAL_SECTIONS.filter((candidate) => (
+      candidate.pathPrefixes.some((prefix) => path === prefix || path.startsWith(prefix))
+    ))
 
-  return {
+  return sections.map((section) => ({
     ...section,
     items: section.items.filter((item) => (
       hasRoute(item.routeName)
       && canAny(can, item.anyPermissions)
     )),
-  }
+  })).filter((section) => section.items.length > 0)
 }

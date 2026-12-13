@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import {
   isAdminLocalNavItemActive,
-  resolveAdminLocalSection,
+  isAdminManagementPath,
+  resolveAdminLocalSections,
 } from './workspaceNavigation'
 
 const route = useRoute()
@@ -15,14 +16,17 @@ const mobileMenuVisible = ref(false)
 const mobileMenuButton = ref<HTMLButtonElement | null>(null)
 let narrowQuery: MediaQueryList | null = null
 
-const localSection = computed(() => resolveAdminLocalSection(
+const localSections = computed(() => resolveAdminLocalSections(
   route.path,
   auth.can,
   (routeName) => router.hasRoute(routeName),
 ))
+const localItems = computed(() => localSections.value.flatMap((section) => section.items))
+const showGroupTitles = computed(() => isAdminManagementPath(route.path))
 const localContextLabel = computed(() => (
-  localSection.value.items.find((item) => isLocalItemActive(item.to))?.label
-  ?? localSection.value.title
+  localItems.value.find((item) => isLocalItemActive(item))?.label
+  ?? localSections.value[0]?.title
+  ?? '管理菜单'
 ))
 
 function syncViewport(event?: MediaQueryListEvent): void {
@@ -32,9 +36,9 @@ function syncViewport(event?: MediaQueryListEvent): void {
   }
 }
 
-function isLocalItemActive(to: string): boolean {
-  const item = localSection.value.items.find((candidate) => candidate.to === to)
-  return item ? isAdminLocalNavItemActive(route.path, item) : false
+function isLocalItemActive(item: { to: string; matchPrefixes?: string[] }): boolean {
+  const localItem = localItems.value.find((candidate) => candidate.to === item.to)
+  return localItem ? isAdminLocalNavItemActive(route.path, localItem) : false
 }
 
 function openMobileMenu(): void {
@@ -70,17 +74,34 @@ onBeforeUnmount(() => {
 <template>
   <div class="admin-section-shell" :class="{ 'is-narrow': isNarrow }">
     <aside v-if="!isNarrow" class="admin-local-nav">
-      <nav :aria-label="`${localContextLabel}导航`">
-        <router-link
-          v-for="item in localSection.items"
-          :key="item.to"
-          class="admin-local-nav__item"
-          :class="{ 'is-active': isLocalItemActive(item.to) }"
-          :to="item.to"
-          :aria-current="isLocalItemActive(item.to) ? 'page' : undefined"
+      <nav :aria-label="showGroupTitles ? '管理后台导航' : `${localContextLabel}导航`">
+        <section
+          v-for="section in localSections"
+          :key="section.id"
+          class="admin-local-section"
+          :class="{ 'is-grouped': showGroupTitles }"
+          :aria-labelledby="showGroupTitles ? `admin-local-${section.id}` : undefined"
         >
-          {{ item.label }}
-        </router-link>
+          <h2
+            v-if="showGroupTitles"
+            :id="`admin-local-${section.id}`"
+            class="admin-local-section__title"
+          >
+            {{ section.title }}
+          </h2>
+          <div class="admin-local-section__items">
+            <router-link
+              v-for="item in section.items"
+              :key="item.to"
+              class="admin-local-nav__item"
+              :class="{ 'is-active': isLocalItemActive(item) }"
+              :to="item.to"
+              :aria-current="isLocalItemActive(item) ? 'page' : undefined"
+            >
+              {{ item.label }}
+            </router-link>
+          </div>
+        </section>
       </nav>
     </aside>
 
@@ -123,18 +144,35 @@ onBeforeUnmount(() => {
         </div>
         <el-button text aria-label="关闭当前模块菜单" @click="closeMobileMenu">×</el-button>
       </div>
-      <nav>
-        <router-link
-          v-for="item in localSection.items"
-          :key="item.to"
-          class="admin-local-nav__item"
-          :class="{ 'is-active': isLocalItemActive(item.to) }"
-          :to="item.to"
-          :aria-current="isLocalItemActive(item.to) ? 'page' : undefined"
-          @click="closeMobileMenu"
+      <nav :aria-label="showGroupTitles ? '管理后台导航' : `${localContextLabel}导航`">
+        <section
+          v-for="section in localSections"
+          :key="section.id"
+          class="admin-local-section"
+          :class="{ 'is-grouped': showGroupTitles }"
+          :aria-labelledby="showGroupTitles ? `admin-local-drawer-${section.id}` : undefined"
         >
-          {{ item.label }}
-        </router-link>
+          <h2
+            v-if="showGroupTitles"
+            :id="`admin-local-drawer-${section.id}`"
+            class="admin-local-section__title"
+          >
+            {{ section.title }}
+          </h2>
+          <div class="admin-local-section__items">
+            <router-link
+              v-for="item in section.items"
+              :key="item.to"
+              class="admin-local-nav__item"
+              :class="{ 'is-active': isLocalItemActive(item) }"
+              :to="item.to"
+              :aria-current="isLocalItemActive(item) ? 'page' : undefined"
+              @click="closeMobileMenu"
+            >
+              {{ item.label }}
+            </router-link>
+          </div>
+        </section>
       </nav>
     </el-drawer>
   </div>
@@ -163,8 +201,44 @@ onBeforeUnmount(() => {
 .admin-local-nav nav,
 .admin-local-drawer nav {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-5);
   padding-top: 0;
+}
+
+.admin-local-section,
+.admin-local-section__items {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.admin-local-section + .admin-local-section {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.admin-local-section__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-3);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+}
+
+.admin-local-section__title::before {
+  width: 3px;
+  height: 15px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  content: "";
+}
+
+.admin-local-section.is-grouped .admin-local-nav__item {
+  padding-left: var(--space-6);
 }
 
 .admin-local-nav__item {
@@ -174,6 +248,8 @@ onBeforeUnmount(() => {
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
   text-decoration: none;
 }
 
