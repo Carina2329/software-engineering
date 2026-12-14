@@ -1,0 +1,47 @@
+{
+  "baseCommit": "3a19504",
+  "headCommit": "d5dc26a",
+  "routes": {
+    "materials": "/admin/contests/1/editions?edition_id=1&tab=materials",
+    "rubrics": "/admin/contests/1/editions?edition_id=1&tab=rubrics"
+  },
+  "structure": {
+    "singleH1": true,
+    "parentHeader": true,
+    "parentTabs": true,
+    "panelHeader": false,
+    "panelTabs": false,
+    "developerCopy": false
+  },
+  "responsive": [
+    {
+      "width": 375,
+      "documentScrollWidth": 360,
+      "mode": "cards"
+    },
+    {
+      "width": 768,
+      "documentScrollWidth": 753,
+      "mode": "cards"
+    },
+    {
+      "width": 1024,
+      "documentScrollWidth": 1009,
+      "mode": "table"
+    },
+    {
+      "width": 1280,
+      "documentScrollWidth": 1265,
+      "mode": "table"
+    }
+  ],
+  "tabSwitch": {
+    "headerStable": true,
+    "tabsStable": true
+  },
+  "unsavedGuard": {
+    "tabSwitch": true,
+    "routeLeave": true,
+    "beforeUnloadRegistered": true
+  }
+}
