@@ -1,4 +1,6 @@
 <script setup lang="ts">
+defineOptions({ name: 'EditionRubricsPanel' })
+
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -13,9 +15,10 @@ import {
 } from '../../api/review'
 import { getContest, getContestEdition } from '../../api/contest'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
-import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import EditionWorkspaceHeader from '../../components/contest/EditionWorkspaceHeader.vue'
+import EditionWorkspaceTabs from '../../components/contest/EditionWorkspaceTabs.vue'
 import RubricEditorDrawer from '../../components/review/RubricEditorDrawer.vue'
 import type { ContestDetail, EditionDetail } from '../../types/contest'
 import type { ReviewRubric } from '../../types/review'
@@ -32,8 +35,18 @@ const route = useRoute()
 const router = useRouter()
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
 
-const contestId = routeParam('contestId')
-const editionId = routeParam('editionId')
+const props = withDefaults(defineProps<{
+  embedded?: boolean
+  contestId?: string
+  editionId?: string
+}>(), {
+  embedded: false,
+  contestId: '',
+  editionId: '',
+})
+
+const contestId = computed(() => props.contestId || routeParam('contestId'))
+const editionId = computed(() => props.editionId || routeParam('editionId'))
 
 const loading = ref(true)
 const loaded = ref(false)
@@ -92,12 +105,6 @@ const stateTone = computed<'success' | 'warning' | 'info'>(() => {
   if (!canAnyWrite.value) return 'info'
   return 'success'
 })
-const subtitle = computed(() => {
-  const contestName = contest.value?.contest_name || '当前竞赛'
-  const editionName = edition.value?.edition_name || '当前届次'
-  return `${contestName} / ${editionName}。首次成功分配评委后，评分维度将自动冻结。`
-})
-
 onMounted(async () => {
   await ensureCurrentMenus().catch(() => undefined)
   await loadPage(true)
@@ -263,13 +270,6 @@ function goBack(): void {
   })
 }
 
-function openMaterials(): void {
-  void router.push({
-    name: 'admin-edition-materials',
-    params: { contestId: contestId.value, editionId: editionId.value },
-  })
-}
-
 function formatWeight(value: number): string {
   return `${value.toFixed(2)}%`
 }
@@ -280,34 +280,34 @@ function weightNotice(): string {
   return `权重合计超出 100% 共 ${Math.abs(weightDelta.value).toFixed(2)}%`
 }
 
-function routeParam(name: 'contestId' | 'editionId') {
+function routeParam(name: 'contestId' | 'editionId'): string {
   const value = route.params[name]
-  return ref(Array.isArray(value) ? String(value[0] ?? '') : String(value ?? ''))
+  return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
 }
 </script>
 
 <template>
-  <div class="rubrics-page">
-    <PageHeader
+  <div class="rubrics-page" :class="{ 'is-embedded': embedded }">
+    <EditionWorkspaceHeader
+      v-if="!embedded"
       class="page-width"
-      title="评分维度"
-      :subtitle="subtitle"
-      eyebrow="赛事配置"
-      show-back
-      back-label="返回届次列表"
+      :contest-name="contest?.contest_name || '当前竞赛'"
+      :edition-name="edition?.edition_name || '当前届次'"
+      :year="edition?.year"
+      :status-label="stateLabel"
+      :status-tone="stateTone"
       @back="goBack"
-    >
-      <template #actions>
-        <StatusTag :label="stateLabel" :tone="stateTone" />
-        <el-button plain @click="goBack">切换届次</el-button>
-        <el-button v-if="canConfigureMaterials" plain @click="openMaterials">配置作品材料</el-button>
-      </template>
-    </PageHeader>
+    />
 
-    <div class="page-width current-context" aria-label="当前竞赛与届次">
-      <span>当前届次</span>
-      <strong>{{ contest?.contest_name || '加载中' }} / {{ edition?.edition_name || '加载中' }}</strong>
-    </div>
+    <EditionWorkspaceTabs
+      v-if="!embedded"
+      class="page-width"
+      :contest-id="contestId"
+      :edition-id="editionId"
+      active="rubrics"
+      :show-materials="canConfigureMaterials"
+      :show-rubrics="true"
+    />
 
     <el-alert
       v-if="frozen"
@@ -390,8 +390,9 @@ function routeParam(name: 'contestId' | 'editionId') {
           </el-button>
         </template>
       </PageState>
-      <div v-else class="table-wrap desktop-rubric-table">
-        <el-table :data="seenRubrics" row-key="id" border :aria-busy="refreshing">
+      <template v-else>
+        <div class="table-wrap desktop-rubric-table">
+          <el-table :data="seenRubrics" row-key="id" border :aria-busy="refreshing">
           <el-table-column prop="dimension_name" label="维度名称" min-width="160" />
           <el-table-column label="说明" min-width="250">
             <template #default="{ row }">
@@ -409,7 +410,10 @@ function routeParam(name: 'contestId' | 'editionId') {
           <el-table-column prop="sort_no" label="排序" width="80" />
           <el-table-column label="配置状态" width="110">
             <template #default>
-              <StatusTag :label="frozen ? '已冻结' : '可编辑'" :tone="frozen ? 'warning' : 'success'" />
+              <StatusTag
+                :label="stateLabel"
+                :tone="stateTone"
+              />
             </template>
           </el-table-column>
           <el-table-column
@@ -434,9 +438,9 @@ function routeParam(name: 'contestId' | 'editionId') {
               </el-button>
             </template>
           </el-table-column>
-        </el-table>
-      </div>
-      <ul v-if="seenRubrics.length > 0" class="mobile-rubric-list" aria-label="评分维度列表">
+          </el-table>
+        </div>
+        <ul class="mobile-rubric-list" aria-label="评分维度列表">
         <li v-for="rubric in seenRubrics" :key="rubric.id" class="mobile-rubric-card">
           <div class="mobile-rubric-card__heading">
             <strong>{{ rubric.dimension_name }}</strong>
@@ -446,7 +450,7 @@ function routeParam(name: 'contestId' | 'editionId') {
           <dl>
             <div><dt>排序</dt><dd>{{ rubric.sort_no }}</dd></div>
             <div><dt>分值</dt><dd>{{ rubric.score_range }} · 步长 1</dd></div>
-            <div><dt>状态</dt><dd>{{ frozen ? '已冻结' : '可编辑' }}</dd></div>
+            <div><dt>状态</dt><dd>{{ stateLabel }}</dd></div>
           </dl>
           <div v-if="canUpdateNow || canDeleteNow" class="mobile-rubric-card__actions">
             <el-button v-if="canUpdateNow" type="primary" plain @click="openEdit(rubric)">
@@ -464,7 +468,8 @@ function routeParam(name: 'contestId' | 'editionId') {
             </el-button>
           </div>
         </li>
-      </ul>
+        </ul>
+      </template>
     </el-card>
 
     <RubricEditorDrawer
@@ -496,27 +501,14 @@ function routeParam(name: 'contestId' | 'editionId') {
   margin-inline: auto;
 }
 
-.current-context {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--color-primary);
-  background: var(--color-primary-soft);
+.rubrics-page.is-embedded {
+  gap: var(--space-4);
+  padding: 0;
 }
 
-.current-context span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.current-context strong {
-  min-width: 0;
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  overflow-wrap: anywhere;
+.rubrics-page.is-embedded .page-width {
+  max-width: none;
+  margin-inline: 0;
 }
 
 .weight-strip {
@@ -691,6 +683,10 @@ function routeParam(name: 'contestId' | 'editionId') {
 @media (max-width: 640px) {
   .rubrics-page {
     padding: var(--space-3);
+  }
+
+  .rubrics-page.is-embedded {
+    padding: 0;
   }
 
   .weight-strip {

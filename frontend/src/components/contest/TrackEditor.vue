@@ -306,12 +306,12 @@ function emptyTopicForm(): TopicForm {
       <el-table-column label="名额" width="100">
         <template #default="{ row }">{{ row.max_teams === null ? '不限量' : row.max_teams }}</template>
       </el-table-column>
-      <el-table-column label="可见" width="80">
+      <el-table-column label="可见" width="110">
         <template #default="{ row }">
           <el-tag :type="row.visible ? 'success' : 'info'">{{ row.visible ? '可见' : '隐藏' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="80">
+      <el-table-column label="状态" width="110">
         <template #default="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag>
         </template>

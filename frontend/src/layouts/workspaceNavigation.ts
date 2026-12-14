@@ -141,7 +141,7 @@ export function buildWorkspaceNavItems(
     }
     if (canOpenAdminBackend(role, can) && hasRoute('admin-entry')) {
       items.push({
-        label: '管理后台',
+        label: '组织与权限',
         to: '/admin',
         routeName: 'admin-entry',
         exactPaths: ['/admin'],

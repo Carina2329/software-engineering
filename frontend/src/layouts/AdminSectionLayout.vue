@@ -23,6 +23,7 @@ const localSections = computed(() => resolveAdminLocalSections(
 ))
 const localItems = computed(() => localSections.value.flatMap((section) => section.items))
 const showGroupTitles = computed(() => isAdminManagementPath(route.path))
+const showLocalNavigation = computed(() => isAdminManagementPath(route.path))
 const localContextLabel = computed(() => (
   localItems.value.find((item) => isLocalItemActive(item))?.label
   ?? localSections.value[0]?.title
@@ -73,8 +74,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="admin-section-shell" :class="{ 'is-narrow': isNarrow }">
-    <aside v-if="!isNarrow" class="admin-local-nav">
-      <nav :aria-label="showGroupTitles ? '管理后台导航' : `${localContextLabel}导航`">
+    <aside v-if="!isNarrow && showLocalNavigation" class="admin-local-nav">
+      <nav :aria-label="showGroupTitles ? '组织与权限导航' : `${localContextLabel}导航`">
         <section
           v-for="section in localSections"
           :key="section.id"
@@ -106,7 +107,7 @@ onBeforeUnmount(() => {
     </aside>
 
     <div class="admin-section-content">
-      <header v-if="isNarrow" class="admin-local-mobile-bar">
+      <header v-if="isNarrow && showLocalNavigation" class="admin-local-mobile-bar">
         <button
           ref="mobileMenuButton"
           type="button"
@@ -128,6 +129,7 @@ onBeforeUnmount(() => {
     </div>
 
     <el-drawer
+      v-if="showLocalNavigation"
       v-model="mobileMenuVisible"
       direction="ltr"
       size="min(280px, 86vw)"
@@ -144,7 +146,7 @@ onBeforeUnmount(() => {
         </div>
         <el-button text aria-label="关闭当前模块菜单" @click="closeMobileMenu">×</el-button>
       </div>
-      <nav :aria-label="showGroupTitles ? '管理后台导航' : `${localContextLabel}导航`">
+      <nav :aria-label="showGroupTitles ? '组织与权限导航' : `${localContextLabel}导航`">
         <section
           v-for="section in localSections"
           :key="section.id"

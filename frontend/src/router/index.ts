@@ -124,7 +124,7 @@ const router = createRouter({
           component: () => import('../layouts/AdminSectionLayout.vue'),
           meta: {
             requiresAuth: true,
-            title: '管理后台',
+            title: '组织与权限',
           },
           children: adminChildRoutes,
         },

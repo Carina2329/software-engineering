@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -44,6 +44,10 @@ import type { OrganizationItem, SchoolItem } from '../../types/organization'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 import SchoolQuotaEditor from '../../components/team/SchoolQuotaEditor.vue'
 import TrackEditor from '../../components/contest/TrackEditor.vue'
+import EditionWorkspaceHeader from '../../components/contest/EditionWorkspaceHeader.vue'
+import EditionWorkspaceTabs from '../../components/contest/EditionWorkspaceTabs.vue'
+import EditionMaterialsPanel from './EditionMaterialsPanel.vue'
+import EditionRubricsPanel from './EditionRubricsPanel.vue'
 import type { SchoolQuotaItem } from '../../types/team'
 
 interface EditionForm {
@@ -86,8 +90,6 @@ const canUpdate = computed(() => hasPermission('edition:update'))
 const canPublish = computed(() => hasPermission('edition:publish'))
 const canCreateMilestone = computed(() => hasPermission('edition:milestone:create'))
 const canUpdateMilestone = computed(() => hasPermission('edition:milestone:update'))
-const canReviewTeams = computed(() => hasPermission('team:approve'))
-const canManageEligibility = computed(() => hasPermission('team:eligibility:manage'))
 const canViewRubrics = computed(() => hasPermission('review:rubric:list'))
 
 const contestId = computed(() => {
@@ -115,6 +117,19 @@ const selectedEdition = ref<EditionDetail | null>(null)
 const schoolQuotas = ref<SchoolQuotaItem[]>([])
 const schoolQuotaEditorRef = ref<{ validate: () => boolean }>()
 const idempotencyKey = ref('')
+const workspaceTab = computed<'basic' | 'tracks' | 'materials' | 'rubrics' | 'milestones'>(() => {
+  const value = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
+  return value === 'tracks'
+    || value === 'materials'
+    || value === 'rubrics'
+    || value === 'milestones'
+    ? value
+    : 'basic'
+})
+const requestedEditionId = computed(() => {
+  const value = route.query.edition_id
+  return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
+})
 const form = reactive<EditionForm>(emptyEditionForm())
 const rules: FormRules = {
   edition_name: [
@@ -238,9 +253,16 @@ const openCreate = (): void => {
   formError.value = ''
   idempotencyKey.value = createContestIdempotencyKey()
   editorVisible.value = true
+  void router.replace({
+    query: {
+      ...route.query,
+      edition_id: undefined,
+      tab: 'basic',
+    },
+  })
 }
 
-const openEdit = async (row: EditionItem): Promise<void> => {
+const openEdit = async (row: EditionItem, syncUrl = true): Promise<void> => {
   editorMode.value = 'edit'
   formError.value = ''
   idempotencyKey.value = createContestIdempotencyKey()
@@ -255,27 +277,28 @@ const openEdit = async (row: EditionItem): Promise<void> => {
     Object.assign(form, editionToForm(detail))
     editorVisible.value = true
     await loadMilestones()
+    if (syncUrl) {
+      await router.replace({
+        query: {
+          ...route.query,
+          edition_id: detail.id,
+          tab: workspaceTab.value,
+        },
+      })
+    }
   } catch (error) {
     ElMessage.error(getContestErrorMessage(error, '届次详情加载失败'))
   }
 }
 
-const openMaterialConfig = (row: EditionItem): void => {
-  void router.push({
-    name: 'admin-edition-materials',
-    params: {
-      contestId: contestId.value,
-      editionId: row.id,
-    },
-  })
-}
-
-const openRubricConfig = (row: EditionItem): void => {
-  void router.push({
-    name: 'admin-edition-rubrics',
-    params: {
-      contestId: contestId.value,
-      editionId: row.id,
+const closeWorkspace = (): void => {
+  editorVisible.value = false
+  selectedEdition.value = null
+  void router.replace({
+    query: {
+      ...route.query,
+      edition_id: undefined,
+      tab: undefined,
     },
   })
 }
@@ -530,11 +553,23 @@ const statusTagType = (status: EditionStatus): 'info' | 'success' | 'warning' | 
   return 'danger'
 }
 
-const windowText = (open: boolean): string => (open ? '进行中' : '未开放或已结束')
-
-onMounted(() => {
-  void loadAll()
+onMounted(async () => {
   void ensureCurrentMenus().catch(() => undefined)
+  await loadAll()
+  if (requestedEditionId.value) {
+    const requested = editions.value.find((item) => item.id === requestedEditionId.value)
+    if (requested) await openEdit(requested, false)
+  }
+})
+
+watch(requestedEditionId, async (editionId) => {
+  if (!editionId) {
+    if (editorVisible.value) closeWorkspace()
+    return
+  }
+  if (selectedEdition.value?.id === editionId) return
+  const requested = editions.value.find((item) => item.id === editionId)
+  if (requested) await openEdit(requested, false)
 })
 
 function emptyEditionForm(): EditionForm {
@@ -617,21 +652,28 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
 <template>
   <div class="edition-admin-page">
-    <header class="page-heading">
-      <div>
-        <h1>{{ contest?.contest_name || '竞赛届次' }}</h1>
-        <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
-        <p>每届独立配置时间、人数、教师指导上限和赛道；草稿只有管理员可见。</p>
-      </div>
-      <div class="page-actions">
-        <el-button class="page-nav-button" plain @click="router.back()">返回竞赛列表</el-button>
-        <el-button v-if="canCreate" type="primary" @click="openCreate">
-          创建草稿届次
-        </el-button>
-      </div>
-    </header>
+    <template v-if="!editorVisible">
+      <header class="page-heading">
+        <div>
+          <h1>{{ contest?.contest_name || '竞赛届次' }}</h1>
+          <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
+          <p>每届独立配置时间、人数、教师指导上限和赛道；草稿只有管理员可见。</p>
+        </div>
+        <div class="page-actions">
+          <el-button
+            class="page-nav-button"
+            plain
+            @click="router.push('/admin/contests')"
+          >
+            返回竞赛列表
+          </el-button>
+          <el-button v-if="canCreate" type="primary" @click="openCreate">
+            创建草稿届次
+          </el-button>
+        </div>
+      </header>
 
-    <el-card shadow="never">
+      <el-card shadow="never">
       <div class="filter-row">
         <el-select v-model="statusFilter" clearable placeholder="全部状态" class="status-select">
           <el-option
@@ -652,7 +694,8 @@ function editionToForm(detail: EditionDetail): EditionForm {
         <el-button @click="yearFilter = undefined; statusFilter = ''; loadEditions()">重置</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="editions" border row-key="id">
+      <div class="desktop-edition-table">
+        <el-table v-loading="loading" :data="editions" border row-key="id">
         <el-table-column prop="edition_name" label="届次名称" min-width="140" />
         <el-table-column prop="year" label="年份" width="80" />
         <el-table-column label="级别/范围" min-width="130">
@@ -669,17 +712,11 @@ function editionToForm(detail: EditionDetail): EditionForm {
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="360" fixed="right">
+        <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <div class="edition-row-actions">
               <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">
-                配置届次
-              </el-button>
-              <el-button v-if="canUpdate" link type="primary" @click="openMaterialConfig(row)">
-                作品材料
-              </el-button>
-              <el-button v-if="canViewRubrics" link type="primary" @click="openRubricConfig(row)">
-                评分维度
+                进入配置
               </el-button>
               <el-button
                 v-if="canPublish && row.status === 'DRAFT'"
@@ -697,26 +734,54 @@ function editionToForm(detail: EditionDetail): EditionForm {
               >
                 学生端预览
               </el-button>
-              <el-button
-                v-if="canReviewTeams"
-                link
-                type="warning"
-                @click="router.push({ path: '/admin/team-approvals', query: { edition_id: row.id } })"
-              >
-                报名终审
-              </el-button>
-              <el-button
-                v-if="canManageEligibility"
-                link
-                type="success"
-                @click="router.push(`/admin/editions/${row.id}/entry-grants`)"
-              >
-                资格名单
-              </el-button>
             </div>
           </template>
         </el-table-column>
-      </el-table>
+        </el-table>
+      </div>
+
+      <ul class="mobile-edition-list" aria-label="届次列表">
+        <li v-for="row in editions" :key="row.id" class="mobile-edition-card">
+          <div class="mobile-edition-card__heading">
+            <div>
+              <strong>{{ row.edition_name }}</strong>
+              <span>{{ row.year }} 年 · {{ row.owner_org_name }}</span>
+            </div>
+            <el-tag :type="statusTagType(row.status)">
+              {{ EDITION_STATUS_LABELS[row.status as EditionStatus] }}
+            </el-tag>
+          </div>
+          <dl>
+            <div>
+              <dt>级别与范围</dt>
+              <dd>
+                {{ CONTEST_LEVEL_OPTIONS.find((item) => item.value === row.level)?.label }}
+                · {{ EDITION_VISIBILITY_OPTIONS.find((item) => item.value === row.visibility)?.label }}
+              </dd>
+            </div>
+          </dl>
+          <div class="mobile-edition-card__actions">
+            <el-button v-if="canUpdate" type="primary" @click="openEdit(row)">
+              进入配置
+            </el-button>
+            <el-button
+              v-if="canPublish && row.status === 'DRAFT'"
+              type="success"
+              plain
+              @click="publish(row)"
+            >
+              发布
+            </el-button>
+            <el-button
+              v-if="row.status !== 'DRAFT'"
+              plain
+              @click="router.push(`/contests/${row.id}`)"
+            >
+              学生端预览
+            </el-button>
+          </div>
+        </li>
+      </ul>
 
       <div class="pagination-row">
         <el-pagination
@@ -730,22 +795,58 @@ function editionToForm(detail: EditionDetail): EditionForm {
           @size-change="loadEditions"
         />
       </div>
-    </el-card>
+      </el-card>
+    </template>
 
-    <el-drawer
-      v-model="editorVisible"
-      :title="editorMode === 'create' ? '创建草稿届次' : '届次配置'"
-      size="min(760px, 100vw)"
-      destroy-on-close
-    >
-      <div v-if="selectedEdition" class="edition-state-strip">
-        <el-tag :type="statusTagType(selectedEdition.status)">
-          {{ EDITION_STATUS_LABELS[selectedEdition.status] }}
-        </el-tag>
-        <span>版本 {{ selectedEdition.version }}</span>
-        <span>报名窗口：{{ windowText(selectedEdition.registration_open) }}</span>
-        <span>作品窗口：{{ windowText(selectedEdition.submission_open) }}</span>
-        <el-tag v-if="selectedEdition.read_only" type="danger">只读</el-tag>
+    <section v-else class="edition-workspace">
+      <div class="edition-workspace-masthead">
+        <EditionWorkspaceHeader
+          variant="brand"
+          :contest-name="contest?.contest_name || '当前竞赛'"
+          :edition-name="editorMode === 'create'
+            ? '创建届次'
+            : selectedEdition?.edition_name || '届次配置'"
+          :year="editorMode === 'create' ? form.year : selectedEdition?.year"
+          :status-label="selectedEdition
+            ? EDITION_STATUS_LABELS[selectedEdition.status]
+            : ''"
+          :status-tone="selectedEdition
+            ? statusTagType(selectedEdition.status)
+            : 'info'"
+          :read-only="selectedEdition?.read_only ?? false"
+          @back="closeWorkspace"
+        >
+          <template v-if="selectedEdition" #meta>
+            <span class="deadline-fact">
+              <span>报名截止</span>
+              <strong>{{ formatContestDateTime(selectedEdition.register_deadline) }}</strong>
+            </span>
+            <span class="deadline-fact">
+              <span>作品截止</span>
+              <strong>{{ formatContestDateTime(selectedEdition.work_deadline) }}</strong>
+            </span>
+          </template>
+          <template #default>
+            <el-button
+              v-if="selectedEdition?.status === 'DRAFT' && canPublish"
+              type="success"
+              plain
+              @click="publish()"
+            >
+              校验并发布
+            </el-button>
+          </template>
+        </EditionWorkspaceHeader>
+
+        <EditionWorkspaceTabs
+          v-if="selectedEdition"
+          :contest-id="contestId"
+          :edition-id="selectedEdition.id"
+          :active="workspaceTab"
+          variant="integrated"
+          :show-materials="canUpdate"
+          :show-rubrics="canViewRubrics"
+        />
       </div>
 
       <el-alert
@@ -758,6 +859,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
       />
 
       <el-form
+        v-if="workspaceTab === 'basic' || editorMode === 'create'"
         ref="formRef"
         :model="form"
         :rules="rules"
@@ -990,17 +1092,47 @@ function editionToForm(detail: EditionDetail): EditionForm {
           />
         </section>
 
-        <section v-if="selectedEdition" class="form-section">
-          <TrackEditor
-            :key="`${selectedEdition.id}-${selectedEdition.version}`"
-            :edition-id="selectedEdition.id"
-            :read-only="!editable"
-          />
-        </section>
-
       </el-form>
 
-      <section v-if="selectedEdition" class="milestone-section">
+      <section
+        v-if="selectedEdition && workspaceTab === 'tracks'"
+        class="workspace-tab-section workspace-tab-section--surface"
+      >
+        <TrackEditor
+          :key="`${selectedEdition.id}-${selectedEdition.version}`"
+          :edition-id="selectedEdition.id"
+          :read-only="!editable"
+        />
+      </section>
+
+      <section
+        v-if="selectedEdition && workspaceTab === 'materials'"
+        class="workspace-tab-section"
+      >
+        <EditionMaterialsPanel
+          :key="`materials-${selectedEdition.id}`"
+          :contest-id="contestId"
+          :edition-id="selectedEdition.id"
+          embedded
+        />
+      </section>
+
+      <section
+        v-if="selectedEdition && workspaceTab === 'rubrics'"
+        class="workspace-tab-section"
+      >
+        <EditionRubricsPanel
+          :key="`rubrics-${selectedEdition.id}`"
+          :contest-id="contestId"
+          :edition-id="selectedEdition.id"
+          embedded
+        />
+      </section>
+
+      <section
+        v-if="selectedEdition && workspaceTab === 'milestones'"
+        class="milestone-section workspace-tab-section"
+      >
         <div class="section-heading-row">
           <div>
             <h2>补充赛程节点</h2>
@@ -1050,23 +1182,13 @@ function editionToForm(detail: EditionDetail): EditionForm {
         </el-table>
       </section>
 
-      <template #footer>
-        <div class="drawer-footer">
-          <el-button @click="editorVisible = false">关闭</el-button>
-          <el-button
-            v-if="selectedEdition?.status === 'DRAFT' && canPublish"
-            type="success"
-            plain
-            @click="publish()"
-          >
-            校验并发布
-          </el-button>
-          <el-button v-if="editable" type="primary" :loading="saving" @click="saveEdition">
-            保存届次配置
-          </el-button>
-        </div>
-      </template>
-    </el-drawer>
+      <div v-if="workspaceTab === 'basic' || editorMode === 'create'" class="workspace-footer">
+        <el-button @click="closeWorkspace">取消</el-button>
+        <el-button v-if="editable" type="primary" :loading="saving" @click="saveEdition">
+          {{ editorMode === 'create' ? '创建届次' : '保存基础配置' }}
+        </el-button>
+      </div>
+    </section>
 
     <el-dialog
       v-model="milestoneVisible"
@@ -1139,7 +1261,65 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
 <style scoped>
 .edition-admin-page {
+  min-width: 0;
   padding: 18px;
+}
+
+.edition-workspace {
+  display: grid;
+  width: min(1320px, 100%);
+  min-width: 0;
+  gap: var(--space-4);
+  margin: 0 auto;
+}
+
+.edition-workspace-masthead {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgb(33 87 72 / 0.16);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: 0 10px 28px rgb(23 53 46 / 0.06);
+}
+
+.deadline-fact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 1px solid rgb(255 255 255 / 0.18);
+}
+
+.deadline-fact > span {
+  color: rgb(255 255 255 / 0.58);
+  font-size: var(--font-size-xs);
+}
+
+.deadline-fact strong {
+  color: rgb(255 255 255 / 0.9);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+}
+
+.workspace-tab-section {
+  min-width: 0;
+}
+
+.workspace-tab-section--surface {
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
+}
+
+.workspace-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
 }
 
 .page-heading {
@@ -1192,34 +1372,21 @@ function editionToForm(detail: EditionDetail): EditionForm {
   width: 150px;
 }
 
-.pagination-row,
-.drawer-footer {
+.pagination-row {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 16px;
 }
 
-.edition-state-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding: 12px 14px;
-  border: 1px solid #dfe8e3;
-  border-radius: 10px;
-  color: #53645e;
-  background: #f7faf8;
-  font-size: 12px;
-}
-
 .form-section,
 .milestone-section {
   margin-bottom: 18px;
   padding: 18px;
-  border: 1px solid #e5ebe7;
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
 }
 
 .form-section h2,
@@ -1281,11 +1448,86 @@ function editionToForm(detail: EditionDetail): EditionForm {
 }
 
 .edition-row-actions :deep(.el-button.is-link) {
-  min-height: 32px;
+  min-height: 44px;
   padding-block: 2px;
 }
 
+.mobile-edition-list {
+  display: none;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.mobile-edition-card {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.mobile-edition-card__heading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mobile-edition-card__heading > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.mobile-edition-card__heading strong {
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mobile-edition-card__heading span,
+.mobile-edition-card dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.mobile-edition-card dl,
+.mobile-edition-card dd {
+  margin: 0;
+}
+
+.mobile-edition-card dd {
+  margin-top: var(--space-1);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.mobile-edition-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.mobile-edition-card__actions .el-button {
+  flex: 1 1 140px;
+}
+
 @media (max-width: 760px) {
+  .edition-admin-page {
+    padding: var(--space-3);
+  }
+
+  .deadline-fact {
+    padding-left: 0;
+    border-left: 0;
+  }
+
   .page-heading,
   .filter-row {
     align-items: stretch;
@@ -1296,5 +1538,16 @@ function editionToForm(detail: EditionDetail): EditionForm {
     grid-template-columns: 1fr;
   }
 
+  .workspace-footer .el-button {
+    flex: 1 1 0;
+  }
+
+  .desktop-edition-table {
+    display: none;
+  }
+
+  .mobile-edition-list {
+    display: grid;
+  }
 }
 </style>

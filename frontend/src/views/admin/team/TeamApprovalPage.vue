@@ -3,11 +3,13 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ApprovalDecisionDialog from '../../../components/team/ApprovalDecisionDialog.vue'
+import RegistrationWorkspaceHeader from '../../../components/team/RegistrationWorkspaceHeader.vue'
 import { approveTeamRegistration, createTeamIdempotencyKey, getTeam, getTeamErrorMessage, listApprovalTeachers, listTeamMembers, listTeams } from '../../../api/team'
-import { getContestEdition, getContestErrorMessage } from '../../../api/contest'
+import { getContest, getContestEdition, getContestErrorMessage } from '../../../api/contest'
 import { listSchools } from '../../../api/organization'
 import type { ApprovalDecision, AvailableTeacher, TeamDetail, TeamMember, TeamPageItem, TeamStatus } from '../../../types/team'
 import { TEAM_STATUS_LABELS, TEAM_STATUS_TAG_TYPES } from '../../../types/team'
+import { EDITION_STATUS_LABELS } from '../../../types/contest'
 import type { EditionDetail } from '../../../types/contest'
 import type { SchoolItem } from '../../../types/organization'
 const route = useRoute(); const router = useRouter()
@@ -16,6 +18,7 @@ const loading = ref(false); const teams = ref<TeamPageItem[]>([]); const total =
 const teachers = ref<AvailableTeacher[]>([])
 const schools = ref<SchoolItem[]>([])
 const drawerVisible = ref(false); const detailLoading = ref(false); const detail = ref<TeamDetail | null>(null); const members = ref<TeamMember[]>([])
+const contestName = ref('')
 const dialogVisible = ref(false); const decision = ref<ApprovalDecision>('APPROVE'); const submitting = ref(false); const canAct = computed(() => detail.value?.status === 'PENDING_ADMIN')
 const canViewWorkHistory = computed(() => Boolean(detail.value?.status === 'APPROVED' && detail.value.current_registration_status === 'APPROVED'))
 const statusSummary = computed(
@@ -57,7 +60,12 @@ const reviewBanner = computed((): { type: 'success' | 'warning' | 'info' | 'erro
 async function load(): Promise<void> { if (!editionId.value) return; loading.value = true; try { const data = await listTeams(editionId.value, { page: page.value, size: size.value, status: filters.status || undefined, keyword: filters.keyword.trim() || undefined, teacher_id: filters.teacher_id.trim() || undefined, sort: '-created_at' }); teams.value = data.items; total.value = data.total } catch (error) { ElMessage.error(getTeamErrorMessage(error, '报名队伍加载失败')) } finally { loading.value = false } }
 async function loadEdition(): Promise<void> {
   if (!editionId.value) return
-  try { edition.value = await getContestEdition(editionId.value) }
+  try {
+    const editionData = await getContestEdition(editionId.value)
+    const contestData = await getContest(editionData.contest_id)
+    edition.value = editionData
+    contestName.value = contestData.contest_name
+  }
   catch (error) { ElMessage.error(getContestErrorMessage(error, '届次名额信息加载失败')) }
 }
 async function loadTeachers(): Promise<void> {
@@ -80,12 +88,27 @@ function openDecision(value: ApprovalDecision): void { if (!canAct.value) { ElMe
 function openWorkHistory(teamId: string): void { if (!editionId.value) { ElMessage.warning('缺少届次参数'); return } void router.push({ name: 'team-work-history', params: { teamId }, query: { from: 'admin-team-approval', edition_id: editionId.value } }) }
 async function confirmDecision(reason: string): Promise<void> { if (!detail.value || detail.value.current_registration_version === null) { ElMessage.warning('当前报名轮次版本缺失，请刷新'); return } submitting.value = true; try { await approveTeamRegistration(detail.value.id, { stage: 'ADMIN', decision: decision.value, reason: reason || undefined, version: detail.value.current_registration_version }, createTeamIdempotencyKey()); ElMessage.success(decision.value === 'APPROVE' ? '终审已通过，可切换状态查看' : '报名已驳回，可切换状态查看'); dialogVisible.value = false; drawerVisible.value = false; await load() } catch (error) { ElMessage.error(getTeamErrorMessage(error, '管理员终审失败')); await load(); await reloadDetail() } finally { submitting.value = false } }
 function search(): void { page.value = 1; void load() }
-function backToRegistrationWorkspace(): void { void router.push('/admin/team-registration') }
 onMounted(() => { void Promise.all([load(), loadEdition(), loadTeachers(), loadSchools()]) })
 </script>
 <template>
   <div class="admin-team-page">
-    <section class="hero-card"><div><h1>报名终审</h1><p>{{ edition?.edition_name || '审核教师已确认的队伍' }}，复核报名资格、成员快照与学校名额。</p></div><div class="hero-actions page-actions"><el-button class="page-nav-button" plain @click="backToRegistrationWorkspace">返回报名组织</el-button><el-tag effect="plain">{{ total }} 支 · {{ statusSummary }}</el-tag></div></section>
+    <RegistrationWorkspaceHeader
+      :contest-name="contestName || '报名与队伍'"
+      :edition-name="edition?.edition_name || '报名终审'"
+      :year="edition?.year"
+      :status-label="edition ? EDITION_STATUS_LABELS[edition.status] : ''"
+      :status-tone="edition ? 'success' : 'info'"
+      back-label="返回报名与队伍"
+      @back="router.push('/admin/team-registration')"
+    >
+      <el-tag effect="plain">{{ total }} 支 · {{ statusSummary }}</el-tag>
+    </RegistrationWorkspaceHeader>
+    <div class="workspace-section-heading">
+      <div>
+        <h2>报名终审</h2>
+        <p>复核教师已确认的队伍、成员快照与学校名额。</p>
+      </div>
+    </div>
     <el-alert v-if="!editionId" type="warning" :closable="false" show-icon title="缺少届次参数" description="请携带 edition_id 进入管理员终审页。" />
     <el-card v-else>
       <el-form inline class="filters"><el-form-item label="状态"><el-select v-model="filters.status" class="status-filter" @change="search"><el-option value="" label="全部状态" /><el-option v-for="(label, value) in TEAM_STATUS_LABELS" :key="value" :value="value" :label="label" /></el-select></el-form-item><el-form-item label="队伍"><el-input v-model="filters.keyword" clearable placeholder="队伍名称或编码" @keyup.enter="search" /></el-form-item><el-form-item label="指导教师"><el-select v-model="filters.teacher_id" clearable filterable placeholder="按教师筛选" @change="search"><el-option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id" :label="`${teacher.real_name} · ${teacher.school_name}`" /></el-select></el-form-item><el-form-item><el-button type="primary" @click="search">查询</el-button></el-form-item></el-form>
@@ -99,4 +122,7 @@ onMounted(() => { void Promise.all([load(), loadEdition(), loadTeachers(), loadS
 <style scoped>
 .admin-team-page { display: grid; gap: 16px; padding: 18px; }.hero-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 28px 30px; border-radius: 18px 18px 18px 5px; color: #f0f5f1; background: radial-gradient(circle at 90% 10%, rgba(216,186,112,.34), transparent 16rem), linear-gradient(135deg, #143b31, #275b4b); }.hero-card h1 { margin: 7px 0 8px; font-family: inherit; font-variant-numeric: tabular-nums; font-size: 32px; font-weight: 600; }.hero-card p { margin: 0; color: rgba(240,245,241,.72); }.hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }.eyebrow { color: #d8ba70; font-size: 11px; font-weight: 700; letter-spacing: .16em; }.filters { margin-bottom: 4px; }.pagination { display: flex; justify-content: flex-end; margin-top: 18px; }.facts, .member-table { margin-top: 16px; }.team-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }.team-summary h2 { margin: 0 0 5px; }.team-summary p { margin: 0; color: #74877f; }.action-note { margin: 8px 0 0; color: #74877f; font-size: 12px; }.drawer-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }.row-actions :deep(.el-button) { min-height: 44px; }
 .status-filter { width: 170px; }
+.workspace-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.workspace-section-heading h2 { margin: 0; color: var(--color-text-primary); font-size: var(--font-size-lg); }
+.workspace-section-heading p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 </style>

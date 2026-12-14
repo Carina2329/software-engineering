@@ -92,7 +92,7 @@ async function handleLogout(): Promise<void> {
           报名组织
         </el-button>
         <el-button v-if="adminEntryPath" type="primary" plain @click="router.push(adminEntryPath)">
-          管理后台
+          组织与权限
         </el-button>
         <el-button :loading="loggingOut" plain @click="handleLogout">退出登录</el-button>
       </div>
