@@ -1,8 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'EditionMaterialsPanel' })
 
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError } from '../../api/request'
 import {
@@ -11,14 +10,9 @@ import {
   getReviewConfigErrorMessage,
   saveEditionWorkPolicyConfig,
 } from '../../api/review'
-import { getContest, getContestEdition } from '../../api/contest'
-import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
-import EditionWorkspaceHeader from '../../components/contest/EditionWorkspaceHeader.vue'
-import EditionWorkspaceTabs from '../../components/contest/EditionWorkspaceTabs.vue'
 import MaterialEditorDrawer from '../../components/review/MaterialEditorDrawer.vue'
-import type { ContestDetail, EditionDetail } from '../../types/contest'
 import type {
   EditionWorkMaterial,
   EditionWorkPolicyConfig,
@@ -32,22 +26,15 @@ import {
   WORK_MATERIAL_VISIBILITY_OPTIONS,
 } from '../../types/review'
 
-const route = useRoute()
-const router = useRouter()
-const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+const props = defineProps<{
+  editionId: string
+  canUpdate: boolean
+}>()
 
-const props = withDefaults(defineProps<{
-  embedded?: boolean
-  contestId?: string
-  editionId?: string
-}>(), {
-  embedded: false,
-  contestId: '',
-  editionId: '',
-})
-
-const contestId = computed(() => props.contestId || routeParam('contestId'))
-const editionId = computed(() => props.editionId || routeParam('editionId'))
+const emit = defineEmits<{
+  'dirty-change': [value: boolean]
+  'saving-change': [value: boolean]
+}>()
 
 const loading = ref(true)
 const loaded = ref(false)
@@ -56,8 +43,6 @@ const loadError = ref('')
 const saveError = ref('')
 const conflict = ref(false)
 const saving = ref(false)
-const contest = ref<ContestDetail | null>(null)
-const edition = ref<EditionDetail | null>(null)
 const serverConfig = ref<EditionWorkPolicyConfig | null>(null)
 const materials = ref<EditionWorkMaterial[]>([])
 const savedSnapshot = ref('[]')
@@ -70,8 +55,7 @@ const editingMaterial = ref<EditionWorkMaterial | null>(null)
 const drawerDirty = ref(false)
 let drawerTrigger: HTMLElement | null = null
 
-const canUpdate = computed(() => hasPermission('edition:update'))
-const canViewRubrics = computed(() => hasPermission('review:rubric:list'))
+const canUpdate = computed(() => props.canUpdate)
 const frozen = computed(() => Boolean(serverConfig.value?.material_frozen_at))
 const readOnly = computed(() => !canUpdate.value || frozen.value)
 const sortedMaterials = computed(() =>
@@ -91,50 +75,27 @@ const dirty = computed(() => serializeMaterials(sortedMaterials.value) !== saved
 const hasUnsavedChanges = computed(() =>
   dirty.value || (drawerVisible.value && drawerDirty.value))
 const stateLabel = computed(() =>
-  frozen.value ? '已冻结' : !canUpdate.value ? '只读' : dirty.value ? '有未保存修改' : '已保存')
+  frozen.value ? '已冻结' : !canUpdate.value ? '只读' : '可编辑')
 const stateTone = computed<'success' | 'warning' | 'info'>(() =>
-  frozen.value ? 'warning' : !canUpdate.value ? 'info' : dirty.value ? 'warning' : 'success')
-onMounted(async () => {
-  window.addEventListener('beforeunload', handleBeforeUnload)
-  await ensureCurrentMenus().catch(() => undefined)
-  await loadPage()
-})
-
+  frozen.value ? 'warning' : !canUpdate.value ? 'info' : 'success')
+onMounted(loadPage)
 onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', handleBeforeUnload)
+  emit('dirty-change', false)
+  emit('saving-change', false)
 })
 
-async function confirmLeave(): Promise<boolean> {
-  if (saving.value) {
-    ElMessage.warning('材料配置正在保存，请等待保存完成后再离开')
-    return false
-  }
-  if (!hasUnsavedChanges.value) return true
-  try {
-    await ElMessageBox.confirm(
-      '当前材料配置有未保存修改，离开后这些修改会丢失。是否继续？',
-      '离开作品材料配置',
-      {
-        type: 'warning',
-        confirmButtonText: '仍然离开',
-        cancelButtonText: '继续编辑',
-      },
-    )
-    return true
-  } catch {
-    return false
-  }
-}
-
-onBeforeRouteLeave(confirmLeave)
-onBeforeRouteUpdate(async (to, from) => {
-  if (from.query.tab !== 'materials' || to.query.tab === 'materials') return true
-  return confirmLeave()
-})
+watch(
+  [hasUnsavedChanges, saving],
+  ([dirtyValue, savingValue]) => {
+    emit('dirty-change', dirtyValue)
+    emit('saving-change', savingValue)
+  },
+  { immediate: true },
+)
 
 async function loadPage(): Promise<void> {
-  if (!contestId.value || !editionId.value) {
-    loadError.value = '缺少竞赛或届次标识'
+  if (!props.editionId) {
+    loadError.value = '未找到要编辑的届次，请返回届次列表后重新进入。'
     loading.value = false
     loaded.value = true
     return
@@ -145,13 +106,7 @@ async function loadPage(): Promise<void> {
   conflict.value = false
   forbidden.value = false
   try {
-    const [contestData, editionData, policy] = await Promise.all([
-      getContest(contestId.value),
-      getContestEdition(editionId.value),
-      getEditionWorkPolicyConfig(editionId.value),
-    ])
-    contest.value = contestData
-    edition.value = editionData
+    const policy = await getEditionWorkPolicyConfig(props.editionId)
     applyServerConfig(policy)
     loaded.value = true
   } catch (error) {
@@ -262,7 +217,7 @@ async function saveMaterials(): Promise<void> {
   conflict.value = false
   try {
     const result = await saveEditionWorkPolicyConfig(
-      editionId.value,
+      props.editionId,
       {
         material_version: serverConfig.value.material_version,
         materials: sortedMaterials.value.map(toSaveItem),
@@ -285,19 +240,6 @@ function restoreDrawerFocus(): void {
   void nextTick(() => {
     drawerTrigger?.focus()
     drawerTrigger = null
-  })
-}
-
-function handleBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!hasUnsavedChanges.value && !saving.value) return
-  event.preventDefault()
-  event.returnValue = ''
-}
-
-function goBack(): void {
-  void router.push({
-    name: 'admin-contest-editions',
-    params: { contestId: contestId.value },
   })
 }
 
@@ -372,71 +314,44 @@ function detailText(material: EditionWorkMaterial): string {
   return `${extensions} · 单文件 ${size} MiB`
 }
 
-function routeParam(name: 'contestId' | 'editionId'): string {
-  const value = route.params[name]
-  return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
-}
 </script>
 
 <template>
-  <div class="materials-page" :class="{ 'is-embedded': embedded }">
-    <EditionWorkspaceHeader
-      v-if="!embedded"
-      class="page-width"
-      :contest-name="contest?.contest_name || '当前竞赛'"
-      :edition-name="edition?.edition_name || '当前届次'"
-      :year="edition?.year"
-      :status-label="stateLabel"
-      :status-tone="stateTone"
-      @back="goBack"
-    />
-
-    <EditionWorkspaceTabs
-      v-if="!embedded"
-      class="page-width"
-      :contest-id="contestId"
-      :edition-id="editionId"
-      active="materials"
-      :show-materials="canUpdate"
-      :show-rubrics="canViewRubrics"
-    />
-
+  <div class="materials-panel">
     <el-alert
       v-if="frozen"
-      class="page-width"
       type="warning"
       show-icon
       :closable="false"
       title="作品材料配置已冻结"
-      description="已有作品快照使用当前配置。为避免历史材料定义漂移，本页只能查看。"
+      description="已有作品使用当前材料要求，为避免影响已提交内容，现在只能查看；如需纠正，请联系平台管理员。"
     />
     <el-alert
       v-else-if="loaded && !canUpdate"
-      class="page-width"
       type="info"
       show-icon
       :closable="false"
       title="当前账号没有材料编辑权限"
-      description="可以查看配置；真实授权仍由后端 edition:update 校验。"
+      description="可以查看材料要求；如需修改，请联系赛事管理员开通配置权限。"
     />
     <el-alert
       v-if="saveError"
-      class="page-width"
       type="error"
       show-icon
       :closable="false"
       :title="saveError"
+      description="当前修改仍保留在页面中，请根据提示处理后重试。"
     >
       <template v-if="conflict">
         <el-button link type="primary" @click="loadPage">重新加载最新配置</el-button>
       </template>
     </el-alert>
 
-    <el-card class="page-width result-card" shadow="never">
+    <div v-loading="saving" class="material-content" :aria-busy="saving">
       <div class="toolbar">
         <div>
-          <h2>动态材料列表</h2>
-          <p>支持 0～20 项。单项编辑先应用到本页，再统一保存完整配置。</p>
+          <h2>材料清单</h2>
+          <p>最多配置 20 项。单项修改后，请在本页底部统一保存。</p>
         </div>
         <div class="toolbar__actions">
           <StatusTag :label="`${materials.length} / 20 项`" tone="info" />
@@ -482,7 +397,6 @@ function routeParam(name: 'contestId' | 'editionId'): string {
       <template v-else>
         <div class="table-wrap desktop-material-table">
           <el-table
-          v-loading="saving"
           :data="sortedMaterials"
           :row-key="materialRowKey"
           border
@@ -557,12 +471,12 @@ function routeParam(name: 'contestId' | 'editionId'): string {
         </li>
         </ul>
       </template>
-    </el-card>
+    </div>
 
-    <div v-if="!readOnly && loaded && !forbidden && !loadError" class="page-width save-bar">
+    <div v-if="!readOnly && loaded && !forbidden && !loadError" class="save-bar">
       <div>
-        <strong>{{ dirty ? '存在未保存修改' : '材料配置已同步' }}</strong>
-        <span>页面底部一次性提交完整材料数组和 material_version。</span>
+        <strong>{{ dirty ? '材料要求尚未保存' : '材料要求已保存' }}</strong>
+        <span>{{ dirty ? '保存后，学生将按最新要求提交作品。' : '当前材料要求已生效。' }}</span>
       </div>
       <div class="save-bar__actions">
         <el-button :disabled="saving || !dirty" @click="discardChanges">放弃修改</el-button>
@@ -591,33 +505,15 @@ function routeParam(name: 'contestId' | 'editionId'): string {
 </template>
 
 <style scoped>
-.materials-page {
+.materials-panel {
   display: grid;
   min-width: 0;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
-
-.page-width {
-  width: 100%;
-  min-width: 0;
-  max-width: 1180px;
-  margin-inline: auto;
-}
-
-.materials-page.is-embedded {
   gap: var(--space-4);
   padding: 0;
 }
 
-.materials-page.is-embedded .page-width {
-  max-width: none;
-  margin-inline: 0;
-}
-
-.result-card {
-  border-color: var(--color-border);
-  border-radius: var(--radius-lg);
+.material-content {
+  min-width: 0;
 }
 
 .toolbar {
@@ -759,15 +655,7 @@ function routeParam(name: 'contestId' | 'editionId'): string {
   font-size: var(--font-size-xs);
 }
 
-@media (max-width: 640px) {
-  .materials-page {
-    padding: var(--space-3);
-  }
-
-  .materials-page.is-embedded {
-    padding: 0;
-  }
-
+@media (max-width: 900px) {
   .toolbar,
   .save-bar {
     align-items: stretch;

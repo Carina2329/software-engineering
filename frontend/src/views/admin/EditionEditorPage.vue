@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import {
@@ -114,6 +114,9 @@ const saving = ref(false)
 const formError = ref('')
 const formRef = ref<FormInstance>()
 const selectedEdition = ref<EditionDetail | null>(null)
+const baseSavedSnapshot = ref('')
+const activePanelDirty = ref(false)
+const activePanelSaving = ref(false)
 const schoolQuotas = ref<SchoolQuotaItem[]>([])
 const schoolQuotaEditorRef = ref<{ validate: () => boolean }>()
 const idempotencyKey = ref('')
@@ -162,6 +165,12 @@ const editable = computed(() => {
   if (editorMode.value === 'create') return canCreate.value
   return canUpdate.value && !(selectedEdition.value?.read_only ?? false)
 })
+const basicDirty = computed(() =>
+  editorMode.value === 'edit'
+  && Boolean(selectedEdition.value)
+  && baseSavedSnapshot.value !== serializeBasicState(),
+)
+const workspaceDirty = computed(() => basicDirty.value || activePanelDirty.value)
 
 const availableOwners = computed(() => {
   const expectedType = form.level === 'SCHOOL'
@@ -249,6 +258,9 @@ const openCreate = (): void => {
   selectedEdition.value = null
   schoolQuotas.value = []
   milestones.value = []
+  baseSavedSnapshot.value = ''
+  activePanelDirty.value = false
+  activePanelSaving.value = false
   Object.assign(form, emptyEditionForm())
   formError.value = ''
   idempotencyKey.value = createContestIdempotencyKey()
@@ -275,6 +287,7 @@ const openEdit = async (row: EditionItem, syncUrl = true): Promise<void> => {
       used_teams: quota.used_teams,
     }))
     Object.assign(form, editionToForm(detail))
+    baseSavedSnapshot.value = serializeBasicState()
     editorVisible.value = true
     await loadMilestones()
     if (syncUrl) {
@@ -292,16 +305,86 @@ const openEdit = async (row: EditionItem, syncUrl = true): Promise<void> => {
 }
 
 const closeWorkspace = (): void => {
-  editorVisible.value = false
-  selectedEdition.value = null
-  void router.replace({
-    query: {
-      ...route.query,
-      edition_id: undefined,
-      tab: undefined,
-    },
+  if (editorMode.value === 'create') {
+    resetWorkspace()
+    return
+  }
+  void router.push({
+    name: 'admin-contest-editions',
+    params: { contestId: contestId.value },
+    query: {},
   })
 }
+
+const resetWorkspace = (): void => {
+  editorVisible.value = false
+  selectedEdition.value = null
+  activePanelDirty.value = false
+  activePanelSaving.value = false
+  baseSavedSnapshot.value = ''
+}
+
+const savePanelDirty = (value: boolean): void => {
+  activePanelDirty.value = value
+}
+
+const savePanelSaving = (value: boolean): void => {
+  activePanelSaving.value = value
+}
+
+async function confirmWorkspaceLeave(): Promise<boolean> {
+  if (activePanelSaving.value) {
+    ElMessage.warning('当前配置正在保存，请等待保存完成后再切换或离开。')
+    return false
+  }
+  if (!workspaceDirty.value) return true
+  try {
+    await ElMessageBox.confirm(
+      '当前配置有未保存修改，切换或离开后这些修改会丢失。是否继续？',
+      '离开当前配置',
+      {
+        type: 'warning',
+        confirmButtonText: '仍然离开',
+        cancelButtonText: '继续编辑',
+      },
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+onBeforeRouteUpdate(async (to, from) => {
+  const changingEdition = to.query.edition_id !== from.query.edition_id
+  const changingTab = to.query.tab !== from.query.tab
+  if (!changingEdition && !changingTab) return true
+  return confirmWorkspaceLeave()
+})
+
+onBeforeRouteLeave(confirmWorkspaceLeave)
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!workspaceDirty.value && !activePanelSaving.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+function serializeBasicState(): string {
+  return JSON.stringify({
+    form,
+    schoolQuotas: schoolQuotas.value,
+  })
+}
+
+const removeBeforeUnloadListener = (): void => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+}
+
+const addBeforeUnloadListener = (): void => {
+  window.addEventListener('beforeunload', handleBeforeUnload)
+}
+
+onBeforeUnmount(removeBeforeUnloadListener)
 
 const normalizeTeamSize = (): void => {
   if (form.team_size_mode === 'FIXED') {
@@ -367,7 +450,7 @@ const saveEdition = async (): Promise<void> => {
   }
   if (editorMode.value === 'edit' && !schoolQuotaEditorRef.value?.validate()) return
   if (editorMode.value === 'edit' && form.version === null) {
-    formError.value = '未取得届次版本号，请刷新后重试'
+    formError.value = '届次配置未完整加载，请刷新后重试'
     return
   }
 
@@ -508,7 +591,7 @@ const saveMilestone = async (): Promise<void> => {
     return
   }
   if (milestoneMode.value === 'edit' && milestoneForm.version === null) {
-    milestoneError.value = '未取得节点版本号，请刷新后重试'
+    milestoneError.value = '赛程节点未完整加载，请刷新后重试'
     return
   }
 
@@ -554,6 +637,7 @@ const statusTagType = (status: EditionStatus): 'info' | 'success' | 'warning' | 
 }
 
 onMounted(async () => {
+  addBeforeUnloadListener()
   void ensureCurrentMenus().catch(() => undefined)
   await loadAll()
   if (requestedEditionId.value) {
@@ -564,12 +648,17 @@ onMounted(async () => {
 
 watch(requestedEditionId, async (editionId) => {
   if (!editionId) {
-    if (editorVisible.value) closeWorkspace()
+    if (editorVisible.value) resetWorkspace()
     return
   }
   if (selectedEdition.value?.id === editionId) return
   const requested = editions.value.find((item) => item.id === editionId)
   if (requested) await openEdit(requested, false)
+})
+
+watch(workspaceTab, () => {
+  activePanelDirty.value = false
+  activePanelSaving.value = false
 })
 
 function emptyEditionForm(): EditionForm {
@@ -850,7 +939,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
       </div>
 
       <el-alert
-        v-if="formError"
+        v-if="formError && workspaceTab === 'basic'"
         :title="formError"
         type="error"
         show-icon
@@ -1107,25 +1196,29 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
       <section
         v-if="selectedEdition && workspaceTab === 'materials'"
-        class="workspace-tab-section"
+        class="workspace-tab-section workspace-tab-section--surface"
       >
         <EditionMaterialsPanel
           :key="`materials-${selectedEdition.id}`"
-          :contest-id="contestId"
           :edition-id="selectedEdition.id"
-          embedded
+          :can-update="canUpdate"
+          @dirty-change="savePanelDirty"
+          @saving-change="savePanelSaving"
         />
       </section>
 
       <section
         v-if="selectedEdition && workspaceTab === 'rubrics'"
-        class="workspace-tab-section"
+        class="workspace-tab-section workspace-tab-section--surface"
       >
         <EditionRubricsPanel
           :key="`rubrics-${selectedEdition.id}`"
-          :contest-id="contestId"
           :edition-id="selectedEdition.id"
-          embedded
+          :can-create="hasPermission('review:rubric:create')"
+          :can-update="hasPermission('review:rubric:update')"
+          :can-delete="hasPermission('review:rubric:delete')"
+          @dirty-change="savePanelDirty"
+          @saving-change="savePanelSaving"
         />
       </section>
 
@@ -1166,7 +1259,6 @@ function editionToForm(detail: EditionDetail): EditionForm {
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="版本" prop="version" width="70" />
           <el-table-column label="操作" width="80">
             <template #default="{ row }">
               <el-button

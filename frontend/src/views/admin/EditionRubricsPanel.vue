@@ -1,8 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'EditionRubricsPanel' })
 
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError } from '../../api/request'
 import {
@@ -13,14 +12,9 @@ import {
   listEditionRubrics,
   updateEditionRubric,
 } from '../../api/review'
-import { getContest, getContestEdition } from '../../api/contest'
-import { useCurrentMenus } from '../../layouts/useCurrentMenus'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
-import EditionWorkspaceHeader from '../../components/contest/EditionWorkspaceHeader.vue'
-import EditionWorkspaceTabs from '../../components/contest/EditionWorkspaceTabs.vue'
 import RubricEditorDrawer from '../../components/review/RubricEditorDrawer.vue'
-import type { ContestDetail, EditionDetail } from '../../types/contest'
 import type { ReviewRubric } from '../../types/review'
 
 interface RubricSubmitValue {
@@ -31,30 +25,23 @@ interface RubricSubmitValue {
   version: number | null
 }
 
-const route = useRoute()
-const router = useRouter()
-const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+const props = defineProps<{
+  editionId: string
+  canCreate: boolean
+  canUpdate: boolean
+  canDelete: boolean
+}>()
 
-const props = withDefaults(defineProps<{
-  embedded?: boolean
-  contestId?: string
-  editionId?: string
-}>(), {
-  embedded: false,
-  contestId: '',
-  editionId: '',
-})
-
-const contestId = computed(() => props.contestId || routeParam('contestId'))
-const editionId = computed(() => props.editionId || routeParam('editionId'))
+const emit = defineEmits<{
+  'dirty-change': [value: boolean]
+  'saving-change': [value: boolean]
+}>()
 
 const loading = ref(true)
 const loaded = ref(false)
 const refreshing = ref(false)
 const forbidden = ref(false)
 const loadError = ref('')
-const contest = ref<ContestDetail | null>(null)
-const edition = ref<EditionDetail | null>(null)
 const rubricVersion = ref(0)
 const rubricFrozenAt = ref<string | null>(null)
 const rubrics = ref<ReviewRubric[]>([])
@@ -66,12 +53,12 @@ const submitting = ref(false)
 const submitError = ref('')
 const actionIdempotencyKey = ref(createReviewIdempotencyKey())
 const deletingId = ref('')
+const drawerDirty = ref(false)
 let drawerTrigger: HTMLElement | null = null
 
-const canConfigureMaterials = computed(() => hasPermission('edition:update'))
-const canCreate = computed(() => hasPermission('review:rubric:create'))
-const canUpdate = computed(() => hasPermission('review:rubric:update'))
-const canDelete = computed(() => hasPermission('review:rubric:delete'))
+const canCreate = computed(() => props.canCreate)
+const canUpdate = computed(() => props.canUpdate)
+const canDelete = computed(() => props.canDelete)
 const frozen = computed(() => Boolean(rubricFrozenAt.value))
 const readOnly = computed(() => frozen.value)
 const canCreateNow = computed(() =>
@@ -79,6 +66,8 @@ const canCreateNow = computed(() =>
 const canUpdateNow = computed(() => canUpdate.value && !readOnly.value)
 const canDeleteNow = computed(() => canDelete.value && !readOnly.value)
 const canAnyWrite = computed(() => canCreate.value || canUpdate.value || canDelete.value)
+const hasUnsavedChanges = computed(() => drawerVisible.value && drawerDirty.value)
+const busy = computed(() => submitting.value || deletingId.value !== '')
 const seenRubrics = computed(() =>
   [...rubrics.value].sort((left, right) =>
     left.sort_no - right.sort_no || left.dimension_name.localeCompare(right.dimension_name)),
@@ -105,14 +94,24 @@ const stateTone = computed<'success' | 'warning' | 'info'>(() => {
   if (!canAnyWrite.value) return 'info'
   return 'success'
 })
-onMounted(async () => {
-  await ensureCurrentMenus().catch(() => undefined)
-  await loadPage(true)
+onMounted(() => loadPage(true))
+onBeforeUnmount(() => {
+  emit('dirty-change', false)
+  emit('saving-change', false)
 })
 
+watch(
+  [hasUnsavedChanges, busy],
+  ([dirtyValue, busyValue]) => {
+    emit('dirty-change', dirtyValue)
+    emit('saving-change', busyValue)
+  },
+  { immediate: true },
+)
+
 async function loadPage(initial: boolean): Promise<void> {
-  if (!contestId.value || !editionId.value) {
-    loadError.value = '缺少竞赛或届次标识'
+  if (!props.editionId) {
+    loadError.value = '未找到要编辑的届次，请返回届次列表后重新进入。'
     loading.value = false
     loaded.value = true
     return
@@ -122,17 +121,7 @@ async function loadPage(initial: boolean): Promise<void> {
   loadError.value = ''
   forbidden.value = false
   try {
-    const [contestData, editionData, rubricData] = await Promise.all([
-      getContest(contestId.value),
-      getContestEdition(editionId.value),
-      listEditionRubrics(editionId.value),
-    ]) as [
-      ContestDetail,
-      EditionDetail,
-      Awaited<ReturnType<typeof listEditionRubrics>>,
-    ]
-    contest.value = contestData
-    edition.value = editionData
+    const rubricData = await listEditionRubrics(props.editionId)
     rubrics.value = rubricData.items
     rubricVersion.value = rubricData.rubric_version
     rubricFrozenAt.value = rubricData.rubric_frozen_at
@@ -183,7 +172,7 @@ async function submitRubric(value: RubricSubmitValue): Promise<void> {
   try {
     if (drawerMode.value === 'create') {
       await createEditionRubric(
-        editionId.value,
+        props.editionId,
         {
           dimension_name: value.dimension_name,
           weight: value.weight,
@@ -195,7 +184,7 @@ async function submitRubric(value: RubricSubmitValue): Promise<void> {
       ElMessage.success('评分维度已创建')
     } else {
       if (!editingRubric.value || value.version === null) {
-        submitError.value = '缺少评分维度版本号，请刷新后重试'
+        submitError.value = '评分维度未完整加载，请刷新后重试'
         return
       }
       await updateEditionRubric(
@@ -228,7 +217,7 @@ async function removeRubric(rubric: ReviewRubric): Promise<void> {
   if (!canDeleteNow.value || deletingId.value || rubrics.value.length <= 1) return
   try {
     await ElMessageBox.confirm(
-      `确认删除评分维度“${rubric.dimension_name}”？已有评分快照不会丢失。`,
+      `确认删除评分维度“${rubric.dimension_name}”？已产生的评分记录不会受影响。`,
       '删除评分维度',
       {
         type: 'warning',
@@ -257,16 +246,10 @@ async function removeRubric(rubric: ReviewRubric): Promise<void> {
 }
 
 function restoreDrawerFocus(): void {
+  drawerDirty.value = false
   void nextTick(() => {
     drawerTrigger?.focus()
     drawerTrigger = null
-  })
-}
-
-function goBack(): void {
-  void router.push({
-    name: 'admin-contest-editions',
-    params: { contestId: contestId.value },
   })
 }
 
@@ -280,55 +263,28 @@ function weightNotice(): string {
   return `权重合计超出 100% 共 ${Math.abs(weightDelta.value).toFixed(2)}%`
 }
 
-function routeParam(name: 'contestId' | 'editionId'): string {
-  const value = route.params[name]
-  return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
-}
 </script>
 
 <template>
-  <div class="rubrics-page" :class="{ 'is-embedded': embedded }">
-    <EditionWorkspaceHeader
-      v-if="!embedded"
-      class="page-width"
-      :contest-name="contest?.contest_name || '当前竞赛'"
-      :edition-name="edition?.edition_name || '当前届次'"
-      :year="edition?.year"
-      :status-label="stateLabel"
-      :status-tone="stateTone"
-      @back="goBack"
-    />
-
-    <EditionWorkspaceTabs
-      v-if="!embedded"
-      class="page-width"
-      :contest-id="contestId"
-      :edition-id="editionId"
-      active="rubrics"
-      :show-materials="canConfigureMaterials"
-      :show-rubrics="true"
-    />
-
+  <div class="rubrics-panel">
     <el-alert
       v-if="frozen"
-      class="page-width"
       type="warning"
       show-icon
       :closable="false"
       title="评分维度已冻结"
-      description="首次成功分配评委后，当前维度配置已用于评审任务，不能再新增、修改或删除。"
+      description="已有评委任务正在使用当前评分维度，因此现在只能查看；如需调整，请联系平台管理员。"
     />
     <el-alert
       v-else-if="loaded && !canAnyWrite"
-      class="page-width"
       type="info"
       show-icon
       :closable="false"
       title="当前账号只能查看评分维度"
-      description="新增、修改和删除分别使用独立的评分维度权限。"
+      description="如需调整评分维度，请联系赛事管理员开通维护权限。"
     />
 
-    <section class="page-width weight-strip" :class="{ 'is-complete': weightBalanced }">
+    <section class="weight-strip" :class="{ 'is-complete': weightBalanced }">
       <div>
         <span>有效维度</span>
         <strong>{{ rubrics.length }} / 10</strong>
@@ -344,10 +300,10 @@ function routeParam(name: 'contestId' | 'editionId'): string {
       <p>首次分配评委前允许合计暂时不足 100%；分配并冻结时必须刚好为 100%。</p>
     </section>
 
-    <el-card v-loading="refreshing" class="page-width result-card" shadow="never">
+    <div v-loading="refreshing" class="rubric-content">
       <div class="toolbar">
         <div>
-          <h2>维度列表</h2>
+          <h2>维度清单</h2>
           <p>维度固定使用 0～100 分、步长 1；删除后至少保留一个有效维度。</p>
         </div>
         <el-button
@@ -470,7 +426,7 @@ function routeParam(name: 'contestId' | 'editionId'): string {
         </li>
         </ul>
       </template>
-    </el-card>
+    </div>
 
     <RubricEditorDrawer
       v-model="drawerVisible"
@@ -481,34 +437,22 @@ function routeParam(name: 'contestId' | 'editionId'): string {
       :submitting="submitting"
       :submit-error="submitError"
       @submit="submitRubric"
+      @dirty-change="drawerDirty = $event"
       @closed="restoreDrawerFocus"
     />
   </div>
 </template>
 
 <style scoped>
-.rubrics-page {
+.rubrics-panel {
   display: grid;
   min-width: 0;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
-
-.page-width {
-  width: 100%;
-  min-width: 0;
-  max-width: 1180px;
-  margin-inline: auto;
-}
-
-.rubrics-page.is-embedded {
   gap: var(--space-4);
   padding: 0;
 }
 
-.rubrics-page.is-embedded .page-width {
-  max-width: none;
-  margin-inline: 0;
+.rubric-content {
+  min-width: 0;
 }
 
 .weight-strip {
@@ -546,11 +490,6 @@ function routeParam(name: 'contestId' | 'editionId'): string {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-normal);
-}
-
-.result-card {
-  border-color: var(--color-border);
-  border-radius: var(--radius-lg);
 }
 
 .toolbar {
@@ -680,15 +619,7 @@ function routeParam(name: 'contestId' | 'editionId'): string {
   }
 }
 
-@media (max-width: 640px) {
-  .rubrics-page {
-    padding: var(--space-3);
-  }
-
-  .rubrics-page.is-embedded {
-    padding: 0;
-  }
-
+@media (max-width: 900px) {
   .weight-strip {
     grid-template-columns: 1fr;
   }

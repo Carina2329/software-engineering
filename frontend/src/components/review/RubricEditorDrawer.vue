@@ -26,6 +26,7 @@ const emit = defineEmits<{
     version: number | null
   }]
   closed: []
+  'dirty-change': [value: boolean]
 }>()
 
 interface RubricForm {
@@ -43,6 +44,12 @@ const errors = ref({ name: '', weight: '', sort: '' })
 
 const title = computed(() => props.mode === 'create' ? '新增评分维度' : '编辑评分维度')
 const dirty = computed(() => serialize(form.value) !== savedSnapshot.value)
+
+watch(
+  [dirty, () => props.modelValue],
+  ([value, visible]) => emit('dirty-change', visible && value),
+  { immediate: true },
+)
 
 watch(
   () => props.modelValue,
