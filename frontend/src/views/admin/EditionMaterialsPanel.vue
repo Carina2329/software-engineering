@@ -1,6 +1,8 @@
 <script setup lang="ts">
+defineOptions({ name: 'EditionMaterialsPanel' })
+
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError } from '../../api/request'
 import {
@@ -11,9 +13,10 @@ import {
 } from '../../api/review'
 import { getContest, getContestEdition } from '../../api/contest'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
-import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import EditionWorkspaceHeader from '../../components/contest/EditionWorkspaceHeader.vue'
+import EditionWorkspaceTabs from '../../components/contest/EditionWorkspaceTabs.vue'
 import MaterialEditorDrawer from '../../components/review/MaterialEditorDrawer.vue'
 import type { ContestDetail, EditionDetail } from '../../types/contest'
 import type {
@@ -33,8 +36,18 @@ const route = useRoute()
 const router = useRouter()
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
 
-const contestId = routeParam('contestId')
-const editionId = routeParam('editionId')
+const props = withDefaults(defineProps<{
+  embedded?: boolean
+  contestId?: string
+  editionId?: string
+}>(), {
+  embedded: false,
+  contestId: '',
+  editionId: '',
+})
+
+const contestId = computed(() => props.contestId || routeParam('contestId'))
+const editionId = computed(() => props.editionId || routeParam('editionId'))
 
 const loading = ref(true)
 const loaded = ref(false)
@@ -77,12 +90,10 @@ const usedSorts = computed(() => materials.value
 const dirty = computed(() => serializeMaterials(sortedMaterials.value) !== savedSnapshot.value)
 const hasUnsavedChanges = computed(() =>
   dirty.value || (drawerVisible.value && drawerDirty.value))
-const subtitle = computed(() => {
-  const contestName = contest.value?.contest_name || '当前竞赛'
-  const editionName = edition.value?.edition_name || '当前届次'
-  return `${contestName} / ${editionName}。配置正式提交作品时需要的动态材料。`
-})
-
+const stateLabel = computed(() =>
+  frozen.value ? '已冻结' : !canUpdate.value ? '只读' : dirty.value ? '有未保存修改' : '已保存')
+const stateTone = computed<'success' | 'warning' | 'info'>(() =>
+  frozen.value ? 'warning' : !canUpdate.value ? 'info' : dirty.value ? 'warning' : 'success')
 onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload)
   await ensureCurrentMenus().catch(() => undefined)
@@ -93,7 +104,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 
-onBeforeRouteLeave(async () => {
+async function confirmLeave(): Promise<boolean> {
   if (saving.value) {
     ElMessage.warning('材料配置正在保存，请等待保存完成后再离开')
     return false
@@ -113,6 +124,12 @@ onBeforeRouteLeave(async () => {
   } catch {
     return false
   }
+}
+
+onBeforeRouteLeave(confirmLeave)
+onBeforeRouteUpdate(async (to, from) => {
+  if (from.query.tab !== 'materials' || to.query.tab === 'materials') return true
+  return confirmLeave()
 })
 
 async function loadPage(): Promise<void> {
@@ -284,13 +301,6 @@ function goBack(): void {
   })
 }
 
-function openRubrics(): void {
-  void router.push({
-    name: 'admin-edition-rubrics',
-    params: { contestId: contestId.value, editionId: editionId.value },
-  })
-}
-
 function nextAvailableSort(): number {
   const used = new Set(materials.value.map((item) => item.sort_no))
   for (let value = 1; value <= 20; value += 1) {
@@ -362,37 +372,34 @@ function detailText(material: EditionWorkMaterial): string {
   return `${extensions} · 单文件 ${size} MiB`
 }
 
-function routeParam(name: 'contestId' | 'editionId') {
+function routeParam(name: 'contestId' | 'editionId'): string {
   const value = route.params[name]
-  return ref(Array.isArray(value) ? String(value[0] ?? '') : String(value ?? ''))
+  return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
 }
 </script>
 
 <template>
-  <div class="materials-page">
-    <PageHeader
+  <div class="materials-page" :class="{ 'is-embedded': embedded }">
+    <EditionWorkspaceHeader
+      v-if="!embedded"
       class="page-width"
-      title="作品材料"
-      :subtitle="subtitle"
-      eyebrow="赛事配置"
-      show-back
-      back-label="返回届次列表"
+      :contest-name="contest?.contest_name || '当前竞赛'"
+      :edition-name="edition?.edition_name || '当前届次'"
+      :year="edition?.year"
+      :status-label="stateLabel"
+      :status-tone="stateTone"
       @back="goBack"
-    >
-      <template #actions>
-        <StatusTag
-          :label="frozen ? '已冻结' : !canUpdate ? '只读' : dirty ? '有未保存修改' : '已保存'"
-          :tone="frozen ? 'warning' : !canUpdate ? 'info' : dirty ? 'warning' : 'success'"
-        />
-        <el-button plain @click="goBack">切换届次</el-button>
-        <el-button v-if="canViewRubrics" plain @click="openRubrics">配置评分维度</el-button>
-      </template>
-    </PageHeader>
+    />
 
-    <div class="page-width current-context" aria-label="当前竞赛与届次">
-      <span>当前届次</span>
-      <strong>{{ contest?.contest_name || '加载中' }} / {{ edition?.edition_name || '加载中' }}</strong>
-    </div>
+    <EditionWorkspaceTabs
+      v-if="!embedded"
+      class="page-width"
+      :contest-id="contestId"
+      :edition-id="editionId"
+      active="materials"
+      :show-materials="canUpdate"
+      :show-rubrics="canViewRubrics"
+    />
 
     <el-alert
       v-if="frozen"
@@ -472,8 +479,9 @@ function routeParam(name: 'contestId' | 'editionId') {
           <el-button v-if="!readOnly" type="primary" @click="openCreate">添加第一项材料</el-button>
         </template>
       </PageState>
-      <div v-else class="table-wrap desktop-material-table">
-        <el-table
+      <template v-else>
+        <div class="table-wrap desktop-material-table">
+          <el-table
           v-loading="saving"
           :data="sortedMaterials"
           :row-key="materialRowKey"
@@ -507,7 +515,7 @@ function routeParam(name: 'contestId' | 'editionId') {
           <el-table-column prop="sort_no" label="排序" width="64" />
           <el-table-column label="配置状态" width="100">
             <template #default>
-              <StatusTag :label="frozen ? '已冻结' : '可编辑'" :tone="frozen ? 'warning' : 'success'" />
+              <StatusTag :label="stateLabel" :tone="stateTone" />
             </template>
           </el-table-column>
           <el-table-column v-if="!readOnly" label="操作" width="130" fixed="right">
@@ -516,9 +524,9 @@ function routeParam(name: 'contestId' | 'editionId') {
               <el-button link type="danger" @click="removeMaterial($index)">删除</el-button>
             </template>
           </el-table-column>
-        </el-table>
-      </div>
-      <ul v-if="sortedMaterials.length > 0" class="mobile-material-list" aria-label="作品材料列表">
+          </el-table>
+        </div>
+        <ul class="mobile-material-list" aria-label="作品材料列表">
         <li v-for="(material, index) in sortedMaterials" :key="materialRowKey(material)" class="mobile-material-card">
           <div class="mobile-material-card__heading">
             <strong>{{ material.material_name }}</strong>
@@ -547,7 +555,8 @@ function routeParam(name: 'contestId' | 'editionId') {
             </el-button>
           </div>
         </li>
-      </ul>
+        </ul>
+      </template>
     </el-card>
 
     <div v-if="!readOnly && loaded && !forbidden && !loadError" class="page-width save-bar">
@@ -596,27 +605,14 @@ function routeParam(name: 'contestId' | 'editionId') {
   margin-inline: auto;
 }
 
-.current-context {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--color-primary);
-  background: var(--color-primary-soft);
+.materials-page.is-embedded {
+  gap: var(--space-4);
+  padding: 0;
 }
 
-.current-context span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.current-context strong {
-  min-width: 0;
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  overflow-wrap: anywhere;
+.materials-page.is-embedded .page-width {
+  max-width: none;
+  margin-inline: 0;
 }
 
 .result-card {
@@ -766,6 +762,10 @@ function routeParam(name: 'contestId' | 'editionId') {
 @media (max-width: 640px) {
   .materials-page {
     padding: var(--space-3);
+  }
+
+  .materials-page.is-embedded {
+    padding: 0;
   }
 
   .toolbar,

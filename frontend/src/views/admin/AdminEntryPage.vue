@@ -57,7 +57,7 @@ onMounted(async () => {
 <template>
   <div class="entry-page">
     <el-skeleton :rows="4" animated />
-    <p>正在进入管理后台...</p>
+    <p>正在进入组织与权限...</p>
   </div>
 </template>
 

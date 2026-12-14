@@ -14,8 +14,8 @@ const sessionDir = sessionArgIndex >= 0
 const accounts = [
   { id: 'student_a', role: '学生', nav: ['首页', '竞赛中心', '我的队伍'] },
   { id: 'it_teacher', role: '教师', nav: ['首页', '报名确认', '指导队伍'] },
-  { id: 'admin_demo', role: '管理员', nav: ['首页', '赛事配置', '报名与队伍', '管理后台'] },
-  { id: 'school_admin', role: '管理员', nav: ['首页', '赛事配置', '报名与队伍', '管理后台'] },
+  { id: 'admin_demo', role: '管理员', nav: ['首页', '赛事配置', '报名与队伍', '组织与权限'] },
+  { id: 'school_admin', role: '管理员', nav: ['首页', '赛事配置', '报名与队伍', '组织与权限'] },
   { id: 'it_reviewer', role: '评委', nav: ['首页'] },
 ]
 const accountFilter = String(process.env.UX_ACCOUNT_FILTER || '')
@@ -26,16 +26,6 @@ const selectedAccounts = accountFilter.length > 0
   ? accounts.filter((account) => accountFilter.includes(account.id))
   : accounts
 const expectedAdminSections = new Map([
-  ['admin-contests-1280', '竞赛与届次'],
-  ['admin-contests-1440', '竞赛与届次'],
-  ['admin-contests-1920', '竞赛与届次'],
-  ['admin-contests-1024', '竞赛与届次'],
-  ['admin-contests-768', '竞赛与届次'],
-  ['admin-contests-375', '竞赛与届次'],
-  ['admin-registration-1280', '报名组织'],
-  ['admin-registration-1024', '报名组织'],
-  ['admin-registration-768', '报名组织'],
-  ['admin-registration-375', '报名组织'],
   ['admin-users-1280', '用户管理'],
   ['admin-users-375', '用户管理'],
   ['admin-organizations-1280', '组织列表'],
@@ -63,6 +53,15 @@ const groupedAdminScreenshotSuffixes = [
   'admin-school-affiliations-1280',
 ]
 const expectedGroupedDrawerSuffixes = ['admin-users-375', 'admin-schools-375']
+const expectedEditionWorkspaceTabs = new Map([
+  ['admin-edition-basic-1280', '基础与名额'],
+  ['admin-edition-tracks-1280', '赛道与赛题'],
+  ['admin-edition-materials-1280', '作品材料'],
+  ['admin-edition-rubrics-1280', '评分维度'],
+  ['admin-edition-milestones-1280', '赛程节点'],
+  ['admin-edition-materials-375', '作品材料'],
+  ['admin-edition-rubrics-375', '评分维度'],
+])
 
 if (!sessionDir) {
   throw new Error('Missing --session-dir argument with local role session JSON files')
@@ -207,6 +206,10 @@ async function verifyAccount(account, index) {
 
   async function capture(width, height, suffix, url = appUrl) {
     const expectedHash = new URL(url).hash
+    const isRedirectedEditionWorkspace = (
+      suffix.startsWith('admin-edition-materials-')
+      || suffix.startsWith('admin-edition-rubrics-')
+    )
     await send('Emulation.setDeviceMetricsOverride', {
       width,
       height,
@@ -224,6 +227,11 @@ async function verifyAccount(account, index) {
             ? '.readonly-work-page'
             : suffix.startsWith('team-work')
               ? '.team-work-page'
+              : suffix.startsWith('admin-edition-materials')
+                || suffix.startsWith('admin-edition-rubrics')
+                ? '.edition-workspace'
+                : suffix.startsWith('admin-edition-')
+                  ? '.edition-admin-page, .edition-workspace'
               : suffix.startsWith('team-detail')
                 ? '.team-detail-page'
                 : suffix.startsWith('teams')
@@ -235,7 +243,7 @@ async function verifyAccount(account, index) {
                       : '.role-home h1, .page-header__title, .hero-card h1'
     for (let attempt = 0; attempt < 80; attempt += 1) {
       const ready = await evaluate(`(
-        window.location.hash === ${JSON.stringify(expectedHash)}
+        (${isRedirectedEditionWorkspace ? 'true' : `window.location.hash === ${JSON.stringify(expectedHash)}`})
         && Boolean(document.querySelector(${JSON.stringify(readySelector)}))
       )`)
       if (ready) break
@@ -274,8 +282,22 @@ async function verifyAccount(account, index) {
             element.classList.contains('el-table__header-wrapper')
             || element.classList.contains('el-table__body-wrapper')
             || element.classList.contains('el-select__selected-item')
+            || element.closest('.el-table__expand-column')
           ) {
             return false
+          }
+          if (element.classList.contains('cell')) {
+            const tag = element.querySelector('.el-tag')
+            if (tag) {
+              const cellRect = element.getBoundingClientRect()
+              const tagRect = tag.getBoundingClientRect()
+              if (
+                tagRect.left >= cellRect.left - 1
+                && tagRect.right <= cellRect.right + 1
+              ) {
+                return false
+              }
+            }
           }
           const style = getComputedStyle(element)
           return style.overflowX === 'hidden' && element.scrollWidth > element.clientWidth + 1
@@ -375,6 +397,9 @@ async function verifyAccount(account, index) {
         adminLocalGroups: Array.from(document.querySelectorAll('.admin-local-section__title'))
           .filter((item) => item.getBoundingClientRect().width > 0)
           .map((item) => item.textContent.trim()),
+        editionWorkspaceTab: document.querySelector(
+          '.edition-workspace-tabs__item.is-active',
+        )?.textContent.trim() ?? '',
         adminLocalNav: Array.from(document.querySelectorAll('.admin-local-nav__item'))
           .filter((item) => {
             const rect = item.getBoundingClientRect()
@@ -417,6 +442,13 @@ async function verifyAccount(account, index) {
           quickList: summarizeRect(document.querySelector('.quick-list')),
           quickRow: summarizeRect(document.querySelector('.quick-row')),
           quickButton: summarizeRect(document.querySelector('.quick-row .el-button')),
+          editionWorkspace: summarizeRect(document.querySelector('.edition-workspace')),
+          editionWorkspaceHeader: summarizeRect(
+            document.querySelector('.edition-workspace .edition-workspace-header'),
+          ),
+          editionWorkspaceTabs: summarizeRect(
+            document.querySelector('.edition-workspace .edition-workspace-tabs'),
+          ),
         },
         quickRowDebug: firstQuickRow ? {
           attributes: Array.from(firstQuickRow.attributes).map((attribute) => ({
@@ -623,6 +655,86 @@ async function verifyAccount(account, index) {
     routes.push(await capture(375, 900, 'admin-registration-375', `${appBase}/admin/team-registration`))
     routes.push(await capture(1280, 1000, 'admin-users-1280', `${appBase}/admin/users`))
     routes.push(await capture(375, 900, 'admin-users-375', `${appBase}/admin/users`))
+    routes.push(await capture(1280, 1000, 'admin-edition-list-1280', `${appBase}/admin/contests/7/editions`))
+    routes.push(await capture(375, 900, 'admin-edition-list-375', `${appBase}/admin/contests/7/editions`))
+    routes.push(await capture(
+      1280,
+      1000,
+      'admin-edition-basic-1280',
+      `${appBase}/admin/contests/7/editions?edition_id=37&tab=basic`,
+    ))
+    routes.push(await capture(
+      1280,
+      1000,
+      'admin-edition-tracks-1280',
+      `${appBase}/admin/contests/7/editions?edition_id=37&tab=tracks`,
+    ))
+    routes.push(await capture(
+      1280,
+      1000,
+      'admin-edition-materials-1280',
+      `${appBase}/admin/contests/7/editions/37/materials`,
+    ))
+    routes.push(await capture(
+      1280,
+      1000,
+      'admin-edition-rubrics-1280',
+      `${appBase}/admin/contests/7/editions/37/rubrics`,
+    ))
+    routes.push(await capture(
+      1280,
+      1000,
+      'admin-edition-milestones-1280',
+      `${appBase}/admin/contests/7/editions?edition_id=37&tab=milestones`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'admin-edition-basic-375',
+      `${appBase}/admin/contests/7/editions?edition_id=37&tab=basic`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'admin-edition-tracks-375',
+      `${appBase}/admin/contests/7/editions?edition_id=37&tab=tracks`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'admin-edition-materials-375',
+      `${appBase}/admin/contests/7/editions/37/materials`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'admin-edition-rubrics-375',
+      `${appBase}/admin/contests/7/editions/37/rubrics`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'admin-edition-milestones-375',
+      `${appBase}/admin/contests/7/editions?edition_id=37&tab=milestones`,
+    ))
+    routes.push(await capture(
+      1280,
+      1000,
+      'admin-registration-approval-1280',
+      `${appBase}/admin/team-approvals?edition_id=37`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'admin-registration-approval-375',
+      `${appBase}/admin/team-approvals?edition_id=37`,
+    ))
+    routes.push(await capture(
+      1280,
+      1000,
+      'admin-registration-grants-1280',
+      `${appBase}/admin/editions/37/entry-grants`,
+    ))
     routes.push(await capture(1280, 1000, 'admin-organizations-1280', `${appBase}/admin/organizations`))
     routes.push(await capture(375, 900, 'admin-organizations-375', `${appBase}/admin/organizations`))
     routes.push(await capture(1024, 900, 'admin-schools-1024', `${appBase}/admin/schools`))
@@ -656,6 +768,46 @@ for (let index = 0; index < selectedAccounts.length; index += 1) {
   results.push(await verifyAccount(selectedAccounts[index], index))
 }
 
+for (const result of results) {
+  const workspaceRoutes = result.routes.filter((item) =>
+    /admin-edition-(basic|tracks|materials|rubrics|milestones)-\d+\.png$/.test(
+      item.screenshotPath,
+    ))
+  const grouped = new Map()
+  for (const item of workspaceRoutes) {
+    const viewport = item.geometry?.viewport
+    if (!viewport) continue
+    const current = grouped.get(viewport) ?? []
+    current.push(item)
+    grouped.set(viewport, current)
+  }
+  for (const items of grouped.values()) {
+    const reference = items[0]?.geometry
+    if (!reference) continue
+    for (const item of items) {
+      const mismatches = []
+      for (const key of [
+        'editionWorkspace',
+        'editionWorkspaceHeader',
+        'editionWorkspaceTabs',
+      ]) {
+        const expected = reference[key]
+        const actual = item.geometry[key]
+        if (!expected || !actual) {
+          mismatches.push(`${key}:missing`)
+          continue
+        }
+        for (const edge of ['left', 'right', 'width']) {
+          if (Math.abs(expected[edge] - actual[edge]) > 0.5) {
+            mismatches.push(`${key}.${edge}:${expected[edge]}!=${actual[edge]}`)
+          }
+        }
+      }
+      item.editionWorkspaceGeometryMismatch = mismatches
+    }
+  }
+}
+
 const failures = results.flatMap((result) =>
   [result.desktop, result.wide, result.ultrawide, result.midDesktop, result.tablet, result.mobile, ...result.routes]
     .filter((item) =>
@@ -668,6 +820,7 @@ const failures = results.flatMap((result) =>
       || item.activeNavHasCurrent === false
       || item.mainLandmarkCount > 1
       || item.stickyHeaderOverlap === true
+      || (item.editionWorkspaceGeometryMismatch?.length ?? 0) > 0
       || (
         Array.from(expectedAdminSections.entries()).some(([suffix, title]) => (
           item.screenshotPath.endsWith(`${suffix}.png`)
@@ -682,6 +835,12 @@ const failures = results.flatMap((result) =>
         && item.adminLocalNav.length === 0
       )
       || item.adminNavOverlap.length > 0
+      || (
+        Array.from(expectedEditionWorkspaceTabs.entries()).some(([suffix, label]) => (
+          item.screenshotPath.endsWith(`${suffix}.png`)
+          && item.editionWorkspaceTab !== label
+        ))
+      )
       || (
         item.viewportWidth >= 1024
         && groupedAdminScreenshotSuffixes.some((suffix) => (
@@ -739,6 +898,7 @@ const failures = results.flatMap((result) =>
     )
     .map((item) => ({
       account: result.account,
+      screenshotPath: item.screenshotPath,
       width: item.viewportWidth,
       workspaceShell: item.workspaceShell,
       workspaceHeaderWidth: item.workspaceHeaderWidth,
@@ -752,6 +912,8 @@ const failures = results.flatMap((result) =>
       nav: item.nav,
       adminLocalSection: item.adminLocalSection,
       adminLocalGroups: item.adminLocalGroups,
+      editionWorkspaceTab: item.editionWorkspaceTab,
+      editionWorkspaceGeometryMismatch: item.editionWorkspaceGeometryMismatch ?? [],
       adminLocalNav: item.adminLocalNav,
       adminNavOverlap: item.adminNavOverlap,
       adminDrawer: item.adminDrawer ?? null,
