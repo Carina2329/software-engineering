@@ -3,7 +3,15 @@
  * 字段以 docs/api/openapi-v1.json（EP-005/007/008/073~078）为唯一事实源。
  */
 
-export type DataScope = 'ALL' | 'SELF' | 'TEAM' | 'GUIDED' | 'ASSIGNED'
+export type DataScope =
+  | 'ALL'
+  | 'SELF'
+  | 'TEAM'
+  | 'GUIDED'
+  | 'ASSIGNED'
+  | 'ORGANIZATION'
+  | 'PROVINCE'
+  | 'EVENT'
 
 /** 契约统一后的用户状态：整数 0=禁用，1=启用 */
 export type UserStatusValue = 0 | 1
@@ -120,6 +128,9 @@ export const DATA_SCOPE_LABELS: Record<DataScope, string> = {
   TEAM: '团队数据',
   GUIDED: '指导范围',
   ASSIGNED: '指派范围',
+  ORGANIZATION: '指定组织',
+  PROVINCE: '指定省份',
+  EVENT: '指定比赛',
 }
 
 export const DATA_SCOPE_OPTIONS: Array<{ value: DataScope; label: string }> = [
@@ -128,6 +139,9 @@ export const DATA_SCOPE_OPTIONS: Array<{ value: DataScope; label: string }> = [
   { value: 'TEAM', label: DATA_SCOPE_LABELS.TEAM },
   { value: 'GUIDED', label: DATA_SCOPE_LABELS.GUIDED },
   { value: 'ASSIGNED', label: DATA_SCOPE_LABELS.ASSIGNED },
+  { value: 'ORGANIZATION', label: DATA_SCOPE_LABELS.ORGANIZATION },
+  { value: 'PROVINCE', label: DATA_SCOPE_LABELS.PROVINCE },
+  { value: 'EVENT', label: DATA_SCOPE_LABELS.EVENT },
 ]
 
 export const USER_TYPE_OPTIONS: Array<{ value: string; label: string }> = [

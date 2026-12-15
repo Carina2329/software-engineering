@@ -100,27 +100,66 @@ watch(
   >
     <template #default="{ data }">
       <div class="tree-node">
-        <span class="tree-name">{{ data.menu_name }}</span>
-        <el-tag size="small" type="info">{{ menuTypeLabel(data.menu_type) }}</el-tag>
-        <span v-if="data.perms" class="tree-perms">{{ data.perms }}</span>
+        <div class="tree-node__main">
+          <span class="tree-name">{{ data.menu_name }}</span>
+          <el-tag size="small" type="info">{{ menuTypeLabel(data.menu_type) }}</el-tag>
+        </div>
+        <code v-if="data.perms" class="tree-perms">{{ data.perms }}</code>
       </div>
     </template>
   </el-tree>
 </template>
 
 <style scoped>
+:deep(.el-tree-node__content) {
+  height: auto;
+  min-height: 40px;
+  align-items: flex-start;
+  padding-block: 6px;
+}
+
 .tree-node {
   display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-right: var(--space-2);
+}
+
+.tree-node__main {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
 }
 
 .tree-name {
-  color: #303133;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .tree-perms {
-  font-size: 12px;
-  color: #909399;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  .tree-node {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tree-perms {
+    flex-basis: 100%;
+  }
 }
 </style>

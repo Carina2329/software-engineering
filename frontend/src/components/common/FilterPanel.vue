@@ -5,12 +5,14 @@ const props = withDefaults(defineProps<{
   ariaLabel?: string
   loading?: boolean
   disabled?: boolean
+  embedded?: boolean
 }>(), {
   title: '',
   description: '',
   ariaLabel: '筛选条件',
   loading: false,
   disabled: false,
+  embedded: false,
 })
 
 function blockWhenBusy(event: Event): void {
@@ -23,6 +25,7 @@ function blockWhenBusy(event: Event): void {
 <template>
   <section
     class="filter-panel"
+    :class="{ 'is-embedded': embedded }"
     :aria-label="ariaLabel"
     :aria-busy="loading"
     :aria-disabled="disabled || loading"
@@ -61,6 +64,13 @@ function blockWhenBusy(event: Event): void {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-surface);
+}
+
+.filter-panel.is-embedded {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .filter-panel__fieldset {
