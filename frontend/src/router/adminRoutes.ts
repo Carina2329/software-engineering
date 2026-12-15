@@ -127,20 +127,24 @@ export const adminChildRoutes: RouteRecordRaw[] = [
   {
     path: 'reviews/:editionId/assignments',
     name: 'admin-review-assignments',
-    component: () => import('../views/admin/review/ReviewAssignmentsPage.vue'),
+    redirect: (to) => ({
+      name: 'admin-reviews',
+      query: { edition_id: to.params.editionId, tab: 'assignments' },
+    }),
     meta: {
       requiresAuth: true,
-      permissions: ['review:assignment:list'],
       title: '评委分配',
     },
   },
   {
     path: 'reviews/:editionId/progress',
     name: 'admin-review-progress',
-    component: () => import('../views/admin/review/ReviewProgressPage.vue'),
+    redirect: (to) => ({
+      name: 'admin-reviews',
+      query: { edition_id: to.params.editionId, tab: 'progress' },
+    }),
     meta: {
       requiresAuth: true,
-      permissions: ['review:progress:view', 'review:result:view'],
       title: '评审进度',
     },
   },

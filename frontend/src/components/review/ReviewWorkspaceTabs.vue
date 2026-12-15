@@ -1,60 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { ReviewWorkspaceTab } from '../../views/admin/review/reviewHelpers'
 
-type ReviewTab = 'overview' | 'assignments' | 'progress'
-
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   editionId: string
-  contestId?: string
-  active: ReviewTab
-  showAssignments?: boolean
-  showProgress?: boolean
-}>(), {
-  contestId: '',
-  showAssignments: true,
-  showProgress: true,
-})
-
-const overviewTarget = computed(() => ({
-  name: 'admin-reviews',
-  query: {
-    ...(props.contestId ? { contest_id: props.contestId } : {}),
-    edition_id: props.editionId,
-  },
-}))
+  active: ReviewWorkspaceTab
+  showAssignments: boolean
+  showProgress: boolean
+}>()
 
 const tabs = computed(() => {
-  const items: Array<{
-    key: ReviewTab
-    label: string
-    to: string | Record<string, unknown>
-  }> = [
-    { key: 'overview', label: '准备状态', to: overviewTarget.value },
-  ]
-  if (props.showAssignments) {
-    items.push({
-      key: 'assignments',
-      label: '评委分配',
-      to: `/admin/reviews/${encodeURIComponent(props.editionId)}/assignments`,
-    })
-  }
-  if (props.showProgress) {
-    items.push({
-      key: 'progress',
-      label: '评审进度',
-      to: `/admin/reviews/${encodeURIComponent(props.editionId)}/progress`,
-    })
-  }
+  const items: Array<{ key: ReviewWorkspaceTab; label: string }> = []
+  if (props.showAssignments) items.push({ key: 'assignments', label: '评委分配' })
+  if (props.showProgress) items.push({ key: 'progress', label: '评审进度' })
   return items
 })
 </script>
 
 <template>
-  <nav class="review-workspace-tabs" aria-label="作品与评审">
+  <nav class="review-workspace-tabs" aria-label="评审工作区">
     <router-link
       v-for="tab in tabs"
       :key="tab.key"
-      :to="tab.to"
+      :to="{ name: 'admin-reviews', query: { edition_id: editionId, tab: tab.key } }"
       class="review-workspace-tabs__item"
       :class="{ 'is-active': tab.key === active }"
       :aria-current="tab.key === active ? 'page' : undefined"
@@ -73,14 +41,14 @@ const tabs = computed(() => {
   padding: 0 var(--space-4);
   overflow-x: auto;
   border-top: 1px solid rgb(33 87 72 / 0.1);
-  background: rgb(255 255 255 / 0.72);
+  background: rgb(255 255 255 / 0.86);
   scrollbar-width: thin;
 }
 
 .review-workspace-tabs__item {
   position: relative;
   display: inline-flex;
-  min-height: 48px;
+  min-height: 46px;
   flex: 0 0 auto;
   align-items: center;
   padding: 0 var(--space-4);
@@ -121,14 +89,12 @@ const tabs = computed(() => {
 
 @media (max-width: 640px) {
   .review-workspace-tabs {
-    flex-wrap: wrap;
     padding-inline: var(--space-2);
-    overflow-x: visible;
   }
 
   .review-workspace-tabs__item {
-    min-height: 44px;
-    padding-inline: var(--space-2);
+    min-height: 42px;
+    padding-inline: var(--space-3);
   }
 }
 </style>

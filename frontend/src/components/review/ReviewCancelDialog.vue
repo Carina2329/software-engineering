@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { reviewerDisplayName } from '../../views/admin/review/reviewHelpers'
 import type { ReviewAssignmentItem } from '../../types/review'
 
@@ -22,6 +23,7 @@ const trimmedReason = computed(() => reason.value.trim())
 const canSubmit = computed(() => (
   !props.submitting && trimmedReason.value.length > 0 && trimmedReason.value.length <= 500
 ))
+const hasReason = computed(() => trimmedReason.value.length > 0)
 
 watch(
   () => [props.modelValue, props.assignment?.id] as const,
@@ -33,13 +35,33 @@ watch(
   },
 )
 
-function requestClose(): void {
+async function confirmDiscardReason(): Promise<boolean> {
+  if (!hasReason.value) return true
+  try {
+    await ElMessageBox.confirm(
+      '已填写的取消原因会丢失。是否继续关闭？',
+      '放弃已填写内容？',
+      {
+        type: 'warning',
+        confirmButtonText: '仍然关闭',
+        cancelButtonText: '继续填写',
+      },
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function requestClose(): Promise<void> {
   if (props.submitting) return
+  if (!await confirmDiscardReason()) return
   emit('update:modelValue', false)
 }
 
-function beforeClose(done: () => void): void {
-  if (!props.submitting) done()
+async function beforeClose(done: () => void): Promise<void> {
+  if (props.submitting) return
+  if (await confirmDiscardReason()) done()
 }
 
 function confirm(): void {
@@ -54,8 +76,8 @@ function confirm(): void {
     title="取消评审任务"
     width="min(520px, calc(100vw - 32px))"
     append-to-body
-    :close-on-click-modal="!submitting"
-    :close-on-press-escape="!submitting"
+    :close-on-click-modal="!submitting && !hasReason"
+    :close-on-press-escape="!submitting && !hasReason"
     :show-close="!submitting"
     :before-close="beforeClose"
     @closed="emit('closed')"

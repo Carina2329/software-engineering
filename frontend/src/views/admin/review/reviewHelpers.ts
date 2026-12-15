@@ -1,6 +1,6 @@
 import { listReviewAssignments, listReviewProgress } from '../../../api/review'
 import { listWorkSubmissions } from '../../../api/work'
-import type { EditionDetail } from '../../../types/contest'
+import type { EditionDetail, EditionStatus } from '../../../types/contest'
 import type {
   ReviewAssignmentItem,
   ReviewAssignmentStatus,
@@ -8,20 +8,43 @@ import type {
 } from '../../../types/review'
 import type { WorkSubmissionItem } from '../../../types/work'
 
-export type AssignmentWorkflowState =
+export type ReviewWorkState =
   | 'UNASSIGNED'
   | 'INCOMPLETE'
-  | 'IN_PROGRESS'
+  | 'PENDING_REVIEW'
+  | 'IN_REVIEW'
   | 'COMPLETED'
-  | 'ABNORMAL'
+
+export type ReviewWorkspaceTab = 'assignments' | 'progress'
 
 export interface AssignmentSummary {
   effective: number
   confirmed: number
   pending: number
-  inProgress: number
   cancelled: number
   assignments: ReviewAssignmentItem[]
+}
+
+export interface ReviewWorkRow {
+  id: string
+  title: string
+  versionNo: number | null
+  trackName: string | null
+  submitTime: string | null
+  updatedAt: string | null
+  summary: AssignmentSummary
+  state: ReviewWorkState
+  progress: ReviewSubmissionProgress | null
+}
+
+export interface ReviewStateCounts {
+  total: number
+  unassigned: number
+  incomplete: number
+  pendingReview: number
+  inReview: number
+  completed: number
+  todo: number
 }
 
 export interface AssignmentWindow {
@@ -34,88 +57,94 @@ export interface CancelWindow {
   reason: string
 }
 
-export const ASSIGNMENT_WORKFLOW_LABELS: Record<AssignmentWorkflowState, string> = {
-  UNASSIGNED: '未分配',
-  INCOMPLETE: '待补足',
-  IN_PROGRESS: '进行中',
-  COMPLETED: '已完成',
-  ABNORMAL: '任务数异常',
+export interface ReviewAction {
+  label: string
+  tab: ReviewWorkspaceTab
 }
 
-export const ASSIGNMENT_WORKFLOW_TONES: Record<
-  AssignmentWorkflowState,
-  'info' | 'warning' | 'success' | 'danger' | 'primary'
+export const REVIEW_RUNTIME_STATUSES: EditionStatus[] = ['REVIEWING', 'PUBLISHING']
+
+export const REVIEW_WORK_STATE_LABELS: Record<ReviewWorkState, string> = {
+  UNASSIGNED: '待分配',
+  INCOMPLETE: '待补足',
+  PENDING_REVIEW: '待评审',
+  IN_REVIEW: '评审中',
+  COMPLETED: '评审完成',
+}
+
+export const REVIEW_WORK_STATE_TONES: Record<
+  ReviewWorkState,
+  'info' | 'warning' | 'success' | 'primary'
 > = {
   UNASSIGNED: 'info',
   INCOMPLETE: 'warning',
-  IN_PROGRESS: 'primary',
+  PENDING_REVIEW: 'info',
+  IN_REVIEW: 'primary',
   COMPLETED: 'success',
-  ABNORMAL: 'danger',
 }
 
-export const REVIEW_PROGRESS_FILTER_OPTIONS: Array<{
-  value: '' | AssignmentWorkflowState
+export const REVIEW_WORK_STATE_FILTERS: Array<{
+  value: '' | ReviewWorkState
   label: string
 }> = [
   { value: '', label: '全部状态' },
-  { value: 'UNASSIGNED', label: '未分配' },
+  { value: 'UNASSIGNED', label: '待分配' },
   { value: 'INCOMPLETE', label: '待补足' },
-  { value: 'IN_PROGRESS', label: '进行中' },
-  { value: 'COMPLETED', label: '已完成' },
-  { value: 'ABNORMAL', label: '任务数异常' },
+  { value: 'PENDING_REVIEW', label: '待评审' },
+  { value: 'IN_REVIEW', label: '评审中' },
+  { value: 'COMPLETED', label: '评审完成' },
 ]
 
 export function summarizeAssignments(
   assignments: ReviewAssignmentItem[],
 ): AssignmentSummary {
-  const effectiveItems = assignments.filter((item) => item.status !== 'CANCELLED')
-  const confirmed = effectiveItems.filter((item) => item.status === 'SUBMITTED').length
+  const effective = assignments.filter((item) => item.status !== 'CANCELLED')
+  const confirmed = effective.filter((item) => item.status === 'SUBMITTED').length
   return {
-    effective: effectiveItems.length,
+    effective: effective.length,
     confirmed,
-    pending: effectiveItems.length - confirmed,
-    inProgress: effectiveItems.filter((item) => item.status === 'IN_PROGRESS').length,
+    pending: effective.length - confirmed,
     cancelled: assignments.filter((item) => item.status === 'CANCELLED').length,
     assignments,
   }
 }
 
 export function emptyAssignmentSummary(): AssignmentSummary {
-  return {
-    effective: 0,
-    confirmed: 0,
-    pending: 0,
-    inProgress: 0,
-    cancelled: 0,
-    assignments: [],
-  }
+  return { effective: 0, confirmed: 0, pending: 0, cancelled: 0, assignments: [] }
 }
 
-export function assignmentWorkflowState(summary: AssignmentSummary): AssignmentWorkflowState {
+export function reviewWorkState(summary: AssignmentSummary): ReviewWorkState {
   if (summary.effective === 0) return 'UNASSIGNED'
   if (summary.effective < 2) return 'INCOMPLETE'
-  if (summary.effective > 3) return 'ABNORMAL'
-  return summary.confirmed === summary.effective ? 'COMPLETED' : 'IN_PROGRESS'
+  if (summary.effective > 3) return 'IN_REVIEW'
+  if (summary.confirmed === 0) return 'PENDING_REVIEW'
+  if (summary.confirmed < summary.effective) return 'IN_REVIEW'
+  return 'COMPLETED'
 }
 
-export function progressWorkflowState(
-  progress: ReviewSubmissionProgress,
-): AssignmentWorkflowState {
-  if (progress.results_released) return 'COMPLETED'
-  if (progress.effective_assignment_count === 0) return 'UNASSIGNED'
-  if (
-    progress.effective_assignment_count < 2
-    || progress.effective_assignment_count > 3
-  ) {
-    return progress.effective_assignment_count > 3 ? 'ABNORMAL' : 'INCOMPLETE'
+export function summarizeReviewRows(rows: ReviewWorkRow[]): ReviewStateCounts {
+  const counts: ReviewStateCounts = {
+    total: rows.length,
+    unassigned: 0,
+    incomplete: 0,
+    pendingReview: 0,
+    inReview: 0,
+    completed: 0,
+    todo: 0,
   }
-  return 'IN_PROGRESS'
+  for (const row of rows) {
+    if (row.state === 'UNASSIGNED') counts.unassigned += 1
+    else if (row.state === 'INCOMPLETE') counts.incomplete += 1
+    else if (row.state === 'PENDING_REVIEW') counts.pendingReview += 1
+    else if (row.state === 'IN_REVIEW') counts.inReview += 1
+    else counts.completed += 1
+  }
+  counts.todo = counts.total - counts.completed
+  return counts
 }
 
 export function getAssignmentWindow(edition: EditionDetail | null): AssignmentWindow {
-  if (!edition) {
-    return { allowed: false, reason: '届次信息尚未加载完成。' }
-  }
+  if (!edition) return { allowed: false, reason: '届次信息尚未加载完成。' }
   if (!edition.work_deadline || !edition.review_start || !edition.publish_start) {
     return {
       allowed: false,
@@ -133,16 +162,10 @@ export function getAssignmentWindow(edition: EditionDetail | null): AssignmentWi
   }
   const now = Date.now()
   if (now < workDeadline) {
-    return {
-      allowed: false,
-      reason: '作品尚未截止，作品截止后才能开始分配评委。',
-    }
+    return { allowed: false, reason: '作品尚未截止，作品截止后才能开始分配评委。' }
   }
   if (now >= publishStart) {
-    return {
-      allowed: false,
-      reason: '公示已经开始，不能再新增评委任务。',
-    }
+    return { allowed: false, reason: '公示已经开始，不能再新增评委。' }
   }
   return { allowed: true, reason: '' }
 }
@@ -171,6 +194,100 @@ export function groupAssignmentsBySubmission(
 
 export function isAssignmentCancelable(status: ReviewAssignmentStatus): boolean {
   return status === 'PENDING' || status === 'IN_PROGRESS'
+}
+
+export function buildReviewWorkRows(
+  works: WorkSubmissionItem[],
+  assignments: ReviewAssignmentItem[],
+  progressItems: ReviewSubmissionProgress[],
+  assignmentDetailsAvailable: boolean,
+): ReviewWorkRow[] {
+  const grouped = groupAssignmentsBySubmission(assignments)
+  const progressById = new Map(progressItems.map((item) => [item.submission_id, item]))
+  const seen = new Set<string>()
+  const rows: ReviewWorkRow[] = works.map((work) => {
+    seen.add(work.id)
+    const progress = progressById.get(work.id) ?? null
+    const summary = assignmentDetailsAvailable
+      ? summarizeAssignments(grouped.get(work.id) ?? [])
+      : summaryFromProgress(progress)
+    return {
+      id: work.id,
+      title: workDisplayTitle(work.work_title),
+      versionNo: work.version_no,
+      trackName: work.track_name,
+      submitTime: work.submit_time,
+      updatedAt: work.updated_at,
+      summary,
+      state: reviewWorkState(summary),
+      progress,
+    }
+  })
+  for (const progress of progressItems) {
+    if (seen.has(progress.submission_id)) continue
+    const summary = assignmentDetailsAvailable
+      ? summarizeAssignments(grouped.get(progress.submission_id) ?? [])
+      : summaryFromProgress(progress)
+    rows.push({
+      id: progress.submission_id,
+      title: workDisplayTitle(progress.work_title),
+      versionNo: null,
+      trackName: null,
+      submitTime: null,
+      updatedAt: null,
+      summary,
+      state: reviewWorkState(summary),
+      progress,
+    })
+  }
+  return rows
+}
+
+function summaryFromProgress(progress: ReviewSubmissionProgress | null): AssignmentSummary {
+  if (!progress) return emptyAssignmentSummary()
+  return {
+    effective: progress.effective_assignment_count,
+    confirmed: progress.submitted_count,
+    pending: Math.max(0, progress.effective_assignment_count - progress.submitted_count),
+    cancelled: progress.cancelled_count,
+    assignments: [],
+  }
+}
+
+export function latestWorkTimestamp(rows: ReviewWorkRow[]): number {
+  let latest = 0
+  for (const row of rows) {
+    for (const value of [row.updatedAt, row.submitTime]) {
+      if (!value) continue
+      const time = new Date(value).getTime()
+      if (!Number.isNaN(time) && time > latest) latest = time
+    }
+    for (const task of row.summary.assignments) {
+      if (!task.submitted_at) continue
+      const time = new Date(task.submitted_at).getTime()
+      if (!Number.isNaN(time) && time > latest) latest = time
+    }
+  }
+  return latest
+}
+
+export function reviewNextAction(
+  counts: ReviewStateCounts,
+  canViewAssignments: boolean,
+  canViewProgress: boolean,
+): ReviewAction | null {
+  if (counts.total === 0) return null
+  if (counts.unassigned + counts.incomplete > 0) {
+    if (canViewAssignments) return { label: '继续分配评委', tab: 'assignments' }
+    if (canViewProgress) return { label: '查看评审进度', tab: 'progress' }
+  }
+  if (counts.completed === counts.total) {
+    if (canViewProgress) return { label: '查看结果', tab: 'progress' }
+    if (canViewAssignments) return { label: '继续分配评委', tab: 'assignments' }
+  }
+  if (canViewProgress) return { label: '查看评审进度', tab: 'progress' }
+  if (canViewAssignments) return { label: '继续分配评委', tab: 'assignments' }
+  return null
 }
 
 export async function fetchAllReviewAssignments(
