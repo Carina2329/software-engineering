@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI学科竞赛全流程智能服务平台接口",
-    "version": "1.9.0",
-    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。",
+    "version": "1.9.1",
+    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。 1.9.1 为 EP-052 增加 rubric_version 和 rubric_frozen_at，使评分维度页面只依赖 review:rubric:list 即可读取配置状态。",
     "contact": {
       "name": "第6组",
       "email": "group6@example.edu"
@@ -20,6 +20,14 @@
     }
   ],
   "x-changelog": [
+    {
+      "version": "1.9.1",
+      "date": "2026-12-13",
+      "changes": [
+        "EP-052 返回 rubric_version、rubric_frozen_at 和 items，评分维度页面不再依赖 edition:update 或 EP-110 读取全局版本与冻结状态。",
+        "评分维度读取、创建、修改和删除分别继续使用 review:rubric:list/create/update/delete。"
+      ]
+    },
     {
       "version": "1.9.0",
       "date": "2026-12-09",
@@ -8260,7 +8268,7 @@
           "评审管理"
         ],
         "summary": "查询评分维度",
-        "description": "返回 1～10 个有效评分维度并按 sort_no 排序。每项固定 0-100 分；首次分配前允许权重合计暂时小于 100.00，首次成功分配并冻结时必须为 100.00。评委只读，管理员可编辑。",
+        "description": "返回届次全局 rubric_version、rubric_frozen_at 和 1～10 个有效评分维度；维度按 sort_no 排序。每项固定 0-100 分；首次分配前允许权重合计暂时小于 100.00，首次成功分配并冻结时必须为 100.00。评委只读，管理员可编辑。",
         "operationId": "ep_052",
         "security": [
           {
@@ -8302,49 +8310,69 @@
                       "example": "ok"
                     },
                     "data": {
-                      "type": "array",
-                      "maxItems": 10,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "id",
-                          "dimension_name",
-                          "weight",
-                          "score_range",
-                          "sort_no",
-                          "version"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "dimension_name": {
-                            "type": "string"
-                          },
-                          "weight": {
-                            "type": "string",
-                            "description": "两位小数权重字符串",
-                            "example": "20.00"
-                          },
-                          "score_range": {
-                            "type": "string",
-                            "enum": [
-                              "0-100"
-                            ]
-                          },
-                          "description": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "sort_no": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 10
-                          },
-                          "version": {
-                            "type": "integer",
-                            "minimum": 0
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "rubric_version",
+                        "rubric_frozen_at",
+                        "items"
+                      ],
+                      "properties": {
+                        "rubric_version": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "rubric_frozen_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "items": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "dimension_name",
+                              "weight",
+                              "score_range",
+                              "sort_no",
+                              "version"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "dimension_name": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": "string",
+                                "description": "两位小数权重字符串",
+                                "example": "20.00"
+                              },
+                              "score_range": {
+                                "type": "string",
+                                "enum": [
+                                  "0-100"
+                                ]
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "sort_no": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 10
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
                           }
                         }
                       }

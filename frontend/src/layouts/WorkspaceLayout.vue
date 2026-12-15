@@ -314,7 +314,7 @@ async function handleUserCommand(command: string): Promise<void> {
   }
 
   .workspace-nav__item {
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
   }
 }
 </style>

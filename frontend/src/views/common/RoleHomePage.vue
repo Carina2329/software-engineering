@@ -101,10 +101,10 @@ const homeContent = computed<RoleHomeContent>(() => {
     }
     return {
       tag: '管理任务',
-      title: '进入管理后台',
+      title: '进入组织与权限',
       summary: '以下入口按你的权限显示，可直接进入已开放的管理任务。',
       description: '查看当前管理员角色开放的组织管理或账号权限功能。',
-      actionLabel: '进入管理后台',
+      actionLabel: '进入组织与权限',
       actionTo: '/admin',
       steps: ['选择要处理的功能', '完成审核或配置', '回到管理列表继续处理'],
     }
@@ -195,9 +195,9 @@ const quickLinks = computed<HomeLink[]>(() => {
     }
     if (links.length === 0) {
       links.push({
-        title: '管理后台',
-        description: '查看当前管理员角色开放的功能。',
-        label: '进入管理后台',
+        title: '组织与权限',
+        description: '查看当前管理员角色开放的组织和权限功能。',
+        label: '进入组织与权限',
         to: '/admin',
       })
     }

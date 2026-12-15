@@ -7,7 +7,7 @@ export const adminChildRoutes: RouteRecordRaw[] = [
     component: () => import('../views/admin/AdminEntryPage.vue'),
     meta: {
       requiresAuth: true,
-      title: '管理后台',
+      title: '组织与权限',
     },
   },
   {
@@ -105,7 +105,7 @@ export const adminChildRoutes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       anyPermissions: ['team:approve', 'team:eligibility:manage'],
-      title: '报名组织',
+      title: '报名与队伍',
     },
   },
   {
@@ -130,8 +130,37 @@ export const adminChildRoutes: RouteRecordRaw[] = [
         'edition:publish',
         'edition:milestone:create',
         'edition:milestone:update',
+        'review:rubric:list',
       ],
       title: '届次配置',
+    },
+  },
+  {
+    path: 'contests/:contestId/editions/:editionId/materials',
+    name: 'admin-edition-materials',
+    redirect: (to) => ({
+      name: 'admin-contest-editions',
+      params: { contestId: to.params.contestId },
+      query: { edition_id: to.params.editionId, tab: 'materials' },
+    }),
+    meta: {
+      requiresAuth: true,
+      permissions: ['edition:update'],
+      title: '作品材料',
+    },
+  },
+  {
+    path: 'contests/:contestId/editions/:editionId/rubrics',
+    name: 'admin-edition-rubrics',
+    redirect: (to) => ({
+      name: 'admin-contest-editions',
+      params: { contestId: to.params.contestId },
+      query: { edition_id: to.params.editionId, tab: 'rubrics' },
+    }),
+    meta: {
+      requiresAuth: true,
+      permissions: ['review:rubric:list'],
+      title: '评分维度',
     },
   },
 ]

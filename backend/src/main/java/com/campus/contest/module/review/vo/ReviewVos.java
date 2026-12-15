@@ -18,6 +18,12 @@ public final class ReviewVos {
             int version
     ) {}
 
+    public record RubricPageVO(
+            @JsonProperty("rubric_version") int rubricVersion,
+            @JsonProperty("rubric_frozen_at") OffsetDateTime rubricFrozenAt,
+            List<RubricVO> items
+    ) {}
+
     public record RubricVersionVO(
             String id,
             int version,

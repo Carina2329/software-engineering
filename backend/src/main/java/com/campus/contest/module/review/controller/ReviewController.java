@@ -19,7 +19,7 @@ public class ReviewController {
 
     @GetMapping("/editions/{edition_id}/rubrics")
     @PreAuthorize("hasAuthority('review:rubric:list')")
-    public Result<List<ReviewVos.RubricVO>> rubrics(@PathVariable("edition_id") Long editionId) {
+    public Result<ReviewVos.RubricPageVO> rubrics(@PathVariable("edition_id") Long editionId) {
         return Result.ok(service.listRubrics(editionId));
     }
 

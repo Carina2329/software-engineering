@@ -5,7 +5,7 @@ import com.campus.contest.module.review.vo.ReviewVos;
 import java.util.List;
 
 public interface ReviewManagementService {
-    List<ReviewVos.RubricVO> listRubrics(Long editionId);
+    ReviewVos.RubricPageVO listRubrics(Long editionId);
     ReviewVos.RubricVersionVO createRubric(Long editionId, ReviewDtos.RubricCreateRequest request, String key);
     ReviewVos.RubricVersionVO updateRubric(Long rubricId, ReviewDtos.RubricUpdateRequest request, String key);
     ReviewVos.RubricDeleteVO deleteRubric(Long rubricId, Integer rubricVersion, String key);

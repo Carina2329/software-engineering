@@ -14,6 +14,10 @@ export interface AdminLocalNavItem {
   routeName: string
   anyPermissions: string[]
   matchPrefixes?: string[]
+  exactPaths?: string[]
+  pathPatterns?: RegExp[]
+  exactOnly?: boolean
+  editionTarget?: 'materials' | 'rubrics'
 }
 
 export interface AdminLocalSection {
@@ -137,7 +141,7 @@ export function buildWorkspaceNavItems(
     }
     if (canOpenAdminBackend(role, can) && hasRoute('admin-entry')) {
       items.push({
-        label: '管理后台',
+        label: '组织与权限',
         to: '/admin',
         routeName: 'admin-entry',
         exactPaths: ['/admin'],
@@ -175,6 +179,23 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
         to: '/admin/contests',
         routeName: 'admin-contests',
         anyPermissions: CONTEST_MANAGE_PERMISSIONS,
+        exactPaths: ['/admin/contests'],
+        pathPatterns: [/^\/admin\/contests\/[^/]+\/editions$/],
+        exactOnly: true,
+      },
+      {
+        label: '作品材料',
+        to: '/admin/contests',
+        routeName: 'admin-edition-materials',
+        anyPermissions: ['edition:update'],
+        editionTarget: 'materials',
+      },
+      {
+        label: '评分维度',
+        to: '/admin/contests',
+        routeName: 'admin-edition-rubrics',
+        anyPermissions: ['review:rubric:list'],
+        editionTarget: 'rubrics',
       },
     ],
   },
@@ -292,6 +313,10 @@ export function isAdminLocalNavItemActive(
   path: string,
   item: AdminLocalNavItem,
 ): boolean {
+  if (item.exactOnly) {
+    return item.exactPaths?.includes(path) === true
+      || item.pathPatterns?.some((pattern) => pattern.test(path)) === true
+  }
   return matchesPath(path, item.matchPrefixes, item.to)
 }
 
@@ -316,9 +341,32 @@ export function resolveAdminLocalSections(
 
   return sections.map((section) => ({
     ...section,
-    items: section.items.filter((item) => (
-      hasRoute(item.routeName)
-      && canAny(can, item.anyPermissions)
-    )),
+    items: section.items.flatMap((item) => {
+      if (!hasRoute(item.routeName) || !canAny(can, item.anyPermissions)) {
+        return []
+      }
+      const contextualTarget = item.editionTarget
+        ? resolveEditionTarget(path, item.editionTarget)
+        : null
+      if (item.editionTarget && !contextualTarget) return []
+      const to = contextualTarget ?? item.to
+      return [{
+        ...item,
+        to,
+        matchPrefixes: contextualTarget ? [contextualTarget] : item.matchPrefixes,
+      }]
+    }),
   })).filter((section) => section.items.length > 0)
+}
+
+function resolveEditionTarget(
+  path: string,
+  target: 'materials' | 'rubrics',
+): string | null {
+  const match = path.match(
+    /^\/admin\/contests\/([^/]+)\/editions\/([^/]+)(?:\/(?:materials|rubrics))?$/,
+  )
+  if (!match) return null
+  const [, contestId, editionId] = match
+  return `/admin/contests/${contestId}/editions/${editionId}/${target}`
 }
