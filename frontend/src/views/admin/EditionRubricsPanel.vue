@@ -289,7 +289,6 @@ function weightDeltaText(): string {
         <span>校验结果：</span>
         <strong>{{ weightDeltaText() }}</strong>
       </div>
-      <p>首次分配评委前允许暂时不足 100%；分配评委时必须正好为 100%。</p>
     </section>
 
     <div v-loading="refreshing" class="rubric-content">
@@ -437,7 +436,7 @@ function weightDeltaText(): string {
 .weight-strip {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4) var(--space-5);
+  gap: var(--space-5);
   align-items: center;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--color-border);
@@ -455,7 +454,9 @@ function weightDeltaText(): string {
 
 .weight-strip > div {
   display: grid;
+  min-width: 0;
   gap: var(--space-1);
+  align-content: center;
 }
 
 .weight-strip span {
@@ -466,14 +467,6 @@ function weightDeltaText(): string {
 .weight-strip strong {
   color: var(--color-text-primary);
   font-size: var(--font-size-base);
-}
-
-.weight-strip p {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
 }
 
 .toolbar {
@@ -595,7 +588,7 @@ function weightDeltaText(): string {
 
 @media (max-width: 900px) {
   .weight-strip {
-    gap: var(--space-3) var(--space-2);
+    gap: var(--space-2);
     padding: var(--space-3) var(--space-4);
   }
 
