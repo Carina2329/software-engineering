@@ -39,10 +39,36 @@ interface MaterialForm {
   max_length: number
 }
 
+const FILE_FORMAT_OPTIONS = [
+  { value: 'pdf', label: 'PDF 文档（.pdf）' },
+  { value: 'doc', label: 'Word 文档（.doc）' },
+  { value: 'docx', label: 'Word 文档（.docx）' },
+  { value: 'xls', label: 'Excel 表格（.xls）' },
+  { value: 'xlsx', label: 'Excel 表格（.xlsx）' },
+  { value: 'ppt', label: 'PowerPoint 演示文稿（.ppt）' },
+  { value: 'pptx', label: 'PowerPoint 演示文稿（.pptx）' },
+  { value: 'zip', label: 'ZIP 压缩包（.zip）' },
+  { value: 'png', label: 'PNG 图片（.png）' },
+  { value: 'jpg', label: 'JPG 图片（.jpg）' },
+  { value: 'jpeg', label: 'JPEG 图片（.jpeg）' },
+  { value: 'gif', label: 'GIF 图片（.gif）' },
+  { value: 'mp4', label: 'MP4 视频（.mp4）' },
+] as const
+
+const SUPPORTED_FILE_EXTENSIONS = new Set<string>(
+  FILE_FORMAT_OPTIONS.map((item) => item.value),
+)
+
 const form = ref<MaterialForm>(emptyForm())
 const savedSnapshot = ref('')
 const nameInput = ref<{ focus: () => void } | null>(null)
 const errors = ref({ name: '', sort: '', extensions: '', size: '', length: '' })
+const selectedExtensions = computed<string[]>({
+  get: () => normalizeExtensions(form.value.allowed_extensions).split(',').filter(Boolean),
+  set: (values) => {
+    form.value.allowed_extensions = normalizeExtensions(values.join(','))
+  },
+})
 
 const dirty = computed(() => serialize(form.value) !== savedSnapshot.value)
 const title = computed(() => props.mode === 'create' ? '新增作品材料' : '编辑作品材料')
@@ -130,13 +156,9 @@ function validate(): boolean {
   if (form.value.material_type === 'FILE') {
     const extensions = normalizeExtensions(form.value.allowed_extensions)
     const values = extensions.split(',').filter(Boolean)
-    const allowed = new Set([
-      'pdf', 'doc', 'docx', 'zip', 'xls', 'xlsx', 'ppt', 'pptx',
-      'png', 'jpg', 'jpeg', 'gif', 'mp4',
-    ])
     if (!values.length) nextErrors.extensions = '请至少配置一种文件格式'
     else if (values.length > 20) nextErrors.extensions = '最多配置 20 种文件格式'
-    else if (values.some((value) => !allowed.has(value))) {
+    else if (values.some((value) => !SUPPORTED_FILE_EXTENSIONS.has(value))) {
       nextErrors.extensions = '包含不支持的文件格式'
     } else if (extensions.length > 128) {
       nextErrors.extensions = '扩展名配置不能超过 128 个字符'
@@ -321,13 +343,22 @@ function serialize(value: MaterialForm): string {
 
           <template v-if="form.material_type === 'FILE'">
             <el-form-item label="允许格式" required :error="errors.extensions">
-              <el-input
-                v-model="form.allowed_extensions"
-                placeholder="pdf,doc,docx"
-                @input="errors.extensions = ''"
-              />
+              <el-select
+                v-model="selectedExtensions"
+                class="full-width"
+                multiple
+                placeholder="请选择允许的文件格式"
+                @change="errors.extensions = ''"
+              >
+                <el-option
+                  v-for="option in FILE_FORMAT_OPTIONS"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
               <p class="field-hint">
-                使用英文逗号分隔，支持 PDF、Office、ZIP、常见图片和 MP4。
+                可同时选择多种格式；学生只能上传已选择的类型。
               </p>
             </el-form-item>
             <el-form-item label="单个文件大小上限（MB）" required :error="errors.size">

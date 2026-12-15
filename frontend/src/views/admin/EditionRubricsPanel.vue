@@ -247,8 +247,7 @@ function formatWeight(value: number): string {
   return `${Number(value.toFixed(2))}%`
 }
 
-function weightResultText(): string {
-  if (weightBalanced.value) return '已平衡'
+function weightDeltaText(): string {
   if (weightDelta.value > 0) return `还差 ${formatWeight(Math.abs(weightDelta.value))}`
   return `超出 ${formatWeight(Math.abs(weightDelta.value))}`
 }
@@ -274,7 +273,10 @@ function weightResultText(): string {
       description="如需修改评分维度，请联系赛事管理员。"
     />
 
-    <section class="weight-strip" :class="{ 'is-complete': weightBalanced }">
+    <section
+      class="weight-strip"
+      :class="{ 'is-complete': weightBalanced, 'has-result': !weightBalanced }"
+    >
       <div>
         <span>有效维度：</span>
         <strong>{{ rubrics.length }} / 10</strong>
@@ -283,9 +285,9 @@ function weightResultText(): string {
         <span>权重合计：</span>
         <strong>{{ formatWeight(weightTotal) }}</strong>
       </div>
-      <div>
+      <div v-if="!weightBalanced">
         <span>校验结果：</span>
-        <strong>{{ weightResultText() }}</strong>
+        <strong>{{ weightDeltaText() }}</strong>
       </div>
       <p>首次分配评委前允许暂时不足 100%；分配评委时必须正好为 100%。</p>
     </section>
@@ -434,13 +436,17 @@ function weightResultText(): string {
 
 .weight-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4) var(--space-5);
   align-items: center;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-surface);
+}
+
+.weight-strip.has-result {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .weight-strip.is-complete {
