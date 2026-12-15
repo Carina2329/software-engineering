@@ -74,10 +74,6 @@ const usedSorts = computed(() => materials.value
 const dirty = computed(() => serializeMaterials(sortedMaterials.value) !== savedSnapshot.value)
 const hasUnsavedChanges = computed(() =>
   dirty.value || (drawerVisible.value && drawerDirty.value))
-const stateLabel = computed(() =>
-  frozen.value ? '已冻结' : !canUpdate.value ? '只读' : '可编辑')
-const stateTone = computed<'success' | 'warning' | 'info'>(() =>
-  frozen.value ? 'warning' : !canUpdate.value ? 'info' : 'success')
 onMounted(loadPage)
 onBeforeUnmount(() => {
   emit('dirty-change', false)
@@ -427,11 +423,6 @@ function detailText(material: EditionWorkMaterial): string {
             </template>
           </el-table-column>
           <el-table-column prop="sort_no" label="排序" width="64" />
-          <el-table-column label="配置状态" width="100">
-            <template #default>
-              <StatusTag :label="stateLabel" :tone="stateTone" />
-            </template>
-          </el-table-column>
           <el-table-column v-if="!readOnly" label="操作" width="130" fixed="right">
             <template #default="{ $index }">
               <el-button link type="primary" @click="openEdit($index)">编辑</el-button>
@@ -552,7 +543,7 @@ function detailText(material: EditionWorkMaterial): string {
 }
 
 .table-wrap :deep(.el-table) {
-  min-width: 920px;
+  min-width: 820px;
 }
 
 .detail-text {

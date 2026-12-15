@@ -82,6 +82,11 @@ interface MilestoneForm {
   version: number | null
 }
 
+interface BasicSavedState {
+  form: EditionForm
+  schoolQuotas: SchoolQuotaItem[]
+}
+
 const route = useRoute()
 const router = useRouter()
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
@@ -115,6 +120,7 @@ const formError = ref('')
 const formRef = ref<FormInstance>()
 const selectedEdition = ref<EditionDetail | null>(null)
 const baseSavedSnapshot = ref('')
+const savedBasicState = ref<BasicSavedState | null>(null)
 const activePanelDirty = ref(false)
 const activePanelSaving = ref(false)
 const schoolQuotas = ref<SchoolQuotaItem[]>([])
@@ -166,8 +172,8 @@ const editable = computed(() => {
   return canUpdate.value && !(selectedEdition.value?.read_only ?? false)
 })
 const basicDirty = computed(() =>
-  editorMode.value === 'edit'
-  && Boolean(selectedEdition.value)
+  editorVisible.value
+  && baseSavedSnapshot.value !== ''
   && baseSavedSnapshot.value !== serializeBasicState(),
 )
 const workspaceDirty = computed(() => basicDirty.value || activePanelDirty.value)
@@ -258,10 +264,11 @@ const openCreate = (): void => {
   selectedEdition.value = null
   schoolQuotas.value = []
   milestones.value = []
-  baseSavedSnapshot.value = ''
+  savedBasicState.value = null
   activePanelDirty.value = false
   activePanelSaving.value = false
   Object.assign(form, emptyEditionForm())
+  captureBasicSnapshot()
   formError.value = ''
   idempotencyKey.value = createContestIdempotencyKey()
   editorVisible.value = true
@@ -287,7 +294,7 @@ const openEdit = async (row: EditionItem, syncUrl = true): Promise<void> => {
       used_teams: quota.used_teams,
     }))
     Object.assign(form, editionToForm(detail))
-    baseSavedSnapshot.value = serializeBasicState()
+    captureBasicSnapshot()
     editorVisible.value = true
     await loadMilestones()
     if (syncUrl) {
@@ -304,12 +311,18 @@ const openEdit = async (row: EditionItem, syncUrl = true): Promise<void> => {
   }
 }
 
-const closeWorkspace = (): void => {
+const closeWorkspace = async (): Promise<void> => {
   if (editorMode.value === 'create') {
+    if (!await confirmWorkspaceLeave()) return
     resetWorkspace()
+    await router.replace({
+      name: 'admin-contest-editions',
+      params: { contestId: contestId.value },
+      query: {},
+    })
     return
   }
-  void router.push({
+  await router.push({
     name: 'admin-contest-editions',
     params: { contestId: contestId.value },
     query: {},
@@ -322,6 +335,7 @@ const resetWorkspace = (): void => {
   activePanelDirty.value = false
   activePanelSaving.value = false
   baseSavedSnapshot.value = ''
+  savedBasicState.value = null
 }
 
 const savePanelDirty = (value: boolean): void => {
@@ -340,14 +354,15 @@ async function confirmWorkspaceLeave(): Promise<boolean> {
   if (!workspaceDirty.value) return true
   try {
     await ElMessageBox.confirm(
-      '当前配置有未保存修改，切换或离开后这些修改会丢失。是否继续？',
-      '离开当前配置',
+      '当前页签有未保存修改，确认离开后将丢弃这些修改。是否继续？',
+      '放弃未保存修改？',
       {
         type: 'warning',
         confirmButtonText: '仍然离开',
         cancelButtonText: '继续编辑',
       },
     )
+    discardActiveDraft()
     return true
   } catch {
     return false
@@ -374,6 +389,27 @@ function serializeBasicState(): string {
     form,
     schoolQuotas: schoolQuotas.value,
   })
+}
+
+function captureBasicSnapshot(): void {
+  baseSavedSnapshot.value = serializeBasicState()
+  savedBasicState.value = {
+    form: { ...form },
+    schoolQuotas: schoolQuotas.value.map((quota) => ({ ...quota })),
+  }
+}
+
+function discardActiveDraft(): void {
+  if (editorMode.value === 'create') {
+    resetWorkspace()
+    return
+  }
+  if (workspaceTab.value === 'basic' && savedBasicState.value) {
+    Object.assign(form, savedBasicState.value.form)
+    schoolQuotas.value = savedBasicState.value.schoolQuotas.map((quota) => ({ ...quota }))
+    baseSavedSnapshot.value = serializeBasicState()
+  }
+  activePanelDirty.value = false
 }
 
 const removeBeforeUnloadListener = (): void => {
@@ -539,6 +575,7 @@ const publish = async (row?: EditionItem): Promise<void> => {
         used_teams: quota.used_teams,
       }))
       Object.assign(form, editionToForm(refreshed))
+      captureBasicSnapshot()
     }
   } catch (error) {
     if (error === 'cancel' || error === 'close') return

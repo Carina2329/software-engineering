@@ -84,16 +84,6 @@ const weightTotal = computed(() => rubrics.value.reduce(
 ))
 const weightDelta = computed(() => Number((100 - weightTotal.value).toFixed(2)))
 const weightBalanced = computed(() => Math.abs(weightTotal.value - 100) < 0.005)
-const stateLabel = computed(() => {
-  if (frozen.value) return '已冻结'
-  if (!canAnyWrite.value) return '只读'
-  return '可编辑'
-})
-const stateTone = computed<'success' | 'warning' | 'info'>(() => {
-  if (frozen.value) return 'warning'
-  if (!canAnyWrite.value) return 'info'
-  return 'success'
-})
 onMounted(() => loadPage(true))
 onBeforeUnmount(() => {
   emit('dirty-change', false)
@@ -254,13 +244,13 @@ function restoreDrawerFocus(): void {
 }
 
 function formatWeight(value: number): string {
-  return `${value.toFixed(2)}%`
+  return `${Number(value.toFixed(2))}%`
 }
 
-function weightNotice(): string {
-  if (weightBalanced.value) return '权重合计已达到 100%'
-  if (weightDelta.value > 0) return `距离 100% 还差 ${Math.abs(weightDelta.value).toFixed(2)}%`
-  return `权重合计超出 100% 共 ${Math.abs(weightDelta.value).toFixed(2)}%`
+function weightResultText(): string {
+  if (weightBalanced.value) return '已平衡'
+  if (weightDelta.value > 0) return `还差 ${formatWeight(Math.abs(weightDelta.value))}`
+  return `超出 ${formatWeight(Math.abs(weightDelta.value))}`
 }
 
 </script>
@@ -286,18 +276,18 @@ function weightNotice(): string {
 
     <section class="weight-strip" :class="{ 'is-complete': weightBalanced }">
       <div>
-        <span>有效维度</span>
+        <span>有效维度：</span>
         <strong>{{ rubrics.length }} / 10</strong>
       </div>
       <div>
-        <span>权重合计</span>
+        <span>权重合计：</span>
         <strong>{{ formatWeight(weightTotal) }}</strong>
       </div>
       <div>
-        <span>权重校验</span>
-        <strong>{{ weightNotice() }}</strong>
+        <span>校验结果：</span>
+        <strong>{{ weightResultText() }}</strong>
       </div>
-      <p>首次分配评委前允许合计暂时不足 100%；分配并冻结时必须刚好为 100%。</p>
+      <p>首次分配评委前允许暂时不足 100%；分配评委时必须正好为 100%。</p>
     </section>
 
     <div v-loading="refreshing" class="rubric-content">
@@ -357,21 +347,13 @@ function weightNotice(): string {
           </el-table-column>
           <el-table-column label="权重" width="110">
             <template #default="{ row }">
-              <strong class="weight-value">{{ row.weight }}%</strong>
+              <strong class="weight-value">{{ formatWeight(Number(row.weight)) }}</strong>
             </template>
           </el-table-column>
           <el-table-column label="分值" width="130">
             <template #default="{ row }">{{ row.score_range }} · 步长 1</template>
           </el-table-column>
           <el-table-column prop="sort_no" label="排序" width="80" />
-          <el-table-column label="配置状态" width="110">
-            <template #default>
-              <StatusTag
-                :label="stateLabel"
-                :tone="stateTone"
-              />
-            </template>
-          </el-table-column>
           <el-table-column
             v-if="canUpdateNow || canDeleteNow"
             label="操作"
@@ -400,13 +382,12 @@ function weightNotice(): string {
         <li v-for="rubric in seenRubrics" :key="rubric.id" class="mobile-rubric-card">
           <div class="mobile-rubric-card__heading">
             <strong>{{ rubric.dimension_name }}</strong>
-            <StatusTag :label="`${rubric.weight}%`" tone="primary" />
+            <StatusTag :label="formatWeight(Number(rubric.weight))" tone="primary" />
           </div>
           <p>{{ rubric.description || '未填写说明' }}</p>
           <dl>
             <div><dt>排序</dt><dd>{{ rubric.sort_no }}</dd></div>
             <div><dt>分值</dt><dd>{{ rubric.score_range }} · 步长 1</dd></div>
-            <div><dt>状态</dt><dd>{{ stateLabel }}</dd></div>
           </dl>
           <div v-if="canUpdateNow || canDeleteNow" class="mobile-rubric-card__actions">
             <el-button v-if="canUpdateNow" type="primary" plain @click="openEdit(rubric)">
@@ -457,8 +438,8 @@ function weightNotice(): string {
 
 .weight-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(150px, max-content)) minmax(260px, 1fr);
-  gap: var(--space-5);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
   align-items: center;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--color-border);
@@ -486,6 +467,7 @@ function weightNotice(): string {
 }
 
 .weight-strip p {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
@@ -519,7 +501,7 @@ function weightNotice(): string {
 }
 
 .table-wrap :deep(.el-table) {
-  min-width: 900px;
+  min-width: 880px;
 }
 
 .description-text {
@@ -609,23 +591,14 @@ function weightNotice(): string {
   flex: 1 1 0;
 }
 
-@media (max-width: 1100px) {
-  .weight-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .weight-strip p {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 900px) {
   .weight-strip {
-    grid-template-columns: 1fr;
+    gap: var(--space-3) var(--space-2);
+    padding: var(--space-3) var(--space-4);
   }
 
-  .weight-strip p {
-    grid-column: auto;
+  .weight-strip strong {
+    font-size: var(--font-size-sm);
   }
 
   .toolbar {
