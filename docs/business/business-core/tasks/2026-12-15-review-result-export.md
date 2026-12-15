@@ -167,7 +167,7 @@
    - `team.current_registration_id = work_submission.registration_id`。
    - 当前 `SUBMITTED` 作品。
    - 有效评审任务为 2～3 个且全部 `SUBMITTED`。
-3. 抽出纯的完成判断供现有评审逻辑复用；严格评分异常策略只放在排名服务中，保持 EP-117 行为不变。
+3. 排名服务实现与 EP-117 相同的 2～3 个有效任务完成条件；如需复用，只抽取纯判断，不强制重构 EP-117。严格评分异常策略只放在排名服务中，保持 EP-117 响应、空分处理和结果释放行为不变。
 4. 对完成评审作品校验 `total_score` 和 `submit_time`；使用 `BigDecimal`、`HALF_UP` 计算两位小数平均分。
 5. 按以下顺序排序：
    - 两位小数平均分降序；
@@ -177,11 +177,14 @@
 7. 在截取最终条目后，再校验成员快照和学校名称：
    - `members_snapshot[0]` 必须存在且 `is_leader=true`。
    - 每次成员 `member_name` 非空，保持原顺序。
-   - 通过第一位成员 `school_id` 查询 `organization.org_name`。
+   - 通过第一位成员 `school_id` 查询未删除的 `organization`，读取 `organization.org_name`。
+   - 组织记录仍存在且名称可用时，即使 `organization.status` 停用也不阻断归档导出。
+   - 队伍名称固定取查询时的 `team.team_name`。
 8. 实现 EP-120，包括：
    - `publish_start` 非空且 `now >= publish_start`。
    - `review:result:view` 加届次管理范围。
    - 无完成作品返回 `200` 和空列表。
+   - `completed_count` 在 `top_n` 和成员/学校最终校验前计算，`export_count` 在应用 `top_n` 后计算。
    - 不返回 `work_title`、学号、账号或评委信息。
 
 涉及文件：
@@ -198,6 +201,8 @@
 - 脏评分只阻断符合完成条件但总分异常的作品。
 - 排序、舍入、缺失提交时间、空结果和 `top_n` 边界正确。
 - 成员与学校只在最终截取后校验。
+- `completed_count` 不受成员和学校最终校验影响。
+- 队伍名称使用当前 `team.team_name`。
 - EP-117 原有测试全部通过。
 
 停止条件：
@@ -405,13 +410,13 @@ PR 必须包含：
 | 10～12 | `ReviewResultExportMysqlTest` 用当前报名、旧报名、非当前报名、拒绝报名、旧版本和撤回作品构造同一届次，断言只有当前 `APPROVED + SUBMITTED` 一条进入结果。 |
 | 13～15 | 参数化完成条件测试覆盖 1/2/3/4 个有效任务、待评/评分中、全部确认、已取消和已完成作品外的脏分数；MySQL 数据断言 `CANCELLED` 不计分母且不阻断。 |
 | 16～21 | `ReviewRankingServiceTest` 覆盖已完成作品空/负/超 100 总分、缺失 `submit_time`、`HALF_UP` 两位小数、显示分降序、提交时间升序和作品 ID 升序；MySQL 查询结果验证相同顺序。 |
-| 22～26 | 服务测试放入前两名正常、第三名坏快照/缺学校的数据，分别以 `top_n=2`、空和总数调用；断言只校验最终条目。MySQL 测试覆盖第一位成员 `school_id` 关联 `organization.org_name` 以及组织缺失返回 409。 |
+| 22～26 | 服务测试放入前两名正常、第三名坏快照/缺学校的数据，分别以 `top_n=2`、空和总数调用；断言只校验最终条目且 `completed_count` 不被最终校验改变。MySQL 测试覆盖第一位成员 `school_id` 关联未删除的 `organization.org_name`、组织缺失返回 409，以及组织仅停用但名称可用时仍可导出。 |
 | 27～31 | 快照解析单测覆盖原顺序、第一项非队长、空数组、空姓名、无法解析；断言不按 `is_leader` 重排；Excel 测试断言中文顿号和“无队长标记”。 |
-| 32～35 | Controller JSON 测试断言无 `work_title`、学号、账号和评委信息；Excel 解密测试使用 POI 读取工作簿，断言固定五列、分值单元格类型为数值、格式为 `0.00`。 |
+| 32～35 | Controller JSON 测试断言无 `work_title`、学号、账号和评委信息；Excel 解密测试使用 POI 读取工作簿，断言固定五列、队伍名称来自 `team.team_name`、分值单元格类型为数值、格式为 `0.00`。 |
 | 36～37 | `ReviewRankingExcelServiceTest` 写入 `=1+1`、`+`、`-`、`@` 开头文本并断言单元格类型仍为 STRING、公式求值为空；文件名断言过滤 `/`、`\`、换行和控制字符。 |
 | 38 | 参数化服务测试同一 fixture 分别调用 EP-120 和 EP-121，断言结果、排序和 `export_count` 完全一致。 |
 | 39～42 | `ReviewResultExportMysqlTest` 在隔离事务中构造审计失败，断言无 HTTP 文件且无业务写入；查询 `sys_oper_log` 断言仅含届次、规范化 `top_n`、数量和成功状态，不含成员姓名；另断言 EP-120 不新增日志。 |
-| 43 | 保留并执行现有 EP-117 测试；增加 `1 SUBMITTED + 1 CANCELLED`、空总分和完成释放边界回归，断言抽取纯完成判断后响应和状态不变。 |
+| 43 | 保留并执行现有 EP-117 测试；增加 `1 SUBMITTED + 1 CANCELLED`、空总分和完成释放边界回归。实现可选择独立完成判断或抽取纯判断，但 EP-117 响应、空分处理和状态不得改变。 |
 | 44～45 | `ReviewResultExportPermissionTest` 覆盖学生、教师、评委返回 403/无权限；具备 `review:result:view` 但无届次范围的管理员访问其他届次返回拒绝；合法范围管理员成功。 |
 | 46 | MySQL 测试前后统计并校验作品、报名、评审任务、评分和材料表无变化；只允许成功导出新增一条审计日志。 |
 | 47～49 | 运行契约静态校验：当前 OpenAPI 和接口汇总无 EP-060～EP-066、有唯一 EP-120/121；归档中旧编号和定义保留；扫描当前代码、权限种子和菜单，确认无可用 `publication:*`、`appeal:*` 占位功能。 |
