@@ -82,7 +82,7 @@ async function requestClose(): Promise<void> {
   }
   try {
     await ElMessageBox.confirm(
-      '当前单项材料尚未应用到页面，关闭后将丢失本次修改。',
+      '当前修改还没有加入材料清单，关闭后会丢失。是否继续？',
       '放弃未保存修改？',
       {
         type: 'warning',
@@ -102,7 +102,7 @@ function beforeClose(done: () => void): void {
     return
   }
   void ElMessageBox.confirm(
-    '当前单项材料尚未应用到页面，关闭后将丢失本次修改。',
+    '当前修改还没有加入材料清单，关闭后会丢失。是否继续？',
     '放弃未保存修改？',
     {
       type: 'warning',
@@ -144,7 +144,7 @@ function validate(): boolean {
     if (!Number.isFinite(form.value.max_file_size_mb)
       || form.value.max_file_size_mb <= 0
       || form.value.max_file_size_mb > 5120) {
-      nextErrors.size = '单文件上限必须在 0～5120 MiB 之间'
+      nextErrors.size = '单个文件大小上限必须在 0～5120 MB 之间'
     }
   } else if (!Number.isInteger(form.value.max_length)
     || form.value.max_length < 1
@@ -247,7 +247,7 @@ function serialize(value: MaterialForm): string {
       <header class="editor-header">
         <div>
           <h2>{{ title }}</h2>
-          <p>应用后仅修改当前页面本地列表，页面底部统一保存。</p>
+          <p>确认后先加入材料清单；全部材料调整完后，请在页面底部保存。</p>
         </div>
         <el-button text aria-label="关闭材料编辑" @click="requestClose">×</el-button>
       </header>
@@ -330,7 +330,7 @@ function serialize(value: MaterialForm): string {
                 使用英文逗号分隔，支持 PDF、Office、ZIP、常见图片和 MP4。
               </p>
             </el-form-item>
-            <el-form-item label="单文件大小上限（MiB）" required :error="errors.size">
+            <el-form-item label="单个文件大小上限（MB）" required :error="errors.size">
               <el-input-number
                 v-model="form.max_file_size_mb"
                 class="full-width"
@@ -357,7 +357,7 @@ function serialize(value: MaterialForm): string {
 
       <footer class="editor-footer">
         <el-button @click="requestClose">取消</el-button>
-        <el-button type="primary" @click="apply">应用到列表</el-button>
+        <el-button type="primary" @click="apply">加入清单</el-button>
       </footer>
     </div>
   </el-drawer>

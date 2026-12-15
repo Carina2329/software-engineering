@@ -191,7 +191,7 @@ function serialize(value: RubricForm): string {
       <header class="editor-header">
         <div>
           <h2>{{ title }}</h2>
-          <p>分值范围固定为 0～100，评分步长 1。</p>
+          <p>评分采用百分制（0～100 分）。</p>
         </div>
         <el-button text :disabled="submitting" aria-label="关闭评分维度编辑" @click="requestClose">×</el-button>
       </header>
@@ -254,12 +254,6 @@ function serialize(value: RubricForm): string {
             />
           </el-form-item>
 
-          <div class="fixed-range" aria-label="固定分值配置">
-            <span>分值范围</span>
-            <strong>0～100 分</strong>
-            <span>步长</span>
-            <strong>1 分</strong>
-          </div>
         </el-form>
       </div>
 
@@ -330,22 +324,6 @@ function serialize(value: RubricForm): string {
 
 .full-width {
   width: 100%;
-}
-
-.fixed-range {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-}
-
-.fixed-range strong {
-  color: var(--color-text-primary);
 }
 
 :global(.rubric-editor-drawer .el-drawer__body) {

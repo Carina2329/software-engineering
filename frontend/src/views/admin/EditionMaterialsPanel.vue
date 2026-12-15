@@ -178,7 +178,7 @@ async function removeMaterial(index: number): Promise<void> {
   const material = sortedMaterials.value[index]
   try {
     await ElMessageBox.confirm(
-      `确认从本地列表删除“${material.material_name}”？删除后仍需点击页面底部“保存材料配置”才会生效。`,
+      `确认删除“${material.material_name}”？删除后需点击页面底部“保存材料配置”才会生效。`,
       '删除作品材料',
       {
         type: 'warning',
@@ -307,7 +307,7 @@ function detailText(material: EditionWorkMaterial): string {
   const size = material.max_file_size_bytes
     ? Math.max(1, Math.round(material.max_file_size_bytes / 1024 / 1024))
     : 50
-  return `${extensions} · 单文件 ${size} MiB`
+  return `${extensions} · 单个文件不超过 ${size} MB`
 }
 
 </script>
@@ -319,16 +319,16 @@ function detailText(material: EditionWorkMaterial): string {
       type="warning"
       show-icon
       :closable="false"
-      title="作品材料配置已冻结"
-      description="已有作品使用当前材料要求，为避免影响已提交内容，现在只能查看；如需纠正，请联系平台管理员。"
+      title="作品材料要求已锁定"
+      description="已有作品使用当前要求，为避免影响已提交内容，现在不能修改。如确需调整，请联系平台管理员。"
     />
     <el-alert
       v-else-if="loaded && !canUpdate"
       type="info"
       show-icon
       :closable="false"
-      title="当前账号没有材料编辑权限"
-      description="可以查看材料要求；如需修改，请联系赛事管理员开通配置权限。"
+      title="作品材料目前不可修改"
+      description="您可以查看材料要求，但目前不能修改。如需调整，请联系赛事管理员。"
     />
     <el-alert
       v-if="saveError"
@@ -336,7 +336,7 @@ function detailText(material: EditionWorkMaterial): string {
       show-icon
       :closable="false"
       :title="saveError"
-      description="当前修改仍保留在页面中，请根据提示处理后重试。"
+      description="当前修改还没有保存，请按上方提示处理后再试。"
     >
       <template v-if="conflict">
         <el-button link type="primary" @click="loadPage">重新加载最新配置</el-button>
@@ -347,7 +347,7 @@ function detailText(material: EditionWorkMaterial): string {
       <div class="toolbar">
         <div>
           <h2>材料清单</h2>
-          <p>最多配置 20 项。单项修改后，请在本页底部统一保存。</p>
+          <p>完成全部调整后，请在页面底部统一保存。</p>
         </div>
         <div class="toolbar__actions">
           <StatusTag :label="`${materials.length} / 20 项`" tone="info" />
@@ -371,7 +371,7 @@ function detailText(material: EditionWorkMaterial): string {
         v-else-if="forbidden"
         state="forbidden"
         title="无权查看作品材料"
-        description="当前账号或数据范围不允许管理该届次的材料配置。"
+        description="您当前无法查看该届次的作品材料。如需查看，请联系赛事管理员。"
       />
       <PageState
         v-else-if="loadError"
@@ -384,7 +384,7 @@ function detailText(material: EditionWorkMaterial): string {
         v-else-if="sortedMaterials.length === 0"
         state="empty"
         title="尚未配置作品材料"
-        description="当前届次允许 0 项材料。如需学生提交作品，请至少添加一项材料。"
+        description="还没有添加作品材料。添加后，学生将按这里的要求提交作品。"
       >
         <template #actions>
           <el-button v-if="!readOnly" type="primary" @click="openCreate">添加第一项材料</el-button>

@@ -174,7 +174,7 @@ async function submitRubric(value: RubricSubmitValue): Promise<void> {
       ElMessage.success('评分维度已创建')
     } else {
       if (!editingRubric.value || value.version === null) {
-        submitError.value = '评分维度未完整加载，请刷新后重试'
+        submitError.value = '评分维度暂时没有加载完整，请刷新页面后重试'
         return
       }
       await updateEditionRubric(
@@ -262,16 +262,16 @@ function weightResultText(): string {
       type="warning"
       show-icon
       :closable="false"
-      title="评分维度已冻结"
-      description="已有评委任务正在使用当前评分维度，因此现在只能查看；如需调整，请联系平台管理员。"
+      title="评分维度已锁定"
+      description="评委已开始使用当前评分标准，现在不能修改。如需调整，请联系平台管理员。"
     />
     <el-alert
       v-else-if="loaded && !canAnyWrite"
       type="info"
       show-icon
       :closable="false"
-      title="当前账号只能查看评分维度"
-      description="如需调整评分维度，请联系赛事管理员开通维护权限。"
+      title="当前只能查看评分维度"
+      description="如需修改评分维度，请联系赛事管理员。"
     />
 
     <section class="weight-strip" :class="{ 'is-complete': weightBalanced }">
@@ -294,7 +294,7 @@ function weightResultText(): string {
       <div class="toolbar">
         <div>
           <h2>维度清单</h2>
-          <p>维度固定使用 0～100 分、步长 1；删除后至少保留一个有效维度。</p>
+          <p>删除后至少保留 1 个评分维度。</p>
         </div>
         <el-button
           v-if="canCreateNow"
@@ -315,7 +315,7 @@ function weightResultText(): string {
         v-else-if="forbidden"
         state="forbidden"
         title="无权查看评分维度"
-        description="当前账号或数据范围不允许查看该届次的评分维度。"
+        description="您当前无法查看该届次的评分维度。如需查看，请联系赛事管理员。"
       />
       <PageState
         v-else-if="loadError"
@@ -328,7 +328,7 @@ function weightResultText(): string {
         v-else-if="seenRubrics.length === 0"
         state="empty"
         title="尚未配置评分维度"
-        description="至少添加 1 个评分维度，首次分配评委前需使权重合计达到 100%。"
+        description="还没有配置评分维度，添加后会在这里显示。"
       >
         <template #actions>
           <el-button v-if="canCreateNow" type="primary" @click="openCreate">
@@ -349,9 +349,6 @@ function weightResultText(): string {
             <template #default="{ row }">
               <strong class="weight-value">{{ formatWeight(Number(row.weight)) }}</strong>
             </template>
-          </el-table-column>
-          <el-table-column label="分值" width="130">
-            <template #default="{ row }">{{ row.score_range }} · 步长 1</template>
           </el-table-column>
           <el-table-column prop="sort_no" label="排序" width="80" />
           <el-table-column
@@ -387,7 +384,6 @@ function weightResultText(): string {
           <p>{{ rubric.description || '未填写说明' }}</p>
           <dl>
             <div><dt>排序</dt><dd>{{ rubric.sort_no }}</dd></div>
-            <div><dt>分值</dt><dd>{{ rubric.score_range }} · 步长 1</dd></div>
           </dl>
           <div v-if="canUpdateNow || canDeleteNow" class="mobile-rubric-card__actions">
             <el-button v-if="canUpdateNow" type="primary" plain @click="openEdit(rubric)">
