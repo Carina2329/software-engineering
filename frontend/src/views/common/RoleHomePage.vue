@@ -39,6 +39,16 @@ const canManageContest = computed(
 const canManageRegistration = computed(
   () => auth.can('team:approve') || auth.can('team:eligibility:manage'),
 )
+const reviewManagePermissions = [
+  'review:rubric:list',
+  'review:assignment:list',
+  'review:assignment:create',
+  'review:progress:view',
+  'review:result:view',
+]
+const canManageReviews = computed(
+  () => reviewManagePermissions.some((permission) => auth.can(permission)),
+)
 
 const greeting = computed(() => {
   const hour = Number(new Intl.DateTimeFormat('en-GB', {
@@ -97,6 +107,17 @@ const homeContent = computed<RoleHomeContent>(() => {
         actionLabel: '进入赛事配置',
         actionTo: '/admin/contests',
         steps: ['选择竞赛', '检查届次配置', '完成发布前确认'],
+      }
+    }
+    if (canManageReviews.value) {
+      return {
+        tag: '评审运行',
+        title: '处理评委分配与评审进度',
+        summary: '以下入口按你的权限显示，可直接进入已开放的评审运行步骤。',
+        description: '选择竞赛届次，检查评分准备状态，继续分配评委并查看评审进度。',
+        actionLabel: '进入作品与评审',
+        actionTo: '/admin/reviews',
+        steps: ['选择竞赛与届次', '完成评委分配', '查看评审进度与结果'],
       }
     }
     return {
@@ -183,6 +204,14 @@ const quickLinks = computed<HomeLink[]>(() => {
         description: '维护竞赛、届次、赛道和赛程节点。',
         label: '进入赛事配置',
         to: '/admin/contests',
+      })
+    }
+    if (canManageReviews.value) {
+      links.push({
+        title: '作品与评审',
+        description: '分配评委、查看评审进度和已完成的评审结果。',
+        label: '进入作品与评审',
+        to: '/admin/reviews',
       })
     }
     if (auth.can('dashboard:view')) {

@@ -1,7 +1,16 @@
 import type { AxiosRequestConfig } from 'axios'
 import request, { ApiError, getApiErrorMessage } from './request'
 import type {
+  AvailableReviewerPage,
   EditionWorkPolicyConfig,
+  ReviewAssignmentCancelRequest,
+  ReviewAssignmentCancelResult,
+  ReviewAssignmentCreateRequest,
+  ReviewAssignmentCreateResult,
+  ReviewAssignmentPage,
+  ReviewAssignmentQuery,
+  ReviewProgressPage,
+  ReviewProgressQuery,
   ReviewRubricCreateRequest,
   ReviewRubricDeleteResult,
   ReviewRubricMutationResult,
@@ -94,3 +103,37 @@ export const deleteEditionRubric = (
     `/rubrics/${encodeURIComponent(rubricId)}`,
     idempotencyConfig(idempotencyKey, { rubric_version: rubricVersion }),
   )
+
+export const listReviewAssignments = (
+  params: ReviewAssignmentQuery = {},
+): Promise<ReviewAssignmentPage> =>
+  get('/review-assignments', { params })
+
+export const createReviewAssignments = (
+  payload: ReviewAssignmentCreateRequest,
+  idempotencyKey: string,
+): Promise<ReviewAssignmentCreateResult> =>
+  post('/review-assignments', payload, idempotencyConfig(idempotencyKey))
+
+export const listAvailableReviewers = (
+  submissionId: string,
+  params: { q?: string; size?: number } = {},
+): Promise<AvailableReviewerPage> =>
+  get(`/submissions/${encodeURIComponent(submissionId)}/available-reviewers`, { params })
+
+export const cancelReviewAssignment = (
+  assignmentId: string,
+  payload: ReviewAssignmentCancelRequest,
+  idempotencyKey: string,
+): Promise<ReviewAssignmentCancelResult> =>
+  post(
+    `/review-assignments/${encodeURIComponent(assignmentId)}/cancel`,
+    payload,
+    idempotencyConfig(idempotencyKey),
+  )
+
+export const listReviewProgress = (
+  editionId: string,
+  params: ReviewProgressQuery = {},
+): Promise<ReviewProgressPage> =>
+  get(`/editions/${encodeURIComponent(editionId)}/review-progress`, { params })

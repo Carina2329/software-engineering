@@ -109,6 +109,42 @@ export const adminChildRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'reviews',
+    name: 'admin-reviews',
+    component: () => import('../views/admin/review/AdminReviewWorkspacePage.vue'),
+    meta: {
+      requiresAuth: true,
+      anyPermissions: [
+        'review:rubric:list',
+        'review:assignment:list',
+        'review:assignment:create',
+        'review:progress:view',
+        'review:result:view',
+      ],
+      title: '作品与评审',
+    },
+  },
+  {
+    path: 'reviews/:editionId/assignments',
+    name: 'admin-review-assignments',
+    component: () => import('../views/admin/review/ReviewAssignmentsPage.vue'),
+    meta: {
+      requiresAuth: true,
+      permissions: ['review:assignment:list'],
+      title: '评委分配',
+    },
+  },
+  {
+    path: 'reviews/:editionId/progress',
+    name: 'admin-review-progress',
+    component: () => import('../views/admin/review/ReviewProgressPage.vue'),
+    meta: {
+      requiresAuth: true,
+      permissions: ['review:progress:view', 'review:result:view'],
+      title: '评审进度',
+    },
+  },
+  {
     path: 'editions/:editionId/entry-grants',
     name: 'admin-entry-grants',
     component: () => import('../views/admin/team/EntryGrantManagementPage.vue'),
