@@ -388,7 +388,9 @@ function serialize(value: MaterialForm): string {
 
       <footer class="editor-footer">
         <el-button @click="requestClose">取消</el-button>
-        <el-button type="primary" @click="apply">加入清单</el-button>
+        <el-button type="primary" @click="apply">
+          {{ mode === 'create' ? '加入清单' : '更新清单' }}
+        </el-button>
       </footer>
     </div>
   </el-drawer>

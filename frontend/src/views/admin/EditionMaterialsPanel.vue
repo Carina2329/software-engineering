@@ -109,7 +109,7 @@ async function loadPage(): Promise<void> {
     if (error instanceof ApiError && error.status === 403) {
       forbidden.value = true
     } else {
-      loadError.value = getReviewConfigErrorMessage(error, '作品材料配置加载失败')
+      loadError.value = '作品材料暂时加载失败，请稍后重试。'
     }
   } finally {
     loading.value = false
@@ -178,7 +178,7 @@ async function removeMaterial(index: number): Promise<void> {
   const material = sortedMaterials.value[index]
   try {
     await ElMessageBox.confirm(
-      `确认删除“${material.material_name}”？删除后需点击页面底部“保存材料配置”才会生效。`,
+      `确认删除“${material.material_name}”？删除后需点击页面底部“保存清单”才会生效。`,
       '删除作品材料',
       {
         type: 'warning',
@@ -221,9 +221,9 @@ async function saveMaterials(): Promise<void> {
       materialSaveKey.value,
     )
     applyServerConfig(result)
-    ElMessage.success('作品材料配置已保存')
+    ElMessage.success('清单已保存')
   } catch (error) {
-    saveError.value = getReviewConfigErrorMessage(error, '作品材料配置保存失败')
+    saveError.value = getReviewConfigErrorMessage(error, '材料清单保存失败，请稍后重试。')
     conflict.value = error instanceof ApiError
       && (error.status === 409 || error.code === 20001)
   } finally {
@@ -319,16 +319,16 @@ function detailText(material: EditionWorkMaterial): string {
       type="warning"
       show-icon
       :closable="false"
-      title="作品材料要求已锁定"
-      description="已有作品使用当前要求，为避免影响已提交内容，现在不能修改。如确需调整，请联系平台管理员。"
+      title="材料清单已锁定"
+      description="已有作品使用当前清单，为避免影响已提交内容，现在不能修改。如确需调整，请联系平台管理员。"
     />
     <el-alert
       v-else-if="loaded && !canUpdate"
       type="info"
       show-icon
       :closable="false"
-      title="作品材料目前不可修改"
-      description="您可以查看材料要求，但目前不能修改。如需调整，请联系赛事管理员。"
+      title="材料清单目前不可修改"
+      description="您可以查看材料清单，但目前不能修改。如需调整，请联系赛事管理员。"
     />
     <el-alert
       v-if="saveError"
@@ -365,26 +365,26 @@ function detailText(material: EditionWorkMaterial): string {
       <PageState
         v-if="loading && !loaded"
         state="loading"
-        title="正在加载作品材料配置"
+        title="正在加载材料清单"
       />
       <PageState
         v-else-if="forbidden"
         state="forbidden"
-        title="无权查看作品材料"
-        description="您当前无法查看该届次的作品材料。如需查看，请联系赛事管理员。"
+        title="无权查看材料清单"
+        description="您当前无法查看该届次的材料清单。如需查看，请联系赛事管理员。"
       />
       <PageState
         v-else-if="loadError"
         state="error"
-        title="作品材料配置加载失败"
+        title="加载失败"
         :description="loadError"
         @retry="loadPage"
       />
       <PageState
         v-else-if="sortedMaterials.length === 0"
         state="empty"
-        title="尚未配置作品材料"
-        description="还没有添加作品材料。添加后，学生将按这里的要求提交作品。"
+        title="材料清单为空"
+        description="还没有添加材料。添加后，学生将按当前清单提交作品。"
       >
         <template #actions>
           <el-button v-if="!readOnly" type="primary" @click="openCreate">添加第一项材料</el-button>
@@ -466,8 +466,8 @@ function detailText(material: EditionWorkMaterial): string {
 
     <div v-if="!readOnly && loaded && !forbidden && !loadError" class="save-bar">
       <div>
-        <strong>{{ dirty ? '材料要求尚未保存' : '材料要求已保存' }}</strong>
-        <span>{{ dirty ? '保存后，学生将按最新要求提交作品。' : '当前材料要求已生效。' }}</span>
+        <strong>{{ dirty ? '清单尚未保存' : '清单已保存' }}</strong>
+        <span>保存后，学生将按当前清单提交作品。</span>
       </div>
       <div class="save-bar__actions">
         <el-button :disabled="saving || !dirty" @click="discardChanges">放弃修改</el-button>
@@ -477,7 +477,7 @@ function detailText(material: EditionWorkMaterial): string {
           :disabled="saving || !dirty"
           @click="saveMaterials"
         >
-          保存材料配置
+          保存清单
         </el-button>
       </div>
     </div>

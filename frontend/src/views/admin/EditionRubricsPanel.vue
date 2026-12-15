@@ -120,7 +120,7 @@ async function loadPage(initial: boolean): Promise<void> {
     if (error instanceof ApiError && error.status === 403) {
       forbidden.value = true
     } else {
-      loadError.value = getReviewConfigErrorMessage(error, '评分维度加载失败')
+      loadError.value = '评分维度暂时加载失败，请稍后重试。'
     }
   } finally {
     loading.value = false
@@ -193,10 +193,11 @@ async function submitRubric(value: RubricSubmitValue): Promise<void> {
     drawerVisible.value = false
     await loadPage(false)
   } catch (error) {
-    submitError.value = getReviewConfigErrorMessage(error, '评分维度保存失败')
     if (error instanceof ApiError && (error.status === 409 || error.code === 20001)) {
-      submitError.value = `${submitError.value}。请刷新页面后重试。`
+      submitError.value = '数据已被他人修改，请刷新页面后重试。'
       actionIdempotencyKey.value = createReviewIdempotencyKey()
+    } else {
+      submitError.value = getReviewConfigErrorMessage(error, '评分维度保存失败，请稍后重试。')
     }
   } finally {
     submitting.value = false
@@ -229,7 +230,7 @@ async function removeRubric(rubric: ReviewRubric): Promise<void> {
     ElMessage.success('评分维度已删除')
     await loadPage(false)
   } catch (error) {
-    ElMessage.error(getReviewConfigErrorMessage(error, '评分维度删除失败'))
+    ElMessage.error(getReviewConfigErrorMessage(error, '评分维度删除失败，请稍后重试。'))
   } finally {
     deletingId.value = ''
   }
@@ -321,7 +322,7 @@ function weightDeltaText(): string {
       <PageState
         v-else-if="loadError"
         state="error"
-        title="评分维度加载失败"
+        title="加载失败"
         :description="loadError"
         @retry="loadPage(true)"
       />

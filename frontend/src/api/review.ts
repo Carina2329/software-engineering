@@ -1,5 +1,5 @@
 import type { AxiosRequestConfig } from 'axios'
-import request, { getApiErrorMessage } from './request'
+import request, { ApiError, getApiErrorMessage } from './request'
 import type {
   EditionWorkPolicyConfig,
   ReviewRubricCreateRequest,
@@ -32,7 +32,17 @@ const idempotencyConfig = (
 
 export const createReviewIdempotencyKey = (): string => crypto.randomUUID()
 
-export const getReviewConfigErrorMessage = getApiErrorMessage
+export function getReviewConfigErrorMessage(
+  error: unknown,
+  fallback = '操作失败，请稍后重试。',
+): string {
+  const message = getApiErrorMessage(error, fallback)
+  const internal = message.includes('系统内部错误')
+    || message.includes('无法识别的响应')
+    || /^请求失败（HTTP 5\d\d）$/.test(message)
+    || (error instanceof ApiError && error.code === 50000)
+  return internal ? fallback : message
+}
 
 export const getEditionWorkPolicyConfig = (
   editionId: string,
