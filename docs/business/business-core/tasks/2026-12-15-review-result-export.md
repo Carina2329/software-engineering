@@ -3,7 +3,7 @@
 任务名称：评审成绩排名与 Excel 导出
 执行方式：一名组员使用 AI 辅助独立完成，不拆分后端、前端和数据库负责人
 执行人：由组长指定
-状态：业务契约已冻结；后端阶段可开始；前端阶段等待管理员评审工作台合并
+状态：后端阶段已完成并通过自动化与真实 MySQL 8 验证；前端阶段等待管理员评审工作台合并
 目标分支：`develop`
 冻结契约：`docs/business/business-core/work-review-result-export-contract.md`
 
