@@ -242,27 +242,6 @@ const statItems = computed(() => {
     { label: '评审完成', value: counts?.completed ?? 0 },
   ]
 })
-const primaryAction = computed<{
-  label: string
-  to?: string
-  tab?: ReviewWorkspaceTab
-} | null>(() => {
-  if (blockers.value.length > 0) {
-    const first = blockers.value[0]
-    return {
-      label: first.name === '评分维度' ? '去配置评分维度' : '去配置作品材料',
-      to: first.to,
-    }
-  }
-  if (!workspace.value) return null
-  const action = reviewNextAction(
-    workspace.value.counts,
-    effectiveCanCreate.value && canViewAssignments.value && assignmentWindow.value.allowed,
-    canViewProgress.value,
-  )
-  return action ? { label: action.label, tab: action.tab } : null
-})
-
 function statusTone(status: EditionStatus): 'info' | 'success' | 'warning' | 'primary' {
   if (status === 'PUBLISHING') return 'warning'
   if (status === 'REVIEWING') return 'primary'
@@ -587,21 +566,6 @@ function onDetailClosed(): void {
   detailInitialAssign.value = false
 }
 
-function followPrimaryAction(): void {
-  const action = primaryAction.value
-  if (!action) return
-  if (action.to) {
-    void router.push(action.to)
-    return
-  }
-  if (action.tab && workspace.value) {
-    void router.push({
-      name: 'admin-reviews',
-      query: { edition_id: workspace.value.edition.id, tab: action.tab },
-    })
-  }
-}
-
 function workListPendingCount(item: ReviewEditionSummary): number {
   return item.counts.unassigned + item.counts.incomplete
 }
@@ -657,83 +621,77 @@ onMounted(async () => {
         />
       </section>
 
-      <section class="review-summary-band" aria-label="评审工作摘要">
-        <div class="prep-summary">
-          <span class="summary-label">赛前准备</span>
-          <div class="summary-tags">
-            <StatusTag
-              :label="materialInfo.label"
-              :tone="materialInfo.tone"
-              effect="plain"
-            />
-            <StatusTag
-              :label="rubricInfo.label"
-              :tone="rubricInfo.tone"
-              effect="plain"
-            />
+      <div class="review-workspace-surface">
+        <section class="review-summary-band" aria-label="评审工作摘要">
+          <div class="prep-summary">
+            <span class="summary-label">赛前准备</span>
+            <div class="summary-tags">
+              <StatusTag
+                :label="materialInfo.label"
+                :tone="materialInfo.tone"
+                effect="plain"
+              />
+              <StatusTag
+                :label="rubricInfo.label"
+                :tone="rubricInfo.tone"
+                effect="plain"
+              />
+            </div>
+            <p v-if="blockingText" class="blocking-text">{{ blockingText }}</p>
           </div>
-          <p v-if="blockingText" class="blocking-text">{{ blockingText }}</p>
-        </div>
-        <div class="stats-summary">
-          <span class="summary-label">当前统计</span>
-          <div class="stat-grid">
-            <div v-for="stat in statItems" :key="stat.label" class="stat-item">
-              <span>{{ stat.label }}</span>
-              <strong>{{ stat.value }}</strong>
+          <div class="stats-summary">
+            <span class="summary-label">当前统计</span>
+            <div class="stat-grid">
+              <div v-for="stat in statItems" :key="stat.label" class="stat-item">
+                <span>{{ stat.label }}</span>
+                <strong>{{ stat.value }}</strong>
+              </div>
             </div>
           </div>
-          <el-button
-            v-if="primaryAction"
-            class="primary-next-action"
-            type="primary"
-            @click="followPrimaryAction"
-          >
-            {{ primaryAction.label }}
-          </el-button>
-        </div>
-        <p v-if="assignmentWindowNotice" class="window-notice">
-          {{ assignmentWindowNotice }}
-        </p>
-      </section>
+          <p v-if="assignmentWindowNotice" class="window-notice">
+            {{ assignmentWindowNotice }}
+          </p>
+        </section>
 
-      <el-alert
-        v-if="workspace.taskOnlyMode"
-        class="task-only-notice"
-        type="info"
-        show-icon
-        :closable="false"
-        title="当前仅展示已分配任务"
-        description="当前账号暂时无法读取完整作品列表，本页根据评审任务展示已分配过的作品。"
-      />
+        <el-alert
+          v-if="workspace.taskOnlyMode"
+          class="task-only-notice"
+          type="info"
+          show-icon
+          :closable="false"
+          title="当前仅展示已分配任务"
+          description="当前账号暂时无法读取完整作品列表，本页根据评审任务展示已分配过的作品。"
+        />
 
-      <ReviewWorkListPanel
-        v-if="activeTab === 'assignments' && canViewAssignments"
-        :edition-id="workspace.edition.id"
-        mode="assignments"
-        :rows="workspace.rows"
-        :refreshing="refreshing"
-        :can-create-assignment="effectiveCanCreate"
-        :can-view-progress="canViewProgress"
-        :assignment-window="assignmentWindow"
-        @open-work="openWork"
-      />
-      <ReviewWorkListPanel
-        v-else-if="activeTab === 'progress' && canViewProgress"
-        :edition-id="workspace.edition.id"
-        mode="progress"
-        :rows="workspace.rows"
-        :refreshing="refreshing"
-        :can-create-assignment="effectiveCanCreate"
-        :can-view-progress="canViewProgress"
-        :assignment-window="assignmentWindow"
-        @open-work="openWork"
-      />
-      <PageState
-        v-else
-        state="empty"
-        title="当前账号暂无可查看的评审页签"
-        description="如有疑问，请联系赛事管理员。"
-      />
+        <ReviewWorkListPanel
+          v-if="activeTab === 'assignments' && canViewAssignments"
+          :edition-id="workspace.edition.id"
+          mode="assignments"
+          :rows="workspace.rows"
+          :refreshing="refreshing"
+          :can-create-assignment="effectiveCanCreate"
+          :can-view-progress="canViewProgress"
+          :assignment-window="assignmentWindow"
+          @open-work="openWork"
+        />
+        <ReviewWorkListPanel
+          v-else-if="activeTab === 'progress' && canViewProgress"
+          :edition-id="workspace.edition.id"
+          mode="progress"
+          :rows="workspace.rows"
+          :refreshing="refreshing"
+          :can-create-assignment="effectiveCanCreate"
+          :can-view-progress="canViewProgress"
+          :assignment-window="assignmentWindow"
+          @open-work="openWork"
+        />
+        <PageState
+          v-else
+          state="empty"
+          title="当前账号暂无可查看的评审页签"
+          description="如有疑问，请联系赛事管理员。"
+        />
+      </div>
     </template>
 
     <template v-else-if="!loadError">
@@ -840,6 +798,16 @@ onMounted(async () => {
   box-shadow: 0 10px 28px rgb(23 53 46 / 0.06);
 }
 
+.review-workspace-surface {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
+}
+
 .review-summary-band {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(360px, 1.3fr);
@@ -847,10 +815,7 @@ onMounted(async () => {
   align-items: center;
   min-width: 0;
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .prep-summary,
@@ -893,10 +858,11 @@ onMounted(async () => {
 
 .task-only-notice {
   width: 100%;
+  border-radius: 0;
 }
 
 .stats-summary {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
 }
@@ -928,8 +894,10 @@ onMounted(async () => {
   font-variant-numeric: tabular-nums;
 }
 
-.primary-next-action {
-  min-width: 132px;
+.review-workspace-surface :deep(.review-content-card) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .edition-list-section {
@@ -1090,10 +1058,6 @@ onMounted(async () => {
 
   .stat-item strong {
     font-size: var(--font-size-base);
-  }
-
-  .primary-next-action {
-    width: 100%;
   }
 
   .edition-work-card {
