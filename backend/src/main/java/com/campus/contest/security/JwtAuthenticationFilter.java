@@ -49,7 +49,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         if (!authorization.startsWith(BEARER_PREFIX) || authorization.length() <= BEARER_PREFIX.length()) {
             SecurityContextHolder.clearContext();
-            errorWriter.write(response, ErrorCode.TOKEN_EXPIRED_OR_REVOKED);
+            errorWriter.writeSecurityError(
+                    request,
+                    response,
+                    ErrorCode.TOKEN_EXPIRED_OR_REVOKED,
+                    SecurityErrorReason.TOKEN_MALFORMED,
+                    null
+            );
             return;
         }
 
@@ -68,7 +74,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     || (session.get().refreshExpiresAt() != null
                     && session.get().refreshExpiresAt().isBefore(java.time.Instant.now()))) {
                 SecurityContextHolder.clearContext();
-                errorWriter.write(response, ErrorCode.TOKEN_EXPIRED_OR_REVOKED);
+                errorWriter.writeSecurityError(
+                        request,
+                        response,
+                        ErrorCode.TOKEN_EXPIRED_OR_REVOKED,
+                        SecurityErrorReason.TOKEN_EXPIRED_OR_REVOKED,
+                        null
+                );
                 return;
             }
 
@@ -80,10 +92,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (JwtException | IllegalArgumentException e) {
             SecurityContextHolder.clearContext();
-            errorWriter.write(response, ErrorCode.TOKEN_EXPIRED_OR_REVOKED);
+            errorWriter.writeSecurityError(
+                    request,
+                    response,
+                    ErrorCode.TOKEN_EXPIRED_OR_REVOKED,
+                    SecurityErrorReason.TOKEN_EXPIRED_OR_REVOKED,
+                    null
+            );
         } catch (BizException e) {
             SecurityContextHolder.clearContext();
-            errorWriter.write(response, e.getCode(), e.getMessage());
+            SecurityErrorReason reason = e.getCode() == ErrorCode.AUTH_IDEMPOTENCY_UNAVAILABLE.getCode()
+                    ? SecurityErrorReason.AUTH_DEPENDENCY_UNAVAILABLE
+                    : SecurityErrorReason.AUTHENTICATION_ERROR;
+            errorWriter.writeSecurityError(
+                    request,
+                    response,
+                    e.getCode(),
+                    e.getMessage(),
+                    reason,
+                    null
+            );
         }
     }
 }

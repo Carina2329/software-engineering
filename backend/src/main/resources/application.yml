@@ -48,7 +48,13 @@ spring:
 server:
   port: 8080
 
+logging:
+  file:
+    path: ${LOG_PATH:logs}
+
 app:
+  trace:
+    trust-proxy-headers: ${APP_TRACE_TRUST_PROXY_HEADERS:false}
   mail:
     from: ${MAIL_FROM:no-reply@contest-agent-platform.local}
     queue:
