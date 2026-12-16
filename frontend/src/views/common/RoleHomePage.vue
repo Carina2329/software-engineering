@@ -124,10 +124,10 @@ async function loadReviewerHome(): Promise<void> {
   reviewerError.value = ''
   try {
     const [pending, inProgress] = await Promise.all([
-      listReviewAssignments({ status: 'PENDING', page: 1, size: 100 }),
-      listReviewAssignments({ status: 'IN_PROGRESS', page: 1, size: 100 }),
+      loadAllReviewerTasks('PENDING'),
+      loadAllReviewerTasks('IN_PROGRESS'),
     ])
-    reviewerOpenTasks.value = [...pending.items, ...inProgress.items]
+    reviewerOpenTasks.value = [...pending, ...inProgress]
     reviewerLoaded.value = true
   } catch (error) {
     reviewerError.value = getReviewerTaskErrorMessage(
@@ -137,6 +137,20 @@ async function loadReviewerHome(): Promise<void> {
   } finally {
     reviewerLoading.value = false
   }
+}
+
+async function loadAllReviewerTasks(
+  status: 'PENDING' | 'IN_PROGRESS',
+): Promise<ReviewAssignmentItem[]> {
+  const items: ReviewAssignmentItem[] = []
+  let page = 1
+  while (true) {
+    const result = await listReviewAssignments({ status, page, size: 100 })
+    items.push(...result.items)
+    if (!result.has_more || result.items.length === 0) break
+    page += 1
+  }
+  return items
 }
 
 function openReviewerTask(task: ReviewAssignmentItem): void {
