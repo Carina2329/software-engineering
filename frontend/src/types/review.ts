@@ -80,6 +80,130 @@ export interface ReviewRubricDeleteResult {
   rubric_version: number
 }
 
+export type ReviewAssignmentStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED'
+  | 'CANCELLED'
+
+export interface ReviewAssignmentItem {
+  id: string
+  submission_id: string
+  reviewer_id: string
+  status: ReviewAssignmentStatus
+  total_score: string | null
+  submitted_at: string | null
+  version: number
+}
+
+export interface ReviewAssignmentPage {
+  items: ReviewAssignmentItem[]
+  total: number
+  page: number
+  size: number
+  has_more: boolean
+}
+
+export interface ReviewAssignmentQuery {
+  edition_id?: string
+  reviewer_id?: string
+  status?: ReviewAssignmentStatus
+  page?: number
+  size?: number
+  sort?: string
+}
+
+export interface AvailableReviewer {
+  reviewer_id: string
+  reviewer_name: string
+}
+
+export interface AvailableReviewerPage {
+  items: AvailableReviewer[]
+}
+
+export interface ReviewAssignmentCreateItem {
+  submission_id: string
+  reviewer_ids: string[]
+}
+
+export interface ReviewAssignmentCreateRequest {
+  edition_id: string
+  items: ReviewAssignmentCreateItem[]
+}
+
+export interface ReviewAssignmentCreateResult {
+  assignment_ids: string[]
+  created_count: number
+}
+
+export interface ReviewAssignmentCancelRequest {
+  version: number
+  cancel_reason: string
+}
+
+export interface ReviewAssignmentCancelResult {
+  assignment_id: string
+  status: 'CANCELLED'
+  version: number
+}
+
+export interface ReviewScoreItem {
+  rubric_id: string
+  score: string
+  comment: string | null
+}
+
+export interface ReviewAssignmentResult {
+  assignment_id: string
+  reviewer_id: string
+  status: 'SUBMITTED'
+  total_score: string
+  scores: ReviewScoreItem[]
+}
+
+export interface ReviewSubmissionProgress {
+  submission_id: string
+  work_title: string | null
+  effective_assignment_count: number
+  submitted_count: number
+  cancelled_count: number
+  results_released: boolean
+  average_score: string | null
+  assignment_results: ReviewAssignmentResult[] | null
+}
+
+export interface ReviewProgressPage {
+  items: ReviewSubmissionProgress[]
+  total: number
+  page: number
+  size: number
+  has_more: boolean
+}
+
+export interface ReviewProgressQuery {
+  submission_id?: string
+  page?: number
+  size?: number
+}
+
+export const REVIEW_ASSIGNMENT_STATUS_LABELS: Record<ReviewAssignmentStatus, string> = {
+  PENDING: '待处理',
+  IN_PROGRESS: '评分中',
+  SUBMITTED: '已确认',
+  CANCELLED: '已取消',
+}
+
+export const REVIEW_ASSIGNMENT_STATUS_TONES: Record<
+  ReviewAssignmentStatus,
+  'info' | 'warning' | 'success' | 'danger'
+> = {
+  PENDING: 'info',
+  IN_PROGRESS: 'warning',
+  SUBMITTED: 'success',
+  CANCELLED: 'danger',
+}
+
 export const WORK_MATERIAL_TYPE_OPTIONS: Array<{
   value: WorkMaterialType
   label: string
