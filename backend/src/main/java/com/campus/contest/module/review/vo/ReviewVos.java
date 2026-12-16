@@ -43,7 +43,14 @@ public final class ReviewVos {
             String status,
             @JsonProperty("total_score") String totalScore,
             @JsonProperty("submitted_at") OffsetDateTime submittedAt,
-            int version
+            int version,
+            @JsonProperty("contest_name") String contestName,
+            @JsonProperty("edition_name") String editionName,
+            @JsonProperty("work_title") String workTitle,
+            @JsonProperty("completed_dimensions") int completedDimensions,
+            @JsonProperty("total_dimensions") int totalDimensions,
+            @JsonProperty("review_start") OffsetDateTime reviewStart,
+            @JsonProperty("publish_start") OffsetDateTime publishStart
     ) {}
 
     public record AssignmentPageVO(
@@ -118,6 +125,10 @@ public final class ReviewVos {
             @JsonProperty("total_score") String totalScore,
             String comment,
             int version,
+            @JsonProperty("contest_name") String contestName,
+            @JsonProperty("edition_name") String editionName,
+            @JsonProperty("review_start") OffsetDateTime reviewStart,
+            @JsonProperty("publish_start") OffsetDateTime publishStart,
             @JsonProperty("can_score") boolean canScore,
             @JsonProperty("read_only") boolean readOnly
     ) {}

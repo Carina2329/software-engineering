@@ -110,6 +110,26 @@ const router = createRouter({
           },
         },
         {
+          path: 'reviews',
+          name: 'reviewer-tasks',
+          component: () => import('../views/reviewer/ReviewTaskListPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['review:assignment:list'],
+            title: '评审任务',
+          },
+        },
+        {
+          path: 'reviews/:assignmentId',
+          name: 'reviewer-task-detail',
+          component: () => import('../views/reviewer/ReviewTaskDetailPage.vue'),
+          meta: {
+            requiresAuth: true,
+            permissions: ['review:assignment:view'],
+            title: '盲评任务',
+          },
+        },
+        {
           path: 'schools',
           name: 'schools',
           component: () => import('../views/common/SchoolDirectoryPage.vue'),

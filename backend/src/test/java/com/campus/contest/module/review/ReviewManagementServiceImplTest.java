@@ -415,12 +415,31 @@ class ReviewManagementServiceImplTest {
         ReviewAssignmentDO other = assignment(2L, 99L, 1);
         other.setEditionId(EDITION);
         when(assignmentMapper.selectByReviewer(USER)).thenReturn(List.of(own, other));
+        when(submissionMapper.selectById(SUBMISSION)).thenReturn(submission());
+        ContestEditionDO edition = scoringEdition();
+        edition.setEditionName("2026 创新挑战赛");
+        when(editionMapper.selectById(EDITION)).thenReturn(edition);
+        when(editionMapper.selectContestNameByEditionId(EDITION)).thenReturn("全国创新挑战赛");
+        when(rubricMapper.selectActiveByEdition(EDITION)).thenReturn(List.of(rubric(0)));
+        when(scoreMapper.selectActiveByAssignmentId(1L))
+                .thenReturn(List.of(score(RUBRIC, "88.00", "100.00")));
 
         var result = service.listAssignments(null, null, null, 1, 20, null);
 
         assertThat(result.total()).isEqualTo(1);
         assertThat(result.items()).singleElement()
-                .satisfies(item -> assertThat(item.reviewerId()).isEqualTo(String.valueOf(USER)));
+                .satisfies(item -> {
+                    assertThat(item.reviewerId()).isEqualTo(String.valueOf(USER));
+                    assertThat(item.contestName()).isEqualTo("全国创新挑战赛");
+                    assertThat(item.editionName()).isEqualTo("2026 创新挑战赛");
+                    assertThat(item.workTitle()).isEqualTo("测试作品");
+                    assertThat(item.completedDimensions()).isEqualTo(1);
+                    assertThat(item.totalDimensions()).isEqualTo(1);
+                    assertThat(item.reviewStart()).isEqualTo(
+                            NOW.minusHours(1).atOffset(java.time.ZoneOffset.ofHours(8)));
+                    assertThat(item.publishStart()).isEqualTo(
+                            NOW.plusDays(1).atOffset(java.time.ZoneOffset.ofHours(8)));
+                });
     }
 
     @Test
@@ -619,7 +638,10 @@ class ReviewManagementServiceImplTest {
         assignment.setTotalScore(new BigDecimal("88.00"));
         when(assignmentMapper.selectById(1L)).thenReturn(assignment);
         when(submissionMapper.selectById(SUBMISSION)).thenReturn(submission());
-        when(editionMapper.selectById(EDITION)).thenReturn(scoringEdition());
+        ContestEditionDO edition = scoringEdition();
+        edition.setEditionName("2026 创新挑战赛");
+        when(editionMapper.selectById(EDITION)).thenReturn(edition);
+        when(editionMapper.selectContestNameByEditionId(EDITION)).thenReturn("全国创新挑战赛");
         when(rubricMapper.selectActiveByEdition(EDITION)).thenReturn(List.of(rubric(0)));
         when(scoreMapper.selectActiveByAssignmentId(1L))
                 .thenReturn(List.of(score(RUBRIC, "90.00", "80.00")));
@@ -651,6 +673,12 @@ class ReviewManagementServiceImplTest {
         });
         assertThat(result.canScore()).isTrue();
         assertThat(result.trackNameSnapshot()).isEqualTo("校赛赛道");
+        assertThat(result.contestName()).isEqualTo("全国创新挑战赛");
+        assertThat(result.editionName()).isEqualTo("2026 创新挑战赛");
+        assertThat(result.reviewStart()).isEqualTo(
+                NOW.minusHours(1).atOffset(java.time.ZoneOffset.ofHours(8)));
+        assertThat(result.publishStart()).isEqualTo(
+                NOW.plusDays(1).atOffset(java.time.ZoneOffset.ofHours(8)));
     }
 
     @Test
@@ -754,6 +782,47 @@ class ReviewManagementServiceImplTest {
         assertThat(captor.getValue().getParamNameValuePairs().values())
                 .contains(new BigDecimal("86.00"), SUBMITTED);
         verify(auditService).record(eq(USER), eq("REVIEW_SCORE_SUBMIT"), any());
+    }
+
+    @Test
+    @DisplayName("EP-059 加权总分出现第三位小数时按 HALF_UP 保留两位")
+    void submitRoundsWeightedTotalHalfUp() {
+        ReviewRubricDO first = rubric(0);
+        first.setWeight(new BigDecimal("30.00"));
+        ReviewRubricDO second = rubric(0);
+        second.setId(51L);
+        second.setDimensionName("方法与技术实现");
+        second.setWeight(new BigDecimal("40.00"));
+        second.setSortNo(2);
+        ReviewRubricDO third = rubric(0);
+        third.setId(52L);
+        third.setDimensionName("创新性与展示效果");
+        third.setWeight(new BigDecimal("30.00"));
+        third.setSortNo(3);
+        when(assignmentMapper.selectById(1L)).thenReturn(assignment(1L, USER, IN_PROGRESS));
+        when(editionMapper.selectById(EDITION)).thenReturn(scoringEdition());
+        when(configMapper.selectByEditionIdForUpdate(EDITION))
+                .thenReturn(config(5, NOW.minusDays(1)));
+        when(rubricMapper.selectActiveByEditionForUpdate(EDITION))
+                .thenReturn(List.of(first, second, third));
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION)).thenReturn(submission());
+        when(assignmentMapper.selectByIdForUpdate(1L))
+                .thenReturn(assignment(1L, USER, IN_PROGRESS));
+        when(scoreMapper.selectActiveByAssignmentId(1L)).thenReturn(List.of(
+                score(50L, "88.00", "30.00"),
+                score(51L, "76.50", "40.00"),
+                score(52L, "91.25", "30.00")
+        ));
+        when(assignmentMapper.update(isNull(), any())).thenReturn(1);
+        ReviewDtos.ReviewSubmitRequest request = new ReviewDtos.ReviewSubmitRequest();
+        request.setVersion(0);
+
+        service.submitReview(1L, request, "submit-half-up");
+
+        ArgumentCaptor<AbstractWrapper> captor = assignmentWrapperCaptor();
+        verify(assignmentMapper).update(isNull(), captor.capture());
+        assertThat(captor.getValue().getParamNameValuePairs().values())
+                .contains(new BigDecimal("84.38"), SUBMITTED);
     }
 
     @Test

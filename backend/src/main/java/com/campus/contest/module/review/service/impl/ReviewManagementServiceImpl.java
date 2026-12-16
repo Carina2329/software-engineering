@@ -473,6 +473,10 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 moneyOrNull(assignment.getTotalScore()),
                 assignment.getComment(),
                 assignment.getVersion(),
+                editionMapper.selectContestNameByEditionId(edition.getId()),
+                edition.getEditionName(),
+                offset(edition.getReviewStart()),
+                offset(edition.getPublishStart()),
                 canScore,
                 !canScore
         );
@@ -799,7 +803,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 .map(item -> item.score().multiply(
                         rubrics.get(item.rubricId()).getWeight()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(new BigDecimal("100.00"), 2, RoundingMode.UNNECESSARY);
+                .divide(new BigDecimal("100.00"), 2, RoundingMode.HALF_UP);
     }
 
     private BigDecimal weightedTotalFromScores(
@@ -808,7 +812,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 .filter(score -> rubrics.containsKey(score.getRubricId()))
                 .map(score -> score.getScore().multiply(score.getWeight()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(new BigDecimal("100.00"), 2, RoundingMode.UNNECESSARY);
+                .divide(new BigDecimal("100.00"), 2, RoundingMode.HALF_UP);
     }
 
     private ReviewVos.ScoreVO scoreVO(ReviewScoreDO score) {
@@ -927,12 +931,29 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 r.getScoreRange(), r.getDescription(), r.getSortNo(), r.getVersion());
     }
     private ReviewVos.AssignmentItemVO assignmentVO(ReviewAssignmentDO r) {
+        WorkSubmissionDO submission = submissionMapper.selectById(r.getSubmissionId());
+        ContestEditionDO edition = editionMapper.selectById(r.getEditionId());
+        List<ReviewRubricDO> rubrics = rubricMapper.selectActiveByEdition(r.getEditionId());
+        List<ReviewScoreDO> scores = scoreMapper.selectActiveByAssignmentId(r.getId());
+        int totalDimensions = rubrics == null ? 0 : rubrics.size();
+        int completedDimensions = scores == null ? 0 : scores.size();
         return new ReviewVos.AssignmentItemVO(String.valueOf(r.getId()),
                 String.valueOf(r.getSubmissionId()), String.valueOf(r.getReviewerId()),
                 STATUS.getOrDefault(r.getStatus(), "UNKNOWN"),
                 r.getTotalScore() == null ? null : r.getTotalScore().setScale(2).toPlainString(),
                 r.getSubmittedAt() == null ? null : r.getSubmittedAt().atOffset(OFFSET),
-                r.getVersion());
+                r.getVersion(),
+                edition == null ? null : editionMapper.selectContestNameByEditionId(r.getEditionId()),
+                edition == null ? null : edition.getEditionName(),
+                submission == null ? null : submission.getWorkTitle(),
+                completedDimensions,
+                totalDimensions,
+                edition == null ? null : offset(edition.getReviewStart()),
+                edition == null ? null : offset(edition.getPublishStart()));
+    }
+
+    private OffsetDateTime offset(LocalDateTime value) {
+        return value == null ? null : value.atOffset(OFFSET);
     }
     private Map.Entry<Integer, String> parseStatus(String status) {
         for (var e : STATUS.entrySet()) if (e.getValue().equalsIgnoreCase(status)) return e;
