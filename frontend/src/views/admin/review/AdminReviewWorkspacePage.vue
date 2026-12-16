@@ -810,11 +810,11 @@ onMounted(async () => {
 
 .review-summary-band {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 1.3fr);
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.5fr);
   gap: var(--space-5);
   align-items: center;
   min-width: 0;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-5);
 }
 
 .prep-summary,
@@ -824,6 +824,11 @@ onMounted(async () => {
   gap: var(--space-2);
 }
 
+.prep-summary {
+  gap: 6px;
+  align-content: center;
+}
+
 .summary-label {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
@@ -831,10 +836,24 @@ onMounted(async () => {
   letter-spacing: 0.04em;
 }
 
+.prep-summary .summary-label {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0;
+  line-height: var(--line-height-normal);
+}
+
 .summary-tags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.summary-tags :deep(.status-tag) {
+  min-height: 30px;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: 30px;
 }
 
 .blocking-text {
@@ -894,6 +913,7 @@ onMounted(async () => {
 }
 
 .review-workspace-surface :deep(.review-content-card) {
+  padding-top: var(--space-4);
   border: 0;
   border-radius: 0;
   box-shadow: none;
