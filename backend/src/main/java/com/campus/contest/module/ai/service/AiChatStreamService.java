@@ -1,0 +1,334 @@
+package com.campus.contest.module.ai.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.campus.contest.ai.config.AiProperties;
+import com.campus.contest.ai.guard.Citation;
+import com.campus.contest.ai.guard.GuardStats;
+import com.campus.contest.common.BizException;
+import com.campus.contest.common.ErrorCode;
+import com.campus.contest.common.trace.TraceContext;
+import com.campus.contest.module.ai.dto.AiChatRequest;
+import com.campus.contest.module.ai.entity.AiCallLogDO;
+import com.campus.contest.module.ai.entity.AiMessageDO;
+import com.campus.contest.module.ai.mapper.AiCallLogMapper;
+import com.campus.contest.module.ai.mapper.AiMessageMapper;
+import com.campus.contest.module.ai.tool.AiTeamResolver;
+import com.campus.contest.module.contest.service.EditionService;
+import com.campus.contest.security.CurrentUserProvider;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+
+/**
+ * SSE 流式服务：参数/归属校验 → 限流 → 异步编排 → 落库 → 按事件顺序下发。
+ *
+ * <p>模型非流式输出，校验通过后本服务按句发送 delta（meta / facts / verdict /
+ * citation 先于 delta），因此前端不会看到“先出现引用、后被撤回”。</p>
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AiChatStreamService {
+
+    private static final String ROLE_USER = "USER";
+    private static final String ROLE_ASSISTANT = "ASSISTANT";
+
+    private final AiProperties properties;
+    private final AiAssistantOrchestrator orchestrator;
+    private final AiRateLimiter rateLimiter;
+    private final LocalConcurrencyLimiter concurrencyLimiter;
+    private final AiMessageMapper messageMapper;
+    private final AiCallLogMapper callLogMapper;
+    private final CurrentUserProvider currentUserProvider;
+    private final ObjectMapper objectMapper;
+    private final Clock clock;
+    private final ExecutorService aiExecutor;
+    private final EditionService editionService;
+    private final AiTeamResolver teamResolver;
+
+    public void stream(AiChatRequest request, SseEmitter emitter) {
+        validate(request);
+        Long userId = currentUserProvider.requireUserId();
+        if (request.editionId() != null) {
+            editionService.get(request.editionId());
+        }
+        if (request.teamId() != null) {
+            if (request.editionId() == null) {
+                throw new BizException(ErrorCode.INVALID_PARAM.getCode(), "teamId 必须与 editionId 同时提供");
+            }
+            AiTeamResolver.Resolution resolution = teamResolver.resolve(
+                    userId, request.editionId(), request.teamId());
+            if (resolution.status() == AiTeamResolver.Status.FORBIDDEN) {
+                throw new BizException(
+                        ErrorCode.DATA_FORBIDDEN.getCode(),
+                        ErrorCode.DATA_FORBIDDEN.getMessage()
+                );
+            }
+            if (resolution.status() != AiTeamResolver.Status.FOUND) {
+                throw new BizException(
+                        ErrorCode.RESOURCE_NOT_FOUND.getCode(),
+                        ErrorCode.RESOURCE_NOT_FOUND.getMessage()
+                );
+            }
+        }
+        if (StringUtils.hasText(request.conversationId())) {
+            long owned = messageMapper.selectCount(Wrappers.<AiMessageDO>lambdaQuery()
+                    .eq(AiMessageDO::getUserId, userId)
+                    .eq(AiMessageDO::getConversationId, request.conversationId().trim()));
+            if (owned == 0) {
+                throw new BizException(
+                        ErrorCode.RESOURCE_NOT_FOUND.getCode(),
+                        ErrorCode.RESOURCE_NOT_FOUND.getMessage()
+                );
+            }
+        }
+        rateLimiter.check(userId);
+        String traceId = TraceContext.currentTraceId();
+        if (!StringUtils.hasText(traceId)) {
+            traceId = TraceContext.startTrace();
+        }
+        String finalTraceId = traceId;
+        aiExecutor.submit(() -> run(request, userId, finalTraceId, emitter));
+    }
+
+    private void run(AiChatRequest request, Long userId, String traceId, SseEmitter emitter) {
+        long taskStart = System.currentTimeMillis();
+        boolean acquired = false;
+        try {
+            acquired = concurrencyLimiter.tryAcquire();
+            AiTurn turn = orchestrator.answer(request, traceId, !acquired);
+            if (!acquired) {
+                turn = new AiTurn(
+                        turn.traceId(), turn.userId(), turn.conversationId(), turn.messageId(),
+                        turn.intent(), turn.answer(), turn.citations(), turn.facts(), turn.verdict(),
+                        turn.guard(), turn.refused(), true, "CONCURRENCY_QUEUE_TIMEOUT",
+                        "DEGRADED", null, turn.model(), turn.tokensIn(), turn.tokensOut(),
+                        turn.modelFirstTokenMs(), turn.firstByteMs(), turn.totalMs(),
+                        turn.toolSummaryJson(), turn.retrievalSummaryJson(),
+                        turn.promptVersion(), turn.validSegments()
+                );
+            }
+            persist(request, turn);
+            emit(turn, emitter, taskStart);
+        } catch (Exception exception) {
+            log.warn("AI stream failed: {}", exception.getClass().getSimpleName());
+            try {
+                Map<String, Object> error = new LinkedHashMap<>();
+                int code = exception instanceof BizException biz
+                        ? biz.getCode()
+                        : ErrorCode.INTERNAL_ERROR.getCode();
+                error.put("code", code);
+                error.put("message", exception instanceof BizException biz
+                        ? biz.getMessage()
+                        : "AI 助手暂时不可用");
+                error.put("retryable", true);
+                emitter.send(SseEmitter.event().name("error").data(error));
+            } catch (Exception ignored) {
+                // 连接可能已断开
+            }
+        } finally {
+            if (acquired) {
+                concurrencyLimiter.release();
+            }
+            try {
+                emitter.complete();
+            } catch (Exception ignored) {
+                // 客户端可能已断开
+            }
+        }
+    }
+
+    private void emit(AiTurn turn, SseEmitter emitter, long taskStart) throws Exception {
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("trace_id", turn.traceId());
+        meta.put("conversation_id", turn.conversationId());
+        meta.put("message_id", turn.messageId());
+        meta.put("model", turn.model());
+        meta.put("prompt_version", turn.promptVersion());
+        meta.put("intent", turn.intent() == null ? null : turn.intent().name());
+        meta.put("answer_mode", "post_validated_stream");
+        emitter.send(SseEmitter.event().name("meta").data(meta));
+
+        Map<String, Object> factsEvent = new LinkedHashMap<>();
+        factsEvent.put("as_of", turn.verdict() == null
+                ? OffsetDateTime.now(clock.withZone(java.time.ZoneId.of("Asia/Shanghai"))).toString()
+                : turn.verdict().asOf());
+        factsEvent.put("items", factItems(turn));
+        emitter.send(SseEmitter.event().name("facts").data(factsEvent));
+
+        if (turn.verdict() != null) {
+            emitter.send(SseEmitter.event().name("verdict").data(turn.verdict()));
+        }
+        for (Citation citation : turn.citations()) {
+            emitter.send(SseEmitter.event().name("citation").data(citation));
+        }
+
+        long firstByteMs = -1L;
+        List<String> deltas = deltas(turn.answer());
+        for (String delta : deltas) {
+            if (firstByteMs < 0) {
+                firstByteMs = System.currentTimeMillis() - taskStart;
+            }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("text", delta);
+            emitter.send(SseEmitter.event().name("delta").data(payload));
+        }
+        if (firstByteMs < 0) {
+            firstByteMs = System.currentTimeMillis() - taskStart;
+        }
+
+        Map<String, Object> done = new LinkedHashMap<>();
+        done.put("finish_reason", turn.status());
+        done.put("tokens_in", turn.tokensIn());
+        done.put("tokens_out", turn.tokensOut());
+        done.put("model_first_token_ms", turn.modelFirstTokenMs());
+        done.put("first_byte_ms", firstByteMs);
+        done.put("total_ms", System.currentTimeMillis() - taskStart);
+        done.put("degraded", turn.degraded());
+        done.put("degrade_reason", turn.degradeReason());
+        done.put("guard", guardMap(turn.guard()));
+        emitter.send(SseEmitter.event().name("done").data(done));
+    }
+
+    private List<Map<String, Object>> factItems(AiTurn turn) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        if (turn.facts() == null) {
+            return items;
+        }
+        String asOf = turn.verdict() == null
+                ? OffsetDateTime.now(clock.withZone(java.time.ZoneId.of("Asia/Shanghai"))).toString()
+                : turn.verdict().asOf();
+        for (Map.Entry<String, Object> entry : turn.facts().entrySet()) {
+            if (entry.getKey().startsWith("tool_error_")) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("key", entry.getKey());
+            item.put("value", entry.getValue());
+            item.put("source", "DB");
+            item.put("as_of", asOf);
+            items.add(item);
+        }
+        return items;
+    }
+
+    private Map<String, Object> guardMap(GuardStats stats) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        if (stats == null) {
+            return map;
+        }
+        map.put("doc", stats.doc());
+        map.put("db", stats.db());
+        map.put("transition", stats.transition());
+        map.put("dropped", stats.dropped());
+        map.put("total_fact_segments", stats.totalFactSegments());
+        map.put("refused", stats.refused());
+        map.put("eligibility_covered", stats.eligibilityCovered());
+        map.put("missing_fact_keys", stats.missingFactKeys());
+        map.put("conflict_dropped", stats.conflictDropped());
+        return map;
+    }
+
+    private List<String> deltas(String answer) {
+        List<String> result = new ArrayList<>();
+        if (!StringUtils.hasText(answer)) {
+            return result;
+        }
+        for (String line : answer.split("\\n")) {
+            if (!line.isBlank()) {
+                result.add(line.trim());
+            }
+        }
+        return result;
+    }
+
+    private void persist(AiChatRequest request, AiTurn turn) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        try {
+            AiMessageDO userMessage = new AiMessageDO();
+            userMessage.setUserId(turn.userId());
+            userMessage.setConversationId(turn.conversationId());
+            userMessage.setRole(ROLE_USER);
+            userMessage.setContent(request.message().trim());
+            userMessage.setTraceId(turn.traceId());
+            userMessage.setCreatedAt(now);
+            messageMapper.insert(userMessage);
+
+            AiMessageDO assistantMessage = new AiMessageDO();
+            assistantMessage.setId(turn.messageId());
+            assistantMessage.setUserId(turn.userId());
+            assistantMessage.setConversationId(turn.conversationId());
+            assistantMessage.setRole(ROLE_ASSISTANT);
+            assistantMessage.setContent(turn.answer());
+            assistantMessage.setCitationsJson(writeJson(turn.citations()));
+            Map<String, Object> factsPayload = new LinkedHashMap<>();
+            factsPayload.put("facts", turn.facts());
+            factsPayload.put("verdict", turn.verdict());
+            factsPayload.put("guard", guardMap(turn.guard()));
+            assistantMessage.setFactsJson(writeJson(factsPayload));
+            assistantMessage.setTraceId(turn.traceId());
+            assistantMessage.setCreatedAt(now);
+            messageMapper.insert(assistantMessage);
+        } catch (Exception exception) {
+            log.warn("persist AI messages failed: {}", exception.getClass().getSimpleName());
+        }
+        try {
+            AiCallLogDO callLog = new AiCallLogDO();
+            callLog.setTraceId(turn.traceId());
+            callLog.setUserId(turn.userId());
+            callLog.setConversationId(turn.conversationId());
+            callLog.setMessageId(turn.messageId());
+            callLog.setIntent(turn.intent() == null ? null : turn.intent().name());
+            callLog.setPromptVersion(turn.promptVersion());
+            callLog.setModel(turn.model());
+            callLog.setTokensIn(turn.tokensIn());
+            callLog.setTokensOut(turn.tokensOut());
+            callLog.setModelFirstTokenMs(turn.modelFirstTokenMs());
+            callLog.setFirstByteMs(turn.firstByteMs());
+            callLog.setTotalMs(turn.totalMs());
+            callLog.setToolJson(turn.toolSummaryJson());
+            callLog.setRetrievalJson(turn.retrievalSummaryJson());
+            callLog.setGuardJson(writeJson(guardMap(turn.guard())));
+            callLog.setStatus(turn.status());
+            callLog.setErrorCode(turn.errorCode());
+            callLog.setCreatedAt(now);
+            callLogMapper.insert(callLog);
+        } catch (Exception exception) {
+            log.warn("persist AI call log failed: {}", exception.getClass().getSimpleName());
+        }
+    }
+
+    private void validate(AiChatRequest request) {
+        if (request == null || !StringUtils.hasText(request.message())) {
+            throw new BizException(ErrorCode.INVALID_PARAM.getCode(), "message 不能为空");
+        }
+        String message = request.message().trim();
+        if (message.length() > 2000) {
+            throw new BizException(ErrorCode.INVALID_PARAM.getCode(), "message 长度不能超过 2000");
+        }
+        if (StringUtils.hasText(request.conversationId())
+                && request.conversationId().trim().length() > 64) {
+            throw new BizException(ErrorCode.INVALID_PARAM.getCode(), "conversationId 过长");
+        }
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception exception) {
+            return "null";
+        }
+    }
+}

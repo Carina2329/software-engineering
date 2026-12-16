@@ -1,0 +1,399 @@
+package com.campus.contest.module.ai.service;
+
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.campus.contest.ai.client.ChatCompletionRequest;
+import com.campus.contest.ai.client.ChatCompletionResult;
+import com.campus.contest.ai.client.ChatMessage;
+import com.campus.contest.ai.client.ChatModelClient;
+import com.campus.contest.ai.config.AiProperties;
+import com.campus.contest.ai.guard.Citation;
+import com.campus.contest.ai.guard.GuardResult;
+import com.campus.contest.ai.guard.GuardStats;
+import com.campus.contest.ai.guard.ModelAnswerParseException;
+import com.campus.contest.ai.guard.ModelAnswerParser;
+import com.campus.contest.ai.guard.ModelSegment;
+import com.campus.contest.common.trace.TraceContext;
+import com.campus.contest.module.ai.dto.AiChatRequest;
+import com.campus.contest.module.ai.tool.ToolRequest;
+import com.campus.contest.module.ai.tool.ToolResult;
+import com.campus.contest.module.ai.tool.AiToolRegistry;
+import com.campus.contest.module.knowledge.model.KnowledgeRetrievalResult;
+import com.campus.contest.module.knowledge.model.RetrievedChunk;
+import com.campus.contest.module.knowledge.service.KnowledgeRetrievalService;
+import com.campus.contest.security.CurrentUserProvider;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * v1 问答编排：
+ * 意图路由 → 固定先检索 → 按意图白名单调只读工具 → 资格 verdict →
+ * 模型结构化输出 → 引用/资格覆盖校验 → 降级兜底。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AiAssistantOrchestrator {
+
+    private final AiProperties properties;
+    private final IntentRouter intentRouter;
+    private final KnowledgeRetrievalService retrievalService;
+    private final AiToolRegistry toolRegistry;
+    private final EligibilityVerdictBuilder verdictBuilder;
+    private final OutputCitationGuard citationGuard;
+    private final ModelAnswerParser answerParser;
+    private final PromptRegistry promptRegistry;
+    private final ChatModelClient chatModelClient;
+    private final CurrentUserProvider currentUserProvider;
+    private final ObjectMapper objectMapper;
+    private final Clock clock;
+
+    public AiTurn answer(AiChatRequest request, String traceId, boolean skipModel) {
+        long start = System.currentTimeMillis();
+        Long userId = currentUserProvider.requireUserId();
+        String conversationId = StringUtils.hasText(request.conversationId())
+                ? request.conversationId().trim()
+                : UUID.randomUUID().toString();
+        Long messageId = IdWorker.getId();
+        String actualTraceId = StringUtils.hasText(traceId) ? traceId : TraceContext.currentTraceId();
+        if (!StringUtils.hasText(actualTraceId)) {
+            actualTraceId = TraceContext.startTrace();
+        }
+        String question = sanitizeMessage(request.message());
+        AiIntent intent = intentRouter.route(question);
+
+        if (intent == AiIntent.OUT_OF_SCOPE) {
+            return refusedTurn(
+                    userId, conversationId, messageId, actualTraceId, intent,
+                    "我只能回答学科竞赛规则与报名相关问题，不能预测获奖、评分或代写作品。",
+                    Map.of(), null, start, "OUT_OF_SCOPE"
+            );
+        }
+
+        KnowledgeRetrievalResult retrieval = retrievalService.retrieve(question, request.editionId());
+        Map<String, Object> facts = new LinkedHashMap<>();
+        EligibilityVerdict verdict = null;
+        List<Map<String, Object>> toolSummary = new ArrayList<>();
+        List<String> toolNames = planTools(intent, request);
+
+        for (String toolName : toolNames) {
+            long toolStart = System.currentTimeMillis();
+            try {
+                ToolResult result = toolRegistry.execute(
+                        toolName,
+                        new ToolRequest(request.editionId(), request.teamId(), question)
+                );
+                facts.putAll(result.facts());
+                if (result.verdict() != null) {
+                    verdict = result.verdict();
+                    facts.putAll(verdictBuilder.facts(verdict));
+                }
+                toolSummary.add(toolSummaryItem(toolName, true, result.facts().keySet().size(),
+                        System.currentTimeMillis() - toolStart, null));
+            } catch (Exception exception) {
+                Map<String, Object> error = new LinkedHashMap<>();
+                error.put("error", "TOOL_FAILED");
+                facts.put("tool_error_" + toolName, exception.getMessage());
+                toolSummary.add(toolSummaryItem(toolName, false, 0,
+                        System.currentTimeMillis() - toolStart, exception.getClass().getSimpleName()));
+            }
+        }
+        boolean eligibilityIntent = intent == AiIntent.ELIGIBILITY;
+        String toolSummaryJson = writeJson(toolSummary);
+        String retrievalSummaryJson = writeJson(retrievalSummary(retrieval));
+
+        if (retrieval.chunks().isEmpty() && facts.isEmpty() && verdict == null) {
+            return refusedTurn(
+                    userId, conversationId, messageId, actualTraceId, intent,
+                    "当前知识库无法确认该问题，请查看届次详情页或联系管理员，或补充更具体的比赛届次信息。",
+                    facts, verdict, start, "NO_EVIDENCE"
+            );
+        }
+
+        if (!properties.isEnabled() || skipModel) {
+            return degradedTurn(
+                    userId, conversationId, messageId, actualTraceId, intent,
+                    facts, verdict, start, "MODEL_DISABLED",
+                    toolSummaryJson, retrievalSummaryJson, eligibilityIntent
+            );
+        }
+
+        try {
+            ModelCallResult callResult = callModelWithRepair(
+                    question,
+                    request.editionId(),
+                    facts,
+                    verdict,
+                    retrieval.chunks(),
+                    eligibilityIntent
+            );
+            GuardResult guarded = citationGuard.guard(
+                    callResult.segments(),
+                    retrieval.chunks(),
+                    facts,
+                    verdict,
+                    eligibilityIntent
+            );
+            if (guarded.stats().refused()) {
+                String fallbackAnswer = eligibilityIntent && verdict != null
+                        ? verdict.headline() + "\n模型解释未通过引用校验，以上为后端确定性结论，请按阻断原因修正后重试。"
+                        : "当前知识库无法确认该问题，请查看届次详情页或联系管理员。";
+                boolean degraded = eligibilityIntent && verdict != null;
+                return new AiTurn(
+                        actualTraceId, userId, conversationId, messageId, intent,
+                        fallbackAnswer,
+                        eligibilityIntent && verdict != null ? List.of() : guarded.citations(),
+                        facts, verdict, guarded.stats(),
+                        !degraded, degraded, "GUARD_REFUSED",
+                        degraded ? "DEGRADED" : "REFUSED", null,
+                        properties.getChatModel(), callResult.promptTokens(), callResult.completionTokens(),
+                        callResult.latencyMs(), System.currentTimeMillis() - start,
+                        System.currentTimeMillis() - start,
+                        toolSummaryJson, retrievalSummaryJson, properties.getPromptVersion(),
+                        eligibilityIntent && verdict != null ? List.of() : guarded.validSegments()
+                );
+            }
+            String answer = guarded.answer().isBlank()
+                    ? "当前知识库无法确认该问题，请查看届次详情页或联系管理员。"
+                    : guarded.answer();
+            long total = System.currentTimeMillis() - start;
+            return new AiTurn(
+                    actualTraceId, userId, conversationId, messageId, intent,
+                    answer, guarded.citations(), facts, verdict, guarded.stats(),
+                    false, false, null, "OK", null,
+                    properties.getChatModel(), callResult.promptTokens(), callResult.completionTokens(),
+                    callResult.latencyMs(), total, total,
+                    toolSummaryJson, retrievalSummaryJson, properties.getPromptVersion(),
+                    guarded.validSegments()
+            );
+        } catch (ModelAnswerParseException exception) {
+            log.warn("AI answer parse failed after retry");
+            return degradedTurn(
+                    userId, conversationId, messageId, actualTraceId, intent,
+                    facts, verdict, start, "PARSE_FAILED",
+                    toolSummaryJson, retrievalSummaryJson, eligibilityIntent
+            );
+        } catch (Exception exception) {
+            log.warn("AI model call failed: {}", exception.getClass().getSimpleName());
+            return degradedTurn(
+                    userId, conversationId, messageId, actualTraceId, intent,
+                    facts, verdict, start, "MODEL_UNAVAILABLE",
+                    toolSummaryJson, retrievalSummaryJson, eligibilityIntent
+            );
+        }
+    }
+
+    private ModelCallResult callModelWithRepair(
+            String question,
+            Long editionId,
+            Map<String, Object> facts,
+            EligibilityVerdict verdict,
+            List<RetrievedChunk> chunks,
+            boolean eligibilityIntent
+    ) {
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(new ChatMessage("system", promptRegistry.systemPrompt(eligibilityIntent)));
+        messages.add(new ChatMessage("user", promptRegistry.userPrompt(
+                question, editionId, facts, verdict, chunks)));
+        ChatCompletionResult first = chatModelClient.complete(new ChatCompletionRequest(
+                messages,
+                "assistant_answer",
+                promptRegistry.answerJsonSchema(),
+                List.of(),
+                0.1,
+                800
+        ));
+        try {
+            return new ModelCallResult(
+                    answerParser.parse(first.content()),
+                    first.promptTokens(),
+                    first.completionTokens(),
+                    first.latencyMs()
+            );
+        } catch (ModelAnswerParseException firstFailure) {
+            if (!StringUtils.hasText(first.content())) {
+                throw firstFailure;
+            }
+            List<ChatMessage> repair = new ArrayList<>(messages);
+            repair.add(new ChatMessage("assistant", first.content()));
+            repair.add(new ChatMessage("user",
+                    "上一次输出不符合 JSON Schema。请只输出合法 JSON 对象 {\"segments\":[...]}，不要解释，不要代码块。"));
+            ChatCompletionResult second = chatModelClient.complete(new ChatCompletionRequest(
+                    repair,
+                    "assistant_answer",
+                    promptRegistry.answerJsonSchema(),
+                    List.of(),
+                    0.0,
+                    800
+            ));
+            return new ModelCallResult(
+                    answerParser.parse(second.content()),
+                    first.promptTokens() + second.promptTokens(),
+                    first.completionTokens() + second.completionTokens(),
+                    first.latencyMs() + second.latencyMs()
+            );
+        }
+    }
+
+    private List<String> planTools(AiIntent intent, AiChatRequest request) {
+        List<String> tools = new ArrayList<>();
+        tools.add("getMyContext");
+        if (intent == AiIntent.ELIGIBILITY) {
+            tools.add("checkCanRegister");
+        }
+        if (intent == AiIntent.MY_STATUS && request.editionId() != null) {
+            tools.add("getMyTeamStatus");
+        }
+        if (request.editionId() != null && tools.size() < 4) {
+            tools.add("getEditionBrief");
+        }
+        return tools.size() <= 4 ? tools : tools.subList(0, 4);
+    }
+
+    private AiTurn refusedTurn(
+            Long userId,
+            String conversationId,
+            Long messageId,
+            String traceId,
+            AiIntent intent,
+            String answer,
+            Map<String, Object> facts,
+            EligibilityVerdict verdict,
+            long start,
+            String status
+    ) {
+        long total = System.currentTimeMillis() - start;
+        GuardStats stats = new GuardStats(0, 0, 0, 0, 0, true,
+                intent != AiIntent.ELIGIBILITY || verdict != null, List.of(), 0);
+        return new AiTurn(
+                traceId, userId, conversationId, messageId, intent, answer,
+                List.of(), facts, verdict, stats, true, false, status, "REFUSED", null,
+                properties.getChatModel(), 0, 0, 0, total, total,
+                "[]", "[]", properties.getPromptVersion(), List.of()
+        );
+    }
+
+    private AiTurn degradedTurn(
+            Long userId,
+            String conversationId,
+            Long messageId,
+            String traceId,
+            AiIntent intent,
+            Map<String, Object> facts,
+            EligibilityVerdict verdict,
+            long start,
+            String reason,
+            String toolSummaryJson,
+            String retrievalSummaryJson,
+            boolean eligibilityIntent
+    ) {
+        long total = System.currentTimeMillis() - start;
+        String answer = degradedAnswer(facts, verdict, eligibilityIntent);
+        GuardStats stats = new GuardStats(0, 0, 0, 0, 0, false,
+                !eligibilityIntent || verdict != null, List.of(), 0);
+        return new AiTurn(
+                traceId, userId, conversationId, messageId, intent, answer,
+                List.of(), facts, verdict, stats, false, true, reason, "DEGRADED", null,
+                properties.getChatModel(), 0, 0, 0, total, total,
+                toolSummaryJson, retrievalSummaryJson, properties.getPromptVersion(), List.of()
+        );
+    }
+
+    private String degradedAnswer(
+            Map<String, Object> facts,
+            EligibilityVerdict verdict,
+            boolean eligibilityIntent
+    ) {
+        if (eligibilityIntent && verdict != null) {
+            return "AI 解释暂不可用，以下为后端确定性资格结论：\n"
+                    + verdict.headline()
+                    + "\n请按阻断原因修正后重试，或查看届次详情页。";
+        }
+        List<String> lines = new ArrayList<>();
+        appendFactLine(lines, facts, "edition_name", "比赛届次");
+        appendFactLine(lines, facts, "edition_status", "届次状态");
+        appendFactLine(lines, facts, "register_deadline", "报名截止");
+        appendFactLine(lines, facts, "work_deadline", "作品截止");
+        appendFactLine(lines, facts, "min_team_size", "最少人数");
+        appendFactLine(lines, facts, "max_team_size", "最多人数");
+        appendFactLine(lines, facts, "max_teams_per_teacher", "教师指导上限");
+        if (lines.isEmpty()) {
+            return "当前知识库无法确认该问题，请查看届次详情页或联系管理员。";
+        }
+        return "AI 解释暂不可用，以下为数据库速查信息：\n- "
+                + String.join("\n- ", lines)
+                + "\n请以届次详情页为准。";
+    }
+
+    @SuppressWarnings("unchecked")
+    private void appendFactLine(List<String> lines, Map<String, Object> facts, String key, String label) {
+        Object value = facts.get(key);
+        if (value == null) {
+            return;
+        }
+        if (value instanceof Map<?, ?> map && key.equals("my_school_quota")) {
+            return;
+        }
+        lines.add(label + "：" + value);
+    }
+
+    private Map<String, Object> toolSummaryItem(
+            String toolName,
+            boolean ok,
+            int factCount,
+            long costMs,
+            String error
+    ) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("tool", toolName);
+        item.put("ok", ok);
+        item.put("fact_count", factCount);
+        item.put("cost_ms", costMs);
+        item.put("error", error);
+        return item;
+    }
+
+    private List<Map<String, Object>> retrievalSummary(KnowledgeRetrievalResult result) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (RetrievedChunk chunk : result.chunks()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("citation_id", chunk.citationId());
+            item.put("chunk_id", chunk.chunkKey());
+            item.put("score", chunk.score());
+            items.add(item);
+        }
+        return items;
+    }
+
+    private String sanitizeMessage(String message) {
+        if (message == null) {
+            return "";
+        }
+        return message.replaceAll("[\\p{Cntrl}&&[^\r\n\t]]", "").trim();
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception exception) {
+            return "[]";
+        }
+    }
+
+    private record ModelCallResult(
+            List<ModelSegment> segments,
+            int promptTokens,
+            int completionTokens,
+            long latencyMs
+    ) {
+    }
+}

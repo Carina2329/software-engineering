@@ -1,0 +1,139 @@
+package com.campus.contest.module.knowledge.service;
+
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.campus.contest.ai.client.EmbeddingClient;
+import com.campus.contest.ai.config.AiProperties;
+import com.campus.contest.common.BizException;
+import com.campus.contest.module.contest.mapper.ContestEditionMapper;
+import com.campus.contest.module.knowledge.entity.KnowledgeChunkDO;
+import com.campus.contest.module.knowledge.entity.KnowledgeDocDO;
+import com.campus.contest.module.knowledge.enums.KnowledgeDocStatus;
+import com.campus.contest.module.knowledge.mapper.KnowledgeChunkMapper;
+import com.campus.contest.module.knowledge.mapper.KnowledgeDocMapper;
+import com.campus.contest.module.knowledge.model.BulkIndexResult;
+import com.campus.contest.module.knowledge.model.IndexVerifyResult;
+import com.campus.contest.module.knowledge.model.KnowledgeIndexDocument;
+import com.campus.contest.module.knowledge.model.KnowledgeIngestCommand;
+import com.campus.contest.storage.StorageService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class KnowledgeIngestServiceTest {
+
+    @Mock
+    private AiProperties properties;
+    @Mock
+    private EmbeddingClient embeddingClient;
+    @Mock
+    private KnowledgeIndexGateway indexGateway;
+    @Mock
+    private KnowledgeDocMapper docMapper;
+    @Mock
+    private KnowledgeChunkMapper chunkMapper;
+    @Mock
+    private ContestEditionMapper editionMapper;
+    @Mock
+    private StorageService storageService;
+
+    private KnowledgeIngestService service;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(properties.getChunkSize()).thenReturn(500);
+        lenient().when(properties.getChunkOverlap()).thenReturn(50);
+        lenient().when(storageService.type()).thenReturn(1);
+        service = new KnowledgeIngestService(
+                properties,
+                new KnowledgeChunker(),
+                embeddingClient,
+                indexGateway,
+                docMapper,
+                chunkMapper,
+                editionMapper,
+                storageService,
+                Clock.fixed(Instant.parse("2026-12-16T02:00:00Z"), ZoneId.of("Asia/Shanghai"))
+        );
+    }
+
+    @Test
+    void ingests_markdown_publishes_and_verifies_es_ids(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("rules.md");
+        Files.writeString(file, "# 报名规则\n第一条 报名截止时间为 2027 年 1 月 14 日 23:59。\n第二条 每队不超过 5 人。\n",
+                StandardCharsets.UTF_8);
+        when(docMapper.selectOne(any(Wrapper.class))).thenReturn(null);
+        doAnswer(invocation -> {
+            KnowledgeDocDO doc = invocation.getArgument(0);
+            doc.setId(10L);
+            return 1;
+        }).when(docMapper).insert(any(KnowledgeDocDO.class));
+        when(chunkMapper.insert(any(KnowledgeChunkDO.class))).thenReturn(1);
+        when(embeddingClient.embed(anyList())).thenAnswer(invocation -> {
+            List<String> texts = invocation.getArgument(0);
+            return texts.stream().map(text -> new float[]{0.1f, 0.2f}).toList();
+        });
+        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyCollection())).thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
+
+        KnowledgeIngestCommand command = new KnowledgeIngestCommand(
+                file, "报名规则", "GLOBAL", "0", null, null, null, null,
+                1L, null, null, true
+        );
+        KnowledgeDocDO doc = service.ingest(command);
+
+        assertThat(doc.getId()).isEqualTo(10L);
+        assertThat(doc.getStatus()).isEqualTo(KnowledgeDocStatus.PUBLISHED.name());
+        assertThat(doc.getVersion()).isEqualTo(1);
+        assertThat(doc.getStorageType()).isEqualTo("local");
+        assertThat(doc.getStoragePath()).startsWith("ai/knowledge/");
+        assertThat(doc.getPublishedAt()).isNotNull();
+        verify(storageService).write(any(String.class), any());
+        verify(indexGateway).ensureIndex();
+        verify(indexGateway).switchAlias();
+        verify(indexGateway).verifyIds(anyCollection());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<KnowledgeIndexDocument>> captor = ArgumentCaptor.forClass(List.class);
+        verify(indexGateway).bulkIndex(captor.capture());
+        assertThat(captor.getValue()).isNotEmpty();
+        assertThat(captor.getValue().get(0).chunkId()).startsWith("10#1#");
+        assertThat(captor.getValue().get(0).visibility()).isEqualTo("PUBLIC");
+    }
+
+    @Test
+    void rejects_pdf_in_v1(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("rules.pdf");
+        Files.writeString(file, "pdf", StandardCharsets.UTF_8);
+        KnowledgeIngestCommand command = new KnowledgeIngestCommand(
+                file, "规则", "GLOBAL", "0", null, null, null, null,
+                1L, null, null, true
+        );
+        assertThatThrownBy(() -> service.ingest(command))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("MD/TXT");
+    }
+}
