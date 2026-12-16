@@ -5,7 +5,6 @@ import type { FormInstance, FormRules } from 'element-plus'
 import {
   createIdempotencyKey,
   createRole,
-  getErrorMessage,
   getRolePermissions,
   listRoles,
   updateRole,
@@ -14,6 +13,9 @@ import {
 import { DATA_SCOPE_LABELS, DATA_SCOPE_OPTIONS } from '../../types/rbac'
 import type { DataScope, Role, RoleCreateRequest, RolePermissionData } from '../../types/rbac'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import { getUserFacingError } from '../../utils/userFacingError'
+import AdminListPage from '../../components/admin/AdminListPage.vue'
+import PageState from '../../components/common/PageState.vue'
 import PermissionTree from './components/PermissionTree.vue'
 
 interface PermissionTreeInstance {
@@ -28,7 +30,10 @@ const canViewAuthorize = computed(() => hasPermission('system:role:list'))
 const canAuthorize = computed(() => hasPermission('system:role:authorize'))
 
 const loading = ref(false)
+const loaded = ref(false)
+const loadError = ref('')
 const roles = ref<Role[]>([])
+const initialLoading = computed(() => loading.value && !loaded.value)
 
 const createVisible = ref(false)
 const createSaving = ref(false)
@@ -78,14 +83,24 @@ const permissionTreeRef = ref<PermissionTreeInstance | null>(null)
 const dataScopeLabel = (value: DataScope): string => DATA_SCOPE_LABELS[value] ?? value
 
 const loadRoles = async (): Promise<void> => {
+  if (loading.value) return
   loading.value = true
+  loadError.value = ''
   try {
     roles.value = await listRoles()
+    loaded.value = true
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, '角色列表加载失败'))
+    loadError.value = getUserFacingError(error, '角色列表加载失败，请稍后重试')
   } finally {
     loading.value = false
+    loaded.value = true
   }
+}
+
+const retryLoad = (): void => {
+  if (loading.value) return
+  loaded.value = false
+  void loadRoles()
 }
 
 const openCreate = (): void => {
@@ -107,7 +122,7 @@ const handleCreate = async (): Promise<void> => {
     ElMessage.success('角色已创建')
     await loadRoles()
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, '创建角色失败'))
+    ElMessage.error(getUserFacingError(error, '创建角色失败，请稍后重试'))
   } finally {
     createSaving.value = false
   }
@@ -142,7 +157,7 @@ const handleEdit = async (): Promise<void> => {
     editVisible.value = false
     ElMessage.success('角色已更新')
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, '更新角色失败'))
+    ElMessage.error(getUserFacingError(error, '更新角色失败，请稍后重试'))
   } finally {
     editSaving.value = false
   }
@@ -160,7 +175,7 @@ const openAuthorize = async (row: Role): Promise<void> => {
     authorizeData.value = data
     selectedMenuIds.value = [...data.menu_ids]
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, '角色权限加载失败'))
+    ElMessage.error(getUserFacingError(error, '角色权限加载失败，请稍后重试'))
     authorizeVisible.value = false
   } finally {
     authorizeLoading.value = false
@@ -185,7 +200,7 @@ const handleAuthorize = async (): Promise<void> => {
     ElMessage.success('角色授权已保存')
     authorizeVisible.value = false
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, '保存角色授权失败'))
+    ElMessage.error(getUserFacingError(error, '保存角色授权失败，请稍后重试'))
   } finally {
     authorizeSaving.value = false
   }
@@ -198,37 +213,86 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-container">
-    <el-card shadow="never">
-      <template #header>
-        <div class="card-header">
-          <span class="card-title">角色管理</span>
-          <el-button v-if="canCreate" type="primary" @click="openCreate">创建角色</el-button>
-          <span v-else class="card-hint">无创建角色权限</span>
-        </div>
-      </template>
+  <AdminListPage
+    title="角色管理"
+    subtitle="管理系统角色以及角色可使用的数据范围。"
+  >
+    <template #actions>
+      <el-button v-if="canCreate" type="primary" @click="openCreate">
+        创建角色
+      </el-button>
+    </template>
 
-      <el-table v-loading="loading" :data="roles" border row-key="id">
-        <el-table-column prop="role_name" label="角色名称" min-width="140" />
-        <el-table-column prop="role_code" label="角色编码" min-width="130" />
-        <el-table-column label="数据范围" min-width="120">
-          <template #default="{ row }">{{ dataScopeLabel(row.data_scope) }}</template>
-        </el-table-column>
-        <el-table-column prop="version" label="版本" width="80" />
-        <el-table-column label="操作" width="190" fixed="right">
-          <template #default="{ row }">
-            <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="canViewAuthorize" link type="primary" @click="openAuthorize(row)">
-              {{ canAuthorize ? '授权' : '查看授权' }}
+    <PageState v-if="initialLoading" state="loading" title="正在加载角色列表" />
+    <PageState
+      v-else-if="loadError"
+      state="error"
+      title="角色列表加载失败"
+      :description="loadError"
+      @retry="retryLoad"
+    />
+    <PageState
+      v-else-if="roles.length === 0"
+      state="empty"
+      title="暂无角色"
+      description="创建角色后，可以为角色配置功能权限和数据范围。"
+    />
+    <template v-else>
+      <div class="desktop-table">
+        <el-table v-loading="loading" :data="roles" border row-key="id">
+          <el-table-column prop="role_name" label="角色名称" min-width="160" />
+          <el-table-column prop="role_code" label="角色编码" min-width="150" />
+          <el-table-column label="数据范围" min-width="140">
+            <template #default="{ row }">{{ dataScopeLabel(row.data_scope) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="190" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">
+                编辑
+              </el-button>
+              <el-button v-if="canViewAuthorize" link type="primary" @click="openAuthorize(row)">
+                {{ canAuthorize ? '授权' : '查看授权' }}
+              </el-button>
+              <span v-if="!canUpdate && !canViewAuthorize" class="readonly-text">只读</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <ul class="mobile-card-list" aria-label="角色列表">
+        <li v-for="row in roles" :key="row.id" class="mobile-card">
+          <div class="mobile-card__heading">
+            <strong>{{ row.role_name }}</strong>
+            <span>{{ row.role_code }}</span>
+          </div>
+          <p><span>数据范围</span>{{ dataScopeLabel(row.data_scope) }}</p>
+          <div v-if="canUpdate || canViewAuthorize" class="mobile-card__actions">
+            <el-button v-if="canUpdate" type="primary" plain @click="openEdit(row)">
+              编辑角色
             </el-button>
-            <span v-if="!canUpdate && !canViewAuthorize" class="readonly-text">只读</span>
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+            <el-button v-if="canViewAuthorize" plain @click="openAuthorize(row)">
+              {{ canAuthorize ? '配置授权' : '查看授权' }}
+            </el-button>
+          </div>
+          <span v-else class="readonly-text">只读</span>
+        </li>
+      </ul>
+    </template>
 
-    <el-dialog v-model="createVisible" title="创建角色" width="480px" destroy-on-close>
-      <el-form ref="createFormRef" :model="createForm" :rules="createRules" label-width="90px">
+    <el-dialog
+      v-model="createVisible"
+      class="role-dialog"
+      title="创建角色"
+      width="min(480px, 94vw)"
+      top="6vh"
+      destroy-on-close
+    >
+      <el-form
+        ref="createFormRef"
+        :model="createForm"
+        :rules="createRules"
+        label-position="top"
+      >
         <el-form-item label="角色编码" prop="role_code">
           <el-input v-model="createForm.role_code" placeholder="如 OPERATOR" />
         </el-form-item>
@@ -247,10 +311,22 @@ onMounted(() => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="editVisible" title="编辑角色" width="480px" destroy-on-close>
-      <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-width="90px">
+    <el-dialog
+      v-model="editVisible"
+      class="role-dialog"
+      title="编辑角色"
+      width="min(480px, 94vw)"
+      top="6vh"
+      destroy-on-close
+    >
+      <el-form
+        ref="editFormRef"
+        :model="editForm"
+        :rules="editRules"
+        label-position="top"
+      >
         <el-form-item label="角色编码">
-          <span>{{ editingRole?.role_code }}</span>
+          <span class="readonly-value">{{ editingRole?.role_code }}</span>
         </el-form-item>
         <el-form-item label="角色名称" prop="role_name">
           <el-input v-model="editForm.role_name" placeholder="请输入角色名称" />
@@ -267,20 +343,33 @@ onMounted(() => {
       </template>
     </el-dialog>
 
-    <el-drawer v-model="authorizeVisible" title="角色授权" size="520px" destroy-on-close>
+    <el-drawer
+      v-model="authorizeVisible"
+      title="角色授权"
+      size="min(520px, 100vw)"
+      destroy-on-close
+    >
       <div v-loading="authorizeLoading" class="authorize-panel">
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="角色名称">{{ authorizeRole?.role_name }}</el-descriptions-item>
-          <el-descriptions-item label="角色编码">{{ authorizeRole?.role_code }}</el-descriptions-item>
-          <el-descriptions-item label="数据范围">{{ authorizeRole ? dataScopeLabel(authorizeRole.data_scope) : '' }}</el-descriptions-item>
-          <el-descriptions-item label="当前版本">{{ authorizeData?.version ?? authorizeRole?.version }}</el-descriptions-item>
-        </el-descriptions>
+        <div class="authorize-summary">
+          <div>
+            <span>角色</span>
+            <strong>{{ authorizeRole?.role_name }}</strong>
+          </div>
+          <div>
+            <span>角色编码</span>
+            <strong>{{ authorizeRole?.role_code }}</strong>
+          </div>
+          <div>
+            <span>数据范围</span>
+            <strong>{{ authorizeRole ? dataScopeLabel(authorizeRole.data_scope) : '' }}</strong>
+          </div>
+        </div>
         <el-alert
           class="authorize-alert"
           type="info"
           :closable="false"
           show-icon
-          title="勾选目录或菜单会联动选中子节点；保存时同时提交选中节点和半选父节点。"
+          title="选择功能后，会同时选中它下面的操作权限。保存后立即生效。"
         />
         <el-alert
           v-if="!canAuthorize"
@@ -288,7 +377,7 @@ onMounted(() => {
           type="warning"
           :closable="false"
           show-icon
-          title="当前账号仅可查看授权，保存授权需要 system:role:authorize 权限。"
+          title="当前账号只能查看授权，不能修改。"
         />
         <PermissionTree
           v-if="authorizeData"
@@ -303,45 +392,139 @@ onMounted(() => {
         <el-button v-if="canAuthorize" type="primary" :loading="authorizeSaving" @click="handleAuthorize">保存授权</el-button>
       </template>
     </el-drawer>
-  </div>
+  </AdminListPage>
 </template>
 
 <style scoped>
-.page-container {
-  padding: 16px;
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.card-title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.card-hint {
-  font-size: 12px;
-  color: #909399;
-}
-
 .full-width {
   width: 100%;
+}
+
+.desktop-table {
+  min-width: 0;
+}
+
+.desktop-table :deep(.el-button.is-link) {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .authorize-panel {
   min-height: 200px;
 }
 
+.authorize-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.authorize-summary > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+
+.authorize-summary span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.authorize-summary strong {
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
 .authorize-alert {
   margin: 16px 0;
 }
 
+.readonly-value {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 .readonly-text {
-  color: #c0c4cc;
-  font-size: 12px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.mobile-card-list {
+  display: none;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.mobile-card {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.mobile-card__heading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mobile-card__heading strong {
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mobile-card__heading span,
+.mobile-card p span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.mobile-card p {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.mobile-card__actions {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.mobile-card__actions .el-button {
+  flex: 1 1 0;
+}
+
+@media (max-width: 900px) {
+  .desktop-table {
+    display: none;
+  }
+
+  .mobile-card-list {
+    display: grid;
+  }
+}
+
+@media (max-width: 640px) {
+  .authorize-summary {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

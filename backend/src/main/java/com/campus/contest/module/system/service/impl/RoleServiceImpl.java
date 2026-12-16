@@ -57,7 +57,16 @@ import java.util.Set;
 @Slf4j
 public class RoleServiceImpl implements RoleService {
 
-    private static final Set<String> DATA_SCOPES = Set.of("ALL", "SELF", "TEAM", "GUIDED", "ASSIGNED");
+    private static final Set<String> DATA_SCOPES = Set.of(
+            "ALL",
+            "SELF",
+            "TEAM",
+            "GUIDED",
+            "ASSIGNED",
+            "ORGANIZATION",
+            "PROVINCE",
+            "EVENT"
+    );
     private static final String ROLE_CODE_REGEX = "^[A-Z][A-Z0-9_]{1,15}$";
     private static final int ROLE_NAME_MAX_LENGTH = 32;
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
@@ -427,7 +436,9 @@ public class RoleServiceImpl implements RoleService {
     private String normalizeDataScope(String dataScope) {
         String value = dataScope == null ? "" : dataScope.trim().toUpperCase(Locale.ROOT);
         if (!DATA_SCOPES.contains(value)) {
-            throw invalidParam("data_scope 只能是 ALL、SELF、TEAM、GUIDED、ASSIGNED");
+            throw invalidParam(
+                    "data_scope 只能是 ALL、SELF、TEAM、GUIDED、ASSIGNED、ORGANIZATION、PROVINCE、EVENT"
+            );
         }
         return value;
     }

@@ -27,6 +27,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -112,6 +114,28 @@ class RoleServiceImplTest {
         // data_scope 统一大写落库，避免同一枚举出现两种写法
         assertThat(role.getDataScope()).isEqualTo("SELF");
         verify(sideEffectService).audit(eq(OPERATOR_ID), eq("ROLE_CREATE"), anyString(), eq(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ORGANIZATION", "PROVINCE", "EVENT"})
+    @DisplayName("创建角色兼容指定组织、省份和比赛的数据范围")
+    void createRoleAcceptsScopeBackedDataScopes(String dataScope) {
+        when(roleMapper.selectCount(any())).thenReturn(0L);
+        when(roleMapper.insert(any(SysRoleDO.class))).thenAnswer(invocation -> {
+            SysRoleDO entity = invocation.getArgument(0);
+            entity.setId(51L);
+            entity.setVersion(0);
+            return 1;
+        });
+
+        RoleCreateRequest request = new RoleCreateRequest();
+        request.setRoleCode("SCOPE_" + dataScope.substring(0, Math.min(dataScope.length(), 9)));
+        request.setRoleName("范围角色");
+        request.setDataScope(dataScope.toLowerCase());
+
+        RoleVO role = roleService.createRole(request, "role-create-scope-key");
+
+        assertThat(role.getDataScope()).isEqualTo(dataScope);
     }
 
     @Test

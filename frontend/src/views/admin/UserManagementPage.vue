@@ -4,7 +4,6 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import {
   createIdempotencyKey,
-  getErrorMessage,
   listRoles,
   listUsers,
   updateUser,
@@ -12,8 +11,9 @@ import {
 import { USER_STATUS_LABELS, USER_TYPE_OPTIONS } from '../../types/rbac'
 import type { Role, UserItem, UserListQuery, UserStatusValue } from '../../types/rbac'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import { getUserFacingError } from '../../utils/userFacingError'
 import ScopeAssignmentDrawer from '../../components/admin/ScopeAssignmentDrawer.vue'
-import PageHeader from '../../components/common/PageHeader.vue'
+import AdminListPage from '../../components/admin/AdminListPage.vue'
 import FilterPanel from '../../components/common/FilterPanel.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
@@ -68,6 +68,10 @@ const userTypeLabel = (value: string): string =>
 
 const statusLabel = (value: number): string => USER_STATUS_LABELS[value] ?? '未知'
 const statusTone = (value: number): 'success' | 'info' => value === 1 ? 'success' : 'info'
+const roleNameByCode = computed(
+  () => new Map(roles.value.map((role) => [role.role_code, role.role_name])),
+)
+const roleLabel = (code: string): string => roleNameByCode.value.get(code) ?? code
 
 const loadUsers = async (): Promise<void> => {
   if (loading.value) return
@@ -83,7 +87,7 @@ const loadUsers = async (): Promise<void> => {
     total.value = data.total
     loaded.value = true
   } catch (error) {
-    loadError.value = getErrorMessage(error, '用户列表加载失败')
+    loadError.value = getUserFacingError(error, '用户列表加载失败，请稍后重试')
   } finally {
     loading.value = false
     loaded.value = true
@@ -97,7 +101,7 @@ const loadRoles = async (): Promise<void> => {
   try {
     roles.value = await listRoles()
   } catch (error) {
-    rolesError.value = getErrorMessage(error, '角色列表加载失败')
+    rolesError.value = getUserFacingError(error, '角色列表加载失败，请稍后重试')
   } finally {
     rolesLoading.value = false
   }
@@ -191,7 +195,7 @@ const handleSave = async (): Promise<void> => {
     editVisible.value = false
     ElMessage.success('用户信息已更新')
   } catch (error) {
-    const message = getErrorMessage(error, '更新用户失败')
+    const message = getUserFacingError(error, '更新用户失败，请稍后重试')
     if (message.includes('角色')) {
       roleError.value = message
     } else {
@@ -231,110 +235,154 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="user-page">
-    <PageHeader
-      class="user-header"
-      title="用户管理"
-      subtitle="管理账号状态、角色和范围授权；真实权限仍由后端校验。"
-    />
-
-    <FilterPanel
-      title="筛选条件"
-      aria-label="用户管理筛选"
-      :loading="loading"
-      :disabled="loading"
-    >
-      <template #actions>
-        <el-button type="primary" :disabled="loading" @click="handleSearch">查询</el-button>
-        <el-button :disabled="loading" @click="handleReset">重置</el-button>
-      </template>
-      <el-form :inline="true" class="filter-form" @submit.prevent>
-        <el-form-item label="账号">
-          <el-input v-model="filters.username" placeholder="请输入账号" clearable @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item label="用户类型">
-          <el-select v-model="filters.user_type" placeholder="全部" clearable class="filter-select">
-            <el-option v-for="option in USER_TYPE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="filters.status" placeholder="全部" clearable class="filter-select">
-            <el-option label="启用" :value="1" />
-            <el-option label="禁用" :value="0" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-    </FilterPanel>
-
-    <el-card class="result-card" shadow="never">
-      <PageState v-if="initialLoading" state="loading" title="正在加载用户列表" />
-      <PageState
-        v-else-if="loadError"
-        state="error"
-        title="用户列表加载失败"
-        :description="loadError"
-        @retry="retryLoad"
-      />
-      <PageState
-        v-else-if="users.length === 0"
-        state="empty"
-        title="暂无用户数据"
-        description="当前筛选条件下没有匹配用户。可以清空筛选后重试。"
+  <AdminListPage
+    title="用户管理"
+    subtitle="管理用户账号状态、角色和权限范围。"
+  >
+    <template #filters>
+      <FilterPanel
+        embedded
+        aria-label="用户管理筛选"
+        :loading="loading"
+        :disabled="loading"
       >
         <template #actions>
-          <el-button :disabled="loading" @click="handleReset">清空筛选</el-button>
+          <el-button type="primary" :disabled="loading" @click="handleSearch">查询</el-button>
+          <el-button :disabled="loading" @click="handleReset">重置</el-button>
         </template>
-      </PageState>
-      <template v-else>
-        <div class="table-wrap">
-          <el-table v-loading="loading" :data="users" border row-key="id">
-            <el-table-column prop="username" label="账号" min-width="140" />
-            <el-table-column prop="real_name" label="姓名" min-width="110" />
-            <el-table-column label="用户类型" min-width="110">
-              <template #default="{ row }">{{ userTypeLabel(row.user_type) }}</template>
-            </el-table-column>
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }">
-                <StatusTag
-                  :label="statusLabel(row.status)"
-                  :tone="statusTone(row.status)"
-                />
-              </template>
-            </el-table-column>
-            <el-table-column label="角色" min-width="200">
-              <template #default="{ row }">
-                <el-tag v-for="code in row.role_codes" :key="code" class="role-tag" type="primary" effect="plain">
-                  {{ code }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="版本" prop="version" width="80" />
-            <el-table-column label="操作" width="190" fixed="right">
-              <template #default="{ row }">
-                <template v-if="canUpdate || canAssignScope">
-                  <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑</el-button>
-                  <el-button v-if="canAssignScope" link type="primary" @click="openScope(row)">范围授权</el-button>
-                </template>
-                <span v-else class="readonly-text">只读</span>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-        <div class="pagination-bar">
-          <el-pagination
-            :current-page="page"
-            :page-size="size"
-            :page-sizes="[10, 20, 50]"
-            :total="total"
-            :disabled="loading"
-            layout="total, sizes, prev, pager, next"
-            background
-            @current-change="handlePageChange"
-            @size-change="handleSizeChange"
-          />
-        </div>
+        <el-form :inline="true" class="filter-form" @submit.prevent>
+          <el-form-item label="账号">
+            <el-input
+              v-model="filters.username"
+              placeholder="请输入账号"
+              clearable
+              @keyup.enter="handleSearch"
+            />
+          </el-form-item>
+          <el-form-item label="用户类型">
+            <el-select v-model="filters.user_type" placeholder="全部" clearable class="filter-select">
+              <el-option
+                v-for="option in USER_TYPE_OPTIONS"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="filters.status" placeholder="全部" clearable class="filter-select">
+              <el-option label="启用" :value="1" />
+              <el-option label="禁用" :value="0" />
+            </el-select>
+          </el-form-item>
+        </el-form>
+      </FilterPanel>
+    </template>
+
+    <PageState v-if="initialLoading" state="loading" title="正在加载用户列表" />
+    <PageState
+      v-else-if="loadError"
+      state="error"
+      title="用户列表加载失败"
+      :description="loadError"
+      @retry="retryLoad"
+    />
+    <PageState
+      v-else-if="users.length === 0"
+      state="empty"
+      title="暂无用户数据"
+      description="当前筛选条件下没有匹配用户，可以清空筛选后重试。"
+    >
+      <template #actions>
+        <el-button :disabled="loading" @click="handleReset">清空筛选</el-button>
       </template>
-    </el-card>
+    </PageState>
+    <template v-else>
+      <div class="desktop-table table-wrap">
+        <el-table v-loading="loading" :data="users" border row-key="id">
+          <el-table-column label="用户" min-width="150">
+            <template #default="{ row }">
+              <div class="user-cell">
+                <strong>{{ row.real_name || row.username }}</strong>
+                <span>{{ row.username }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="用户类型" min-width="90">
+            <template #default="{ row }">{{ userTypeLabel(row.user_type) }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="72">
+            <template #default="{ row }">
+              <StatusTag :label="statusLabel(row.status)" :tone="statusTone(row.status)" />
+            </template>
+          </el-table-column>
+          <el-table-column label="角色" min-width="180">
+            <template #default="{ row }">
+              <div class="role-list">
+                <span v-for="code in row.role_codes" :key="code" class="role-chip">
+                  <strong>{{ roleLabel(code) }}</strong>
+                  <small>{{ code }}</small>
+                </span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="190" fixed="right">
+            <template #default="{ row }">
+              <template v-if="canUpdate || canAssignScope">
+                <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">
+                  编辑用户
+                </el-button>
+                <el-button v-if="canAssignScope" link type="primary" @click="openScope(row)">
+                  权限范围
+                </el-button>
+              </template>
+              <span v-else class="readonly-text">只读</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <ul class="mobile-card-list" aria-label="用户列表">
+        <li v-for="row in users" :key="row.id" class="mobile-card">
+          <div class="mobile-card__heading">
+            <div>
+              <strong>{{ row.real_name || row.username }}</strong>
+              <span>{{ row.username }} · {{ userTypeLabel(row.user_type) }}</span>
+            </div>
+            <StatusTag :label="statusLabel(row.status)" :tone="statusTone(row.status)" />
+          </div>
+          <div class="role-list">
+            <span v-for="code in row.role_codes" :key="code" class="role-chip">
+              <strong>{{ roleLabel(code) }}</strong>
+              <small>{{ code }}</small>
+            </span>
+          </div>
+          <div v-if="canUpdate || canAssignScope" class="mobile-card__actions">
+            <el-button v-if="canUpdate" type="primary" plain @click="openEdit(row)">
+              编辑用户
+            </el-button>
+            <el-button v-if="canAssignScope" plain @click="openScope(row)">
+              权限范围
+            </el-button>
+          </div>
+          <span v-else class="readonly-text">只读</span>
+        </li>
+      </ul>
+    </template>
+
+    <template v-if="!initialLoading && !loadError && users.length > 0" #footer>
+      <el-pagination
+        :current-page="page"
+        :page-size="size"
+        :page-sizes="[10, 20, 50]"
+        :total="total"
+        :disabled="loading"
+        layout="total, sizes, prev, pager, next"
+        background
+        @current-change="handlePageChange"
+        @size-change="handleSizeChange"
+      />
+    </template>
 
     <el-dialog
       v-model="editVisible"
@@ -399,32 +447,44 @@ onMounted(() => {
       :user-label="scopeUser ? `${scopeUser.real_name}（${scopeUser.username}）` : ''"
       @saved="loadUsers"
     />
-  </div>
+  </AdminListPage>
 </template>
 
 <style scoped>
-.user-page { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-4); }
-.user-header, .filter-panel, .result-card { width: 100%; min-width: 0; max-width: 1180px; margin: 0 auto; }
-.result-card { border-color: var(--color-border); border-radius: var(--radius-lg); }
 .filter-form { width: 100%; min-width: 0; margin: 0; }
 .filter-select { width: 150px; }
 .table-wrap { max-width: 100%; overflow-x: auto; }
-.table-wrap :deep(.el-table) { min-width: 960px; }
+.table-wrap :deep(.el-table) { min-width: 720px; }
 .table-wrap :deep(.el-table .el-button.is-link) { min-width: 44px; min-height: 44px; }
-.pagination-bar { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+.user-cell { display: grid; min-width: 0; gap: 2px; }
+.user-cell strong { color: var(--color-text-primary); overflow-wrap: anywhere; }
+.user-cell span { color: var(--color-text-muted); font-size: var(--font-size-xs); overflow-wrap: anywhere; }
 .role-select { width: 100%; }
 .role-hint { margin-top: 6px; color: var(--color-text-muted); font-size: var(--font-size-xs); }
-.role-tag { margin-right: 6px; margin-bottom: 4px; }
+.role-list { display: flex; min-width: 0; flex-wrap: wrap; gap: var(--space-2); }
+.role-chip { display: inline-grid; gap: 1px; padding: 4px 8px; border: 1px solid var(--color-border-light); border-radius: var(--radius-sm); background: var(--color-bg-subtle); }
+.role-chip strong { color: var(--color-text-primary); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); }
+.role-chip small { color: var(--color-text-muted); font-size: 10px; line-height: 1.2; }
 .readonly-text { color: var(--color-text-disabled); font-size: var(--font-size-xs); }
 .readonly-value { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .form-alert { margin-bottom: var(--space-4); }
-.user-page :deep(.el-dialog__footer .el-button),
-.result-card :deep(.page-state .el-button) { min-width: 44px; min-height: 44px; }
+.mobile-card-list { display: none; gap: var(--space-3); padding: 0; margin: 0; list-style: none; }
+.mobile-card { display: grid; min-width: 0; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-surface); }
+.mobile-card__heading { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.mobile-card__heading > div { display: grid; min-width: 0; gap: var(--space-1); }
+.mobile-card__heading strong { color: var(--color-text-primary); overflow-wrap: anywhere; }
+.mobile-card__heading span { color: var(--color-text-secondary); font-size: var(--font-size-xs); overflow-wrap: anywhere; }
+.mobile-card__actions { display: flex; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-border-light); }
+.mobile-card__actions .el-button { flex: 1 1 0; }
 :deep(.user-edit-dialog .el-dialog__body) { max-height: calc(100vh - 220px); overflow-y: auto; }
+@media (max-width: 900px) {
+  .desktop-table { display: none; }
+  .mobile-card-list { display: grid; }
+}
 @media (max-width: 640px) {
-  .user-page { padding: var(--space-3); }
   .filter-form :deep(.el-form-item) { width: 100%; margin-right: 0; }
   .filter-select { width: 100%; }
-  .pagination-bar { justify-content: flex-start; overflow-x: auto; }
+  .el-pagination { flex-wrap: wrap; justify-content: flex-start; }
+  .el-pagination :deep(.el-pagination__sizes) { display: none; }
 }
 </style>

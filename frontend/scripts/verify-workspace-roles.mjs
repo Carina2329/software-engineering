@@ -7,6 +7,10 @@ const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const appBase = `${process.env.UX_AUDIT_ORIGIN || 'http://127.0.0.1:5173'}/#`
 const appUrl = `${appBase}/`
 const evidenceRoot = path.resolve(process.env.UX_EVIDENCE_DIR || 'evidence/ux-role-home-v1')
+const routeFilters = String(process.env.UX_ROUTE_FILTER || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
 const sessionArgIndex = process.argv.indexOf('--session-dir')
 const sessionDir = sessionArgIndex >= 0
   ? path.resolve(process.argv[sessionArgIndex + 1])
@@ -204,7 +208,10 @@ async function verifyAccount(account, index) {
     return result.result.value
   }
 
-  async function capture(width, height, suffix, url = appUrl) {
+  async function capture(width, height, suffix, url = appUrl, afterReady = null) {
+    if (routeFilters.length > 0 && !routeFilters.some((filter) => suffix.includes(filter))) {
+      return null
+    }
     const expectedHash = new URL(url).hash
     const isRedirectedEditionWorkspace = (
       suffix.startsWith('admin-edition-materials-')
@@ -219,6 +226,8 @@ async function verifyAccount(account, index) {
     await send('Page.navigate', { url })
     const readySelector = suffix.includes('picker')
       ? '.edition-picker, .page-state.is-error, .page-state.is-empty'
+      : suffix.includes('org-')
+        ? '.admin-list-card'
       : suffix.startsWith('contests')
         ? '.contest-list-page'
         : suffix.startsWith('edition-detail')
@@ -250,10 +259,16 @@ async function verifyAccount(account, index) {
       await sleep(100)
     }
     await sleep(250)
+    if (afterReady) {
+      await evaluate(`(${afterReady})()`)
+      await sleep(450)
+    }
     const metrics = await evaluate(`(() => {
       const buttons = Array.from(document.querySelectorAll('button')).filter((button) => {
         const rect = button.getBoundingClientRect()
-        return rect.width > 0 && rect.height > 0
+        return rect.width > 0
+          && rect.height > 0
+          && !button.classList.contains('el-tag__close')
       })
       const searchInput = document.querySelector('.search-native-input')
       const queryButton = document.querySelector('.filter-panel__actions .el-button--primary')
@@ -742,6 +757,69 @@ async function verifyAccount(account, index) {
     routes.push(await capture(375, 900, 'admin-schools-375', `${appBase}/admin/schools`))
     routes.push(await capture(1280, 1000, 'admin-school-affiliations-1280', `${appBase}/admin/school-affiliations`))
     routes.push(await capture(375, 900, 'admin-school-affiliations-375', `${appBase}/admin/school-affiliations`))
+
+    const orgPermissionRoutes = [
+      ['org-users', '/admin/users'],
+      ['org-roles', '/admin/roles'],
+      ['org-menus', '/admin/menus'],
+      ['org-organizations', '/admin/organizations'],
+      ['org-schools', '/admin/schools'],
+      ['org-school-affiliations', '/admin/school-affiliations'],
+    ]
+    for (const [suffix, routePath] of orgPermissionRoutes) {
+      for (const width of [1280, 1024, 768, 375]) {
+        routes.push(await capture(
+          width,
+          900,
+          `${suffix}-${width}`,
+          `${appBase}${routePath}`,
+        ))
+      }
+    }
+    routes.push(await capture(
+      1280,
+      900,
+      'org-menus-search-1280',
+      `${appBase}/admin/menus`,
+      `() => {
+        const input = document.querySelector('.permission-search input')
+        if (!input) return
+        input.value = '角色'
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'org-roles-create-375',
+      `${appBase}/admin/roles`,
+      `() => document.querySelector('.page-header__actions .el-button')?.click()`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'org-roles-auth-375',
+      `${appBase}/admin/roles`,
+      `() => {
+        const button = Array.from(document.querySelectorAll('.mobile-card__actions .el-button'))
+          .find((item) => item.textContent.includes('授权'))
+        button?.click()
+      }`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'org-organizations-create-375',
+      `${appBase}/admin/organizations`,
+      `() => document.querySelector('.page-header__actions .el-button--primary')?.click()`,
+    ))
+    routes.push(await capture(
+      375,
+      900,
+      'org-users-edit-375',
+      `${appBase}/admin/users`,
+      `() => document.querySelector('.mobile-card__actions .el-button')?.click()`,
+    ))
   }
 
   socket.close()
@@ -758,7 +836,7 @@ async function verifyAccount(account, index) {
     midDesktop,
     tablet,
     mobile,
-    routes,
+    routes: routes.filter(Boolean),
     runtimeErrors,
   }
 }
@@ -810,6 +888,7 @@ for (const result of results) {
 
 const failures = results.flatMap((result) =>
   [result.desktop, result.wide, result.ultrawide, result.midDesktop, result.tablet, result.mobile, ...result.routes]
+    .filter(Boolean)
     .filter((item) =>
       item.pageOverflow
       || item.shortButtons.length > 0
