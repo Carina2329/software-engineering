@@ -11,11 +11,21 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 class AuditLogServiceImplTest {
+
+    private static final Clock SHANGHAI_CLOCK = Clock.fixed(
+            Instant.parse("2026-12-16T12:00:00Z"),
+            ZoneId.of("Asia/Shanghai")
+    );
 
     @AfterEach
     void cleanTrace() {
@@ -27,7 +37,8 @@ class AuditLogServiceImplTest {
         String traceId = TraceContext.startTrace();
         SysOperLogMapper mapper = mock(SysOperLogMapper.class);
         ObjectMapper objectMapper = new ObjectMapper();
-        AuditLogServiceImpl service = new AuditLogServiceImpl(mapper, new LogSanitizer(objectMapper));
+        AuditLogServiceImpl service =
+                new AuditLogServiceImpl(mapper, new LogSanitizer(objectMapper), SHANGHAI_CLOCK);
         String params = """
                 {
                   "username": "student_a",
@@ -67,7 +78,8 @@ class AuditLogServiceImplTest {
     void keepsLongAopParamsAsReadableValidSummaryInsteadOfRedactedMarker() throws Exception {
         SysOperLogMapper mapper = mock(SysOperLogMapper.class);
         ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
-        AuditLogServiceImpl service = new AuditLogServiceImpl(mapper, new LogSanitizer(objectMapper));
+        AuditLogServiceImpl service =
+                new AuditLogServiceImpl(mapper, new LogSanitizer(objectMapper), SHANGHAI_CLOCK);
         String params = "{\"password\":\"secret\",\"text\":\"" + "x".repeat(3_000) + "\"}";
 
         service.record(new AuditLogCommand(
@@ -93,5 +105,32 @@ class AuditLogServiceImplTest {
                 .contains("[REDACTED]")
                 .doesNotContain("secret", "[UNSERIALIZABLE]");
         assertThat(stored).isNotEqualTo("[REDACTED]");
+    }
+
+    @Test
+    void writesShanghaiLocalTimeEvenWhenClockZoneIsUtc() {
+        SysOperLogMapper mapper = mock(SysOperLogMapper.class);
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+        Clock utcClock = Clock.fixed(Instant.parse("2026-12-16T12:00:00Z"), ZoneId.of("UTC"));
+        AuditLogServiceImpl service =
+                new AuditLogServiceImpl(mapper, new LogSanitizer(objectMapper), utcClock);
+
+        service.record(new AuditLogCommand(
+                1L,
+                "FILE",
+                "UPLOAD_INIT",
+                "/api/v1/uploads",
+                "POST",
+                null,
+                "127.0.0.1",
+                10,
+                0,
+                null
+        ));
+
+        ArgumentCaptor<SysOperLogDO> captor = ArgumentCaptor.forClass(SysOperLogDO.class);
+        verify(mapper).insert(captor.capture());
+        assertThat(captor.getValue().getCreatedAt())
+                .isEqualTo(LocalDateTime.of(2026, 12, 16, 20, 0));
     }
 }

@@ -44,6 +44,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -106,7 +107,11 @@ class ReviewResultExportMysqlTest {
         cleanup();
         nextAssignmentId = 9_705_000L;
         AuditLogService auditLogService =
-                new AuditLogServiceImpl(operLogMapper, new LogSanitizer(objectMapper));
+                new AuditLogServiceImpl(
+                        operLogMapper,
+                        new LogSanitizer(objectMapper),
+                        Clock.systemUTC()
+                );
         auditService = new ContestAuditService(auditLogService, objectMapper);
         service = service(auditService);
     }

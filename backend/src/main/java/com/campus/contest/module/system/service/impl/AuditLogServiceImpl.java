@@ -9,14 +9,19 @@ import com.campus.contest.module.system.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Service
 @RequiredArgsConstructor
 public class AuditLogServiceImpl implements AuditLogService {
 
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+
     private final SysOperLogMapper operLogMapper;
     private final LogSanitizer logSanitizer;
+    private final Clock clock;
 
     @Override
     public void record(AuditLogCommand command) {
@@ -35,7 +40,7 @@ public class AuditLogServiceImpl implements AuditLogService {
                         ? TraceContext.currentTraceId()
                         : command.traceId()
         );
-        log.setCreatedAt(LocalDateTime.now());
+        log.setCreatedAt(LocalDateTime.ofInstant(clock.instant(), BUSINESS_ZONE));
         log.setCreatedBy(command.userId() == null ? 0L : command.userId());
         log.setDeleted(0);
         log.setVersion(0);

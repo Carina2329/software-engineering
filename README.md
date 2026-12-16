@@ -45,6 +45,8 @@ mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-16-operation-log-permiss
 
 # 3. 启动后端：用 IDEA 打开 backend/，运行 ContestApplication
 #    或命令行：cd backend && mvn spring-boot:run
+#    服务器/容器运行建议设置 TZ=Asia/Shanghai 和 -Duser.timezone=Asia/Shanghai 作为双保险；
+#    业务时间仍统一由应用 Clock 按 Asia/Shanghai 计算，不依赖 JVM 默认时区。
 
 # 4. 启动前端
 cd frontend && pnpm install && pnpm dev
