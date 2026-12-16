@@ -225,6 +225,7 @@ export function buildReviewWorkRows(
   })
   for (const progress of progressItems) {
     if (seen.has(progress.submission_id)) continue
+    seen.add(progress.submission_id)
     const summary = assignmentDetailsAvailable
       ? summarizeAssignments(grouped.get(progress.submission_id) ?? [])
       : summaryFromProgress(progress)
@@ -239,6 +240,27 @@ export function buildReviewWorkRows(
       state: reviewWorkState(summary),
       progress,
     })
+  }
+  if (assignmentDetailsAvailable) {
+    for (const [submissionId, items] of grouped) {
+      if (seen.has(submissionId)) continue
+      seen.add(submissionId)
+      const summary = summarizeAssignments(items)
+      const progress = progressById.get(submissionId) ?? null
+      rows.push({
+        id: submissionId,
+        title: progress?.work_title
+          ? workDisplayTitle(progress.work_title)
+          : '已分配的评审任务',
+        versionNo: null,
+        trackName: null,
+        submitTime: null,
+        updatedAt: null,
+        summary,
+        state: reviewWorkState(summary),
+        progress,
+      })
+    }
   }
   return rows
 }

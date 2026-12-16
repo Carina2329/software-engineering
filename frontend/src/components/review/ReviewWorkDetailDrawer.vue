@@ -574,7 +574,7 @@ function afterClosed(): void {
           </div>
           <template v-if="work.progress?.results_released && props.canViewProgress">
             <div class="result-average">
-              <span>最终平均分</span>
+              <span>当前平均分</span>
               <strong>{{ work.progress.average_score ? `${work.progress.average_score} 分` : '—' }}</strong>
             </div>
             <article

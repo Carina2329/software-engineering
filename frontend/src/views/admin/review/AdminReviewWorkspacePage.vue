@@ -74,6 +74,7 @@ interface ReviewWorkspaceData {
   policy: EditionWorkPolicyConfig | null
   rubrics: ReviewRubricPage | null
   rubricNames: Map<string, string>
+  taskOnlyMode: boolean
 }
 
 interface PrepTagInfo {
@@ -228,10 +229,14 @@ const blockingText = computed(() => {
 const effectiveCanCreate = computed(() => (
   canCreateAssignment.value && blockers.value.length === 0
 ))
+const assignmentWindowNotice = computed(() => {
+  if (!workspace.value || !canCreateAssignment.value || assignmentWindow.value.allowed) return ''
+  return assignmentWindow.value.reason
+})
 const statItems = computed(() => {
   const counts = workspace.value?.counts
   return [
-    { label: '待分配', value: counts ? counts.unassigned + counts.incomplete : 0 },
+    { label: '待安排', value: counts ? counts.unassigned + counts.incomplete : 0 },
     { label: '待评审', value: counts?.pendingReview ?? 0 },
     { label: '评审中', value: counts?.inReview ?? 0 },
     { label: '评审完成', value: counts?.completed ?? 0 },
@@ -252,7 +257,7 @@ const primaryAction = computed<{
   if (!workspace.value) return null
   const action = reviewNextAction(
     workspace.value.counts,
-    effectiveCanCreate.value && canViewAssignments.value,
+    effectiveCanCreate.value && canViewAssignments.value && assignmentWindow.value.allowed,
     canViewProgress.value,
   )
   return action ? { label: action.label, tab: action.tab } : null
@@ -350,6 +355,7 @@ async function fetchWorkspaceData(editionId: string): Promise<ReviewWorkspaceDat
     rubricNames: new Map(
       (rubrics?.items ?? []).map((item) => [item.id, item.dimension_name]),
     ),
+    taskOnlyMode: !canListSubmissions.value,
   }
 }
 
@@ -387,7 +393,9 @@ async function summarizeEdition(
       counts,
       action: reviewNextAction(
         counts,
-        canCreateAssignment.value && canViewAssignments.value,
+        canCreateAssignment.value
+          && canViewAssignments.value
+          && getAssignmentWindow(edition).allowed,
         canViewProgress.value,
       ),
     }
@@ -683,7 +691,20 @@ onMounted(async () => {
             {{ primaryAction.label }}
           </el-button>
         </div>
+        <p v-if="assignmentWindowNotice" class="window-notice">
+          {{ assignmentWindowNotice }}
+        </p>
       </section>
+
+      <el-alert
+        v-if="workspace.taskOnlyMode"
+        class="task-only-notice"
+        type="info"
+        show-icon
+        :closable="false"
+        title="当前仅展示已分配任务"
+        description="当前账号暂时无法读取完整作品列表，本页根据评审任务展示已分配过的作品。"
+      />
 
       <ReviewWorkListPanel
         v-if="activeTab === 'assignments' && canViewAssignments"
@@ -746,7 +767,7 @@ onMounted(async () => {
                 </div>
               </div>
               <div class="edition-work-card__stats">
-                <span>待分配 <b>{{ workListPendingCount(item) }}</b></span>
+                <span>待安排 <b>{{ workListPendingCount(item) }}</b></span>
                 <span>待评审 <b>{{ item.counts.pendingReview }}</b></span>
                 <span>评审中 <b>{{ item.counts.inReview }}</b></span>
                 <span>评审完成 <b>{{ item.counts.completed }}</b></span>
@@ -857,6 +878,21 @@ onMounted(async () => {
   color: var(--color-warning);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-normal);
+}
+
+.window-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-warning-text);
+  background: rgb(216 186 112 / 0.16);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.task-only-notice {
+  width: 100%;
 }
 
 .stats-summary {
