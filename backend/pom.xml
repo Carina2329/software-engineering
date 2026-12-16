@@ -108,6 +108,12 @@
             <artifactId>url-connection-client</artifactId>
             <version>2.25.60</version>
         </dependency>
+        <!-- 评审成绩排名 Excel 导出，固定版本 -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.4.1</version>
+        </dependency>
         <!-- 测试 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

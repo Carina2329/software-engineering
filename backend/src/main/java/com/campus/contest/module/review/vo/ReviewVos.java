@@ -160,4 +160,19 @@ public final class ReviewVos {
             int size,
             @JsonProperty("has_more") boolean hasMore
     ) {}
+
+    public record ReviewRankingItemVO(
+            @JsonProperty("rank_no") int rankNo,
+            @JsonProperty("submission_id") String submissionId,
+            @JsonProperty("school_name") String schoolName,
+            @JsonProperty("team_name") String teamName,
+            @JsonProperty("member_names") List<String> memberNames,
+            @JsonProperty("average_score") String averageScore
+    ) {}
+
+    public record ReviewRankingVO(
+            List<ReviewRankingItemVO> items,
+            @JsonProperty("completed_count") long completedCount,
+            @JsonProperty("export_count") long exportCount
+    ) {}
 }
