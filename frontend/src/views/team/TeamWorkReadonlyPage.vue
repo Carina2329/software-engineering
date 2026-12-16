@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import TeacherWorkVersionDetail from '../../components/work/TeacherWorkVersionDetail.vue'
 import WorkVersionDetail from '../../components/work/WorkVersionDetail.vue'
 import WorkVersionHistory from '../../components/work/WorkVersionHistory.vue'
 import { getTeam, getTeamErrorMessage } from '../../api/team'
@@ -39,6 +40,14 @@ const canViewReadonly = computed(() =>
   isTeacher.value || isAdmin.value,
 )
 const reviewerLabel = computed(() => (isTeacher.value ? '教师只读' : '管理员只读'))
+const readonlyNoticeTitle = computed(() => (
+  isTeacher.value ? '教师只读查看' : '只读查看'
+))
+const readonlyNoticeDescription = computed(() => (
+  isTeacher.value
+    ? '仅展示正式提交和已撤回版本，以及允许教师查看的材料；学生草稿和仅管理员材料不会显示。'
+    : '此处只展示正式提交和已撤回版本。草稿不会向教师或管理员开放，版本内容与审核范围内的附件保持只读。'
+))
 const fromAdminApproval = computed(() =>
   isAdmin.value && route.query.from === 'admin-team-approval',
 )
@@ -213,8 +222,8 @@ function back(): void {
         type="info"
         :closable="false"
         show-icon
-        title="只读查看"
-        description="此处只展示正式提交和已撤回版本。草稿不会向教师或管理员开放，版本内容与审核范围内的附件保持只读。"
+        :title="readonlyNoticeTitle"
+        :description="readonlyNoticeDescription"
       />
 
       <WorkVersionHistory
@@ -238,7 +247,7 @@ function back(): void {
 
     <el-drawer
       v-model="detailVisible"
-      title="作品版本详情"
+      :title="isTeacher ? '教师查看作品版本' : '作品版本详情'"
       size="min(760px, 94vw)"
       destroy-on-close
     >
@@ -254,12 +263,20 @@ function back(): void {
         :description="detailError"
         @retry="selectedId && viewVersion(selectedId)"
       />
-      <WorkVersionDetail
-        v-else-if="detail"
-        :detail="detail"
-        :downloading-file-id="downloadingFileId"
-        @download="downloadFile"
-      />
+      <template v-else-if="detail">
+        <TeacherWorkVersionDetail
+          v-if="isTeacher"
+          :detail="detail"
+          :downloading-file-id="downloadingFileId"
+          @download="downloadFile"
+        />
+        <WorkVersionDetail
+          v-else
+          :detail="detail"
+          :downloading-file-id="downloadingFileId"
+          @download="downloadFile"
+        />
+      </template>
     </el-drawer>
   </div>
 </template>
