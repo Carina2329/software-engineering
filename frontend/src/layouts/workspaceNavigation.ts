@@ -67,6 +67,7 @@ const ADMIN_BACKEND_PERMISSIONS = [
   'system:user:list',
   'system:role:list',
   'system:menu:list',
+  'system:log:list',
   'organization:list',
   'school:list',
   'school:affiliation:list',
@@ -149,6 +150,7 @@ export function buildWorkspaceNavItems(
           '/admin/users',
           '/admin/roles',
           '/admin/menus',
+          '/admin/operation-logs',
           '/admin/organizations',
           '/admin/schools',
           '/admin/school-affiliations',
@@ -262,7 +264,7 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
   {
     id: 'system',
     title: '账号与权限',
-    pathPrefixes: ['/admin/users', '/admin/roles', '/admin/menus'],
+    pathPrefixes: ['/admin/users', '/admin/roles', '/admin/menus', '/admin/operation-logs'],
     items: [
       {
         label: '用户管理',
@@ -282,6 +284,12 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
         routeName: 'admin-menus',
         anyPermissions: ['system:menu:list'],
       },
+      {
+        label: '日志审计',
+        to: '/admin/operation-logs',
+        routeName: 'admin-operation-logs',
+        anyPermissions: ['system:log:list'],
+      },
     ],
   },
 ]
@@ -290,6 +298,7 @@ const ADMIN_MANAGEMENT_PATH_PREFIXES = [
   '/admin/users',
   '/admin/roles',
   '/admin/menus',
+  '/admin/operation-logs',
   '/admin/organizations',
   '/admin/schools',
   '/admin/school-affiliations',

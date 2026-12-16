@@ -161,8 +161,8 @@ public class OperationLogQueryServiceImpl implements OperationLogQueryService {
     }
 
     private Long validateUserId(Long userId) {
-        if (userId != null && userId < 0) {
-            throw invalid("user_id 不能为负数");
+        if (userId != null && userId <= 0) {
+            throw invalid("user_id 必须大于 0");
         }
         return userId;
     }

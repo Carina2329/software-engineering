@@ -163,6 +163,7 @@ class OperationLogQueryServiceImplTest {
         assertInvalid(query -> query.setPage(0));
         assertInvalid(query -> query.setSize(0));
         assertInvalid(query -> query.setSize(101));
+        assertInvalid(query -> query.setUserId(0L));
         assertInvalid(query -> query.setUserId(-1L));
         assertInvalid(query -> query.setModule("x".repeat(65)));
         assertInvalid(query -> query.setOperation("x".repeat(129)));

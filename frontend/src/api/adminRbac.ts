@@ -146,6 +146,18 @@ const mockMenuTree: PermissionResource[] = [
         status: 1,
         children: [],
       },
+      {
+        id: 'm-log',
+        parent_id: 'm-system',
+        menu_name: '日志审计',
+        menu_type: 'MENU',
+        path: '/admin/operation-logs',
+        perms: 'system:log:list',
+        sort_no: 40,
+        visible: 1,
+        status: 1,
+        children: [],
+      },
     ],
   },
   {
@@ -180,7 +192,7 @@ const mockMenuTree: PermissionResource[] = [
 
 const mockRoleMenuIds: Record<string, string[]> = {
   'r-admin': [
-    'm-system', 'm-user', 'm-user-create', 'm-user-update', 'm-role', 'm-role-create', 'm-role-update', 'm-role-authorize', 'm-menu',
+    'm-system', 'm-user', 'm-user-create', 'm-user-update', 'm-role', 'm-role-create', 'm-role-update', 'm-role-authorize', 'm-menu', 'm-log',
     'm-file', 'm-file-center', 'm-file-upload', 'm-file-download',
   ],
   'r-student': ['m-file', 'm-file-center', 'm-file-upload', 'm-file-download'],
