@@ -1,6 +1,7 @@
 package com.campus.contest.module.work.controller;
 
 import com.campus.contest.common.Result;
+import com.campus.contest.common.log.OperationLog;
 import com.campus.contest.module.work.dto.WorkFileSetRequest;
 import com.campus.contest.module.work.dto.WorkSubmissionCreateRequest;
 import com.campus.contest.module.work.dto.WorkSubmissionPageQuery;
@@ -83,6 +84,7 @@ public class WorkSubmissionController {
     /** EP-040 */
     @PostMapping("/submissions/{submission_id}/submit")
     @PreAuthorize("hasAuthority('submission:submit')")
+    @OperationLog(module = "WORK", operation = "WORK_SUBMISSION_SUBMIT", persistDb = false)
     public Result<WorkSubmissionVersionVO> submit(
             @PathVariable("submission_id") Long submissionId,
             @Valid @RequestBody WorkSubmissionVersionRequest request,
@@ -96,6 +98,7 @@ public class WorkSubmissionController {
     /** 作品撤回，复用提交权限。 */
     @PostMapping("/submissions/{submission_id}/withdraw")
     @PreAuthorize("hasAuthority('submission:submit')")
+    @OperationLog(module = "WORK", operation = "WORK_SUBMISSION_WITHDRAW", persistDb = false)
     public Result<WorkSubmissionVersionVO> withdraw(
             @PathVariable("submission_id") Long submissionId,
             @Valid @RequestBody WorkSubmissionVersionRequest request,

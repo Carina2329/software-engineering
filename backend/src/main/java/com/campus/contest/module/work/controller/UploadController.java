@@ -1,6 +1,7 @@
 package com.campus.contest.module.work.controller;
 
 import com.campus.contest.common.Result;
+import com.campus.contest.common.log.OperationLog;
 import com.campus.contest.module.work.dto.UploadDtos;
 import com.campus.contest.module.work.service.UploadService;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ public class UploadController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('file:upload')")
+    @OperationLog(module = "FILE", operation = "UPLOAD_INIT", persistDb = true)
     public Result<UploadDtos.InitResponse> init(
             @RequestBody UploadDtos.InitRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
@@ -56,6 +58,7 @@ public class UploadController {
     @PostMapping("/{uploadId}/merge")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @PreAuthorize("hasAuthority('file:upload')")
+    @OperationLog(module = "FILE", operation = "UPLOAD_MERGE", persistDb = true)
     public Result<UploadDtos.MergeResponse> merge(
             @PathVariable Long uploadId,
             @RequestBody(required = false) UploadDtos.MergeRequest request,

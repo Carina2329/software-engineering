@@ -1,6 +1,7 @@
 package com.campus.contest.module.system;
 
 import com.campus.contest.common.trace.TraceContext;
+import com.campus.contest.common.log.LogSanitizer;
 import com.campus.contest.module.system.dto.AuditLogCommand;
 import com.campus.contest.module.system.entity.SysOperLogDO;
 import com.campus.contest.module.system.mapper.SysOperLogMapper;
@@ -25,7 +26,8 @@ class AuditLogServiceImplTest {
     void redactsSensitiveValuesAndCarriesTraceId() {
         String traceId = TraceContext.startTrace();
         SysOperLogMapper mapper = mock(SysOperLogMapper.class);
-        AuditLogServiceImpl service = new AuditLogServiceImpl(mapper, new ObjectMapper());
+        ObjectMapper objectMapper = new ObjectMapper();
+        AuditLogServiceImpl service = new AuditLogServiceImpl(mapper, new LogSanitizer(objectMapper));
         String params = """
                 {
                   "username": "student_a",
@@ -59,5 +61,37 @@ class AuditLogServiceImplTest {
         assertThat(log.getParams()).doesNotContain(
                 "secret", "123456", "\"jwt\"", "\"refresh\"", "654321"
         );
+    }
+
+    @Test
+    void keepsLongAopParamsAsReadableValidSummaryInsteadOfRedactedMarker() throws Exception {
+        SysOperLogMapper mapper = mock(SysOperLogMapper.class);
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+        AuditLogServiceImpl service = new AuditLogServiceImpl(mapper, new LogSanitizer(objectMapper));
+        String params = "{\"password\":\"secret\",\"text\":\"" + "x".repeat(3_000) + "\"}";
+
+        service.record(new AuditLogCommand(
+                1L,
+                "FILE",
+                "UPLOAD_INIT",
+                "/api/v1/uploads",
+                "POST",
+                params,
+                "127.0.0.1",
+                10,
+                0,
+                null
+        ));
+
+        ArgumentCaptor<SysOperLogDO> captor = ArgumentCaptor.forClass(SysOperLogDO.class);
+        verify(mapper).insert(captor.capture());
+        String stored = captor.getValue().getParams();
+
+        assertThat(stored.length()).isLessThanOrEqualTo(LogSanitizer.MAX_PAYLOAD_LENGTH);
+        assertThat(objectMapper.readTree(stored).path("truncated").asBoolean()).isTrue();
+        assertThat(stored)
+                .contains("[REDACTED]")
+                .doesNotContain("secret", "[UNSERIALIZABLE]");
+        assertThat(stored).isNotEqualTo("[REDACTED]");
     }
 }

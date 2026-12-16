@@ -1,6 +1,7 @@
 package com.campus.contest.module.review;
 
 import com.campus.contest.common.BizException;
+import com.campus.contest.common.log.LogSanitizer;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.common.GlobalExceptionHandler;
 import com.campus.contest.config.MybatisPlusConfig;
@@ -104,7 +105,8 @@ class ReviewResultExportMysqlTest {
     void setUp() {
         cleanup();
         nextAssignmentId = 9_705_000L;
-        AuditLogService auditLogService = new AuditLogServiceImpl(operLogMapper, objectMapper);
+        AuditLogService auditLogService =
+                new AuditLogServiceImpl(operLogMapper, new LogSanitizer(objectMapper));
         auditService = new ContestAuditService(auditLogService, objectMapper);
         service = service(auditService);
     }

@@ -1,6 +1,7 @@
 package com.campus.contest.module.review.controller;
 
 import com.campus.contest.common.Result;
+import com.campus.contest.common.log.OperationLog;
 import com.campus.contest.module.review.dto.ReviewDtos;
 import com.campus.contest.module.review.service.ReviewManagementService;
 import com.campus.contest.module.review.vo.ReviewVos;
@@ -99,6 +100,7 @@ public class ReviewController {
 
     @PutMapping("/review-assignments/{assignment_id}/scores")
     @PreAuthorize("hasAuthority('review:score:submit')")
+    @OperationLog(module = "REVIEW", operation = "REVIEW_SCORE_SAVE", persistDb = false)
     public Result<ReviewVos.ScoreSaveVO> saveScores(
             @PathVariable("assignment_id") Long assignmentId,
             @Valid @RequestBody ReviewDtos.ScoreSaveRequest request,
@@ -108,6 +110,7 @@ public class ReviewController {
 
     @PostMapping("/review-assignments/{assignment_id}/submit")
     @PreAuthorize("hasAuthority('review:score:submit')")
+    @OperationLog(module = "REVIEW", operation = "REVIEW_SCORE_SUBMIT", persistDb = false)
     public Result<ReviewVos.ReviewSubmitVO> submitReview(
             @PathVariable("assignment_id") Long assignmentId,
             @Valid @RequestBody ReviewDtos.ReviewSubmitRequest request,
