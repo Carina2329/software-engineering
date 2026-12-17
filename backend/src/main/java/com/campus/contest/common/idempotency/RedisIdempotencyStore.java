@@ -76,6 +76,19 @@ class RedisIdempotencyStore implements IdempotencyStore {
             Long.class
     );
 
+    private static final RedisScript<Long> RENEW_SCRIPT = new DefaultRedisScript<>(
+            """
+            local status = redis.call('HGET', KEYS[1], 'status')
+            local owner = redis.call('HGET', KEYS[1], 'owner')
+            if status ~= 'IN_PROGRESS' or owner ~= ARGV[1] then
+                return 0
+            end
+            redis.call('PEXPIRE', KEYS[1], ARGV[2])
+            return 1
+            """,
+            Long.class
+    );
+
     private final StringRedisTemplate redisTemplate;
 
     @Override
@@ -140,6 +153,21 @@ class RedisIdempotencyStore implements IdempotencyStore {
                     String.valueOf(ttl.toMillis())
             );
             return completed != null && completed == 1L;
+        } catch (DataAccessException e) {
+            throw unavailable();
+        }
+    }
+
+    @Override
+    public boolean renew(String key, String ownerToken, Duration lockTtl) {
+        try {
+            Long renewed = redisTemplate.execute(
+                    RENEW_SCRIPT,
+                    List.of(key),
+                    ownerToken,
+                    String.valueOf(lockTtl.toMillis())
+            );
+            return renewed != null && renewed == 1L;
         } catch (DataAccessException e) {
             throw unavailable();
         }

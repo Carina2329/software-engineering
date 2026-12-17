@@ -1,13 +1,15 @@
 import type { AxiosRequestConfig } from 'axios'
 import request, { ApiError, getApiErrorMessage, refreshAccessToken } from './request'
-import { getAccessToken } from '../auth/tokenManager'
+import { authTokenData, getAccessToken } from '../auth/tokenManager'
+import { defaultFileUploadCoordinator } from '../upload/fileUploadCoordinator'
+import {
+  UploadAbortedError,
+  UploadStillMergingError,
+} from '../upload/contracts'
 import type { ContestTopicItem } from '../types/contest'
 import type {
   BatchUploadResponse,
   StudentWorkPolicy,
-  UploadChunkResponse,
-  UploadInitResponse,
-  UploadMergeResponse,
   WorkFileSetRequest,
   WorkMaterialFilesResponse,
   WorkSubmissionForm,
@@ -35,6 +37,8 @@ const idempotencyConfig = (key: string): AxiosRequestConfig => ({
   headers: { 'Idempotency-Key': key },
 })
 
+export const SMALL_FILE_UPLOAD_THRESHOLD = 20 * 1024 * 1024
+
 export const createWorkIdempotencyKey = (): string => crypto.randomUUID()
 
 export const getWorkErrorMessage = (error: unknown, fallback = '作品操作失败'): string => {
@@ -49,6 +53,9 @@ export const getWorkErrorMessage = (error: unknown, fallback = '作品操作失�
       return error.message || '作品状态或数据版本已变化，请刷新后重试'
     }
     if (error.status === 400) return error.message || '请检查作品填写内容'
+  }
+  if (error instanceof UploadAbortedError || error instanceof UploadStillMergingError) {
+    return error.message
   }
   return getApiErrorMessage(error, fallback)
 }
@@ -163,9 +170,9 @@ function contentFields(
 export async function uploadWorkFile(
   file: File,
   onProgress?: (percent: number) => void,
+  options: { signal?: AbortSignal; userId?: string } = {},
 ): Promise<string> {
-  const threshold = 20 * 1024 * 1024
-  if (file.size <= threshold) {
+  if (file.size <= SMALL_FILE_UPLOAD_THRESHOLD) {
     const formData = new FormData()
     formData.append('files', file)
     formData.append('purpose', 'WORK')
@@ -178,45 +185,17 @@ export async function uploadWorkFile(
     return result.file_id
   }
 
-  const init = await post<UploadInitResponse>(
-    '/uploads',
-    {
-      file_name: file.name,
-      total_size: file.size,
-      chunk_size: 5 * 1024 * 1024,
-    },
-    idempotencyConfig(createWorkIdempotencyKey()),
-  )
-  if (init.already_exists && init.file_id) {
-    onProgress?.(100)
-    return init.file_id
+  const userId = options.userId ?? authTokenData.value?.user.id
+  if (!userId) {
+    throw new Error('登录状态已失效，请重新登录')
   }
-  const chunkSize = init.chunk_size || 5 * 1024 * 1024
-  const totalChunks = init.total_chunks
-  for (let index = 0; index < totalChunks; index += 1) {
-    const start = index * chunkSize
-    const end = Math.min(start + chunkSize, file.size)
-    const blob = file.slice(start, end)
-    const hash = await sha256(await blob.arrayBuffer())
-    await put<UploadChunkResponse>(
-      `/uploads/${encodeURIComponent(init.upload_id)}/chunks/${index}`,
-      blob,
-      {
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          'X-Chunk-SHA256': hash,
-        },
-      },
-    )
-    onProgress?.(Math.round(((index + 1) / totalChunks) * 90))
-  }
-  const merged = await post<UploadMergeResponse>(
-    `/uploads/${encodeURIComponent(init.upload_id)}/merge`,
-    {},
-    idempotencyConfig(createWorkIdempotencyKey()),
-  )
-  onProgress?.(100)
-  return merged.file_id
+  const result = await defaultFileUploadCoordinator.upload({
+    file,
+    userId,
+    signal: options.signal,
+    onProgress: (progress) => onProgress?.(progress.percent),
+  })
+  return result.fileId
 }
 
 export async function downloadWorkFile(fileId: string, fileName: string): Promise<void> {
@@ -244,11 +223,4 @@ function requestFile(fileId: string): Promise<Response> {
   return fetch(`/api/v1/files/${encodeURIComponent(fileId)}/content`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
-}
-
-async function sha256(buffer: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', buffer)
-  return [...new Uint8Array(digest)]
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')
 }

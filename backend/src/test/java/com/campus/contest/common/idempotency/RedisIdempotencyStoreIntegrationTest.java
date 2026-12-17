@@ -126,6 +126,49 @@ class RedisIdempotencyStoreIntegrationTest {
         }
     }
 
+    @Test
+    void productionRedisStoreRenewsLongRunningProcessingLock() throws Exception {
+        LettuceConnectionFactory factory = connectionFactory(6379);
+        try {
+            RedisIdempotencyService service = service(factory);
+            String key = UUID.randomUUID().toString();
+            String result = service.execute(
+                    USER_A,
+                    "integration.merge",
+                    key,
+                    Map.of("upload_id", "1"),
+                    Duration.ofSeconds(5),
+                    new IdempotencyExecutionOptions(
+                            Duration.ofMillis(250),
+                            Duration.ofMillis(60)
+                    ),
+                    String.class,
+                    () -> {
+                        try {
+                            Thread.sleep(650);
+                        } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(exception);
+                        }
+                        return "merged";
+                    }
+            );
+
+            assertThat(result).isEqualTo("merged");
+            assertThat(service.execute(
+                    USER_A,
+                    "integration.merge",
+                    key,
+                    Map.of("upload_id", "1"),
+                    Duration.ofSeconds(5),
+                    String.class,
+                    () -> "must-not-run"
+            )).isEqualTo("merged");
+        } finally {
+            factory.destroy();
+        }
+    }
+
     private RedisIdempotencyService service(LettuceConnectionFactory factory) {
         return new RedisIdempotencyService(
                 new RedisIdempotencyStore(new StringRedisTemplate(factory)),

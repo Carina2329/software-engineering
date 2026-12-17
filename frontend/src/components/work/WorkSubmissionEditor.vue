@@ -2,6 +2,12 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { UploadRequestOptions } from 'element-plus'
+import {
+  getWorkErrorMessage,
+  SMALL_FILE_UPLOAD_THRESHOLD,
+  uploadWorkFile,
+} from '../../api/work'
+import { authTokenData } from '../../auth/tokenManager'
 import type { ContestTopicItem } from '../../types/contest'
 import { CONTEST_TRACK_TOPIC_MODE_LABELS } from '../../types/contest'
 import type {
@@ -11,6 +17,12 @@ import type {
   WorkSubmissionDetail,
   WorkSubmissionForm,
 } from '../../types/work'
+import type { FileUploadResult } from '../../upload/contracts'
+import {
+  FileUploadSession,
+  type FileUploadSessionSnapshot,
+} from '../../upload/fileUploadSession'
+import MaterialUploadStatus from './MaterialUploadStatus.vue'
 import StatusTag from '../common/StatusTag.vue'
 import {
   WORK_MATERIAL_COPY,
@@ -31,10 +43,9 @@ const props = defineProps<{
   submitting: boolean
   dirty: boolean
   saveError: string
-  uploadAction: (
+  attachFileAction: (
     submissionMaterialId: string,
-    file: File,
-    onProgress: (percent: number) => void,
+    fileId: string,
   ) => Promise<void>
   removeFileAction: (submissionMaterialId: string, fileId: string) => Promise<void>
   downloadFileAction: (fileId: string, fileName: string) => Promise<void>
@@ -56,9 +67,11 @@ const errors = reactive<Record<string, string>>({
 })
 const materialErrors = reactive<Record<string, string>>({})
 const materialError = ref('')
-const uploadingMaterialId = ref<string | null>(null)
+const uploadStates = reactive<Record<string, FileUploadSessionSnapshot>>({})
+const uploadSessions = new Map<string, FileUploadSession>()
+const uploadUnsubscribers = new Map<string, () => void>()
+const attachingMaterialId = ref<string | null>(null)
 const removingFileId = ref<string | null>(null)
-const uploadProgress = reactive<Record<string, number>>({})
 
 watch(() => props.modelValue, (value) => {
   const incoming = cloneForm(value)
@@ -95,22 +108,39 @@ const definitionsByName = computed(() =>
     ]),
   ),
 )
+const uploadingMaterialId = computed<string | null>(() =>
+  Object.entries(uploadStates)
+    .find(([, state]) => isUploadActive(state.status))?.[0] ?? null,
+)
 const operationBusy = computed(() =>
   props.saving
   || props.submitting
   || uploadingMaterialId.value !== null
+  || attachingMaterialId.value !== null
   || removingFileId.value !== null,
 )
 const controlsDisabled = computed(() =>
   props.readOnly || operationBusy.value,
 )
 const fileOperationBusy = computed(() =>
-  uploadingMaterialId.value !== null || removingFileId.value !== null,
+  uploadingMaterialId.value !== null
+  || attachingMaterialId.value !== null
+  || removingFileId.value !== null,
 )
 
 defineExpose({ validateForSave, validateForSubmit })
 
 onBeforeUnmount(() => {
+  for (const unsubscribe of uploadUnsubscribers.values()) {
+    unsubscribe()
+  }
+  uploadUnsubscribers.clear()
+  for (const session of uploadSessions.values()) {
+    if (session.snapshot.canPause) {
+      session.pause()
+    }
+  }
+  uploadSessions.clear()
   if (fileOperationBusy.value) emit('file-operation-busy', false)
 })
 
@@ -239,32 +269,142 @@ async function handleUpload(
     options.onError(new Error('文件不符合要求') as never)
     return
   }
-  uploadingMaterialId.value = material.submission_material_id
-  uploadProgress[material.submission_material_id] = 0
   materialError.value = ''
   clearMaterialErrors()
-  try {
-    await props.uploadAction(
-      material.submission_material_id,
-      file,
-      (percent) => {
-        uploadProgress[material.submission_material_id] = percent
-      },
-    )
-    options.onSuccess({})
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '文件上传失败，请稍后重试'
-    materialError.value = message
-    options.onError(error as never)
-  } finally {
-    uploadingMaterialId.value = null
+  options.onSuccess({})
+
+  if (file.size <= SMALL_FILE_UPLOAD_THRESHOLD) {
+    void runSmallUpload(material, file)
+    return
   }
+
+  const userId = authTokenData.value?.user.id
+  if (!userId) {
+    materialError.value = '登录状态已失效，请重新登录'
+    return
+  }
+  cleanupUploadSession(material.submission_material_id)
+  const session = new FileUploadSession({ file, userId })
+  uploadSessions.set(material.submission_material_id, session)
+  uploadStates[material.submission_material_id] = session.snapshot
+  uploadUnsubscribers.set(
+    material.submission_material_id,
+    session.subscribe((snapshot) => {
+      uploadStates[material.submission_material_id] = snapshot
+    }),
+  )
+  void runSessionUpload(material, session)
 }
 
 function uploadHandler(
   material: SubmittedWorkMaterial,
 ): (options: UploadRequestOptions) => Promise<void> {
   return (options) => handleUpload(material, options)
+}
+
+async function runSmallUpload(
+  material: SubmittedWorkMaterial,
+  file: File,
+): Promise<void> {
+  const materialId = material.submission_material_id
+  uploadStates[materialId] = uploadingState(file)
+  try {
+    const fileId = await uploadWorkFile(file, (percent) => {
+      const current = uploadStates[materialId]
+      if (!current || current.status !== 'UPLOADING') return
+      uploadStates[materialId] = { ...current, percent }
+    })
+    await attachUploadedFile(materialId, fileId)
+  } catch (error) {
+    materialError.value = getWorkErrorMessage(error, '文件上传失败')
+  } finally {
+    delete uploadStates[materialId]
+  }
+}
+
+async function runSessionUpload(
+  material: SubmittedWorkMaterial,
+  session: FileUploadSession,
+): Promise<void> {
+  let result: FileUploadResult
+  try {
+    result = await session.start()
+  } catch (error) {
+    const status = session.snapshot.status
+    if (status === 'PAUSED' || status === 'CANCELLING' || status === 'CANCELLED') {
+      return
+    }
+    materialError.value = getWorkErrorMessage(error, '文件上传失败')
+    return
+  }
+  if (session.snapshot.status === 'CANCELLED') return
+
+  await attachUploadedFile(material.submission_material_id, result.fileId)
+  cleanupUploadSession(material.submission_material_id)
+  delete uploadStates[material.submission_material_id]
+}
+
+async function attachUploadedFile(
+  materialId: string,
+  fileId: string,
+): Promise<boolean> {
+  attachingMaterialId.value = materialId
+  try {
+    await props.attachFileAction(materialId, fileId)
+    return true
+  } catch (error) {
+    materialError.value = error instanceof Error
+      ? error.message
+      : '文件已上传，但保存到当前草稿失败，请稍后重试'
+    return false
+  } finally {
+    if (attachingMaterialId.value === materialId) {
+      attachingMaterialId.value = null
+    }
+  }
+}
+
+function pauseUpload(materialId: string): void {
+  uploadSessions.get(materialId)?.pause()
+}
+
+function resumeUpload(materialId: string): void {
+  const session = uploadSessions.get(materialId)
+  const material = materials.value.find(
+    (item) => item.submission_material_id === materialId,
+  )
+  if (!session?.snapshot.canResume || !material) return
+  materialError.value = ''
+  void runSessionUpload(material, session)
+}
+
+async function cancelUpload(materialId: string): Promise<void> {
+  const session = uploadSessions.get(materialId)
+  if (!session) return
+  try {
+    await session.cancel()
+    cleanupUploadSession(materialId)
+    delete uploadStates[materialId]
+    materialError.value = ''
+  } catch (error) {
+    materialError.value = getWorkErrorMessage(error, '取消上传失败')
+  }
+}
+
+function cleanupUploadSession(materialId: string): void {
+  uploadUnsubscribers.get(materialId)?.()
+  uploadUnsubscribers.delete(materialId)
+  uploadSessions.delete(materialId)
+}
+
+function uploadButtonLoading(materialId: string): boolean {
+  if (attachingMaterialId.value === materialId) return true
+  const status = uploadStates[materialId]?.status
+  return status === 'PREPARING'
+    || status === 'RECOVERING'
+    || status === 'UPLOADING'
+    || status === 'MERGING'
+    || status === 'COMPLETING'
 }
 
 async function removeFile(material: SubmittedWorkMaterial, fileId: string): Promise<void> {
@@ -337,6 +477,39 @@ function formatSize(size: number): string {
   if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`
   if (size >= 1024) return `${(size / 1024).toFixed(1)} KB`
   return `${size} B`
+}
+
+function materialUploadState(materialId: string): FileUploadSessionSnapshot {
+  return uploadStates[materialId] ?? idleUploadState()
+}
+
+function idleUploadState(): FileUploadSessionSnapshot {
+  return {
+    status: 'IDLE',
+    percent: 0,
+    uploadedChunks: 0,
+    totalChunks: 0,
+    resumed: false,
+    fileName: '',
+    fileSize: 0,
+    error: null,
+    canPause: false,
+    canResume: false,
+    canCancel: false,
+  }
+}
+
+function uploadingState(file: File): FileUploadSessionSnapshot {
+  return {
+    ...idleUploadState(),
+    status: 'UPLOADING',
+    fileName: file.name,
+    fileSize: file.size,
+  }
+}
+
+function isUploadActive(status: FileUploadSessionSnapshot['status']): boolean {
+  return status !== 'IDLE' && status !== 'COMPLETED' && status !== 'CANCELLED'
 }
 
 function cloneForm(value: WorkSubmissionForm): WorkSubmissionForm {
@@ -573,7 +746,7 @@ function ensureMaterialUrlFields(): void {
               <el-button
                 type="primary"
                 plain
-                :loading="uploadingMaterialId === material.submission_material_id"
+                :loading="uploadButtonLoading(material.submission_material_id)"
                 :disabled="operationBusy || material.files.length >= 20"
               >
                 {{ material.files.length
@@ -581,9 +754,11 @@ function ensureMaterialUrlFields(): void {
                   : WORK_MATERIAL_COPY.uploadFile }}
               </el-button>
             </el-upload>
-            <el-progress
-              v-if="uploadingMaterialId === material.submission_material_id"
-              :percentage="uploadProgress[material.submission_material_id] || 0"
+            <MaterialUploadStatus
+              :state="materialUploadState(material.submission_material_id)"
+              @pause="pauseUpload(material.submission_material_id)"
+              @resume="resumeUpload(material.submission_material_id)"
+              @cancel="cancelUpload(material.submission_material_id)"
             />
             <p
               v-if="material.material_mode === 'REQUIRED' && material.files.length === 0"

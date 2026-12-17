@@ -50,6 +50,8 @@ Spring Boot 只会创建当前配置对应的 `StorageService` 实现，上传�
 
 由于对象存储不支持像本地磁盘一样长期打开 `OutputStream`，大文件合并时先写入 `storage.seaweedfs.temp-dir` 临时文件，关闭输出流后自动上传到 SeaweedFS，再删除临时文件。
 
+最终 `putObject` 阶段不是无条件续租：上传流只在 SDK 实际读取文件字节时按间隔触发合并任务心跳，网络若长期没有读取进展，任务仍可被判定为失联。请求体通过可重复打开的 `ContentStreamProvider` 提供，保留 SDK 对临时网络错误的重试能力；即使旧合并进程在租约失效后恢复，最终数据库事务仍会校验 `claimVersion`，不会覆盖新任务结果。
+
 ## 数据库迁移
 
 执行：

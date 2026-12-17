@@ -7,6 +7,7 @@ import com.campus.contest.common.idempotency.IdempotencyStore.AcquireState;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -14,17 +15,28 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RedisIdempotencyService implements IdempotencyService {
 
     private static final Duration DEFAULT_TTL = Duration.ofHours(24);
-    private static final Duration LOCK_TTL = Duration.ofSeconds(30);
+    private static final Duration DEFAULT_LOCK_TTL = Duration.ofSeconds(30);
     private static final long WAIT_TIMEOUT_MILLIS = 2_000L;
     private static final long POLL_INTERVAL_MILLIS = 100L;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final ScheduledExecutorService RENEWAL_EXECUTOR =
+            Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "idempotency-lock-renewal");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     private final IdempotencyStore store;
     private final ObjectMapper objectMapper;
@@ -39,22 +51,61 @@ public class RedisIdempotencyService implements IdempotencyService {
             Class<T> resultType,
             Supplier<T> action
     ) {
+        return execute(
+                scope,
+                operation,
+                idempotencyKey,
+                request,
+                ttl,
+                new IdempotencyExecutionOptions(DEFAULT_LOCK_TTL, null),
+                resultType,
+                action
+        );
+    }
+
+    @Override
+    public <T> T execute(
+            IdempotencyScope scope,
+            String operation,
+            String idempotencyKey,
+            Object request,
+            Duration ttl,
+            IdempotencyExecutionOptions executionOptions,
+            Class<T> resultType,
+            Supplier<T> action
+    ) {
         validate(scope, operation, idempotencyKey, resultType, action);
         Duration effectiveTtl = ttl == null ? DEFAULT_TTL : ttl;
         if (effectiveTtl.isZero() || effectiveTtl.isNegative()) {
             throw new BizException(ErrorCode.INVALID_PARAM.getCode(), "幂等有效期必须大于 0");
         }
+        IdempotencyExecutionOptions effectiveOptions = executionOptions == null
+                ? new IdempotencyExecutionOptions(DEFAULT_LOCK_TTL, null)
+                : executionOptions;
+        validateExecutionOptions(effectiveOptions);
 
         String key = buildKey(scope, operation, idempotencyKey);
         String fingerprint = fingerprint(request);
         String ownerToken = ownerToken();
-        AcquireResult acquired = store.acquire(key, fingerprint, ownerToken, LOCK_TTL);
+        AcquireResult acquired = store.acquire(
+                key,
+                fingerprint,
+                ownerToken,
+                effectiveOptions.lockTtl()
+        );
 
         return switch (acquired.state()) {
             case FINGERPRINT_MISMATCH -> throw conflict();
             case COMPLETED -> deserialize(acquired.resultJson(), resultType);
             case IN_PROGRESS -> waitForCompleted(key, fingerprint, resultType);
-            case ACQUIRED -> executeAsOwner(key, ownerToken, effectiveTtl, resultType, action);
+            case ACQUIRED -> executeAsOwner(
+                    key,
+                    ownerToken,
+                    effectiveTtl,
+                    effectiveOptions,
+                    resultType,
+                    action
+            );
         };
     }
 
@@ -62,29 +113,58 @@ public class RedisIdempotencyService implements IdempotencyService {
             String key,
             String ownerToken,
             Duration ttl,
+            IdempotencyExecutionOptions executionOptions,
             Class<T> resultType,
             Supplier<T> action
     ) {
-        T result;
+        ScheduledFuture<?> renewer = startRenewal(key, ownerToken, executionOptions);
         try {
-            result = action.get();
-        } catch (RuntimeException e) {
-            releaseSafely(key, ownerToken, e);
-            throw e;
-        }
+            T result;
+            try {
+                result = action.get();
+            } catch (RuntimeException e) {
+                releaseSafely(key, ownerToken, e);
+                throw e;
+            }
 
-        String resultJson;
-        try {
-            resultJson = objectMapper.writeValueAsString(result);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            releaseSafely(key, ownerToken, e);
-            throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "幂等结果无法序列化", null);
-        }
+            String resultJson;
+            try {
+                resultJson = objectMapper.writeValueAsString(result);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                releaseSafely(key, ownerToken, e);
+                throw new BizException(ErrorCode.INTERNAL_ERROR.getCode(), "幂等结果无法序列化", null);
+            }
 
-        if (!store.complete(key, ownerToken, resultJson, ttl)) {
-            throw conflict();
+            if (!store.complete(key, ownerToken, resultJson, ttl)) {
+                throw conflict();
+            }
+            return deserialize(resultJson, resultType);
+        } finally {
+            if (renewer != null) {
+                renewer.cancel(false);
+            }
         }
-        return deserialize(resultJson, resultType);
+    }
+
+    private ScheduledFuture<?> startRenewal(
+            String key,
+            String ownerToken,
+            IdempotencyExecutionOptions options
+    ) {
+        Duration interval = options.renewalInterval();
+        if (interval == null) {
+            return null;
+        }
+        long intervalMillis = interval.toMillis();
+        return RENEWAL_EXECUTOR.scheduleAtFixedRate(() -> {
+            try {
+                if (!store.renew(key, ownerToken, options.lockTtl())) {
+                    log.warn("幂等处理中锁续租失败：owner 已失效或状态已变化");
+                }
+            } catch (RuntimeException exception) {
+                log.warn("幂等处理中锁续租异常: {}", exception.getClass().getSimpleName());
+            }
+        }, intervalMillis, intervalMillis, TimeUnit.MILLISECONDS);
     }
 
     private <T> T waitForCompleted(String key, String fingerprint, Class<T> resultType) {
@@ -189,6 +269,24 @@ public class RedisIdempotencyService implements IdempotencyService {
                 || resultType == null
                 || action == null) {
             throw new BizException(ErrorCode.INVALID_PARAM.getCode(), "幂等参数不合法");
+        }
+    }
+
+    private void validateExecutionOptions(IdempotencyExecutionOptions options) {
+        if (options.lockTtl() == null
+                || options.lockTtl().isZero()
+                || options.lockTtl().isNegative()) {
+            throw new BizException(ErrorCode.INVALID_PARAM.getCode(), "幂等处理中锁时长必须大于 0");
+        }
+        Duration interval = options.renewalInterval();
+        if (interval != null
+                && (interval.isZero()
+                || interval.isNegative()
+                || interval.compareTo(options.lockTtl()) >= 0)) {
+            throw new BizException(
+                    ErrorCode.INVALID_PARAM.getCode(),
+                    "幂等锁续租间隔必须大于 0 且小于处理中锁时长"
+            );
         }
     }
 

@@ -2,12 +2,14 @@ package com.campus.contest.module.work;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.campus.contest.TestInfrastructure;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.work.entity.FileDO;
 import com.campus.contest.module.work.mapper.FileMapper;
 import com.campus.contest.module.work.mapper.WorkFileMapper;
 import com.campus.contest.module.work.service.impl.FileServiceImpl;
+import com.campus.contest.config.TimeConfig;
 import com.campus.contest.security.CurrentUserProvider;
 import com.campus.contest.storage.StorageService;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +20,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Clock;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,7 +56,13 @@ class FileServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new FileServiceImpl(storageService, currentUserProvider, workFileMapper);
+        service = new FileServiceImpl(
+                storageService,
+                currentUserProvider,
+                workFileMapper,
+                TestInfrastructure.transactionTemplate(),
+                Clock.fixed(Instant.parse("2026-12-17T04:00:00Z"), TimeConfig.BUSINESS_ZONE)
+        );
         ReflectionTestUtils.setField(service, "baseMapper", fileMapper);
     }
 
