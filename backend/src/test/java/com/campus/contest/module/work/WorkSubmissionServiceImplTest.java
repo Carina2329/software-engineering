@@ -299,6 +299,58 @@ class WorkSubmissionServiceImplTest {
     }
 
     @Test
+    void rejectsFileSchemeUrl() {
+        assertInvalidUrlRejected("file:///etc/passwd");
+    }
+
+    @Test
+    void rejectsJavaScriptUrl() {
+        assertInvalidUrlRejected("javascript:alert(1)");
+    }
+
+    @Test
+    void rejectsHttpUrlWithoutHost() {
+        assertInvalidUrlRejected("http://");
+    }
+
+    @Test
+    void rejectsMalformedUri() {
+        assertInvalidUrlRejected("http://[::1");
+    }
+
+    private void assertInvalidUrlRejected(String invalidUrl) {
+        WorkSubmissionDO draft = submission();
+        when(currentUserProvider.requireUserId()).thenReturn(USER_ID);
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(draft);
+        when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
+                .thenReturn(registration());
+        when(submissionMapper.selectByIdForUpdate(SUBMISSION_ID)).thenReturn(draft);
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team());
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        when(trackMapper.selectById(TRACK_ID)).thenReturn(track());
+        WorkSubmissionMaterialDO url = snapshot("OPTIONAL", "URL");
+        when(submissionMaterialMapper.selectBySubmissionIdForUpdate(SUBMISSION_ID))
+                .thenReturn(List.of(url));
+        EditionWorkMaterialDO definition = urlMaterial();
+        definition.setId(FILE_MATERIAL_ID);
+        when(materialMapper.selectById(FILE_MATERIAL_ID)).thenReturn(definition);
+        when(submissionMapper.update(any(), any())).thenReturn(1);
+        WorkMaterialUrlUpdateRequest materialUrl = new WorkMaterialUrlUpdateRequest();
+        materialUrl.setSubmissionMaterialId(String.valueOf(SNAPSHOT_ID));
+        materialUrl.setUrlValue(invalidUrl);
+        WorkSubmissionUpdateRequest request = new WorkSubmissionUpdateRequest();
+        request.setVersion(0);
+        request.setWorkTitle("作品标题");
+        request.setMaterialUrls(List.of(materialUrl));
+
+        assertThatThrownBy(() -> service.update(SUBMISSION_ID, request, "update-url"))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.getCode()).isEqualTo(
+                                ErrorCode.INVALID_PARAM.getCode()
+                        ));
+    }
+
+    @Test
     void disabledMaterialRejectsFileWrite() {
         when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(submission());
         when(registrationMapper.selectActiveByIdForUpdate(REGISTRATION_ID))
