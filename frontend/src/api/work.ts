@@ -9,7 +9,8 @@ import type {
   UploadInitResponse,
   UploadMergeResponse,
   WorkFileSetRequest,
-  WorkFileType,
+  WorkMaterialFilesResponse,
+  WorkSubmissionForm,
   WorkSubmissionContentRequest,
   WorkSubmissionCreateRequest,
   WorkSubmissionDetail,
@@ -92,34 +93,60 @@ export const withdrawWorkSubmission = (
 ): Promise<WorkSubmissionVersionResult> =>
   post(`/submissions/${encodeURIComponent(submissionId)}/withdraw`, { version }, idempotencyConfig(key))
 
-export const setWorkSubmissionFile = (
+export const setWorkSubmissionMaterialFiles = (
   submissionId: string,
-  fileType: WorkFileType,
+  submissionMaterialId: string,
   payload: WorkFileSetRequest,
   key: string,
-): Promise<WorkSubmissionVersionResult> =>
+): Promise<WorkMaterialFilesResponse> =>
   put(
-    `/submissions/${encodeURIComponent(submissionId)}/files/${fileType}`,
+    `/submissions/${encodeURIComponent(submissionId)}/materials/${encodeURIComponent(submissionMaterialId)}/files`,
     payload,
     idempotencyConfig(key),
   )
 
-export const removeWorkSubmissionFile = (
+export const removeWorkSubmissionMaterialFile = (
   submissionId: string,
-  fileType: WorkFileType,
+  submissionMaterialId: string,
+  fileId: string,
   version: number,
   key: string,
-): Promise<WorkSubmissionVersionResult> =>
-  remove(`/submissions/${encodeURIComponent(submissionId)}/files/${fileType}`, {
-    params: { version },
-    headers: { 'Idempotency-Key': key },
-  })
+): Promise<WorkMaterialFilesResponse> =>
+  remove(
+    `/submissions/${encodeURIComponent(submissionId)}/materials/${encodeURIComponent(submissionMaterialId)}/files/${encodeURIComponent(fileId)}`,
+    {
+      params: { version },
+      headers: { 'Idempotency-Key': key },
+    },
+  )
 
 export const listWorkTopics = (trackId: string): Promise<ContestTopicItem[]> =>
   get(`/tracks/${encodeURIComponent(trackId)}/topics`)
 
-export function contentPayload(
-  values: WorkSubmissionContentRequest,
+export function createWorkSubmissionPayload(
+  values: WorkSubmissionForm,
+): WorkSubmissionCreateRequest {
+  return contentFields(values)
+}
+
+export function updateWorkSubmissionPayload(
+  values: WorkSubmissionForm,
+  version: number,
+): WorkSubmissionUpdateRequest {
+  return {
+    ...contentFields(values),
+    version,
+    material_urls: Object.entries(values.material_urls).map(
+      ([submissionMaterialId, value]) => ({
+        submission_material_id: submissionMaterialId,
+        url_value: value.trim() || null,
+      }),
+    ),
+  }
+}
+
+function contentFields(
+  values: WorkSubmissionForm,
 ): WorkSubmissionContentRequest {
   return {
     work_title: values.work_title?.trim() || '',
@@ -130,8 +157,6 @@ export function contentPayload(
     project_description: values.project_description?.trim() || null,
     tech_keywords: values.tech_keywords?.trim() || null,
     innovation_summary: values.innovation_summary?.trim() || null,
-    demo_video_url: values.demo_video_url?.trim() || null,
-    git_repo_url: values.git_repo_url?.trim() || null,
   }
 }
 

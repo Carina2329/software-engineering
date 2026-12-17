@@ -2,11 +2,11 @@
 import { CONTEST_TRACK_TOPIC_MODE_LABELS } from '../../types/contest'
 import type { WorkSubmissionDetail } from '../../types/work'
 import {
-  WORK_MATERIAL_LABELS,
   WORK_SUBMISSION_STATUS_LABELS,
   WORK_SUBMISSION_STATUS_TONES,
 } from '../../types/work'
 import StatusTag from '../common/StatusTag.vue'
+import WorkMaterialSnapshot from './WorkMaterialSnapshot.vue'
 
 defineProps<{
   detail: WorkSubmissionDetail
@@ -16,6 +16,10 @@ defineProps<{
 const emit = defineEmits<{
   download: [fileId: string, fileName: string]
 }>()
+
+function downloadFile(fileId: string, fileName: string): void {
+  emit('download', fileId, fileName)
+}
 
 function formatTime(value: string | null | undefined): string {
   if (!value) return '未记录'
@@ -32,15 +36,6 @@ function formatTime(value: string | null | undefined): string {
   }).format(date)
 }
 
-function externalUrl(value: string | null | undefined): string | null {
-  if (!value) return null
-  try {
-    const url = new URL(value)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null
-  } catch {
-    return null
-  }
-}
 </script>
 
 <template>
@@ -115,46 +110,16 @@ function externalUrl(value: string | null | undefined): string | null {
         <el-descriptions-item v-if="detail.innovation_summary" label="创新点简述">
           {{ detail.innovation_summary }}
         </el-descriptions-item>
-        <el-descriptions-item label="演示视频">
-          <a
-            v-if="externalUrl(detail.demo_video_url)"
-            :href="externalUrl(detail.demo_video_url) || undefined"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {{ detail.demo_video_url }}
-          </a>
-          <span v-else>{{ detail.demo_video_url || '未填写' }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="Git 仓库">
-          <a
-            v-if="externalUrl(detail.git_repo_url)"
-            :href="externalUrl(detail.git_repo_url) || undefined"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {{ detail.git_repo_url }}
-          </a>
-          <span v-else>{{ detail.git_repo_url || '未填写' }}</span>
-        </el-descriptions-item>
       </el-descriptions>
     </section>
 
     <section class="detail-section">
-      <h3>作品附件</h3>
-      <div v-if="detail.files.length" class="file-list">
-        <el-button
-          v-for="file in detail.files"
-          :key="file.file_id"
-          plain
-          :loading="downloadingFileId === file.file_id"
-          :disabled="Boolean(downloadingFileId)"
-          @click="emit('download', file.file_id, file.file_name)"
-        >
-          下载 {{ WORK_MATERIAL_LABELS[file.file_type] }}：{{ file.file_name }}
-        </el-button>
-      </div>
-      <p v-else class="empty-files">本版本没有关联的作品附件</p>
+      <h3>提交材料</h3>
+      <WorkMaterialSnapshot
+        :materials="detail.materials"
+        :downloading-file-id="downloadingFileId"
+        @download="downloadFile"
+      />
     </section>
   </article>
 </template>
