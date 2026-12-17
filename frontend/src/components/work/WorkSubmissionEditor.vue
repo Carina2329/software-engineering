@@ -5,13 +5,21 @@ import type { UploadRequestOptions } from 'element-plus'
 import type { ContestTopicItem } from '../../types/contest'
 import { CONTEST_TRACK_TOPIC_MODE_LABELS } from '../../types/contest'
 import type {
+  EditionWorkMaterialDefinition,
   StudentWorkPolicy,
-  WorkFileType,
+  SubmittedWorkMaterial,
   WorkSubmissionDetail,
   WorkSubmissionForm,
 } from '../../types/work'
-import { WORK_MATERIAL_LABELS } from '../../types/work'
 import StatusTag from '../common/StatusTag.vue'
+import {
+  WORK_MATERIAL_COPY,
+  workMaterialModeLabel,
+  workMaterialTypeLabel,
+} from './workMaterialCopy'
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024 * 1024
+const MAX_FILES_PER_MATERIAL = 20
 
 const props = defineProps<{
   modelValue: WorkSubmissionForm
@@ -24,11 +32,11 @@ const props = defineProps<{
   dirty: boolean
   saveError: string
   uploadAction: (
-    type: WorkFileType,
+    submissionMaterialId: string,
     file: File,
     onProgress: (percent: number) => void,
   ) => Promise<void>
-  removeFileAction: (type: WorkFileType) => Promise<void>
+  removeFileAction: (submissionMaterialId: string, fileId: string) => Promise<void>
   downloadFileAction: (fileId: string, fileName: string) => Promise<void>
 }>()
 
@@ -38,62 +46,66 @@ const emit = defineEmits<{
   'file-operation-busy': [busy: boolean]
 }>()
 
-const draft = reactive<WorkSubmissionForm>({ ...props.modelValue })
-const errors = reactive<Record<string, string>>({})
-const materialError = ref('')
-const uploadingType = ref<WorkFileType | null>(null)
-const removingType = ref<WorkFileType | null>(null)
-const uploadProgress = reactive<Record<WorkFileType, number>>({
-  MAIN_DOCUMENT: 0,
-  CODE_ARCHIVE: 0,
+const draft = reactive<WorkSubmissionForm>(cloneForm(props.modelValue))
+const errors = reactive<Record<string, string>>({
+  work_title: '',
+  topic_id: '',
+  project_name: '',
+  project_direction: '',
+  project_description: '',
 })
+const materialErrors = reactive<Record<string, string>>({})
+const materialError = ref('')
+const uploadingMaterialId = ref<string | null>(null)
+const removingFileId = ref<string | null>(null)
+const uploadProgress = reactive<Record<string, number>>({})
 
 watch(() => props.modelValue, (value) => {
-  Object.assign(draft, value)
+  const incoming = cloneForm(value)
+  if (JSON.stringify(incoming) !== JSON.stringify(draft)) {
+    Object.assign(draft, incoming)
+  }
+}, { deep: true })
+
+watch(() => props.submission.materials, () => {
+  ensureMaterialUrlFields()
+}, { deep: true, immediate: true })
+
+watch(draft, () => {
+  emit('update:modelValue', cloneForm(draft))
 }, { deep: true })
 
 watch(draft, () => {
-  emit('update:modelValue', { ...draft })
-}, { deep: true })
-
-watch(draft, () => {
-  errors.work_title = ''
-  errors.topic_id = ''
-  errors.project_name = ''
-  errors.project_direction = ''
-  errors.project_description = ''
-  errors.demo_video_url = ''
-  errors.git_repo_url = ''
-  materialError.value = ''
+  clearErrors()
 }, { deep: true })
 
 const mode = computed(() => props.submission.topic_mode_snapshot)
 const modeLabel = computed(() => CONTEST_TRACK_TOPIC_MODE_LABELS[mode.value] ?? mode.value)
 const topicLocked = computed(() => props.submission.version_no > 1)
-const mainPolicy = computed(() => enabledPolicy(
-  props.policy?.main_material_mode,
-  props.policy?.main_material_name,
-))
-const codePolicy = computed(() => enabledPolicy(
-  props.policy?.code_archive_mode,
-  '代码 / 作品压缩包',
-))
-const videoEnabled = computed(() => Boolean(props.policy?.demo_video_mode))
-const repoEnabled = computed(() => Boolean(props.policy?.git_repo_mode))
-
-const mainFile = computed(() => fileOf('MAIN_DOCUMENT'))
-const codeFile = computed(() => fileOf('CODE_ARCHIVE'))
+const materials = computed(() =>
+  [...props.submission.materials]
+    .filter((material) => material.material_mode !== 'DISABLED')
+    .sort((left, right) => left.sort_no - right.sort_no),
+)
+const definitionsByName = computed(() =>
+  new Map(
+    (props.policy?.materials ?? []).map((definition) => [
+      definition.material_name,
+      definition,
+    ]),
+  ),
+)
 const operationBusy = computed(() =>
   props.saving
   || props.submitting
-  || uploadingType.value !== null
-  || removingType.value !== null,
+  || uploadingMaterialId.value !== null
+  || removingFileId.value !== null,
 )
 const controlsDisabled = computed(() =>
   props.readOnly || operationBusy.value,
 )
 const fileOperationBusy = computed(() =>
-  uploadingType.value !== null || removingType.value !== null,
+  uploadingMaterialId.value !== null || removingFileId.value !== null,
 )
 
 defineExpose({ validateForSave, validateForSubmit })
@@ -106,20 +118,16 @@ watch(fileOperationBusy, (busy) => {
   emit('file-operation-busy', busy)
 })
 
-function fileOf(type: WorkFileType) {
-  return props.submission.files.find((file) => file.file_type === type) ?? null
-}
-
-function enabledPolicy(mode: string | undefined, label: string | undefined) {
-  if (!mode) return null
-  return { mode, label: label || '作品材料' }
-}
-
 function validateForSave(): boolean {
-  clearFieldErrors()
-  validateUrl('demo_video_url')
-  validateUrl('git_repo_url')
+  clearErrors()
+  for (const material of materials.value) {
+    if (material.material_type === 'URL') {
+      validateMaterialUrl(material, false)
+    }
+  }
   return Object.values(errors).every((value) => !value)
+    && Object.values(materialErrors).every((value) => !value)
+    && !materialError.value
 }
 
 function validateForSubmit(): boolean {
@@ -135,105 +143,141 @@ function validateForSubmit(): boolean {
     if (!draft.project_direction.trim()) errors.project_direction = '请填写项目方向'
     if (!draft.project_description.trim()) errors.project_description = '请填写项目简介'
   }
-  if (props.policy?.main_material_mode === 'REQUIRED' && !mainFile.value) {
-    materialError.value = `正式提交前必须上传“${props.policy.main_material_name || '作品主文件'}”`
+
+  const missingMaterials: string[] = []
+  for (const material of materials.value) {
+    if (material.material_mode !== 'REQUIRED') continue
+    if (material.material_type === 'URL') {
+      validateMaterialUrl(material, true)
+      if (materialErrors[material.submission_material_id]) {
+        missingMaterials.push(material.material_name)
+      }
+    } else if (material.files.length === 0) {
+      missingMaterials.push(material.material_name)
+    }
   }
-  if (props.policy?.code_archive_mode === 'REQUIRED' && !codeFile.value) {
-    materialError.value = '正式提交前必须上传代码 / 作品压缩包'
+  if (missingMaterials.length > 0) {
+    materialError.value = `正式提交前还需完成：${missingMaterials.join('、')}`
   }
-  if (props.policy?.demo_video_mode === 'REQUIRED' && !draft.demo_video_url.trim()) {
-    errors.demo_video_url = '请填写演示视频链接'
-  }
-  if (props.policy?.git_repo_mode === 'REQUIRED' && !draft.git_repo_url.trim()) {
-    errors.git_repo_url = '请填写 Git 仓库地址'
-  }
-  return Object.values(errors).every((value) => !value) && !materialError.value
+  return Object.values(errors).every((value) => !value)
+    && Object.values(materialErrors).every((value) => !value)
+    && !materialError.value
 }
 
-function validateUrl(field: 'demo_video_url' | 'git_repo_url'): void {
-  const value = draft[field].trim()
-  if (!value) return
-  const maxLength = field === 'demo_video_url'
-    ? props.policy?.demo_video_max_length ?? 1000
-    : props.policy?.git_repo_max_length ?? 1000
+function clearErrors(): void {
+  for (const key of Object.keys(errors)) errors[key] = ''
+  for (const key of Object.keys(materialErrors)) materialErrors[key] = ''
+  materialError.value = ''
+}
+
+function clearMaterialErrors(): void {
+  for (const key of Object.keys(materialErrors)) materialErrors[key] = ''
+}
+
+function validateMaterialUrl(material: SubmittedWorkMaterial, required: boolean): void {
+  const value = (draft.material_urls[material.submission_material_id] ?? '').trim()
+  const definition = definitionFor(material)
+  const maxLength = definition?.max_length ?? 1000
+  if (!value) {
+    if (required) {
+      materialErrors[material.submission_material_id] = `请填写${material.material_name}`
+    }
+    return
+  }
   if (value.length > maxLength) {
-    errors[field] = `链接不能超过 ${maxLength} 个字符`
+    materialErrors[material.submission_material_id] =
+      `${material.material_name}不能超过 ${maxLength} 个字符`
     return
   }
   try {
     const parsed = new URL(value)
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error()
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) {
+      throw new Error()
+    }
   } catch {
-    errors[field] = '请输入合法的 HTTP/HTTPS 链接'
+    materialErrors[material.submission_material_id] =
+      `${material.material_name}需填写以 http:// 或 https:// 开头的链接`
   }
 }
 
-function clearFieldErrors(): void {
-  for (const key of Object.keys(errors)) errors[key] = ''
-  materialError.value = ''
-}
-
-async function beforeUpload(type: WorkFileType, file: File): Promise<boolean> {
+async function beforeUpload(material: SubmittedWorkMaterial, file: File): Promise<boolean> {
   if (props.readOnly || operationBusy.value) return false
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-  const extensions = type === 'MAIN_DOCUMENT'
-    ? (props.policy?.main_material_extensions ?? 'pdf,doc,docx')
-    : (props.policy?.code_archive_extensions ?? 'zip')
-  if (!extensions.split(',').map((value) => value.trim()).includes(extension)) {
-    ElMessage.warning(`文件格式不符合要求，允许：${extensions}`)
+  if (material.files.length >= MAX_FILES_PER_MATERIAL) {
+    ElMessage.warning(`每项材料最多上传 ${MAX_FILES_PER_MATERIAL} 个文件`)
     return false
   }
-  const maxMb = type === 'MAIN_DOCUMENT'
-    ? (props.policy?.main_material_max_mb ?? 50)
-    : (props.policy?.code_archive_max_mb ?? 500)
-  if (file.size > maxMb * 1024 * 1024) {
-    ElMessage.warning(`文件大小不能超过 ${maxMb} MB`)
+  const definition = definitionFor(material)
+  const extensions = allowedExtensions(material)
+  if (extensions.length === 0) {
+    ElMessage.warning('当前材料暂不支持上传文件，请联系赛事管理员')
+    return false
+  }
+  const extension = file.name.includes('.')
+    ? file.name.split('.').pop()?.toLowerCase() ?? ''
+    : ''
+  if (!extensions.includes(extension)) {
+    ElMessage.warning(`文件格式不符合要求，允许：${extensions.join(', ')}`)
+    return false
+  }
+  const maxBytes = Math.min(
+    definition?.max_file_size_bytes ?? MAX_FILE_BYTES,
+    MAX_FILE_BYTES,
+  )
+  if (file.size > maxBytes) {
+    ElMessage.warning(`文件大小不能超过 ${formatLimit(maxBytes)}`)
     return false
   }
   return true
 }
 
-async function handleUpload(type: WorkFileType, options: UploadRequestOptions): Promise<void> {
+async function handleUpload(
+  material: SubmittedWorkMaterial,
+  options: UploadRequestOptions,
+): Promise<void> {
   const file = options.file as File
-  if (!(await beforeUpload(type, file))) {
-    options.onError(new Error('文件校验未通过') as never)
+  if (!(await beforeUpload(material, file))) {
+    options.onError(new Error('文件不符合要求') as never)
     return
   }
-  uploadingType.value = type
-  uploadProgress[type] = 0
+  uploadingMaterialId.value = material.submission_material_id
+  uploadProgress[material.submission_material_id] = 0
   materialError.value = ''
+  clearMaterialErrors()
   try {
-    await props.uploadAction(type, file, (percent) => {
-      uploadProgress[type] = percent
-    })
+    await props.uploadAction(
+      material.submission_material_id,
+      file,
+      (percent) => {
+        uploadProgress[material.submission_material_id] = percent
+      },
+    )
     options.onSuccess({})
   } catch (error) {
-    const message = error instanceof Error ? error.message : '文件上传失败'
+    const message = error instanceof Error ? error.message : '文件上传失败，请稍后重试'
     materialError.value = message
     options.onError(error as never)
   } finally {
-    uploadingType.value = null
+    uploadingMaterialId.value = null
   }
 }
 
-function handleMainUpload(options: UploadRequestOptions): Promise<void> {
-  return handleUpload('MAIN_DOCUMENT', options)
+function uploadHandler(
+  material: SubmittedWorkMaterial,
+): (options: UploadRequestOptions) => Promise<void> {
+  return (options) => handleUpload(material, options)
 }
 
-function handleCodeUpload(options: UploadRequestOptions): Promise<void> {
-  return handleUpload('CODE_ARCHIVE', options)
-}
-
-async function removeFile(type: WorkFileType): Promise<void> {
-  if (props.readOnly || removingType.value || operationBusy.value) return
-  removingType.value = type
+async function removeFile(material: SubmittedWorkMaterial, fileId: string): Promise<void> {
+  if (props.readOnly || removingFileId.value || operationBusy.value) return
+  removingFileId.value = fileId
   materialError.value = ''
+  clearMaterialErrors()
   try {
-    await props.removeFileAction(type)
+    await props.removeFileAction(material.submission_material_id, fileId)
   } catch (error) {
-    materialError.value = error instanceof Error ? error.message : '移除附件失败'
+    materialError.value = error instanceof Error ? error.message : '文件移除失败，请稍后重试'
   } finally {
-    removingType.value = null
+    removingFileId.value = null
   }
 }
 
@@ -241,21 +285,74 @@ async function downloadFile(fileId: string, fileName: string): Promise<void> {
   try {
     await props.downloadFileAction(fileId, fileName)
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '文件下载失败')
+    ElMessage.error(error instanceof Error ? error.message : '文件下载失败，请稍后重试')
   }
 }
 
-function extensionAccept(type: WorkFileType): string {
-  const extensions = type === 'MAIN_DOCUMENT'
-    ? (props.policy?.main_material_extensions ?? 'pdf,doc,docx')
-    : (props.policy?.code_archive_extensions ?? 'zip')
-  return extensions.split(',').map((value) => `.${value.trim()}`).join(',')
+function definitionFor(material: SubmittedWorkMaterial): EditionWorkMaterialDefinition | null {
+  return definitionsByName.value.get(material.material_name) ?? null
+}
+
+function allowedExtensions(material: SubmittedWorkMaterial): string[] {
+  return (definitionFor(material)?.allowed_extensions ?? '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+function extensionAccept(material: SubmittedWorkMaterial): string {
+  return allowedExtensions(material).map((value) => `.${value}`).join(',')
+}
+
+function materialHint(material: SubmittedWorkMaterial): string {
+  const definition = definitionFor(material)
+  if (material.material_type === 'URL') {
+    return `${workMaterialTypeLabel(material.material_type)} · 最多 ${definition?.max_length ?? 1000} 个字符`
+  }
+  const extensions = allowedExtensions(material)
+  const format = extensions.length > 0 ? extensions.join(' / ') : '以材料要求为准'
+  const maxBytes = Math.min(
+    definition?.max_file_size_bytes ?? MAX_FILE_BYTES,
+    MAX_FILE_BYTES,
+  )
+  return `${workMaterialTypeLabel(material.material_type)} · ${format} · 单个不超过 ${formatLimit(maxBytes)} · 最多 ${MAX_FILES_PER_MATERIAL} 个`
+}
+
+function materialModeLabel(material: SubmittedWorkMaterial): string {
+  return workMaterialModeLabel(material.material_mode)
+}
+
+function materialModeTone(material: SubmittedWorkMaterial): 'warning' | 'info' {
+  return material.material_mode === 'REQUIRED' ? 'warning' : 'info'
+}
+
+function formatLimit(size: number): string {
+  if (size >= 1024 * 1024 * 1024) return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`
+  if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`
+  if (size >= 1024) return `${(size / 1024).toFixed(0)} KB`
+  return `${size} B`
 }
 
 function formatSize(size: number): string {
   if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`
   if (size >= 1024) return `${(size / 1024).toFixed(1)} KB`
   return `${size} B`
+}
+
+function cloneForm(value: WorkSubmissionForm): WorkSubmissionForm {
+  return {
+    ...value,
+    material_urls: { ...(value.material_urls ?? {}) },
+  }
+}
+
+function ensureMaterialUrlFields(): void {
+  for (const material of props.submission.materials) {
+    if (material.material_type !== 'URL') continue
+    if (draft.material_urls[material.submission_material_id] === undefined) {
+      draft.material_urls[material.submission_material_id] = material.url_value ?? ''
+    }
+  }
 }
 </script>
 
@@ -386,7 +483,7 @@ function formatSize(size: number): string {
         <div>
           <p class="eyebrow">提交材料</p>
           <h2>作品材料</h2>
-          <p>文件上传成功后会立即关联到当前草稿，刷新后仍然保留。</p>
+          <p>{{ WORK_MATERIAL_COPY.saveHint }}</p>
         </div>
       </div>
       <el-alert
@@ -396,119 +493,108 @@ function formatSize(size: number): string {
         :closable="false"
         show-icon
       />
-      <div class="material-grid">
-        <article v-if="mainPolicy" class="material-card">
+
+      <div v-if="materials.length" class="material-grid">
+        <article
+          v-for="material in materials"
+          :key="material.submission_material_id"
+          class="material-card"
+        >
           <div class="material-heading">
             <div>
-              <h3>{{ mainPolicy.label }}</h3>
-              <p>{{ policy?.main_material_extensions || 'pdf,doc,docx' }} · 最大 {{ policy?.main_material_max_mb || 50 }} MB</p>
+              <h3>{{ material.material_name }}</h3>
+              <p>{{ materialHint(material) }}</p>
             </div>
-            <StatusTag :label="policy?.main_material_mode === 'REQUIRED' ? '必填' : '选填'" :tone="policy?.main_material_mode === 'REQUIRED' ? 'warning' : 'info'" />
+            <StatusTag
+              :label="materialModeLabel(material)"
+              :tone="materialModeTone(material)"
+            />
           </div>
-          <div v-if="mainFile" class="file-row">
-            <div><strong>{{ mainFile.file_name }}</strong><span>{{ formatSize(mainFile.size) }}</span></div>
-            <div class="file-actions">
-              <el-button @click="downloadFile(mainFile.file_id, mainFile.file_name)">下载</el-button>
-              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'MAIN_DOCUMENT'" :disabled="operationBusy" @click="removeFile('MAIN_DOCUMENT')">移除</el-button>
-            </div>
-          </div>
-          <el-upload
-            v-if="!readOnly"
-            :show-file-list="false"
-            :accept="extensionAccept('MAIN_DOCUMENT')"
-            :http-request="handleMainUpload"
-            :disabled="operationBusy"
-          >
-            <el-button
-              type="primary"
-              plain
-              :loading="uploadingType === 'MAIN_DOCUMENT'"
-              :disabled="operationBusy"
-            >
-              {{ mainFile ? '替换文件' : '上传文件' }}
-            </el-button>
-          </el-upload>
-          <el-progress
-            v-if="uploadingType === 'MAIN_DOCUMENT'"
-            :percentage="uploadProgress.MAIN_DOCUMENT"
-          />
-        </article>
 
-        <article v-if="codePolicy" class="material-card">
-          <div class="material-heading">
-            <div>
-              <h3>{{ WORK_MATERIAL_LABELS.CODE_ARCHIVE }}</h3>
-              <p>ZIP · 最大 {{ policy?.code_archive_max_mb || 500 }} MB</p>
-            </div>
-            <StatusTag :label="policy?.code_archive_mode === 'REQUIRED' ? '必填' : '选填'" :tone="policy?.code_archive_mode === 'REQUIRED' ? 'warning' : 'info'" />
-          </div>
-          <div v-if="codeFile" class="file-row">
-            <div><strong>{{ codeFile.file_name }}</strong><span>{{ formatSize(codeFile.size) }}</span></div>
-            <div class="file-actions">
-              <el-button @click="downloadFile(codeFile.file_id, codeFile.file_name)">下载</el-button>
-              <el-button v-if="!readOnly" type="danger" plain :loading="removingType === 'CODE_ARCHIVE'" :disabled="operationBusy" @click="removeFile('CODE_ARCHIVE')">移除</el-button>
-            </div>
-          </div>
-          <el-upload
-            v-if="!readOnly"
-            :show-file-list="false"
-            :accept="extensionAccept('CODE_ARCHIVE')"
-            :http-request="handleCodeUpload"
-            :disabled="operationBusy"
-          >
-            <el-button
-              type="primary"
-              plain
-              :loading="uploadingType === 'CODE_ARCHIVE'"
-              :disabled="operationBusy"
+          <template v-if="material.material_type === 'URL'">
+            <el-form-item
+              :error="materialErrors[material.submission_material_id]"
+              class="material-url-field"
             >
-              {{ codeFile ? '替换文件' : '上传文件' }}
-            </el-button>
-          </el-upload>
-          <el-progress
-            v-if="uploadingType === 'CODE_ARCHIVE'"
-            :percentage="uploadProgress.CODE_ARCHIVE"
-          />
+              <el-input
+                v-model="draft.material_urls[material.submission_material_id]"
+                :maxlength="definitionFor(material)?.max_length ?? 1000"
+                placeholder="https://"
+                :disabled="controlsDisabled"
+              />
+            </el-form-item>
+            <p
+              v-if="material.material_mode === 'REQUIRED'
+                && !(draft.material_urls[material.submission_material_id] || '').trim()"
+              class="field-hint"
+            >
+              {{ WORK_MATERIAL_COPY.requiredUrlHint }}
+            </p>
+          </template>
+
+          <template v-else>
+            <div v-if="material.files.length" class="material-file-list">
+              <div
+                v-for="file in material.files"
+                :key="file.file_id"
+                class="file-row"
+              >
+                <div>
+                  <strong>{{ file.file_name }}</strong>
+                  <span>{{ formatSize(file.file_size) }}</span>
+                </div>
+                <div class="file-actions">
+                  <el-button
+                    @click="downloadFile(file.file_id, file.file_name)"
+                  >
+                    {{ WORK_MATERIAL_COPY.downloadAttachment }}
+                  </el-button>
+                  <el-button
+                    v-if="!readOnly"
+                    type="danger"
+                    plain
+                    :loading="removingFileId === file.file_id"
+                    :disabled="operationBusy"
+                    @click="removeFile(material, file.file_id)"
+                  >
+                    {{ WORK_MATERIAL_COPY.removeFile }}
+                  </el-button>
+                </div>
+              </div>
+            </div>
+
+            <el-upload
+              v-if="!readOnly"
+              :show-file-list="false"
+              :accept="extensionAccept(material)"
+              :http-request="uploadHandler(material)"
+              :disabled="operationBusy || material.files.length >= 20"
+            >
+              <el-button
+                type="primary"
+                plain
+                :loading="uploadingMaterialId === material.submission_material_id"
+                :disabled="operationBusy || material.files.length >= 20"
+              >
+                {{ material.files.length
+                  ? WORK_MATERIAL_COPY.addFile
+                  : WORK_MATERIAL_COPY.uploadFile }}
+              </el-button>
+            </el-upload>
+            <el-progress
+              v-if="uploadingMaterialId === material.submission_material_id"
+              :percentage="uploadProgress[material.submission_material_id] || 0"
+            />
+            <p
+              v-if="material.material_mode === 'REQUIRED' && material.files.length === 0"
+              class="field-hint"
+            >
+              {{ WORK_MATERIAL_COPY.requiredFileHint }}
+            </p>
+          </template>
         </article>
       </div>
-    </section>
-
-    <section v-if="videoEnabled || repoEnabled" class="editor-section">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">相关链接</p>
-          <h2>在线材料</h2>
-          <p>平台只保存链接，不抓取视频或 Git 仓库内容。</p>
-        </div>
-      </div>
-      <el-form label-position="top">
-        <el-form-item
-          v-if="videoEnabled"
-          label="演示视频链接"
-          :required="policy?.demo_video_mode === 'REQUIRED'"
-          :error="errors.demo_video_url"
-        >
-          <el-input
-            v-model="draft.demo_video_url"
-            maxlength="1000"
-            placeholder="https://"
-            :disabled="controlsDisabled"
-          />
-        </el-form-item>
-        <el-form-item
-          v-if="repoEnabled"
-          label="Git 仓库地址"
-          :required="policy?.git_repo_mode === 'REQUIRED'"
-          :error="errors.git_repo_url"
-        >
-          <el-input
-            v-model="draft.git_repo_url"
-            maxlength="1000"
-            placeholder="https://github.com/..."
-            :disabled="controlsDisabled"
-          />
-        </el-form-item>
-      </el-form>
+      <p v-else class="empty-materials">{{ WORK_MATERIAL_COPY.noStudentMaterials }}</p>
     </section>
 
     <div v-if="!readOnly" class="editor-actions">
@@ -598,6 +684,11 @@ function formatSize(size: number): string {
   font-size: var(--font-size-base);
 }
 
+.material-file-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .file-row {
   align-items: center;
   padding: var(--space-3);
@@ -620,7 +711,8 @@ function formatSize(size: number): string {
 }
 
 .file-row span,
-.field-hint {
+.field-hint,
+.empty-materials {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
@@ -634,6 +726,10 @@ function formatSize(size: number): string {
 .editor-actions :deep(.el-button),
 .material-card :deep(.el-upload .el-button) {
   min-height: 44px;
+}
+
+.material-url-field {
+  margin-bottom: 0;
 }
 
 .content-callout {
