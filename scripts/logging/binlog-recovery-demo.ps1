@@ -251,6 +251,10 @@ MYSQL_PWD="`$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routin
     $positionMarker = "$($positionMatch.Groups['kind'].Value)_LOG"
     Write-Host "逻辑备份内嵌起点：$startFile @ $startPosition（唯一回放起点）。"
 
+    # 主动制造一次轮转，确保自动演示实际覆盖“备份起点与误操作不在同一 binlog 文件”的场景。
+    Invoke-MySql -ContainerName $sourceContainer -Sql 'FLUSH BINARY LOGS;' | Out-Null
+    Write-Host '已在备份后主动轮转 binlog，多文件解码与回放区间将通过本次运行验证。'
+
     $legitimateSql = @"
 SET NAMES utf8mb4;
 START TRANSACTION;
@@ -323,9 +327,24 @@ LIMIT 1;
         throw "复制到共享目录的 binlog 文件不完整：$binlogListText"
     }
 
+    $startIndex = [Array]::IndexOf($binlogFiles, $startFile)
+    $stopIndex = [Array]::IndexOf($binlogFiles, $stopFile)
+    if ($startIndex -lt 0 -or $stopIndex -lt $startIndex) {
+        throw "回放边界无效：start=$startFile@$startPosition stop=$stopFile@$stopPosition"
+    }
+    $replayFiles = @($binlogFiles[$startIndex..$stopIndex])
+    $decodedCommands = [System.Collections.Generic.List[string]]::new()
+    foreach ($file in $replayFiles) {
+        $arguments = @('mysqlbinlog', '--base64-output=DECODE-ROWS', '-vv')
+        if ($file -eq $startFile) {
+            $arguments += "--start-position=$startPosition"
+        }
+        $arguments += "/recovery/binlog/$file"
+        $decodedCommands.Add(($arguments -join ' '))
+    }
+    $decodeShell = "{`n$($decodedCommands -join "`n")`n}"
     $decoded = (Invoke-Docker -Arguments @(
-        'exec', '-u', 'root', $targetContainer, 'sh', '-lc',
-        "mysqlbinlog --base64-output=DECODE-ROWS -vv --start-position=$startPosition /recovery/binlog/$startFile"
+        'exec', '-u', 'root', $targetContainer, 'bash', '-lc', $decodeShell
     )).Text
     $decodedHasTrace = $decoded.Contains($TraceId)
     $decodedHasMistake = $decoded.Contains($mistakenIntro)
@@ -345,14 +364,8 @@ LIMIT 1;
         throw '逻辑备份还原后的目标库基线状态不符合预期。'
     }
 
-    $startIndex = [Array]::IndexOf($binlogFiles, $startFile)
-    $stopIndex = [Array]::IndexOf($binlogFiles, $stopFile)
-    if ($startIndex -lt 0 -or $stopIndex -lt $startIndex) {
-        throw "回放边界无效：start=$startFile@$startPosition stop=$stopFile@$stopPosition"
-    }
     $replayCommands = [System.Collections.Generic.List[string]]::new()
-    for ($index = $startIndex; $index -le $stopIndex; $index++) {
-        $file = $binlogFiles[$index]
+    foreach ($file in $replayFiles) {
         # DECODE-ROWS/-vv 只用于人工阅读；实际回放必须保留可执行的 BINLOG 行事件。
         $arguments = @('mysqlbinlog')
         if ($file -eq $startFile) {
@@ -427,6 +440,8 @@ LIMIT 1;
             stop_file              = $stopFile
             stop_position          = $stopPosition
             stop_position_source   = '源演示库在最后一个误操作事务前记录的位点'
+            replay_files           = $replayFiles
+            multi_file_demo        = $startFile -ne $stopFile
             decoded_has_trace_id   = $decodedHasTrace
             decoded_has_mistake    = $decodedHasMistake
         }
@@ -453,6 +468,7 @@ LIMIT 1;
             legitimate_transaction_preserved = $true
             mistaken_transaction_excluded    = $true
             original_database_name_preserved = $true
+            multi_file_decode_and_replay_covered = ($startFile -ne $stopFile -and $replayFiles.Count -gt 1)
         }
         note = '本演示把误操作作为源演示库最后一个事务。生产恢复仍需由 DBA 结合 trace_id、时间和业务范围确认精确边界。'
     }

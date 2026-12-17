@@ -93,6 +93,8 @@ MASTER_LOG_FILE / MASTER_LOG_POS
 
 实际运行环境中，即使命令使用 `--source-data=2`，部分 MySQL 8.0 客户端仍会在备份注释中输出 `MASTER_LOG_*`。本次证据中的 `embedded_position_marker` 为 `MASTER_LOG`，证明兼容解析逻辑已经实际命中。脚本不依赖备份额外执行 `SHOW MASTER STATUS` 来猜起点。
 
+完成备份后，脚本会主动执行一次 `FLUSH BINARY LOGS`，让备份起点落在旧文件、正常事务和误操作落在新文件，以实际覆盖多 binlog 文件场景，而不是只验证单文件。
+
 ### 4.3 生成正常事务和最后一条误操作
 
 逻辑备份之后，容器 A 依次执行：
@@ -118,13 +120,18 @@ MASTER_LOG_FILE / MASTER_LOG_POS
 
 ### 4.5 解码 binlog 确认误操作
 
-在容器 B 内使用以下命令解码检查：
+在容器 B 内从备份起点文件依次解码到安全停止位点所在文件：
 
 ```text
 mysqlbinlog --base64-output=DECODE-ROWS -vv \
   --start-position=<备份内嵌起点> \
   /recovery/binlog/mysql-bin.xxxxxx
+
+mysqlbinlog --base64-output=DECODE-ROWS -vv \
+  /recovery/binlog/mysql-bin.yyyyyy
 ```
+
+第一条命令从备份内嵌起点开始，后续文件按 binlog 编号顺序继续解码；脚本不会只检查起始文件。
 
 解码结果同时包含正常事务和误操作事务。误操作对应行事件中可以看到：
 
@@ -136,7 +143,7 @@ mysqlbinlog --base64-output=DECODE-ROWS -vv \
 
 ### 4.6 在容器 B 做时点恢复
 
-先只还原逻辑备份，校验目标库仍是备份时点的原始值，且备份后的正常事务尚未出现。然后使用不带 `DECODE-ROWS/-vv` 的默认 `mysqlbinlog` 输出，从备份内嵌起点回放到误操作之前的安全停止位点：
+先只还原逻辑备份，校验目标库仍是备份时点的原始值，且备份后的正常事务尚未出现。然后使用不带 `DECODE-ROWS/-vv` 的默认 `mysqlbinlog` 输出，按相同文件区间从备份内嵌起点回放到误操作之前的安全停止位点：
 
 ```text
 mysqlbinlog --start-position=<备份内嵌起点> \
@@ -156,6 +163,7 @@ mysqlbinlog --start-position=<备份内嵌起点> \
 - 完成 binlog 回放后，容器 B 是“正常业务更新：必须通过 binlog 回放保留”、版本号 `1`；
 - 正常事务的 `sys_oper_log` 在容器 B 中存在 `1` 条；
 - 误操作 `trace_id` 在容器 B 中为 `0` 条。
+- 报告的 `multi_file_demo=true` 且 `replay_files` 包含备份起点文件到停止位点文件的完整区间。
 
 本次实际运行中的上述检查全部通过。
 
