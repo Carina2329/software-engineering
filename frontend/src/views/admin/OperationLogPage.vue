@@ -362,6 +362,7 @@ onMounted(() => {
             range-separator="至"
             start-placeholder="开始时间"
             end-placeholder="结束时间"
+            format="YYYY-MM-DD HH:mm"
             :clearable="true"
             class="full-width"
           />
@@ -743,6 +744,44 @@ onMounted(() => {
 
   .log-filter--range {
     grid-column: auto;
+  }
+
+  .log-filter--range :deep(.el-range-editor.el-input__wrapper) {
+    display: grid;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    grid-template-columns: 18px minmax(0, 1fr) 18px minmax(0, 1fr) 16px;
+    column-gap: 2px;
+    box-sizing: border-box;
+    padding-right: 4px;
+    padding-left: 8px;
+  }
+
+  .log-filter--range :deep(.el-range__icon) {
+    grid-column: 1;
+    width: 18px;
+    margin-right: 0;
+  }
+
+  .log-filter--range :deep(.el-range-input) {
+    width: 100%;
+    min-width: 0;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .log-filter--range :deep(.el-range-separator) {
+    width: auto;
+    flex: none;
+    padding: 0;
+    font-size: 12px;
+  }
+
+  .log-filter--range :deep(.el-range__close-icon) {
+    grid-column: 5;
+    width: 16px;
+    margin: 0;
   }
 
   .log-filter__actions {
