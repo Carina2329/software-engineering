@@ -88,6 +88,19 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-operation-log-permission
 
 数据库名称由命令中的 `contest_db` 参数选择。不要把整套历史增量重复应用到由当前 `2026-11-08-contest-db-base.sql` 新建的数据库。
 
+## 日志与数据库恢复演示
+
+日志功能覆盖 SLF4J + Logback 三路日志、`trace_id`、Nginx 与安全错误日志、AOP 操作日志、`sys_oper_log` 审计以及 EP-010/EP-122 日志审计页面。
+
+数据库恢复演示使用两个独立临时 MySQL 8.0 兼容容器，在容器内完成逻辑备份、binlog 解码和恢复，不连接开发库或正式库，也不要求宿主机安装 MySQL 客户端：
+
+```powershell
+pwsh -NoProfile -File .\scripts\logging\binlog-recovery-demo.ps1 `
+  -OutputDirectory .\docs\logging\evidence\2026-12-17-binlog-recovery
+```
+
+完整步骤、安全边界和老师五项日志考核对照见 `docs/logging/binlog-recovery-demo.md`，本次实测结果见 `docs/logging/evidence/2026-12-17-binlog-recovery/report.json`。
+
 ## 验证
 
 1. 按“启动步骤”的全新库顺序执行完整建表和种子脚本；
@@ -148,7 +161,7 @@ $env:MAIL_SMTP_SSL_ENABLE='true'
 | `backend/` | Spring Boot 后端 |
 | `frontend/` | Vue 3 前端 |
 | `docs/` | 需求、设计、规范等课程文档 |
-| `scripts/` | 种子数据 / AI 测试集生成脚本 |
+| `scripts/` | 种子数据、验收脚本与日志恢复演示脚本 |
 | `docker/` | Docker Compose 与数据库初始化 SQL |
 
 ## 开发约定

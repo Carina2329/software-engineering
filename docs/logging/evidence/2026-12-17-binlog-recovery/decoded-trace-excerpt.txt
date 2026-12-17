@@ -1,0 +1,26 @@
+###   @3='CONTEST' /* VARSTRING(256) meta=256 nullable=0 is_null=0 */
+###   @4='CONTEST_UPDATE' /* VARSTRING(512) meta=512 nullable=0 is_null=0 */
+###   @5='/api/v1/contests/recovery-demo' /* VARSTRING(1020) meta=1020 nullable=1 is_null=0 */
+###   @6='PATCH' /* VARSTRING(32) meta=32 nullable=1 is_null=0 */
+###   @7='{"intro":"误操作覆盖"}' /* BLOB/TEXT meta=2 nullable=1 is_null=0 */
+###   @8='203.0.113.99' /* VARSTRING(180) meta=180 nullable=1 is_null=0 */
+###   @9=31 /* INT meta=0 nullable=1 is_null=0 */
+###   @10=0 /* INT meta=0 nullable=0 is_null=0 */
+###   @11='trace-binlog-recovery-demo' /* VARSTRING(256) meta=256 nullable=1 is_null=0 */
+###   @12='2026-12-17 09:07:13' /* DATETIME(0) meta=0 nullable=0 is_null=0 */
+###   @13=99 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @14='2026-12-17 09:07:13' /* DATETIME(0) meta=0 nullable=0 is_null=0 */
+###   @15=NULL /* LONGINT meta=0 nullable=1 is_null=1 */
+###   @16=0 /* TINYINT meta=0 nullable=0 is_null=0 */
+###   @17=NULL /* DATETIME(0) meta=0 nullable=1 is_null=1 */
+###   @18=0 /* INT meta=0 nullable=0 is_null=0 */
+# at 49310
+#261217  9:07:13 server id 9101  end_log_pos 49341 CRC32 0xbce77f82 	Xid = 568
+COMMIT/*!*/;
+# at 49341
+#261217  9:07:14 server id 9101  end_log_pos 49388 CRC32 0xe559ef51 	Rotate to mysql-bin.000004  pos: 4
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
