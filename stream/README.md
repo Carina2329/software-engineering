@@ -47,7 +47,35 @@ mvn package
 
 作业 JAR：`stream/target/recommendation-stream.jar`。Flink 核心依赖使用 `provided`，生产 JAR 不携带 Flink 运行时。
 
-## 提交到现有 Flink
+## 一键启动（Docker Compose，含作业提交与 checkpoint 持久化）
+
+先构建作业 JAR：
+
+```powershell
+cd stream
+mvn -B package
+```
+
+然后在仓库根目录执行：
+
+```powershell
+docker compose -f docker/docker-compose.yml up -d
+```
+
+`docker/docker-compose.yml` 中的 `flink-job-submit` 会等待 Kafka 初始化与 Flink JobManager 就绪，自动提交 `recommendation-stream` 作业。JobManager / TaskManager 通过共享卷 `flink-checkpoints` 将 checkpoint 持久化到容器内 `file:///flink-checkpoints`，容器重建后仍可恢复。
+
+确认作业已运行：
+
+```powershell
+docker logs contest-flink-job-submit
+docker exec contest-flink-jobmanager /opt/flink/bin/flink list -m flink-jobmanager:8081
+```
+
+预期看到 `recommendation-stream` 状态为 `RUNNING`；Flink UI：`http://localhost:8081`。
+
+## 手动提交（备用）
+
+若未使用 compose 的 `flink-job-submit`，可手工提交：
 
 ```powershell
 docker cp stream/target/recommendation-stream.jar contest-flink-jobmanager:/tmp/
@@ -59,6 +87,27 @@ docker exec -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 `
 ```
 
 Flink 官方镜像没有预建 `/opt/flink/usrlib`，因此示例复制到 `/tmp`。
+
+## 可观测与验证
+
+Flink UI → `recommendation-stream` → Metrics 可查看三个 Counter：
+
+- `recommendation_events_received`
+- `recommendation_events_deduplicated`
+- `recommendation_preference_windows_written`
+
+Redis 偏好桶与去重键：
+
+```powershell
+docker exec -it contest-redis redis-cli HGETALL "rec:user:<uid>:cat:<CATEGORY>"
+docker exec -it contest-redis redis-cli GET "rec:flink:dedup:<event_id>"
+```
+
+checkpoint 持久化目录：
+
+```powershell
+docker exec contest-flink-jobmanager ls -la /flink-checkpoints
+```
 
 可覆盖的配置：
 

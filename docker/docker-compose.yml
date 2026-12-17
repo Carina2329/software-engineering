@@ -188,7 +188,12 @@ services:
     ports:
       - "8081:8081"
     environment:
-      FLINK_PROPERTIES: "jobmanager.rpc.address: flink-jobmanager"
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        state.checkpoints.dir: file:///flink-checkpoints
+        state.savepoints.dir: file:///flink-checkpoints
+    volumes:
+      - flink-checkpoints:/flink-checkpoints
 
   flink-taskmanager:
     image: flink:1.18.1-scala_2.12-java11
@@ -197,7 +202,39 @@ services:
     depends_on:
       - flink-jobmanager
     environment:
-      FLINK_PROPERTIES: "jobmanager.rpc.address: flink-jobmanager"
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        state.checkpoints.dir: file:///flink-checkpoints
+        state.savepoints.dir: file:///flink-checkpoints
+    volumes:
+      - flink-checkpoints:/flink-checkpoints
+
+  flink-job-submit:
+    image: flink:1.18.1-scala_2.12-java11
+    container_name: contest-flink-job-submit
+    depends_on:
+      flink-jobmanager:
+        condition: service_started
+      flink-taskmanager:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    volumes:
+      - ../stream/target:/opt/flink/job-jars:ro
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        until (echo > /dev/tcp/flink-jobmanager/8081) >/dev/null 2>&1; do sleep 2; done
+        /opt/flink/bin/flink run -d -m flink-jobmanager:8081 \
+          -c com.campus.contest.recommendation.stream.RecommendationStreamJob \
+          /opt/flink/job-jars/recommendation-stream.jar
+    restart: "no"
 
   nginx:
     image: nginx:1.27-alpine
@@ -218,3 +255,4 @@ volumes:
   rabbitmq-data:
   kafka-data:
   seaweedfs-data:
+  flink-checkpoints:

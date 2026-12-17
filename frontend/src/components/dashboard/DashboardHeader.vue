@@ -93,6 +93,28 @@ h1 {
   white-space: nowrap;
 }
 
+@media (max-height: 820px) {
+  .dashboard-header {
+    padding-bottom: 14px;
+  }
+
+  h1 {
+    margin-top: 6px;
+    font-size: clamp(22px, 1.9vw, 32px);
+  }
+}
+
+@media (max-height: 720px) {
+  .dashboard-header {
+    padding-bottom: 10px;
+  }
+
+  h1 {
+    margin-top: 4px;
+    font-size: clamp(20px, 1.7vw, 28px);
+  }
+}
+
 @media (max-width: 900px) {
   .dashboard-header,
   .header-side {
