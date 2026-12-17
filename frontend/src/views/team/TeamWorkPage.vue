@@ -26,7 +26,6 @@ import {
   submitWorkSubmission,
   updateWorkSubmissionPayload,
   updateWorkSubmission,
-  uploadWorkFile,
   withdrawWorkSubmission,
 } from '../../api/work'
 import type { ContestTopicItem, EditionDetail } from '../../types/contest'
@@ -343,10 +342,9 @@ async function startDraft(): Promise<void> {
   }
 }
 
-async function uploadFile(
+async function attachUploadedFile(
   submissionMaterialId: string,
-  file: File,
-  onProgress: (percent: number) => void,
+  fileId: string,
 ): Promise<void> {
   if (!submission.value || !canEdit.value) throw new Error('当前草稿不可编辑')
   const material = submission.value.materials.find(
@@ -359,13 +357,7 @@ async function uploadFile(
     throw new Error('每项材料最多上传 20 个文件')
   }
   if (saving.value || submitting.value) {
-    throw new Error('其他作品操作正在进行中，请稍后再上传')
-  }
-  let fileId: string
-  try {
-    fileId = await uploadWorkFile(file, onProgress)
-  } catch (error) {
-    throw new Error(getWorkErrorMessage(error, '文件上传失败'))
+    throw new Error('其他作品操作正在进行中，请稍后再保存文件')
   }
   const existingFileIds = material.files.map((item) => item.file_id)
   if (existingFileIds.includes(fileId)) {
@@ -650,7 +642,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           :submitting="submitting"
           :dirty="dirty"
           :save-error="actionError"
-          :upload-action="uploadFile"
+          :attach-file-action="attachUploadedFile"
           :remove-file-action="removeFile"
           :download-file-action="downloadFile"
           @update:model-value="updateForm"
