@@ -9,10 +9,22 @@ public record ChatCompletionRequest(
         Map<String, Object> jsonSchema,
         List<Map<String, Object>> tools,
         double temperature,
-        int maxTokens
+        int maxTokens,
+        Object toolChoice
 ) {
 
+    public ChatCompletionRequest(
+            List<ChatMessage> messages,
+            String jsonSchemaName,
+            Map<String, Object> jsonSchema,
+            List<Map<String, Object>> tools,
+            double temperature,
+            int maxTokens
+    ) {
+        this(messages, jsonSchemaName, jsonSchema, tools, temperature, maxTokens, null);
+    }
+
     public ChatCompletionRequest(List<ChatMessage> messages) {
-        this(messages, null, null, List.of(), 0.1, 800);
+        this(messages, null, null, List.of(), 0.1, 800, null);
     }
 }

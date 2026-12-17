@@ -50,7 +50,7 @@ public class OpenAiCompatibleChatClient implements ChatModelClient {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("model", properties.getChatModel());
             body.put("messages", request.messages().stream()
-                    .map(message -> Map.of("role", message.role(), "content", message.content()))
+                    .map(this::toMessageMap)
                     .toList());
             body.put("temperature", request.temperature());
             body.put("max_tokens", request.maxTokens());
@@ -64,7 +64,7 @@ public class OpenAiCompatibleChatClient implements ChatModelClient {
             }
             if (request.tools() != null && !request.tools().isEmpty()) {
                 body.put("tools", request.tools());
-                body.put("tool_choice", "auto");
+                body.put("tool_choice", request.toolChoice() == null ? "auto" : request.toolChoice());
             }
 
             HttpRequest.Builder httpRequestBuilder = HttpRequest.newBuilder()
@@ -100,6 +100,32 @@ public class OpenAiCompatibleChatClient implements ChatModelClient {
             log.warn("chat model call failed: {}", exception.getClass().getSimpleName());
             throw unavailable();
         }
+    }
+
+    private Map<String, Object> toMessageMap(ChatMessage message) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("role", message.role());
+        if (message.hasToolCalls()) {
+            map.put("content", message.content() == null ? "" : message.content());
+            List<Map<String, Object>> calls = new ArrayList<>();
+            for (ToolCall call : message.toolCalls()) {
+                Map<String, Object> function = new LinkedHashMap<>();
+                function.put("name", call.name());
+                function.put("arguments", call.arguments() == null ? "{}" : call.arguments());
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("id", call.id());
+                item.put("type", "function");
+                item.put("function", function);
+                calls.add(item);
+            }
+            map.put("tool_calls", calls);
+        } else {
+            map.put("content", message.content() == null ? "" : message.content());
+            if (StringUtils.hasText(message.toolCallId())) {
+                map.put("tool_call_id", message.toolCallId());
+            }
+        }
+        return map;
     }
 
     private ChatCompletionResult parse(String raw, long latency) throws Exception {

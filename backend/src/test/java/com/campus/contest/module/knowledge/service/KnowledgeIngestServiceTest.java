@@ -125,6 +125,69 @@ class KnowledgeIngestServiceTest {
     }
 
     @Test
+    void publishing_new_version_deletes_previous_es_chunks(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("rules.md");
+        Files.writeString(file, "# 报名规则\n新版规则：报名截止时间延长至 2027 年 1 月 20 日。\n",
+                StandardCharsets.UTF_8);
+        KnowledgeDocDO oldDoc = new KnowledgeDocDO();
+        oldDoc.setId(10L);
+        oldDoc.setTitle("报名规则");
+        oldDoc.setScopeType("GLOBAL");
+        oldDoc.setScopeId("0");
+        oldDoc.setVersion(1);
+        oldDoc.setStatus(KnowledgeDocStatus.PUBLISHED.name());
+        when(docMapper.selectOne(any(Wrapper.class))).thenReturn(null).thenReturn(oldDoc);
+        when(docMapper.selectList(any(Wrapper.class))).thenReturn(List.of(oldDoc));
+        doAnswer(invocation -> {
+            KnowledgeDocDO doc = invocation.getArgument(0);
+            doc.setId(11L);
+            return 1;
+        }).when(docMapper).insert(any(KnowledgeDocDO.class));
+        when(chunkMapper.insert(any(KnowledgeChunkDO.class))).thenReturn(1);
+        when(embeddingClient.embed(anyList())).thenReturn(List.of(new float[]{0.1f, 0.2f}));
+        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyCollection())).thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
+
+        KnowledgeIngestCommand command = new KnowledgeIngestCommand(
+                file, "报名规则", "GLOBAL", "0", null, null, null, null,
+                1L, null, null, true
+        );
+        KnowledgeDocDO doc = service.ingest(command);
+
+        assertThat(doc.getVersion()).isEqualTo(2);
+        assertThat(doc.getStatus()).isEqualTo(KnowledgeDocStatus.PUBLISHED.name());
+        verify(indexGateway).deleteByDocIds(org.mockito.ArgumentMatchers.argThat(
+                ids -> ids.contains("10")));
+        verify(indexGateway).switchAlias();
+    }
+
+    @Test
+    void failed_verify_cleans_up_written_chunks(@TempDir Path tempDir) throws Exception {
+        Path file = tempDir.resolve("rules.md");
+        Files.writeString(file, "# 报名规则\n报名截止时间为 2027 年 1 月 14 日 23:59。\n",
+                StandardCharsets.UTF_8);
+        when(docMapper.selectOne(any(Wrapper.class))).thenReturn(null);
+        doAnswer(invocation -> {
+            KnowledgeDocDO doc = invocation.getArgument(0);
+            doc.setId(10L);
+            return 1;
+        }).when(docMapper).insert(any(KnowledgeDocDO.class));
+        when(chunkMapper.insert(any(KnowledgeChunkDO.class))).thenReturn(1);
+        when(embeddingClient.embed(anyList())).thenReturn(List.of(new float[]{0.1f, 0.2f}));
+        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyCollection()))
+                .thenReturn(new IndexVerifyResult(Set.of("10#1#1"), Set.of()));
+
+        KnowledgeIngestCommand command = new KnowledgeIngestCommand(
+                file, "报名规则", "GLOBAL", "0", null, null, null, null,
+                1L, null, null, true
+        );
+        assertThatThrownBy(() -> service.ingest(command)).isInstanceOf(BizException.class);
+        verify(indexGateway).deleteByChunkIds(org.mockito.ArgumentMatchers.argThat(
+                ids -> ids.contains("10#1#1")));
+    }
+
+    @Test
     void rejects_pdf_in_v1(@TempDir Path tempDir) throws Exception {
         Path file = tempDir.resolve("rules.pdf");
         Files.writeString(file, "pdf", StandardCharsets.UTF_8);

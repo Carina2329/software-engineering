@@ -127,6 +127,45 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     }
 
     @Override
+    public void deleteByDocIds(Collection<String> docIds) {
+        if (docIds == null || docIds.isEmpty()) {
+            return;
+        }
+        try {
+            var response = elasticsearchClient.deleteByQuery(request -> request
+                    .index(properties.getKnowledgeIndex())
+                    .refresh(true)
+                    .query(query -> query.terms(term -> term
+                            .field("doc_id")
+                            .terms(terms -> terms.value(
+                                    docIds.stream().map(FieldValue::of).toList())))));
+            if (response.failures() != null && !response.failures().isEmpty()) {
+                throw new IllegalStateException("ES 旧版本 chunk 删除失败");
+            }
+        } catch (IOException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public void deleteByChunkIds(Collection<String> chunkIds) {
+        if (chunkIds == null || chunkIds.isEmpty()) {
+            return;
+        }
+        try {
+            BulkRequest.Builder builder = new BulkRequest.Builder();
+            for (String chunkId : chunkIds) {
+                builder.operations(operation -> operation.delete(delete -> delete
+                        .index(properties.getKnowledgeIndex())
+                        .id(chunkId)));
+            }
+            elasticsearchClient.bulk(builder.build());
+        } catch (IOException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
     public void switchAlias() {
         try {
             var remove = co.elastic.clients.elasticsearch.indices.update_aliases.Action.of(action ->
@@ -196,9 +235,9 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
         }
     }
 
-    private List<Query> buildFilters(KnowledgeSearchQuery query) {
+    List<Query> buildFilters(KnowledgeSearchQuery query) {
         List<Query> filters = new ArrayList<>();
-        filters.add(securityQueryBuilder.build(query.criteria()));
+        filters.add(knowledgeSecurityQuery(query));
         if (query.editionId() != null) {
             List<Query> editionClauses = List.of(
                     Query.of(q -> q.term(term -> term
@@ -211,6 +250,26 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
             filters.add(terms("scope_type", List.of("GLOBAL", "PROVINCE")));
         }
         return filters;
+    }
+
+    /**
+     * 知识库检索安全过滤。
+     *
+     * <p>非全局管理员复用 {@link SearchSecurityQueryBuilder} 时只匹配其组织/省份/赛事范围，
+     * 不会包含 {@code owner_org_id=null} 的 GLOBAL/PUBLIC 知识文档；这里显式补一个
+     * 「GLOBAL 且 PUBLIC」分支，避免省级/校级/赛事管理员检索不到全局规则。</p>
+     */
+    private Query knowledgeSecurityQuery(KnowledgeSearchQuery query) {
+        Query base = securityQueryBuilder.build(query.criteria());
+        if (query.criteria() != null && query.criteria().isManager() && !query.criteria().isGlobal()) {
+            Query globalPublic = Query.of(q -> q.bool(bool -> bool
+                    .filter(terms("scope_type", List.of("GLOBAL")))
+                    .filter(Query.of(term -> term.term(value -> value
+                            .field("visibility")
+                            .value(FieldValue.of("PUBLIC")))))));
+            return anyOf(List.of(base, globalPublic));
+        }
+        return base;
     }
 
     private Query anyOf(List<Query> clauses) {

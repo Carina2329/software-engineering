@@ -1,0 +1,260 @@
+export type AiEntry = 'EDITION_DETAIL' | 'TEAM_DETAIL'
+
+export interface AiChatRequestPayload {
+  message: string
+  conversationId?: string | null
+  editionId?: number | string | null
+  teamId?: number | string | null
+  entry?: AiEntry
+}
+
+export interface AiMeta {
+  trace_id: string
+  conversation_id: string
+  message_id: number | string
+  model: string
+  prompt_version: string
+  intent: string
+  answer_mode: string
+}
+
+export interface AiFactItem {
+  key: string
+  value: unknown
+  source: string
+  as_of: string
+}
+
+export interface AiFactsEvent {
+  as_of: string
+  items: AiFactItem[]
+}
+
+export interface AiVerdict {
+  canRegister: boolean
+  registerState: string
+  headline: string
+  blockingReasons: string[]
+  asOf: string
+}
+
+export interface AiCitation {
+  index: number
+  chunk_id: string
+  doc_title: string
+  doc_version: number
+  section_path: string | null
+  page_no: number | null
+  snippet: string
+  effective_from: string | null
+}
+
+export interface AiDeltaPayload {
+  text: string
+}
+
+export interface AiGuardStats {
+  doc: number
+  db: number
+  transition: number
+  dropped: number
+  total_fact_segments: number
+  refused: boolean
+  eligibility_covered: boolean
+  missing_fact_keys: string[]
+  conflict_dropped: number
+}
+
+export interface AiDonePayload {
+  finish_reason: string
+  tokens_in: number
+  tokens_out: number
+  model_first_token_ms: number
+  first_byte_ms: number
+  total_ms: number
+  degraded: boolean
+  degrade_reason: string | null
+  guard: AiGuardStats | null
+}
+
+export interface AiErrorPayload {
+  code: number
+  message: string
+  retryable: boolean
+}
+
+export interface AiStreamHandlers {
+  onMeta?: (meta: AiMeta) => void
+  onFacts?: (facts: AiFactsEvent) => void
+  onVerdict?: (verdict: AiVerdict) => void
+  onCitation?: (citation: AiCitation) => void
+  onDelta?: (delta: AiDeltaPayload) => void
+  onDone?: (done: AiDonePayload) => void
+  onError?: (error: AiErrorPayload) => void
+}
+
+export type AiTurnStatus =
+  | 'loading'
+  | 'streaming'
+  | 'ok'
+  | 'degraded'
+  | 'refused'
+  | 'error'
+  | 'ratelimited'
+  | 'auth'
+
+export interface AiAssistantTurn {
+  id: string
+  question: string
+  status: AiTurnStatus
+  meta: AiMeta | null
+  facts: AiFactItem[]
+  factsAsOf: string | null
+  verdict: AiVerdict | null
+  citations: AiCitation[]
+  answer: string
+  done: AiDonePayload | null
+  degradedNotice: string | null
+  errorMessage: string | null
+  retryable: boolean
+}
+
+export const BLOCKING_REASON_LABELS: Record<string, string> = {
+  SCHOOL_QUOTA_FULL: '学校名额已满',
+  SCHOOL_QUOTA_EXHAUSTED: '学校名额已用完',
+  DEADLINE_PASSED: '报名已截止',
+  REGISTRATION_NOT_OPEN: '报名尚未开始',
+  TEAM_SIZE_INVALID: '队伍人数不符合要求',
+  TEAM_NOT_FOUND: '尚未创建或加入队伍',
+  NO_TEAM: '尚未创建或加入队伍',
+  TEAM_AMBIGUOUS: '存在多支队伍，需要指定队伍',
+  NEED_EDITION: '尚未指定比赛届次',
+  SCHOOL_NOT_VERIFIED: '学校未完成认证',
+  SCHOOL_REQUIRED: '未关联学校',
+  TEACHER_NOT_CONFIRMED: '指导教师尚未确认',
+  TEACHER_REQUIRED: '尚未选择指导教师',
+  TRACK_REQUIRED: '尚未选择报名赛道',
+  NOT_VISIBLE: '当前账号无权查看该届次或队伍',
+  UNKNOWN: '未获取到资格结果'
+}
+
+export const NEXT_STEP_LABELS: Record<string, string> = {
+  SCHOOL_QUOTA_FULL: '关注学校是否追加名额，或联系管理员确认',
+  SCHOOL_QUOTA_EXHAUSTED: '关注学校是否追加名额，或联系管理员确认',
+  DEADLINE_PASSED: '等待下一届报名或查看届次详情',
+  REGISTRATION_NOT_OPEN: '留意届次详情页的报名开放时间',
+  TEAM_SIZE_INVALID: '到队伍详情页调整队伍人数后重试',
+  NO_TEAM: '先到队伍页创建队伍并邀请成员',
+  SCHOOL_NOT_VERIFIED: '先完善学校认证信息，或联系管理员',
+  TEACHER_NOT_CONFIRMED: '提醒指导教师完成确认',
+  TRACK_REQUIRED: '在报名面板中选择赛道后重新提交'
+}
+
+export const FACT_LABELS: Record<string, string> = {
+  edition_name: '比赛届次',
+  edition_status: '届次状态',
+  register_deadline: '报名截止',
+  work_deadline: '作品截止',
+  review_start: '评审开始',
+  publish_start: '公示开始',
+  min_team_size: '最少人数',
+  max_team_size: '最多人数',
+  max_teams_per_teacher: '教师指导上限',
+  my_school_quota: '本校名额',
+  materials: '材料要求',
+  tracks: '赛道'
+}
+
+export function blockingReasonLabel(code: string): string {
+  return BLOCKING_REASON_LABELS[code] || code
+}
+
+export function nextStepLabel(code: string): string {
+  return NEXT_STEP_LABELS[code] || '查看届次详情页或联系管理员'
+}
+
+export function degradeNotice(reason: string | null): string {
+  switch (reason) {
+    case 'MODEL_DISABLED':
+      return 'AI 解释暂不可用，以上为规则速查信息。'
+    case 'PARSE_FAILED':
+      return 'AI 解释格式异常，已展示可确认信息。'
+    case 'CONCURRENCY_QUEUE_TIMEOUT':
+      return '当前提问人数较多，先为你展示规则速查信息。'
+    case 'GUARD_REFUSED':
+      return '模型解释未通过引用校验，已展示可确认结论。'
+    case 'MODEL_UNAVAILABLE':
+    default:
+      return 'AI 解释暂不可用，以上为确定性信息。'
+  }
+}
+
+export function formatAsOf(value: string | null | undefined): string {
+  if (!value) return '当前数据'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const pad = (num: number): string => String(num).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export function formatFactValue(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return '未配置'
+  if (key === 'materials' && Array.isArray(value)) {
+    const names = value
+      .map((item) => (item && typeof item === 'object' ? String((item as Record<string, unknown>).material_name ?? '') : ''))
+      .filter(Boolean)
+    return names.length ? names.join('、') : `${value.length} 项`
+  }
+  if (key === 'tracks' && Array.isArray(value)) {
+    const names = value
+      .map((item) => (item && typeof item === 'object' ? String((item as Record<string, unknown>).track_name ?? '') : ''))
+      .filter(Boolean)
+    return names.length ? names.join('、') : `${value.length} 条`
+  }
+  if (key === 'my_school_quota' && value && typeof value === 'object') {
+    const quota = value as Record<string, unknown>
+    const status = String(quota.status ?? '')
+    if (status === 'NO_VERIFIED_SCHOOL') return '学校未完成认证'
+    if (status === 'UNLIMITED') return '不限名额'
+    if (status === 'MANAGER') return '管理员视图'
+    if (status === 'LIMITED') {
+      return `已用 ${String(quota.used_teams ?? 0)}/${String(quota.max_teams ?? 0)}，剩余 ${String(quota.remaining_teams ?? 0)}`
+    }
+    return JSON.stringify(quota)
+  }
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) return `${value.length} 项`
+  const record = value as Record<string, unknown>
+  if (typeof record === 'object' && record !== null) {
+    return Object.entries(record)
+      .map(([k, v]) => (typeof v === 'object' ? `${k}: 已配置` : `${k}: ${String(v)}`))
+      .join('；')
+  }
+  return String(value)
+}
+
+export interface AiAnswerPart {
+  type: 'text' | 'cite'
+  text: string
+  index?: number
+}
+
+export function splitAnswerFootnotes(answer: string): AiAnswerPart[] {
+  const parts: AiAnswerPart[] = []
+  const pattern = /\[(\d+)\]/g
+  let lastIndex = 0
+  let match: RegExpExecArray | null = pattern.exec(answer)
+  while (match) {
+    if (match.index > lastIndex) {
+      parts.push({ type: 'text', text: answer.slice(lastIndex, match.index) })
+    }
+    parts.push({ type: 'cite', text: `[${match[1]}]`, index: Number(match[1]) })
+    lastIndex = match.index + match[0].length
+    match = pattern.exec(answer)
+  }
+  if (lastIndex < answer.length) {
+    parts.push({ type: 'text', text: answer.slice(lastIndex) })
+  }
+  return parts
+}
