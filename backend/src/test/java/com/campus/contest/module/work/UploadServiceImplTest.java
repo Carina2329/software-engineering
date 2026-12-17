@@ -9,6 +9,7 @@ import com.campus.contest.module.work.mapper.FileChunkMapper;
 import com.campus.contest.module.work.mapper.FileMapper;
 import com.campus.contest.module.work.mapper.UploadTaskMapper;
 import com.campus.contest.module.work.service.impl.UploadServiceImpl;
+import com.campus.contest.config.TimeConfig;
 import com.campus.contest.security.AuthenticatedUser;
 import com.campus.contest.security.CurrentUserProvider;
 import com.campus.contest.storage.StorageService;
@@ -23,6 +24,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Set;
+import java.time.Clock;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -66,7 +69,8 @@ class UploadServiceImplTest {
                 storageService,
                 currentUserProvider,
                 TestInfrastructure.passthroughIdempotencyService(),
-                TestInfrastructure.transactionTemplate()
+                TestInfrastructure.transactionTemplate(),
+                Clock.fixed(Instant.parse("2026-12-17T04:00:00Z"), TimeConfig.BUSINESS_ZONE)
         );
         lenient().when(currentUserProvider.requireUserId()).thenReturn(STUDENT_A);
     }
@@ -111,7 +115,7 @@ class UploadServiceImplTest {
     @DisplayName("水平越权：学生 A 对学生 B 的任务上传分片同样 404")
     void studentCannotUploadChunkToOthersTask() {
         login(STUDENT_A, Set.of("STUDENT"), Set.of("SELF"));
-        when(uploadTaskMapper.selectById(TASK_OF_B)).thenReturn(taskOfB());
+        when(uploadTaskMapper.selectByIdForUpdate(TASK_OF_B)).thenReturn(taskOfB());
 
         assertThatThrownBy(() -> uploadService.uploadChunk(TASK_OF_B, 0, null, new byte[]{1, 2, 3}))
                 .isInstanceOfSatisfying(BizException.class, error ->

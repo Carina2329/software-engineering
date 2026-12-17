@@ -51,12 +51,8 @@ public class LocalStorage implements StorageService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("文件为空");
         }
-        String original = file.getOriginalFilename();
-        String ext = "";
-        if (original != null && original.lastIndexOf('.') >= 0) {
-            ext = original.substring(original.lastIndexOf('.'));
-        }
-        String relative = "files/" + UUID.randomUUID() + ext;
+        StorageFileNames.requireSafeOriginalName(file.getOriginalFilename());
+        String relative = "files/" + UUID.randomUUID();
         Path target = resolve(relative);
         try {
             Files.createDirectories(target.getParent());
