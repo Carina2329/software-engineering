@@ -863,12 +863,17 @@ async function main() {
 
   async function openDrawer(pageName, entryButton) {
     await clickButton(entryButton)
+    // el-drawer 通过 transform 过渡滑入，等待其完全进入视口后再做布局检查，避免过渡中的
+    // 中间帧被误判为横向溢出。
     await waitFor(
       `(() => {
         const shell = document.querySelector('.ai-drawer-shell');
-        return !!shell && shell.getBoundingClientRect().width > 0;
+        if (!shell) return false;
+        const rect = shell.getBoundingClientRect();
+        return rect.width > 0 && rect.left >= -1 && rect.right <= window.innerWidth + 1;
       })()`,
       `drawer open on ${pageName}`,
+      10000,
     )
     await sleep(350)
   }
