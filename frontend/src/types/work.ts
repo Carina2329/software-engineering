@@ -178,11 +178,18 @@ export interface BatchUploadResponse {
 }
 
 export interface UploadInitResponse {
-  upload_id: string
+  upload_id: string | null
   total_chunks: number
   chunk_size: number
   already_exists: boolean
   file_id: string | null
+}
+
+export interface UploadInitRequest {
+  file_name: string
+  total_size: number
+  sha256: string
+  chunk_size: number
 }
 
 export interface UploadChunkResponse {
@@ -192,9 +199,20 @@ export interface UploadChunkResponse {
   missing_chunks: number[]
 }
 
+export type UploadTaskStatus = 'UPLOADING' | 'MERGING' | 'COMPLETED' | 'FAILED'
+
+export interface UploadProgressResponse {
+  id: string
+  status: UploadTaskStatus
+  total_chunks: number
+  uploaded_chunks: number
+  missing_chunks: number[]
+  expire_at: string | null
+}
+
 export interface UploadMergeResponse {
   upload_id: string
-  file_id: string
+  file_id: string | null
   status: string
 }
 
