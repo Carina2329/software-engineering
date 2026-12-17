@@ -20,6 +20,16 @@ public interface KnowledgeIndexGateway {
 
     IndexVerifyResult verifyIds(Collection<String> expectedIds);
 
+    /**
+     * 删除旧版本文档的全部 chunk（按 doc_id 精确删除），避免新旧规则同时被检索。
+     */
+    void deleteByDocIds(Collection<String> docIds);
+
+    /**
+     * 清理失败入库写入的 chunk，幂等操作。
+     */
+    void deleteByChunkIds(Collection<String> chunkIds);
+
     void switchAlias();
 
     KnowledgeSearchResult search(KnowledgeSearchQuery query);

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PageHeader from '../../components/common/PageHeader.vue'
+import AiAssistantDrawer from './components/ai/AiAssistantDrawer.vue'
 import {
   getContest,
   getContestEdition,
@@ -33,6 +34,7 @@ const { returnLabel, handleReturn } = useContextualReturn({
   matchesPrevious: (path) => path.startsWith('/contests'),
 })
 const loading = ref(false)
+const aiOpen = ref(false)
 const edition = ref<EditionDetail | null>(null)
 const contest = ref<ContestDetail | null>(null)
 const milestones = ref<Milestone[]>([])
@@ -138,6 +140,7 @@ watch(editionId, (current, previous) => {
         <el-tag v-if="edition.read_only" type="danger">只读</el-tag>
       </div>
       <template v-if="edition" #actions>
+        <el-button plain @click="aiOpen = true">问规则</el-button>
         <el-button
           v-if="canOpenTeamCenter"
           type="primary"
@@ -311,6 +314,13 @@ watch(editionId, (current, previous) => {
         description="本页面展示的是届次公共动作窗口，队伍、作品和评审模块仍需叠加各自的业务前置条件。"
       />
     </template>
+
+    <AiAssistantDrawer
+      v-model="aiOpen"
+      :edition-id="edition?.id ?? editionId"
+      :edition-name="edition?.edition_name ?? null"
+      entry="EDITION_DETAIL"
+    />
   </div>
 </template>
 

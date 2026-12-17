@@ -3,9 +3,11 @@ package com.campus.contest.module.ai.service;
 import com.campus.contest.ai.client.ChatCompletionRequest;
 import com.campus.contest.ai.client.ChatCompletionResult;
 import com.campus.contest.ai.client.ChatModelClient;
+import com.campus.contest.ai.client.ToolCall;
 import com.campus.contest.ai.config.AiProperties;
 import com.campus.contest.ai.guard.ModelAnswerParser;
 import com.campus.contest.module.ai.dto.AiChatRequest;
+import com.campus.contest.module.ai.tool.AiTool;
 import com.campus.contest.module.ai.tool.AiToolRegistry;
 import com.campus.contest.module.ai.tool.ToolRequest;
 import com.campus.contest.module.ai.tool.ToolResult;
@@ -18,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -138,6 +141,45 @@ class AiAssistantOrchestratorTest {
         assertThat(turn.degradeReason()).isEqualTo("MODEL_UNAVAILABLE");
         assertThat(turn.answer()).contains("AI 解释暂不可用").contains("当前不能报名：学校名额已满");
         assertThat(turn.verdict()).isNotNull();
+    }
+
+    @Test
+    void real_tool_calls_roundtrip_is_executed_and_recorded_in_trace() {
+        stubEligibilityTools(false, "DEADLINE_PASSED", "报名已截止");
+        AiTool editionBrief = mock(AiTool.class);
+        when(editionBrief.modelDefinition()).thenReturn(Map.of(
+                "type", "function",
+                "function", Map.of("name", "getEditionBrief")
+        ));
+        when(toolRegistry.all()).thenReturn(Map.of("getEditionBrief", editionBrief));
+        when(chatModelClient.complete(any(ChatCompletionRequest.class))).thenReturn(
+                new ChatCompletionResult(
+                        null,
+                        List.of(new ToolCall("call_1", "getEditionBrief", "{\"editionId\":12}")),
+                        60, 12, 150, "tool_calls"
+                ),
+                new ChatCompletionResult(
+                        """
+                        {"segments":[
+                          {"kind":"DOC","text":"报名截止时间为 2027 年 1 月 14 日 23:59。","chunk_ids":["c1"]}
+                        ]}
+                        """,
+                        80, 20, 120
+                )
+        );
+
+        AiTurn turn = orchestrator.answer(request("我们队能不能报名？", 12L), "trace-5", false);
+
+        assertThat(turn.status()).isEqualTo("OK");
+        assertThat(turn.answer()).contains("报名截止时间");
+        assertThat(turn.toolSummaryJson()).contains("\"source\":\"MODEL_TOOL_CALL\"")
+                .contains("\"tool\":\"getEditionBrief\"")
+                .contains("\"tool_call_id\":\"call_1\"");
+        ArgumentCaptor<ChatCompletionRequest> captor = ArgumentCaptor.forClass(ChatCompletionRequest.class);
+        verify(chatModelClient, org.mockito.Mockito.times(2)).complete(captor.capture());
+        ChatCompletionRequest firstRequest = captor.getAllValues().get(0);
+        assertThat(firstRequest.tools()).isNotEmpty();
+        assertThat(firstRequest.toolChoice()).isNotNull();
     }
 
     @Test

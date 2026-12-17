@@ -46,6 +46,30 @@ public class GetEditionBriefTool implements AiTool {
     }
 
     @Override
+    public Map<String, Object> modelDefinition() {
+        Map<String, Object> parameters = new LinkedHashMap<>();
+        parameters.put("type", "object");
+        parameters.put("properties", Map.of(
+                "editionId", Map.of(
+                        "type", "integer",
+                        "description", "当前比赛届次 ID，必须等于对话上下文届次"
+                )
+        ));
+        parameters.put("required", List.of("editionId"));
+        parameters.put("additionalProperties", false);
+
+        Map<String, Object> function = new LinkedHashMap<>();
+        function.put("name", name());
+        function.put("description", "只读查询指定比赛届次的规则速查信息：状态、赛程、人数、教师上限、赛道、本校名额、材料要求。");
+        function.put("parameters", parameters);
+
+        Map<String, Object> definition = new LinkedHashMap<>();
+        definition.put("type", "function");
+        definition.put("function", function);
+        return definition;
+    }
+
+    @Override
     public ToolResult execute(ToolRequest request) {
         if (request.editionId() == null) {
             throw new IllegalArgumentException("getEditionBrief 需要 editionId");

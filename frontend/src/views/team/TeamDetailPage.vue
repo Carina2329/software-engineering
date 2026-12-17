@@ -6,6 +6,7 @@ import MemberEditor from '../../components/team/MemberEditor.vue'
 import RegistrationSubmitPanel from '../../components/team/RegistrationSubmitPanel.vue'
 import RegistrationTimeline from '../../components/team/RegistrationTimeline.vue'
 import PageHeader from '../../components/common/PageHeader.vue'
+import AiAssistantDrawer from '../common/components/ai/AiAssistantDrawer.vue'
 import { createTeamIdempotencyKey, getTeam, getTeamErrorMessage, listTeamMembers, removeTeamMember, submitTeamRegistration, updateTeam, withdrawTeamRegistration } from '../../api/team'
 import { listSchools } from '../../api/organization'
 import type { TeamDetail, TeamMember, TeamMemberInput } from '../../types/team'
@@ -20,6 +21,7 @@ const teamId = computed(() => String(route.params.teamId ?? ''))
 const detail = ref<TeamDetail | null>(null); const members = ref<TeamMember[]>([]); const memberDraft = ref<TeamMemberInput[]>([])
 const schools = ref<SchoolItem[]>([])
 const teamName = ref(''); const loading = ref(false); const saving = ref(false); const submitting = ref(false); const withdrawing = ref(false)
+const aiOpen = ref(false)
 const memberEditorRef = ref<{ validate: () => boolean }>()
 const canEdit = computed(() => Boolean(detail.value && editableTeamStatuses.includes(detail.value.status) && hasPermission('team:update')))
 const canSubmit = computed(() => Boolean(detail.value?.can_register && canEdit.value && hasPermission('team:registration:submit')))
@@ -101,6 +103,7 @@ onMounted(async () => {
         <el-tag v-if="detail" :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">
           {{ TEAM_STATUS_LABELS[detail.status] }}
         </el-tag>
+        <el-button v-if="detail" plain @click="aiOpen = true">我的报名状态</el-button>
         <el-button v-if="canOpenWork" type="primary" @click="router.push(`/teams/${detail?.id}/work`)">作品工作区</el-button>
         <el-button v-if="canViewWorkHistory" type="primary" @click="router.push(`/teams/${detail?.id}/work-history`)">查看作品版本</el-button>
         <el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button>
@@ -114,6 +117,13 @@ onMounted(async () => {
       <RegistrationSubmitPanel v-if="detail.status !== 'APPROVED'" :edition-id="detail.edition_id" :initial-teacher-id="detail.current_teacher_id" :initial-track-id="detail.current_track_id" :disabled="!canEdit" :can-submit="canSubmit" :can-register="detail.can_register" :register-state="detail.register_state" :register-reason="detail.register_reason" :submitting="submitting" @submit="submitRegistration" />
     </template>
     <el-empty v-else-if="!loading" description="未找到队伍或当前账号无权查看" />
+    <AiAssistantDrawer
+      v-model="aiOpen"
+      :edition-id="detail?.edition_id ?? null"
+      :team-id="detail?.id ?? null"
+      :edition-name="detail?.team_name ?? null"
+      entry="TEAM_DETAIL"
+    />
   </div>
 </template>
 <style scoped>

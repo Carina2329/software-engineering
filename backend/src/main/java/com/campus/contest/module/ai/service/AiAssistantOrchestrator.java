@@ -5,6 +5,7 @@ import com.campus.contest.ai.client.ChatCompletionRequest;
 import com.campus.contest.ai.client.ChatCompletionResult;
 import com.campus.contest.ai.client.ChatMessage;
 import com.campus.contest.ai.client.ChatModelClient;
+import com.campus.contest.ai.client.ToolCall;
 import com.campus.contest.ai.config.AiProperties;
 import com.campus.contest.ai.guard.Citation;
 import com.campus.contest.ai.guard.GuardResult;
@@ -14,6 +15,7 @@ import com.campus.contest.ai.guard.ModelAnswerParser;
 import com.campus.contest.ai.guard.ModelSegment;
 import com.campus.contest.common.trace.TraceContext;
 import com.campus.contest.module.ai.dto.AiChatRequest;
+import com.campus.contest.module.ai.tool.AiTool;
 import com.campus.contest.module.ai.tool.ToolRequest;
 import com.campus.contest.module.ai.tool.ToolResult;
 import com.campus.contest.module.ai.tool.AiToolRegistry;
@@ -21,6 +23,7 @@ import com.campus.contest.module.knowledge.model.KnowledgeRetrievalResult;
 import com.campus.contest.module.knowledge.model.RetrievedChunk;
 import com.campus.contest.module.knowledge.service.KnowledgeRetrievalService;
 import com.campus.contest.security.CurrentUserProvider;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,17 +35,22 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * v1 问答编排：
  * 意图路由 → 固定先检索 → 按意图白名单调只读工具 → 资格 verdict →
- * 模型结构化输出 → 引用/资格覆盖校验 → 降级兜底。
+ * 模型结构化输出（含真实 Function Calling）→ 引用/资格覆盖校验 → 降级兜底。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AiAssistantOrchestrator {
+
+    private static final String MODEL_TOOL_EDITION_BRIEF = "getEditionBrief";
+    private static final Set<String> MODEL_CALLABLE_TOOLS = Set.of(MODEL_TOOL_EDITION_BRIEF);
+    private static final int MAX_MODEL_TOOL_CALLS = 2;
 
     private final AiProperties properties;
     private final IntentRouter intentRouter;
@@ -129,13 +137,15 @@ public class AiAssistantOrchestrator {
 
         try {
             ModelCallResult callResult = callModelWithRepair(
+                    request,
                     question,
-                    request.editionId(),
                     facts,
                     verdict,
                     retrieval.chunks(),
-                    eligibilityIntent
+                    eligibilityIntent,
+                    toolSummary
             );
+            toolSummaryJson = writeJson(toolSummary);
             GuardResult guarded = citationGuard.guard(
                     callResult.segments(),
                     retrieval.chunks(),
@@ -193,41 +203,128 @@ public class AiAssistantOrchestrator {
     }
 
     private ModelCallResult callModelWithRepair(
+            AiChatRequest request,
             String question,
-            Long editionId,
             Map<String, Object> facts,
             EligibilityVerdict verdict,
             List<RetrievedChunk> chunks,
-            boolean eligibilityIntent
+            boolean eligibilityIntent,
+            List<Map<String, Object>> toolSummary
     ) {
-        List<ChatMessage> messages = new ArrayList<>();
-        messages.add(new ChatMessage("system", promptRegistry.systemPrompt(eligibilityIntent)));
-        messages.add(new ChatMessage("user", promptRegistry.userPrompt(
-                question, editionId, facts, verdict, chunks)));
-        ChatCompletionResult first = chatModelClient.complete(new ChatCompletionRequest(
-                messages,
-                "assistant_answer",
-                promptRegistry.answerJsonSchema(),
-                List.of(),
-                0.1,
-                800
-        ));
+        List<ChatMessage> baseMessages = new ArrayList<>();
+        baseMessages.add(new ChatMessage("system", promptRegistry.systemPrompt(eligibilityIntent)));
+        baseMessages.add(new ChatMessage("user", promptRegistry.userPrompt(
+                question, request.editionId(), facts, verdict, chunks)));
+
+        List<Map<String, Object>> modelTools = modelToolDefinitions(request.editionId());
+        ChatCompletionResult first;
+        if (!modelTools.isEmpty()) {
+            // 至少一个非关键只读工具走真实 tool_calls；资格类问题仍由后端强制调用 checkCanRegister。
+            Object toolChoice = Map.of(
+                    "type", "function",
+                    "function", Map.of("name", MODEL_TOOL_EDITION_BRIEF)
+            );
+            first = chatModelClient.complete(new ChatCompletionRequest(
+                    baseMessages,
+                    null,
+                    null,
+                    modelTools,
+                    0.1,
+                    400,
+                    toolChoice
+            ));
+        } else {
+            first = chatModelClient.complete(new ChatCompletionRequest(
+                    baseMessages,
+                    "assistant_answer",
+                    promptRegistry.answerJsonSchema(),
+                    List.of(),
+                    0.1,
+                    800
+            ));
+        }
+        int promptTokens = first.promptTokens();
+        int completionTokens = first.completionTokens();
+        long latencyMs = first.latencyMs();
+        List<ChatMessage> answerContext = new ArrayList<>(baseMessages);
+        ChatCompletionResult answerResult = first;
+
+        if (first.toolCalls() != null && !first.toolCalls().isEmpty()) {
+            answerContext.add(ChatMessage.assistantToolCalls(first.toolCalls()));
+            int executed = 0;
+            for (ToolCall call : first.toolCalls()) {
+                if (executed >= MAX_MODEL_TOOL_CALLS) {
+                    break;
+                }
+                if (!MODEL_CALLABLE_TOOLS.contains(call.name())) {
+                    toolSummary.add(toolSummaryItem(
+                            call.name(), false, 0, 0, "TOOL_NOT_ALLOWED",
+                            "MODEL_TOOL_CALL", call.id()));
+                    answerContext.add(ChatMessage.toolResult(
+                            call.id(), "{\"error\":\"TOOL_NOT_ALLOWED\"}"));
+                    continue;
+                }
+                long toolStart = System.currentTimeMillis();
+                try {
+                    Long toolEditionId = resolveToolEditionId(call.arguments(), request.editionId());
+                    if (toolEditionId == null || !toolEditionId.equals(request.editionId())) {
+                        throw new IllegalArgumentException("editionId 必须等于当前上下文届次");
+                    }
+                    ToolResult toolResult = toolRegistry.execute(
+                            call.name(),
+                            new ToolRequest(toolEditionId, request.teamId(), question)
+                    );
+                    facts.putAll(toolResult.facts());
+                    toolSummary.add(toolSummaryItem(
+                            call.name(), true, toolResult.facts().size(),
+                            System.currentTimeMillis() - toolStart, null,
+                            "MODEL_TOOL_CALL", call.id()));
+                    answerContext.add(ChatMessage.toolResult(
+                            call.id(), writeJson(toolResult.facts())));
+                } catch (Exception exception) {
+                    facts.put("tool_error_" + call.name(), exception.getMessage());
+                    toolSummary.add(toolSummaryItem(
+                            call.name(), false, 0,
+                            System.currentTimeMillis() - toolStart,
+                            exception.getClass().getSimpleName(),
+                            "MODEL_TOOL_CALL", call.id()));
+                    answerContext.add(ChatMessage.toolResult(
+                            call.id(), "{\"error\":\"TOOL_FAILED\"}"));
+                }
+                executed++;
+            }
+            answerResult = chatModelClient.complete(new ChatCompletionRequest(
+                    answerContext,
+                    "assistant_answer",
+                    promptRegistry.answerJsonSchema(),
+                    List.of(),
+                    0.1,
+                    800
+            ));
+            promptTokens += answerResult.promptTokens();
+            completionTokens += answerResult.completionTokens();
+            latencyMs += answerResult.latencyMs();
+        } else if (!first.hasContent()) {
+            throw new ModelAnswerParseException("模型响应为空");
+        }
+
+        String raw = answerResult.content();
         try {
             return new ModelCallResult(
-                    answerParser.parse(first.content()),
-                    first.promptTokens(),
-                    first.completionTokens(),
-                    first.latencyMs()
+                    answerParser.parse(raw),
+                    promptTokens,
+                    completionTokens,
+                    latencyMs
             );
         } catch (ModelAnswerParseException firstFailure) {
-            if (!StringUtils.hasText(first.content())) {
+            if (!StringUtils.hasText(raw)) {
                 throw firstFailure;
             }
-            List<ChatMessage> repair = new ArrayList<>(messages);
-            repair.add(new ChatMessage("assistant", first.content()));
+            List<ChatMessage> repair = new ArrayList<>(answerContext);
+            repair.add(new ChatMessage("assistant", raw));
             repair.add(new ChatMessage("user",
                     "上一次输出不符合 JSON Schema。请只输出合法 JSON 对象 {\"segments\":[...]}，不要解释，不要代码块。"));
-            ChatCompletionResult second = chatModelClient.complete(new ChatCompletionRequest(
+            ChatCompletionResult repaired = chatModelClient.complete(new ChatCompletionRequest(
                     repair,
                     "assistant_answer",
                     promptRegistry.answerJsonSchema(),
@@ -236,11 +333,44 @@ public class AiAssistantOrchestrator {
                     800
             ));
             return new ModelCallResult(
-                    answerParser.parse(second.content()),
-                    first.promptTokens() + second.promptTokens(),
-                    first.completionTokens() + second.completionTokens(),
-                    first.latencyMs() + second.latencyMs()
+                    answerParser.parse(repaired.content()),
+                    promptTokens + repaired.promptTokens(),
+                    completionTokens + repaired.completionTokens(),
+                    latencyMs + repaired.latencyMs()
             );
+        }
+    }
+
+    private List<Map<String, Object>> modelToolDefinitions(Long editionId) {
+        if (editionId == null) {
+            return List.of();
+        }
+        AiTool tool = toolRegistry.all().get(MODEL_TOOL_EDITION_BRIEF);
+        if (tool == null || tool.modelDefinition() == null) {
+            return List.of();
+        }
+        return List.of(tool.modelDefinition());
+    }
+
+    private Long resolveToolEditionId(String arguments, Long fallback) {
+        if (!StringUtils.hasText(arguments)) {
+            return fallback;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(arguments);
+            JsonNode value = node.has("editionId") ? node.get("editionId") : node.get("edition_id");
+            if (value == null || value.isNull()) {
+                return fallback;
+            }
+            if (value.isNumber()) {
+                return value.asLong();
+            }
+            if (value.isTextual() && StringUtils.hasText(value.asText())) {
+                return Long.valueOf(value.asText().trim());
+            }
+            return null;
+        } catch (Exception exception) {
+            return null;
         }
     }
 
@@ -353,8 +483,24 @@ public class AiAssistantOrchestrator {
             long costMs,
             String error
     ) {
+        return toolSummaryItem(toolName, ok, factCount, costMs, error, "BACKEND_FORCED", null);
+    }
+
+    private Map<String, Object> toolSummaryItem(
+            String toolName,
+            boolean ok,
+            int factCount,
+            long costMs,
+            String error,
+            String source,
+            String toolCallId
+    ) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("tool", toolName);
+        item.put("source", source);
+        if (StringUtils.hasText(toolCallId)) {
+            item.put("tool_call_id", toolCallId);
+        }
         item.put("ok", ok);
         item.put("fact_count", factCount);
         item.put("cost_ms", costMs);

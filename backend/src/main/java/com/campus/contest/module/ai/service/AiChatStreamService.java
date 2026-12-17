@@ -106,9 +106,11 @@ public class AiChatStreamService {
     private void run(AiChatRequest request, Long userId, String traceId, SseEmitter emitter) {
         long taskStart = System.currentTimeMillis();
         boolean acquired = false;
+        AiTurn turn = null;
+        long[] firstByteHolder = {-1L};
         try {
             acquired = concurrencyLimiter.tryAcquire();
-            AiTurn turn = orchestrator.answer(request, traceId, !acquired);
+            turn = orchestrator.answer(request, traceId, !acquired);
             if (!acquired) {
                 turn = new AiTurn(
                         turn.traceId(), turn.userId(), turn.conversationId(), turn.messageId(),
@@ -120,9 +122,26 @@ public class AiChatStreamService {
                         turn.promptVersion(), turn.validSegments()
                 );
             }
-            persist(request, turn);
-            emit(turn, emitter, taskStart);
+            persistMessages(request, turn);
+            emit(turn, emitter, taskStart, firstByteHolder);
+            // 先发出首个 delta（或 done）并记录真实首字节耗时，再写入调用日志。
+            persistCallLog(
+                    turn,
+                    resolveFirstByteMs(firstByteHolder, taskStart),
+                    System.currentTimeMillis() - taskStart
+            );
         } catch (Exception exception) {
+            if (turn != null) {
+                try {
+                    persistCallLog(
+                            turn,
+                            resolveFirstByteMs(firstByteHolder, taskStart),
+                            System.currentTimeMillis() - taskStart
+                    );
+                } catch (Exception ignored) {
+                    // 日志补偿失败不覆盖原始异常
+                }
+            }
             log.warn("AI stream failed: {}", exception.getClass().getSimpleName());
             try {
                 Map<String, Object> error = new LinkedHashMap<>();
@@ -150,7 +169,14 @@ public class AiChatStreamService {
         }
     }
 
-    private void emit(AiTurn turn, SseEmitter emitter, long taskStart) throws Exception {
+    private long resolveFirstByteMs(long[] firstByteHolder, long taskStart) {
+        return firstByteHolder[0] >= 0
+                ? firstByteHolder[0]
+                : System.currentTimeMillis() - taskStart;
+    }
+
+    private void emit(AiTurn turn, SseEmitter emitter, long taskStart, long[] firstByteHolder)
+            throws Exception {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("trace_id", turn.traceId());
         meta.put("conversation_id", turn.conversationId());
@@ -175,18 +201,17 @@ public class AiChatStreamService {
             emitter.send(SseEmitter.event().name("citation").data(citation));
         }
 
-        long firstByteMs = -1L;
         List<String> deltas = deltas(turn.answer());
         for (String delta : deltas) {
-            if (firstByteMs < 0) {
-                firstByteMs = System.currentTimeMillis() - taskStart;
+            if (firstByteHolder[0] < 0) {
+                firstByteHolder[0] = System.currentTimeMillis() - taskStart;
             }
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("text", delta);
             emitter.send(SseEmitter.event().name("delta").data(payload));
         }
-        if (firstByteMs < 0) {
-            firstByteMs = System.currentTimeMillis() - taskStart;
+        if (firstByteHolder[0] < 0) {
+            firstByteHolder[0] = System.currentTimeMillis() - taskStart;
         }
 
         Map<String, Object> done = new LinkedHashMap<>();
@@ -194,7 +219,7 @@ public class AiChatStreamService {
         done.put("tokens_in", turn.tokensIn());
         done.put("tokens_out", turn.tokensOut());
         done.put("model_first_token_ms", turn.modelFirstTokenMs());
-        done.put("first_byte_ms", firstByteMs);
+        done.put("first_byte_ms", firstByteHolder[0]);
         done.put("total_ms", System.currentTimeMillis() - taskStart);
         done.put("degraded", turn.degraded());
         done.put("degrade_reason", turn.degradeReason());
@@ -254,7 +279,7 @@ public class AiChatStreamService {
         return result;
     }
 
-    private void persist(AiChatRequest request, AiTurn turn) {
+    private void persistMessages(AiChatRequest request, AiTurn turn) {
         LocalDateTime now = LocalDateTime.now(clock);
         try {
             AiMessageDO userMessage = new AiMessageDO();
@@ -284,6 +309,9 @@ public class AiChatStreamService {
         } catch (Exception exception) {
             log.warn("persist AI messages failed: {}", exception.getClass().getSimpleName());
         }
+    }
+
+    private void persistCallLog(AiTurn turn, long firstByteMs, long totalMs) {
         try {
             AiCallLogDO callLog = new AiCallLogDO();
             callLog.setTraceId(turn.traceId());
@@ -296,14 +324,14 @@ public class AiChatStreamService {
             callLog.setTokensIn(turn.tokensIn());
             callLog.setTokensOut(turn.tokensOut());
             callLog.setModelFirstTokenMs(turn.modelFirstTokenMs());
-            callLog.setFirstByteMs(turn.firstByteMs());
-            callLog.setTotalMs(turn.totalMs());
+            callLog.setFirstByteMs(firstByteMs);
+            callLog.setTotalMs(totalMs);
             callLog.setToolJson(turn.toolSummaryJson());
             callLog.setRetrievalJson(turn.retrievalSummaryJson());
             callLog.setGuardJson(writeJson(guardMap(turn.guard())));
             callLog.setStatus(turn.status());
             callLog.setErrorCode(turn.errorCode());
-            callLog.setCreatedAt(now);
+            callLog.setCreatedAt(LocalDateTime.now(clock));
             callLogMapper.insert(callLog);
         } catch (Exception exception) {
             log.warn("persist AI call log failed: {}", exception.getClass().getSimpleName());
