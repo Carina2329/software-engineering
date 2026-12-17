@@ -15,7 +15,7 @@ export type ReviewWorkState =
   | 'IN_REVIEW'
   | 'COMPLETED'
 
-export type ReviewWorkspaceTab = 'assignments' | 'progress'
+export type ReviewWorkspaceTab = 'assignments' | 'progress' | 'ranking'
 
 export interface AssignmentSummary {
   effective: number
@@ -297,7 +297,13 @@ export function reviewNextAction(
   counts: ReviewStateCounts,
   canViewAssignments: boolean,
   canViewProgress: boolean,
+  canViewRanking = false,
+  publishStart: string | null | undefined = null,
+  now = Date.now(),
 ): ReviewAction | null {
+  if (canViewRanking && isReviewRankingOpen(publishStart, now)) {
+    return { label: '查看成绩排名', tab: 'ranking' }
+  }
   if (counts.total === 0) return null
   if (counts.unassigned + counts.incomplete > 0) {
     if (canViewAssignments) return { label: '继续分配评委', tab: 'assignments' }
@@ -310,6 +316,15 @@ export function reviewNextAction(
   if (canViewProgress) return { label: '查看评审进度', tab: 'progress' }
   if (canViewAssignments) return { label: '继续分配评委', tab: 'assignments' }
   return null
+}
+
+export function isReviewRankingOpen(
+  publishStart: string | null | undefined,
+  now = Date.now(),
+): boolean {
+  if (!publishStart) return false
+  const time = new Date(publishStart).getTime()
+  return Number.isFinite(time) && now >= time
 }
 
 export async function fetchAllReviewAssignments(

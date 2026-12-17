@@ -33,6 +33,7 @@ import type {
   EditionWorkPolicyConfig,
   ReviewRubricPage,
 } from '../../../types/review'
+import ReviewRankingPanel from './ReviewRankingPanel.vue'
 import ReviewWorkListPanel from './ReviewWorkListPanel.vue'
 import {
   REVIEW_RUNTIME_STATUSES,
@@ -118,6 +119,7 @@ const canCancelAssignment = computed(() => hasPermission('review:assignment:canc
 const canViewProgress = computed(() => (
   hasPermission('review:progress:view') && hasPermission('review:result:view')
 ))
+const canViewRanking = computed(() => hasPermission('review:result:view'))
 const canViewMaterials = computed(() => hasPermission('edition:update'))
 const canEditMaterials = computed(() => hasPermission('edition:update'))
 const canViewRubrics = computed(() => hasPermission('review:rubric:list'))
@@ -128,26 +130,30 @@ const canEditRubrics = computed(() => (
 ))
 const canListSubmissions = computed(() => hasPermission('submission:list'))
 const canEnterWorkspace = computed(() => (
-  canViewAssignments.value || canViewProgress.value
+  canViewAssignments.value || canViewProgress.value || canViewRanking.value
 ))
 const allowedTabs = computed<ReviewWorkspaceTab[]>(() => {
   const tabs: ReviewWorkspaceTab[] = []
   if (canViewAssignments.value) tabs.push('assignments')
   if (canViewProgress.value) tabs.push('progress')
+  if (canViewRanking.value) tabs.push('ranking')
   return tabs
 })
 const activeTab = computed<ReviewWorkspaceTab>(() => {
   if (rawTab.value === 'assignments' && canViewAssignments.value) return 'assignments'
   if (rawTab.value === 'progress' && canViewProgress.value) return 'progress'
+  if (rawTab.value === 'ranking' && canViewRanking.value) return 'ranking'
   if (workspace.value) {
     const next = reviewNextAction(
       workspace.value.counts,
       canCreateAssignment.value && canViewAssignments.value,
       canViewProgress.value,
+      canViewRanking.value,
+      workspace.value.edition.publish_start,
     )
     if (next) return next.tab
   }
-  return canViewAssignments.value ? 'assignments' : 'progress'
+  return allowedTabs.value[0] ?? 'ranking'
 })
 const selectedWork = computed(
   () => workspace.value?.rows.find((row) => row.id === selectedWorkId.value) ?? null,
@@ -249,23 +255,29 @@ function statusTone(status: EditionStatus): 'info' | 'success' | 'warning' | 'pr
 }
 
 function normalizeRequestedTab(value: string): ReviewWorkspaceTab | null {
-  return value === 'assignments' || value === 'progress' ? value : null
+  return value === 'assignments' || value === 'progress' || value === 'ranking'
+    ? value
+    : null
 }
 
 function resolveTab(
   rows: ReviewWorkRow[],
   requested: ReviewWorkspaceTab | null,
+  publishStart: string | null,
 ): ReviewWorkspaceTab {
   if (requested === 'assignments' && canViewAssignments.value) return 'assignments'
   if (requested === 'progress' && canViewProgress.value) return 'progress'
+  if (requested === 'ranking' && canViewRanking.value) return 'ranking'
   const counts = summarizeReviewRows(rows)
   const next = reviewNextAction(
     counts,
     canCreateAssignment.value && canViewAssignments.value,
     canViewProgress.value,
+    canViewRanking.value,
+    publishStart,
   )
   if (next) return next.tab
-  return canViewAssignments.value ? 'assignments' : 'progress'
+  return allowedTabs.value[0] ?? 'ranking'
 }
 
 async function fetchAllContests(): Promise<ContestItem[]> {
@@ -344,6 +356,12 @@ async function summarizeEdition(
 ): Promise<ReviewEditionSummary | null> {
   try {
     const edition = await getContestEdition(editionItem.id)
+    if (
+      edition.status === 'ARCHIVED'
+      && (!canViewRanking.value || !edition.publish_start)
+    ) {
+      return null
+    }
     const [works, assignments, progress] = await Promise.all([
       canListSubmissions.value
         ? fetchAllSubmittedWorks(edition.id)
@@ -356,7 +374,7 @@ async function summarizeEdition(
         : Promise.resolve([]),
     ])
     const rows = buildReviewWorkRows(works, assignments, progress, canViewAssignments.value)
-    if (rows.length === 0) return null
+    if (rows.length === 0 && !canViewRanking.value) return null
     const counts = summarizeReviewRows(rows)
     return {
       id: edition.id,
@@ -376,6 +394,8 @@ async function summarizeEdition(
           && canViewAssignments.value
           && getAssignmentWindow(edition).allowed,
         canViewProgress.value,
+        canViewRanking.value,
+        edition.publish_start,
       ),
     }
   } catch (error) {
@@ -396,6 +416,9 @@ function sortEditionSummaries(items: ReviewEditionSummary[]): void {
   items.sort((left, right) => {
     if (left.hasTodo !== right.hasTodo) return left.hasTodo ? -1 : 1
     if (left.todoCount !== right.todoCount) return right.todoCount - left.todoCount
+    const leftArchived = left.status === 'ARCHIVED'
+    const rightArchived = right.status === 'ARCHIVED'
+    if (leftArchived !== rightArchived) return leftArchived ? 1 : -1
     const publishDiff = publishDistance(left.publishStart) - publishDistance(right.publishStart)
     if (publishDiff !== 0) return publishDiff
     return right.updatedAt - left.updatedAt
@@ -409,7 +432,10 @@ async function fetchWorkList(): Promise<ReviewEditionSummary[]> {
     contests.map(async (contest) => ({
       contest,
       editions: (await fetchAllEditions(contest.id))
-        .filter((edition) => REVIEW_RUNTIME_STATUSES.includes(edition.status)),
+        .filter((edition) => (
+          REVIEW_RUNTIME_STATUSES.includes(edition.status)
+          || (canViewRanking.value && edition.status === 'ARCHIVED')
+        )),
     })),
   )
   const candidates = editionsByContest.flatMap(({ contest, editions }) => (
@@ -449,7 +475,7 @@ async function loadWorkspace(
   const data = await fetchWorkspaceData(editionId)
   if (requestId !== routeRequest) return
   workspace.value = data
-  const target = resolveTab(data.rows, requested)
+  const target = resolveTab(data.rows, requested, data.edition.publish_start)
   loading.value = false
   if (requested !== target) {
     await router.replace({
@@ -482,6 +508,16 @@ async function handleRoute(): Promise<void> {
   if (!menusReady.value) return
   const requestId = ++routeRequest
   loadError.value = ''
+  if (rawTab.value === 'ranking' && !canViewRanking.value) {
+    workspace.value = null
+    listItems.value = []
+    loading.value = false
+    await router.replace({
+      name: 'forbidden',
+      query: { from: route.fullPath },
+    })
+    return
+  }
   if (!canEnterWorkspace.value) {
     workspace.value = null
     listItems.value = []
@@ -510,9 +546,15 @@ async function handleRoute(): Promise<void> {
       ? canViewAssignments.value
       : requested === 'progress'
         ? canViewProgress.value
-        : false
+        : requested === 'ranking'
+          ? canViewRanking.value
+          : false
     if (valid) return
-    const target = resolveTab(workspace.value.rows, requested)
+    const target = resolveTab(
+      workspace.value.rows,
+      requested,
+      workspace.value.edition.publish_start,
+    )
     await router.replace({
       name: 'admin-reviews',
       query: { edition_id: editionId, tab: target },
@@ -618,11 +660,16 @@ onMounted(async () => {
           :active="activeTab"
           :show-assignments="canViewAssignments"
           :show-progress="canViewProgress"
+          :show-ranking="canViewRanking"
         />
       </section>
 
       <div class="review-workspace-surface">
-        <section class="review-summary-band" aria-label="评审工作摘要">
+        <section
+          v-if="activeTab !== 'ranking'"
+          class="review-summary-band"
+          aria-label="评审工作摘要"
+        >
           <div class="prep-summary">
             <span class="summary-label">赛前准备</span>
             <div class="summary-tags">
@@ -654,7 +701,7 @@ onMounted(async () => {
         </section>
 
         <el-alert
-          v-if="workspace.taskOnlyMode"
+          v-if="activeTab !== 'ranking' && workspace.taskOnlyMode"
           class="task-only-notice"
           type="info"
           show-icon
@@ -684,6 +731,12 @@ onMounted(async () => {
           :can-view-progress="canViewProgress"
           :assignment-window="assignmentWindow"
           @open-work="openWork"
+        />
+        <ReviewRankingPanel
+          v-else-if="activeTab === 'ranking' && canViewRanking"
+          :key="workspace.edition.id + ':' + (workspace.edition.publish_start ?? '')"
+          :edition-id="workspace.edition.id"
+          :publish-start="workspace.edition.publish_start"
         />
         <PageState
           v-else
@@ -742,8 +795,8 @@ onMounted(async () => {
         state="empty"
         title="暂无可处理的评审届次"
         :description="canEnterWorkspace
-          ? '当前没有处于评审运行阶段、且包含已提交作品或评审任务的届次。'
-          : '当前账号没有可用的评委分配或评审进度权限。'"
+          ? '当前没有可进入的评审运行或归档届次。'
+          : '当前账号没有可用的评委分配、评审进度或成绩排名权限。'"
       />
     </template>
 

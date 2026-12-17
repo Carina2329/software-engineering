@@ -120,7 +120,7 @@ const emit = defineEmits<{ switchEdition: [] }>()
   }
 
   .review-workspace-header__switch {
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: var(--space-3);
   }
 }

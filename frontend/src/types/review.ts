@@ -187,6 +187,21 @@ export interface ReviewProgressQuery {
   size?: number
 }
 
+export interface ReviewRankingItem {
+  rank_no: number
+  submission_id: string
+  school_name: string
+  team_name: string
+  member_names: string[]
+  average_score: string
+}
+
+export interface ReviewRankingData {
+  items: ReviewRankingItem[]
+  completed_count: number
+  export_count: number
+}
+
 export const REVIEW_ASSIGNMENT_STATUS_LABELS: Record<ReviewAssignmentStatus, string> = {
   PENDING: '待处理',
   IN_PROGRESS: '评分中',
