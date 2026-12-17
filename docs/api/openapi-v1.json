@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI学科竞赛全流程智能服务平台接口",
-    "version": "1.10.0",
-    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。 1.9.1 为 EP-052 增加 rubric_version 和 rubric_frozen_at，使评分维度页面只依赖 review:rubric:list 即可读取配置状态。 1.10.0 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出，并删除未实现的成绩公示与申诉占位接口。",
+    "version": "1.11.0",
+    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。 1.9.1 为 EP-052 增加 rubric_version 和 rubric_frozen_at，使评分维度页面只依赖 review:rubric:list 即可读取配置状态。 1.10.0 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出，并删除未实现的成绩公示与申诉占位接口。 1.11.0 新增 EP-122 操作日志详情，扩展 EP-010 查询参数与固定返回字段，并明确平台全局管理员、结果映射、上海时区半开区间和稳定排序规则。",
     "contact": {
       "name": "第6组",
       "email": "group6@example.edu"
@@ -20,6 +20,14 @@
     }
   ],
   "x-changelog": [
+    {
+      "version": "1.11.0",
+      "date": "2026-12-16",
+      "changes": [
+        "新增 EP-122 操作日志详情；扩展 EP-010 的 operation、result、trace_id 查询与固定返回字段。",
+        "明确平台全局管理员校验、SUCCESS/错误码映射、UTC 到 Asia/Shanghai 转换、半开时间区间和 id DESC 稳定排序兜底。"
+      ]
+    },
     {
       "version": "1.10.0",
       "date": "2026-12-16",
@@ -1545,7 +1553,7 @@
           "认证与用户"
         ],
         "summary": "查询操作日志",
-        "description": "管理员按用户、模块和时间范围查询审计记录。敏感参数必须已脱敏。",
+        "description": "仅平台全局管理员可查询。按用户、模块、操作、结果、trace_id 和时间范围分页查询审计记录；敏感参数必须已脱敏。",
         "operationId": "ep_010",
         "security": [
           {
@@ -1580,7 +1588,7 @@
             "name": "sort",
             "in": "query",
             "required": false,
-            "description": "排序字段，前缀 - 表示降序；字段必须在白名单内",
+            "description": "排序字段，逗号分隔，最多两个字段；前缀 - 表示降序；白名单为 created_at、duration_ms、result、id；默认 -created_at,-id，未包含 id 时后端自动追加 id DESC",
             "schema": {
               "type": "string",
               "example": "-created_at"
@@ -1599,29 +1607,62 @@
             "name": "module",
             "in": "query",
             "required": false,
-            "description": "业务模块",
+            "description": "业务模块，最长 64 字符",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "operation",
+            "in": "query",
+            "required": false,
+            "description": "操作名称，最长 128 字符",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "description": "执行结果。SUCCESS 或 0 映射数据库 0；非 0 结果使用 1～999999 的十进制错误码",
+            "schema": {
+              "type": "string",
+              "example": "SUCCESS"
+            }
+          },
+          {
+            "name": "trace_id",
+            "in": "query",
+            "required": false,
+            "description": "请求追踪号，最长 64 字符",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
             }
           },
           {
             "name": "created_from",
             "in": "query",
             "required": false,
-            "description": "开始时间，UTC ISO 8601",
+            "description": "开始时间，ISO 8601 且必须带时区偏移；与 created_to 同时提供，组成半开区间 [created_from, created_to)，跨度最多 90 天；两者都不传时默认最近 30 天",
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "example": "2026-12-16T06:30:00Z"
             }
           },
           {
             "name": "created_to",
             "in": "query",
             "required": false,
-            "description": "结束时间，UTC ISO 8601",
+            "description": "结束时间（不包含），ISO 8601 且必须带时区偏移；与 created_from 同时提供或同时省略",
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "example": "2026-12-16T07:30:00Z"
             }
           }
         ],
@@ -1663,6 +1704,17 @@
                           "items": {
                             "type": "object",
                             "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "user_id",
+                              "module",
+                              "operation",
+                              "result",
+                              "request_uri",
+                              "trace_id",
+                              "duration_ms",
+                              "created_at"
+                            ],
                             "properties": {
                               "id": {
                                 "type": "string",
@@ -1670,6 +1722,7 @@
                               },
                               "user_id": {
                                 "type": "string",
+                                "nullable": true,
                                 "description": "操作人"
                               },
                               "module": {
@@ -1682,11 +1735,27 @@
                               },
                               "result": {
                                 "type": "string",
-                                "description": "结果"
+                                "description": "SUCCESS 表示数据库 result=0；非 0 返回十进制错误码字符串"
+                              },
+                              "request_uri": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "请求路径，不包含 query string"
+                              },
+                              "trace_id": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "请求追踪号"
+                              },
+                              "duration_ms": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "请求耗时毫秒"
                               },
                               "created_at": {
                                 "type": "string",
-                                "description": "操作时间"
+                                "format": "date-time",
+                                "description": "操作时间，按 Asia/Shanghai 返回带偏移 ISO 8601"
                               }
                             }
                           }
@@ -1739,6 +1808,169 @@
         "x-permission": "system:log:list",
         "x-data-scope": "ALL",
         "x-idempotency": "是",
+        "x-rate-limit": "常规接口限流",
+        "x-audit": false,
+        "x-tables": [
+          "sys_oper_log"
+        ]
+      }
+    },
+    "/operation-logs/{id}": {
+      "get": {
+        "tags": [
+          "认证与用户"
+        ],
+        "summary": "查询操作日志详情",
+        "description": "仅平台全局管理员可查询。返回固定字段，params 在输出前再次脱敏；超长历史参数以合法摘要 JSON 返回。",
+        "operationId": "ep_122",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "操作日志 ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "user_id",
+                        "module",
+                        "operation",
+                        "result",
+                        "request_uri",
+                        "request_method",
+                        "ip",
+                        "duration_ms",
+                        "trace_id",
+                        "params",
+                        "created_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "日志 ID"
+                        },
+                        "user_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "操作人"
+                        },
+                        "module": {
+                          "type": "string",
+                          "description": "模块"
+                        },
+                        "operation": {
+                          "type": "string",
+                          "description": "操作"
+                        },
+                        "result": {
+                          "type": "string",
+                          "description": "SUCCESS 表示数据库 result=0；非 0 返回十进制错误码字符串"
+                        },
+                        "request_uri": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "请求路径，不包含 query string"
+                        },
+                        "request_method": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "HTTP 方法"
+                        },
+                        "ip": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "客户端 IP"
+                        },
+                        "duration_ms": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "请求耗时毫秒"
+                        },
+                        "trace_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "请求追踪号"
+                        },
+                        "params": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "再次脱敏后的合法 JSON；超长内容为 truncated=true 的摘要 JSON"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "操作时间，按 Asia/Shanghai 返回带偏移 ISO 8601"
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string",
+                      "description": "服务端生成的请求追踪号",
+                      "example": "01J8F8M4V8V2K4B6S2Y4H9Q7P1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-122",
+        "x-permission": "system:log:list",
+        "x-data-scope": "ALL",
+        "x-idempotency": "否",
         "x-rate-limit": "常规接口限流",
         "x-audit": false,
         "x-tables": [
@@ -17001,7 +17233,7 @@
   "x-group": "第6组",
   "x-contract-source": "docs/api/openapi-v1.json",
   "x-database-tables": 32,
-  "x-endpoint-count": 104,
+  "x-endpoint-count": 105,
   "x-business-baseline": {
     "version": "1.4.1",
     "date": "2026-11-19",

@@ -41,9 +41,12 @@ mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content-cleanup.sql
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-06-work-submission-foundation.sql
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-06-work-submission-permissions-seed.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-16-operation-log-permission-seed.sql
 
 # 3. 启动后端：用 IDEA 打开 backend/，运行 ContestApplication
 #    或命令行：cd backend && mvn spring-boot:run
+#    服务器/容器运行建议设置 TZ=Asia/Shanghai 和 -Duser.timezone=Asia/Shanghai 作为双保险；
+#    业务时间仍统一由应用 Clock 按 Asia/Shanghai 计算，不依赖 JVM 默认时区。
 
 # 4. 启动前端
 cd frontend && pnpm install && pnpm dev
@@ -51,7 +54,7 @@ cd frontend && pnpm install && pnpm dev
 
 ### 旧数据库升级
 
-只有数据库仍是引入认证、业务核心或多组织字段之前的旧结构时，才按以下顺序升级。升级前必须备份，并在独立测试库先演练。
+只有数据库仍是旧结构或缺少尚未执行的增量时，才按实际缺失顺序升级。不要对当前完整库重复执行全部历史增量。升级前必须备份，并在独立测试库先演练。
 
 ```bash
 # 在仓库根目录执行
@@ -75,11 +78,28 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-11-29-contest-track-content-ba
 mysql -uroot -proot123 contest_db < docs/sql/2026-11-29-contest-track-content-cleanup.sql
 mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-foundation.sql
 mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-permissions-seed.sql
+mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-sys-oper-log-result-int-and-index.sql
+mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-operation-log-permission-seed.sql
 ```
 
 > 若旧库已经存在 `team` 数据，`2026-11-24-team-registration-foundation.sql` 会因非空断言失败。此时改用 `docs/sql/2026-11-29-team-registration-existing-data.sql` 完成带老数据的迁移，再执行报名组织权限种子。
 
+> `2026-12-16-sys-oper-log-result-int-and-index.sql` 只用于尚未包含该变更的旧库。新库已经由 `2026-11-08-contest-db-base.sql` 直接创建 `INT` 字段和日志查询索引，不要再次执行旧库迁移。两份 `2026-12-16` SQL 均可重复执行，但旧库升级时仍应先备份并在隔离测试库演练。
+
 数据库名称由命令中的 `contest_db` 参数选择。不要把整套历史增量重复应用到由当前 `2026-11-08-contest-db-base.sql` 新建的数据库。
+
+## 日志与数据库恢复演示
+
+日志功能覆盖 SLF4J + Logback 三路日志、`trace_id`、Nginx 与安全错误日志、AOP 操作日志、`sys_oper_log` 审计以及 EP-010/EP-122 日志审计页面。
+
+数据库恢复演示使用两个独立临时 MySQL 8.0 兼容容器，在容器内完成逻辑备份、binlog 解码和恢复，不连接开发库或正式库，也不要求宿主机安装 MySQL 客户端：
+
+```powershell
+pwsh -NoProfile -File .\scripts\logging\binlog-recovery-demo.ps1 `
+  -OutputDirectory .\docs\logging\evidence\2026-12-17-binlog-recovery
+```
+
+完整步骤、安全边界和老师五项日志考核对照见 `docs/logging/binlog-recovery-demo.md`，本次实测结果见 `docs/logging/evidence/2026-12-17-binlog-recovery/report.json`。
 
 ## 验证
 
@@ -89,6 +109,8 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-permissi
 4. 打开 `http://localhost:5173/#/login`，登录页应能加载真实验证码。
 5. RabbitMQ 管理页面：`http://localhost:15672`，本地默认账号见 `.env.example`；
 6. Nginx 基础入口：`http://localhost:8088`，健康检查为 `/nginx-health`。认证接口限流由组员 A 在基础配置上实现。
+
+> 直接访问后端 `8080` 调试时，`APP_TRACE_TRUST_PROXY_HEADERS` 必须保持 `false`。通过 Nginx 访问的部署环境应设置为 `true`，并确保 Nginx 强制覆盖 `X-Request-ID` 和 `X-Real-IP`。
 
 ## 认证高并发保护
 
@@ -139,7 +161,7 @@ $env:MAIL_SMTP_SSL_ENABLE='true'
 | `backend/` | Spring Boot 后端 |
 | `frontend/` | Vue 3 前端 |
 | `docs/` | 需求、设计、规范等课程文档 |
-| `scripts/` | 种子数据 / AI 测试集生成脚本 |
+| `scripts/` | 种子数据、验收脚本与日志恢复演示脚本 |
 | `docker/` | Docker Compose 与数据库初始化 SQL |
 
 ## 开发约定

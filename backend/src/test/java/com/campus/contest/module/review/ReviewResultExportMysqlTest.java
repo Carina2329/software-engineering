@@ -1,6 +1,7 @@
 package com.campus.contest.module.review;
 
 import com.campus.contest.common.BizException;
+import com.campus.contest.common.log.LogSanitizer;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.common.GlobalExceptionHandler;
 import com.campus.contest.config.MybatisPlusConfig;
@@ -43,6 +44,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -104,7 +106,12 @@ class ReviewResultExportMysqlTest {
     void setUp() {
         cleanup();
         nextAssignmentId = 9_705_000L;
-        AuditLogService auditLogService = new AuditLogServiceImpl(operLogMapper, objectMapper);
+        AuditLogService auditLogService =
+                new AuditLogServiceImpl(
+                        operLogMapper,
+                        new LogSanitizer(objectMapper),
+                        Clock.systemUTC()
+                );
         auditService = new ContestAuditService(auditLogService, objectMapper);
         service = service(auditService);
     }

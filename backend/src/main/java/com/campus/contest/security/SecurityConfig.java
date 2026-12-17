@@ -9,6 +9,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -87,9 +88,21 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, ex) ->
-                                errorWriter.write(response, ErrorCode.UNAUTHENTICATED))
+                                errorWriter.writeSecurityError(
+                                        request,
+                                        response,
+                                        ErrorCode.UNAUTHENTICATED,
+                                        SecurityErrorReason.UNAUTHENTICATED,
+                                        SecurityContextHolder.getContext().getAuthentication()
+                                ))
                         .accessDeniedHandler((request, response, ex) ->
-                                errorWriter.write(response, ErrorCode.FUNCTION_FORBIDDEN))
+                                errorWriter.writeSecurityError(
+                                        request,
+                                        response,
+                                        ErrorCode.FUNCTION_FORBIDDEN,
+                                        SecurityErrorReason.ACCESS_DENIED,
+                                        SecurityContextHolder.getContext().getAuthentication()
+                                ))
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
