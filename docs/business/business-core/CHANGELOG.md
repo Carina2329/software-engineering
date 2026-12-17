@@ -1,5 +1,16 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-17 - 评审成绩排名导出前端实现
+
+- 在现有“作品与评审”管理员工作区增加第三个“成绩排名”页签，直接使用 `/admin/reviews?edition_id=...&tab=ranking`，不新增独立页面、兼容路由、管理员导航或公共壳。
+- 仅有 `review:result:view` 权限的管理员可进入成绩排名；工作列表保留无评审行数据的可见届次，并按条件加入有 `publish_start` 的归档届次，不提前请求 EP-120。
+- 工作列表仅在具备评委分配或评审进度权限时展示评审统计；仅有成绩排名权限时隐藏统计区，页头副标题覆盖评审运行、成绩排名与归档届次。
+- `ranking` 页签隐藏旧准备摘要和任务提示；排名页面在同一白色工作区内提供完成/导出摘要、全部或前 N 队范围、固定五列桌面表格和 900px 以下移动端卡片。
+- EP-120 使用现有公共 Axios 实例读取 JSON；EP-121 使用独立 `fetch` 二进制下载函数，支持 `getAccessToken`、401 后 `refreshAccessToken` 重试、JSON 错误响应、UTF-8 `Content-Disposition` 文件名和 Blob URL 释放。
+- `reviewNextAction` 仅在 `publish_start` 已设置且当前时间达到后返回“查看成绩排名”；未到时间继续使用既有评审进度动作。
+- `pnpm run build` 通过；真实浏览器验收脚本完成 78 项检查、0 失败，并保存 375/768/1024/1280 及空数据、未开放、数据异常、导出失败截图，证据位于 `frontend/evidence/review-result-export/`。
+- 不新增依赖、业务表、权限码、第二套 Axios/Auth Store 或导出历史；公共 `request.ts` 未修改。
+
 ## 2026-12-16 - 评审成绩排名导出后端实现
 
 - 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出；仅授权 `review:result:view` 且具备届次管理范围的用户访问，并要求 `publish_start` 非空且当前时间不早于 `publish_start`。

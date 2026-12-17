@@ -7,12 +7,14 @@ const props = defineProps<{
   active: ReviewWorkspaceTab
   showAssignments: boolean
   showProgress: boolean
+  showRanking: boolean
 }>()
 
 const tabs = computed(() => {
   const items: Array<{ key: ReviewWorkspaceTab; label: string }> = []
   if (props.showAssignments) items.push({ key: 'assignments', label: '评委分配' })
   if (props.showProgress) items.push({ key: 'progress', label: '评审进度' })
+  if (props.showRanking) items.push({ key: 'ranking', label: '成绩排名' })
   return items
 })
 </script>

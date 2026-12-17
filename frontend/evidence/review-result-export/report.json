@@ -1,0 +1,848 @@
+{
+  "appBase": "http://127.0.0.1:5173/#",
+  "generatedAt": "2026-12-17T14:26:10.319Z",
+  "scenarios": [
+    {
+      "scenario": "ranking_only",
+      "list": {
+        "nav": [
+          "首页",
+          "作品与评审"
+        ],
+        "subtitle": "处理评审运行任务，或进入成绩排名与归档届次。",
+        "visibleStats": [],
+        "cards": [
+          {
+            "title": "2026年四川省统计建模省赛",
+            "button": "查看成绩排名"
+          },
+          {
+            "title": "尚未开放评审届次",
+            "button": "进入工作区"
+          },
+          {
+            "title": "未设置开放时间届次",
+            "button": "进入工作区"
+          },
+          {
+            "title": "2025年历史归档",
+            "button": "查看成绩排名"
+          }
+        ]
+      },
+      "earlyRankingRequests": [],
+      "workspace": {
+        "tabLabels": [
+          "成绩排名"
+        ],
+        "activeTab": "成绩排名",
+        "panelCount": 1
+      }
+    },
+    {
+      "scenario": "full_admin",
+      "listCards": [
+        {
+          "title": "尚未开放评审届次",
+          "button": "查看评审进度"
+        },
+        {
+          "title": "2026年四川省统计建模省赛",
+          "button": "查看成绩排名"
+        },
+        {
+          "title": "未设置开放时间届次",
+          "button": "进入工作区"
+        },
+        {
+          "title": "2025年历史归档",
+          "button": "查看成绩排名"
+        }
+      ],
+      "screenshots": [
+        "review-ranking-1280.png",
+        "review-ranking-1024.png",
+        "review-ranking-768.png",
+        "review-ranking-375.png",
+        "review-ranking-export-error-1280.png",
+        "review-ranking-empty-1280.png",
+        "review-ranking-unopened-1280.png",
+        "review-ranking-error-1280.png"
+      ],
+      "finalMetrics": {
+        "role": "管理员",
+        "nav": [
+          "首页",
+          "作品与评审"
+        ],
+        "tabLabels": [
+          "评委分配",
+          "评审进度",
+          "成绩排名"
+        ],
+        "activeTab": "成绩排名",
+        "summaryBandVisible": false,
+        "taskOnlyNoticeVisible": false,
+        "panelCount": 1,
+        "panelText": "成绩排名\n\n查看已完成评审队伍的最终平均分，并导出用于线下评奖。\n\n导出 Excel\n\n尚未设置排名开放时间\n\n请先在赛事配置中补充相关时间。",
+        "panelFitsSurface": true,
+        "pageOverflow": false,
+        "shortButtons": [],
+        "clippedButtons": [],
+        "maskedOverflow": [],
+        "tableVisible": false,
+        "cardsVisible": false,
+        "tableOverflow": false,
+        "tableHeaders": [],
+        "tableRows": [],
+        "cardRows": [],
+        "rankingStats": [],
+        "exportDisabled": true,
+        "exportError": "",
+        "scopeError": "",
+        "scopeNote": "",
+        "stateTitle": "尚未设置排名开放时间",
+        "stateDescription": "",
+        "forbiddenCopy": [],
+        "runtimeTitle": "作品与评审 · 学科竞赛平台"
+      }
+    },
+    {
+      "scenario": "no_permission",
+      "forbidden": {
+        "hash": "#/403?from=/admin/reviews?edition_id=37%26tab=ranking",
+        "title": "403"
+      },
+      "tabs": [
+        "评委分配"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "仅有成绩查看权限时显示作品与评审入口",
+      "pass": true,
+      "details": [
+        "首页",
+        "作品与评审"
+      ]
+    },
+    {
+      "name": "仅有成绩查看权限且无评审行数据时仍保留评审中届次",
+      "pass": true,
+      "details": [
+        {
+          "title": "2026年四川省统计建模省赛",
+          "button": "查看成绩排名"
+        },
+        {
+          "title": "尚未开放评审届次",
+          "button": "进入工作区"
+        },
+        {
+          "title": "未设置开放时间届次",
+          "button": "进入工作区"
+        },
+        {
+          "title": "2025年历史归档",
+          "button": "查看成绩排名"
+        }
+      ]
+    },
+    {
+      "name": "开放后的评审中届次动作是查看成绩排名",
+      "pass": true,
+      "details": {
+        "title": "2026年四川省统计建模省赛",
+        "button": "查看成绩排名"
+      }
+    },
+    {
+      "name": "有 publish_start 的归档届次进入列表且动作是查看成绩排名",
+      "pass": true,
+      "details": {
+        "title": "2025年历史归档",
+        "button": "查看成绩排名"
+      }
+    },
+    {
+      "name": "无 publish_start 的归档届次不进入列表",
+      "pass": true,
+      "details": [
+        "2026年四川省统计建模省赛",
+        "尚未开放评审届次",
+        "未设置开放时间届次",
+        "2025年历史归档"
+      ]
+    },
+    {
+      "name": "无待办的归档届次排在当前评审工作之后",
+      "pass": true,
+      "details": [
+        "2026年四川省统计建模省赛",
+        "尚未开放评审届次",
+        "未设置开放时间届次",
+        "2025年历史归档"
+      ]
+    },
+    {
+      "name": "工作列表加载阶段不提前请求 EP-120",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "仅有排名权限时工作列表不显示全 0 评审统计",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "工作列表页头副标题覆盖评审运行、成绩排名与归档届次",
+      "pass": true,
+      "details": "处理评审运行任务，或进入成绩排名与归档届次。"
+    },
+    {
+      "name": "仅有成绩查看权限的用户可直接进入成绩排名页签",
+      "pass": true,
+      "details": {
+        "tabLabels": [
+          "成绩排名"
+        ],
+        "activeTab": "成绩排名",
+        "panelCount": 1
+      }
+    },
+    {
+      "name": "仅有成绩查看权限时排名页仍隐藏准备摘要与任务提示",
+      "pass": true,
+      "details": {
+        "summaryBandVisible": false,
+        "taskOnlyNoticeVisible": false
+      }
+    },
+    {
+      "name": "仅有成绩查看权限进入排名页时无页面溢出",
+      "pass": true,
+      "details": false
+    },
+    {
+      "name": "具备评委分配或评审进度权限时工作列表保留评审统计",
+      "pass": true,
+      "details": {
+        "cards": [
+          {
+            "title": "尚未开放评审届次",
+            "button": "查看评审进度"
+          },
+          {
+            "title": "2026年四川省统计建模省赛",
+            "button": "查看成绩排名"
+          },
+          {
+            "title": "未设置开放时间届次",
+            "button": "进入工作区"
+          },
+          {
+            "title": "2025年历史归档",
+            "button": "查看成绩排名"
+          }
+        ],
+        "statsCardCount": 4
+      }
+    },
+    {
+      "name": "未到 publish_start 时仍返回现有评审进度动作",
+      "pass": true,
+      "details": {
+        "title": "尚未开放评审届次",
+        "button": "查看评审进度"
+      }
+    },
+    {
+      "name": "已开放届次在完整权限下列表动作仍为查看成绩排名",
+      "pass": true,
+      "details": {
+        "title": "2026年四川省统计建模省赛",
+        "button": "查看成绩排名"
+      }
+    },
+    {
+      "name": "1280px 显示三个工作区页签并激活成绩排名",
+      "pass": true,
+      "details": {
+        "tabLabels": [
+          "评委分配",
+          "评审进度",
+          "成绩排名"
+        ],
+        "activeTab": "成绩排名"
+      }
+    },
+    {
+      "name": "1280px 成绩排名页签隐藏准备摘要和任务提示",
+      "pass": true,
+      "details": {
+        "summaryBandVisible": false,
+        "taskOnlyNoticeVisible": false
+      }
+    },
+    {
+      "name": "1280px 无页面级横向溢出",
+      "pass": true,
+      "details": false
+    },
+    {
+      "name": "1280px 无按钮裁切或短于 44px",
+      "pass": true,
+      "details": {
+        "clippedButtons": [],
+        "shortButtons": []
+      }
+    },
+    {
+      "name": "1280px 无隐藏溢出掩盖裁切",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "1280px 排名面板完整位于白色工作区内",
+      "pass": true,
+      "details": {
+        "panelFitsSurface": true,
+        "panelCount": 1
+      }
+    },
+    {
+      "name": "1280px 表格与移动端卡片按断点切换",
+      "pass": true,
+      "details": {
+        "tableVisible": true,
+        "cardsVisible": false
+      }
+    },
+    {
+      "name": "1280px 固定五列且表格无内部横向溢出",
+      "pass": true,
+      "details": {
+        "headers": [
+          "序号",
+          "学校",
+          "队伍名称",
+          "参赛成员",
+          "最终平均分"
+        ],
+        "tableOverflow": false
+      }
+    },
+    {
+      "name": "1280px 页面不展示接口字段名或禁用内容",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "1280px 摘要与首条数据符合接口结果",
+      "pass": true,
+      "details": {
+        "stats": [
+          "已完成评审 12 队",
+          "本次导出 12 队"
+        ],
+        "firstRow": [
+          "1",
+          "四川演示学校",
+          "1队",
+          "张三、李四、王五",
+          "92.50"
+        ]
+      }
+    },
+    {
+      "name": "1024px 显示三个工作区页签并激活成绩排名",
+      "pass": true,
+      "details": {
+        "tabLabels": [
+          "评委分配",
+          "评审进度",
+          "成绩排名"
+        ],
+        "activeTab": "成绩排名"
+      }
+    },
+    {
+      "name": "1024px 成绩排名页签隐藏准备摘要和任务提示",
+      "pass": true,
+      "details": {
+        "summaryBandVisible": false,
+        "taskOnlyNoticeVisible": false
+      }
+    },
+    {
+      "name": "1024px 无页面级横向溢出",
+      "pass": true,
+      "details": false
+    },
+    {
+      "name": "1024px 无按钮裁切或短于 44px",
+      "pass": true,
+      "details": {
+        "clippedButtons": [],
+        "shortButtons": []
+      }
+    },
+    {
+      "name": "1024px 无隐藏溢出掩盖裁切",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "1024px 排名面板完整位于白色工作区内",
+      "pass": true,
+      "details": {
+        "panelFitsSurface": true,
+        "panelCount": 1
+      }
+    },
+    {
+      "name": "1024px 表格与移动端卡片按断点切换",
+      "pass": true,
+      "details": {
+        "tableVisible": true,
+        "cardsVisible": false
+      }
+    },
+    {
+      "name": "1024px 固定五列且表格无内部横向溢出",
+      "pass": true,
+      "details": {
+        "headers": [
+          "序号",
+          "学校",
+          "队伍名称",
+          "参赛成员",
+          "最终平均分"
+        ],
+        "tableOverflow": false
+      }
+    },
+    {
+      "name": "1024px 页面不展示接口字段名或禁用内容",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "1024px 摘要与首条数据符合接口结果",
+      "pass": true,
+      "details": {
+        "stats": [
+          "已完成评审 12 队",
+          "本次导出 12 队"
+        ],
+        "firstRow": [
+          "1",
+          "四川演示学校",
+          "1队",
+          "张三、李四、王五",
+          "92.50"
+        ]
+      }
+    },
+    {
+      "name": "768px 显示三个工作区页签并激活成绩排名",
+      "pass": true,
+      "details": {
+        "tabLabels": [
+          "评委分配",
+          "评审进度",
+          "成绩排名"
+        ],
+        "activeTab": "成绩排名"
+      }
+    },
+    {
+      "name": "768px 成绩排名页签隐藏准备摘要和任务提示",
+      "pass": true,
+      "details": {
+        "summaryBandVisible": false,
+        "taskOnlyNoticeVisible": false
+      }
+    },
+    {
+      "name": "768px 无页面级横向溢出",
+      "pass": true,
+      "details": false
+    },
+    {
+      "name": "768px 无按钮裁切或短于 44px",
+      "pass": true,
+      "details": {
+        "clippedButtons": [],
+        "shortButtons": []
+      }
+    },
+    {
+      "name": "768px 无隐藏溢出掩盖裁切",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "768px 排名面板完整位于白色工作区内",
+      "pass": true,
+      "details": {
+        "panelFitsSurface": true,
+        "panelCount": 1
+      }
+    },
+    {
+      "name": "768px 表格与移动端卡片按断点切换",
+      "pass": true,
+      "details": {
+        "tableVisible": false,
+        "cardsVisible": true
+      }
+    },
+    {
+      "name": "768px 固定五列且表格无内部横向溢出",
+      "pass": true,
+      "details": {
+        "headers": [
+          "序号",
+          "学校",
+          "队伍名称",
+          "参赛成员",
+          "最终平均分"
+        ],
+        "tableOverflow": false
+      }
+    },
+    {
+      "name": "768px 页面不展示接口字段名或禁用内容",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "768px 摘要与首条数据符合接口结果",
+      "pass": true,
+      "details": {
+        "stats": [
+          "已完成评审 12 队",
+          "本次导出 12 队"
+        ],
+        "firstRow": [
+          "1",
+          "四川演示学校",
+          "1队",
+          "张三、李四、王五",
+          "92.50"
+        ],
+        "firstCard": {
+          "rank": "#1",
+          "score": "92.50 分",
+          "team": "1队",
+          "school": "四川演示学校",
+          "members": "张三、李四、王五"
+        }
+      }
+    },
+    {
+      "name": "375px 显示三个工作区页签并激活成绩排名",
+      "pass": true,
+      "details": {
+        "tabLabels": [
+          "评委分配",
+          "评审进度",
+          "成绩排名"
+        ],
+        "activeTab": "成绩排名"
+      }
+    },
+    {
+      "name": "375px 成绩排名页签隐藏准备摘要和任务提示",
+      "pass": true,
+      "details": {
+        "summaryBandVisible": false,
+        "taskOnlyNoticeVisible": false
+      }
+    },
+    {
+      "name": "375px 无页面级横向溢出",
+      "pass": true,
+      "details": false
+    },
+    {
+      "name": "375px 无按钮裁切或短于 44px",
+      "pass": true,
+      "details": {
+        "clippedButtons": [],
+        "shortButtons": []
+      }
+    },
+    {
+      "name": "375px 无隐藏溢出掩盖裁切",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "375px 排名面板完整位于白色工作区内",
+      "pass": true,
+      "details": {
+        "panelFitsSurface": true,
+        "panelCount": 1
+      }
+    },
+    {
+      "name": "375px 表格与移动端卡片按断点切换",
+      "pass": true,
+      "details": {
+        "tableVisible": false,
+        "cardsVisible": true
+      }
+    },
+    {
+      "name": "375px 固定五列且表格无内部横向溢出",
+      "pass": true,
+      "details": {
+        "headers": [
+          "序号",
+          "学校",
+          "队伍名称",
+          "参赛成员",
+          "最终平均分"
+        ],
+        "tableOverflow": false
+      }
+    },
+    {
+      "name": "375px 页面不展示接口字段名或禁用内容",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "375px 摘要与首条数据符合接口结果",
+      "pass": true,
+      "details": {
+        "stats": [
+          "已完成评审 12 队",
+          "本次导出 12 队"
+        ],
+        "firstRow": [
+          "1",
+          "四川演示学校",
+          "1队",
+          "张三、李四、王五",
+          "92.50"
+        ],
+        "firstCard": {
+          "rank": "#1",
+          "score": "92.50 分",
+          "team": "1队",
+          "school": "四川演示学校",
+          "members": "张三、李四、王五"
+        }
+      }
+    },
+    {
+      "name": "默认导出全部时 EP-120 请求省略 top_n",
+      "pass": true,
+      "details": {
+        "method": "GET",
+        "path": "/api/v1/editions/37/review-ranking",
+        "search": ""
+      }
+    },
+    {
+      "name": "选择仅前 N 队但未填写时明确提示并禁用导出",
+      "pass": true,
+      "details": {
+        "error": "请输入正整数。",
+        "disabled": true
+      }
+    },
+    {
+      "name": "新的 EP-120 预览完成前禁用导出",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "loadingMask": true
+      }
+    },
+    {
+      "name": "输入 10 后重新请求 EP-120 并传入 top_n=10",
+      "pass": true,
+      "details": {
+        "method": "GET",
+        "path": "/api/v1/editions/37/review-ranking",
+        "search": "?top_n=10"
+      }
+    },
+    {
+      "name": "输入大于总队伍数时展示将导出全部且不禁用导出",
+      "pass": true,
+      "details": {
+        "scopeNote": "当前只有 12 队，将导出全部 12 队。",
+        "exportDisabled": false
+      }
+    },
+    {
+      "name": "top_n=0 展示校验错误、禁用导出且不请求 EP-120",
+      "pass": true,
+      "details": {
+        "disabled": true,
+        "rankingRequests": null
+      }
+    },
+    {
+      "name": "非法输入 -1 禁用导出且不请求 EP-120",
+      "pass": true,
+      "details": {
+        "invalidState": {
+          "disabled": true
+        },
+        "invalidRequests": []
+      }
+    },
+    {
+      "name": "非法输入 1.5 禁用导出且不请求 EP-120",
+      "pass": true,
+      "details": {
+        "invalidState": {
+          "disabled": true
+        },
+        "invalidRequests": []
+      }
+    },
+    {
+      "name": "非法输入 abc 禁用导出且不请求 EP-120",
+      "pass": true,
+      "details": {
+        "invalidState": {
+          "disabled": true
+        },
+        "invalidRequests": []
+      }
+    },
+    {
+      "name": "导出过程中锁定范围、数量和导出按钮",
+      "pass": true,
+      "details": {
+        "buttonDisabled": true,
+        "inputDisabled": true,
+        "radiosDisabled": true
+      }
+    },
+    {
+      "name": "EP-121 遇到 401 后刷新令牌并重试一次",
+      "pass": true,
+      "details": {
+        "exportRequests": [
+          {
+            "method": "GET",
+            "path": "/api/v1/editions/37/review-ranking/export",
+            "search": "?top_n=10"
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/editions/37/review-ranking/export",
+            "search": "?top_n=10"
+          }
+        ],
+        "refreshDelta": 1
+      }
+    },
+    {
+      "name": "EP-121 使用 Content-Disposition 的 UTF-8 文件名下载",
+      "pass": true,
+      "details": {
+        "downloadedName": "2026年四川省统计建模省赛-评审成绩排名-前10.xlsx"
+      }
+    },
+    {
+      "name": "下载文件内容与二进制响应一致",
+      "pass": true,
+      "details": {
+        "bytes": 8
+      }
+    },
+    {
+      "name": "导出成功显示轻提示",
+      "pass": true,
+      "details": {
+        "toast": "已开始下载 Excel"
+      }
+    },
+    {
+      "name": "JSON 导出失败保留范围与预览并显示重试提示",
+      "pass": true,
+      "details": {
+        "exportFailure": {
+          "error": "导出失败，请重试",
+          "rows": 10,
+          "input": "10",
+          "topChecked": true
+        },
+        "failedFiles": []
+      }
+    },
+    {
+      "name": "导出失败后可直接重试并得到完整文件",
+      "pass": true,
+      "details": {
+        "retryDownload": "2026年四川省统计建模省赛-评审成绩排名-前10.xlsx"
+      }
+    },
+    {
+      "name": "零完成作品状态显示空说明并禁用导出",
+      "pass": true,
+      "details": {
+        "stateTitle": "暂无已完成评审的作品",
+        "exportDisabled": true,
+        "rows": 0,
+        "cards": 0
+      }
+    },
+    {
+      "name": "后端返回评审未开放时展示专属未开放状态",
+      "pass": true,
+      "details": {
+        "stateTitle": "评审尚未截止",
+        "exportDisabled": true
+      }
+    },
+    {
+      "name": "其他 409 展示数据异常标题与后端业务原因",
+      "pass": true,
+      "details": {
+        "stateTitle": "暂时无法生成完整排名",
+        "stateDescription": "已完成评审作品缺少提交时间",
+        "exportDisabled": true
+      }
+    },
+    {
+      "name": "publish_start 为空时显示未设置时间且不请求 EP-120",
+      "pass": true,
+      "details": {
+        "stateTitle": "尚未设置排名开放时间",
+        "edition41RankingRequests": []
+      }
+    },
+    {
+      "name": "页面运行无 JavaScript 异常",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "无成绩查看权限直接访问 ranking 地址时展示标准无权限页",
+      "pass": true,
+      "details": {
+        "hash": "#/403?from=/admin/reviews?edition_id=37%26tab=ranking",
+        "title": "403"
+      }
+    },
+    {
+      "name": "无 review:result:view 时工作区不显示成绩排名页签",
+      "pass": true,
+      "details": [
+        "评委分配"
+      ]
+    }
+  ],
+  "failures": []
+}
