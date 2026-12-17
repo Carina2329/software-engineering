@@ -1,6 +1,7 @@
 package com.campus.contest.security;
 
 import com.campus.contest.common.ErrorCode;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -75,6 +76,9 @@ public class SecurityConfig {
                 .formLogin(formLogin -> formLogin.disable())
                 .logout(logout -> logout.disable())
                 .authorizeHttpRequests(authorize -> authorize
+                        // 外部请求仍必须经过 JWT + Redis 会话校验；这里仅放行已完成鉴权的
+                        // SseEmitter 等异步请求在完成阶段的容器内部 ASYNC 派发。
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/**",

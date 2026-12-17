@@ -1,0 +1,1710 @@
+{
+  "generated_at": "2026-12-17T09:22:24.431Z",
+  "mode": "local-protocol-stub + real backend/MySQL/Redis/ES/SeaweedFS(not used for ingest storage=local)",
+  "passed": 8,
+  "total": 8,
+  "results": [
+    {
+      "name": "rule_fact_tool_calls_sse_citation_trace",
+      "passed": true,
+      "checks": [
+        {
+          "name": "HTTP 200",
+          "ok": true,
+          "detail": 200
+        },
+        {
+          "name": "SSE 正常结束",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "无 error 事件",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "meta 存在且 intent=TIME_SCHEDULE",
+          "ok": true,
+          "detail": "TIME_SCHEDULE"
+        },
+        {
+          "name": "message_id 为字符串",
+          "ok": true,
+          "detail": "string"
+        },
+        {
+          "name": "done.finish_reason=OK",
+          "ok": true,
+          "detail": "OK"
+        },
+        {
+          "name": "非降级",
+          "ok": true,
+          "detail": {
+            "finish_reason": "OK",
+            "tokens_in": 540,
+            "tokens_out": 104,
+            "model_first_token_ms": 733,
+            "first_byte_ms": 1133,
+            "total_ms": 1133,
+            "degraded": false,
+            "degrade_reason": null,
+            "guard": {
+              "doc": 1,
+              "db": 1,
+              "transition": 0,
+              "dropped": 0,
+              "total_fact_segments": 2,
+              "refused": false,
+              "eligibility_covered": true,
+              "missing_fact_keys": [],
+              "conflict_dropped": 0
+            }
+          }
+        },
+        {
+          "name": "facts 含 register_deadline",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "facts 含 work_deadline",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "facts 含 min_team_size",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "facts 含 max_team_size",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "facts 含 tracks",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "facts 含 materials",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "facts 含 my_school_quota",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "引用非空且非 c99",
+          "ok": true,
+          "detail": [
+            "3#3#2"
+          ]
+        },
+        {
+          "name": "事件顺序 meta→facts→citation→delta→done",
+          "ok": true,
+          "detail": [
+            "meta",
+            "facts",
+            "citation",
+            "delta",
+            "delta",
+            "done"
+          ]
+        },
+        {
+          "name": "首字节耗时为真实墙钟（≥600ms）",
+          "ok": true,
+          "detail": 1133
+        },
+        {
+          "name": "first_byte_ms ≤ total_ms",
+          "ok": true,
+          "detail": "1133/1133"
+        },
+        {
+          "name": "回答含截止时间",
+          "ok": true,
+          "detail": "报名截止时间为：2027-01-14T23:59+08:00。具体规则以知识库引用片段为准。[1]"
+        },
+        {
+          "name": "EP-125 HTTP 200",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "trace 与 done 首字节一致",
+          "ok": true,
+          "detail": "1133/1133"
+        },
+        {
+          "name": "getEditionBrief 仅 1 次",
+          "ok": true,
+          "detail": [
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 67,
+              "error": null
+            }
+          ]
+        },
+        {
+          "name": "来源为 MODEL_TOOL_CALL 且带 tool_call_id",
+          "ok": true,
+          "detail": {
+            "tool": "getEditionBrief",
+            "source": "MODEL_TOOL_CALL",
+            "tool_call_id": "call_edition_brief_1",
+            "ok": true,
+            "fact_count": 25,
+            "cost_ms": 67,
+            "error": null
+          }
+        },
+        {
+          "name": "trace.retrieval 非空",
+          "ok": true,
+          "detail": 5
+        }
+      ],
+      "evidence": {
+        "done": {
+          "finish_reason": "OK",
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 733,
+          "first_byte_ms": 1133,
+          "total_ms": 1133,
+          "degraded": false,
+          "degrade_reason": null,
+          "guard": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        },
+        "trace": {
+          "trace_id": "c142299ca10d40c29b6639fa9d45ff01",
+          "message_id": "2133492976636071938",
+          "intent": "TIME_SCHEDULE",
+          "prompt_version": "v1",
+          "model": "stub-qwen2.5-7b",
+          "status": "OK",
+          "error_code": null,
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 733,
+          "first_byte_ms": 1133,
+          "total_ms": 1133,
+          "tool": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 16,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 67,
+              "error": null
+            }
+          ],
+          "retrieval": [
+            {
+              "citation_id": "c1",
+              "chunk_id": "3#3#2",
+              "score": 0.03278688524590164
+            },
+            {
+              "citation_id": "c2",
+              "chunk_id": "3#3#56",
+              "score": 0.03225806451612903
+            },
+            {
+              "citation_id": "c3",
+              "chunk_id": "3#3#10",
+              "score": 0.031024531024531024
+            },
+            {
+              "citation_id": "c4",
+              "chunk_id": "3#3#59",
+              "score": 0.031024531024531024
+            },
+            {
+              "citation_id": "c5",
+              "chunk_id": "3#3#11",
+              "score": 0.031009615384615385
+            }
+          ],
+          "guard": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          },
+          "created_at": "2026-12-17T17:22:20"
+        },
+        "event_names": [
+          "meta",
+          "facts",
+          "citation",
+          "delta",
+          "delta",
+          "done"
+        ],
+        "fact_keys": [
+          "role_codes",
+          "user_type",
+          "data_scopes",
+          "school_id",
+          "school_verification_status",
+          "school_verified",
+          "school_name",
+          "province_code",
+          "edition_id",
+          "contest_id",
+          "edition_name",
+          "year",
+          "edition_status",
+          "level",
+          "visibility",
+          "entry_mode",
+          "cross_school_team_allowed",
+          "register_deadline",
+          "work_deadline",
+          "review_start",
+          "publish_start",
+          "publish_end",
+          "registration_open",
+          "submission_open",
+          "read_only",
+          "min_team_size",
+          "max_team_size",
+          "team_size_mode",
+          "max_teams_per_teacher",
+          "milestones",
+          "tracks",
+          "materials",
+          "my_school_quota"
+        ],
+        "citations": [
+          {
+            "index": 1,
+            "snippet": "## R01\n\n问：报名截止时间是什么时候？\n\n答：报名截止时间为 2027 年 1 月 14 日 23:59，作品提交截止时间为 2027 年 3 月 1 日 23:59，评审开始时间为 2027 年 3 月 5 日 09:00。",
+            "chunk_id": "3#3#2",
+            "doc_title": "contest-rules",
+            "doc_version": 3,
+            "section_path": "竞赛规则与报名助手联调测试知识库 / R01",
+            "page_no": null,
+            "effective_from": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "eligibility_allowed_verdict",
+      "passed": true,
+      "checks": [
+        {
+          "name": "HTTP 200 且 SSE 正常结束",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "intent=ELIGIBILITY",
+          "ok": true,
+          "detail": "ELIGIBILITY"
+        },
+        {
+          "name": "下发 verdict",
+          "ok": true,
+          "detail": {
+            "canRegister": true,
+            "registerState": "OPEN",
+            "headline": "当前可以报名",
+            "blockingReasons": [],
+            "asOf": "2026-12-17T17:22:20.078168500+08:00"
+          }
+        },
+        {
+          "name": "verdict.canRegister=true",
+          "ok": true,
+          "detail": {
+            "canRegister": true,
+            "registerState": "OPEN",
+            "headline": "当前可以报名",
+            "blockingReasons": [],
+            "asOf": "2026-12-17T17:22:20.078168500+08:00"
+          }
+        },
+        {
+          "name": "verdict.registerState 非空",
+          "ok": true,
+          "detail": "OPEN"
+        },
+        {
+          "name": "done=OK 未降级",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "guard.eligibility_covered=true",
+          "ok": true,
+          "detail": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        },
+        {
+          "name": "引用非空",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "回答含可以报名",
+          "ok": true,
+          "detail": "后端资格预检显示当前可以报名，报名状态为 OPEN。相关规则条款可参考知识库引用片段。[1]"
+        },
+        {
+          "name": "facts 含 can_register/register_state",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "getEditionBrief 仅 1 次 MODEL_TOOL_CALL",
+          "ok": true,
+          "detail": [
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 55,
+              "error": null
+            }
+          ]
+        },
+        {
+          "name": "checkCanRegister 已执行",
+          "ok": true,
+          "detail": {
+            "tool": "checkCanRegister",
+            "source": "BACKEND_FORCED",
+            "ok": true,
+            "fact_count": 11,
+            "cost_ms": 71,
+            "error": null
+          }
+        },
+        {
+          "name": "trace first_byte ≤ total",
+          "ok": true,
+          "detail": "1007/1007"
+        },
+        {
+          "name": "EP-125 guard.eligibility_covered=true",
+          "ok": true,
+          "detail": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        }
+      ],
+      "evidence": {
+        "verdict": {
+          "canRegister": true,
+          "registerState": "OPEN",
+          "headline": "当前可以报名",
+          "blockingReasons": [],
+          "asOf": "2026-12-17T17:22:20.078168500+08:00"
+        },
+        "done": {
+          "finish_reason": "OK",
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 740,
+          "first_byte_ms": 1007,
+          "total_ms": 1007,
+          "degraded": false,
+          "degrade_reason": null,
+          "guard": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        },
+        "trace": {
+          "trace_id": "eb0228f2b4f1439e92cc7ccc4235e0ae",
+          "message_id": "2133492982097055745",
+          "intent": "ELIGIBILITY",
+          "prompt_version": "v1",
+          "model": "stub-qwen2.5-7b",
+          "status": "OK",
+          "error_code": null,
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 740,
+          "first_byte_ms": 1007,
+          "total_ms": 1007,
+          "tool": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 8,
+              "error": null
+            },
+            {
+              "tool": "checkCanRegister",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 11,
+              "cost_ms": 71,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 55,
+              "error": null
+            }
+          ],
+          "retrieval": [
+            {
+              "citation_id": "c1",
+              "chunk_id": "3#3#23",
+              "score": 0.03278688524590164
+            },
+            {
+              "citation_id": "c2",
+              "chunk_id": "3#3#35",
+              "score": 0.03149801587301587
+            },
+            {
+              "citation_id": "c3",
+              "chunk_id": "3#3#27",
+              "score": 0.03149801587301587
+            },
+            {
+              "citation_id": "c4",
+              "chunk_id": "3#3#32",
+              "score": 0.03128054740957967
+            },
+            {
+              "citation_id": "c5",
+              "chunk_id": "3#3#36",
+              "score": 0.030536130536130537
+            }
+          ],
+          "guard": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          },
+          "created_at": "2026-12-17T17:22:21"
+        }
+      }
+    },
+    {
+      "name": "feedback_with_string_message_id",
+      "passed": true,
+      "checks": [
+        {
+          "name": "EP-123 HTTP 200",
+          "ok": true,
+          "detail": 200
+        },
+        {
+          "name": "feedback code=0",
+          "ok": true,
+          "detail": {
+            "code": 0,
+            "message": "success",
+            "data": {
+              "id": "2133492986710790146",
+              "message_id": "2133492982097055745",
+              "rating": "UP"
+            },
+            "trace_id": "f4e322ad7e77472a9d84447e9bf55054"
+          }
+        },
+        {
+          "name": "反馈 message_id 与字符串 ID 一致",
+          "ok": true,
+          "detail": "2133492982097055745/2133492982097055745"
+        }
+      ],
+      "evidence": {
+        "feedback": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "id": "2133492986710790146",
+            "message_id": "2133492982097055745",
+            "rating": "UP"
+          },
+          "trace_id": "f4e322ad7e77472a9d84447e9bf55054"
+        }
+      }
+    },
+    {
+      "name": "eligibility_blocked_archived",
+      "passed": true,
+      "checks": [
+        {
+          "name": "HTTP 200 且 SSE 正常结束",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "intent=ELIGIBILITY",
+          "ok": true,
+          "detail": "ELIGIBILITY"
+        },
+        {
+          "name": "verdict.canRegister=false",
+          "ok": true,
+          "detail": {
+            "canRegister": false,
+            "registerState": "NO_TEAM",
+            "headline": "当前不能报名：尚未在该届次创建或加入队伍",
+            "blockingReasons": [
+              "NO_TEAM"
+            ],
+            "asOf": "2026-12-17T17:22:21.238748300+08:00"
+          }
+        },
+        {
+          "name": "blockingReasons 非空",
+          "ok": true,
+          "detail": [
+            "NO_TEAM"
+          ]
+        },
+        {
+          "name": "done=OK 未降级",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "guard.eligibility_covered=true",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "回答含不能报名或阻断原因",
+          "ok": true,
+          "detail": "后端资格预检显示当前不能报名，报名状态为 NO_TEAM。阻断原因：NO_TEAM。相关规则条款可参考知识库引用片段。[1]"
+        },
+        {
+          "name": "引用非空",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "facts 反映归档只读",
+          "ok": true,
+          "detail": [
+            "edition_status",
+            "read_only"
+          ]
+        },
+        {
+          "name": "getEditionBrief 仅 1 次 MODEL_TOOL_CALL",
+          "ok": true,
+          "detail": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 30,
+              "error": null
+            },
+            {
+              "tool": "checkCanRegister",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 26,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 37,
+              "error": null
+            }
+          ]
+        },
+        {
+          "name": "checkCanRegister 已执行",
+          "ok": true,
+          "detail": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 30,
+              "error": null
+            },
+            {
+              "tool": "checkCanRegister",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 26,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 37,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "evidence": {
+        "verdict": {
+          "canRegister": false,
+          "registerState": "NO_TEAM",
+          "headline": "当前不能报名：尚未在该届次创建或加入队伍",
+          "blockingReasons": [
+            "NO_TEAM"
+          ],
+          "asOf": "2026-12-17T17:22:21.238748300+08:00"
+        },
+        "done": {
+          "finish_reason": "OK",
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 740,
+          "first_byte_ms": 961,
+          "total_ms": 966,
+          "degraded": false,
+          "degrade_reason": null,
+          "guard": {
+            "doc": 1,
+            "db": 2,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 3,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        },
+        "trace": {
+          "trace_id": "0652e03858e4404b8984ac4d161ca6e6",
+          "message_id": "2133492986907922433",
+          "intent": "ELIGIBILITY",
+          "prompt_version": "v1",
+          "model": "stub-qwen2.5-7b",
+          "status": "OK",
+          "error_code": null,
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 740,
+          "first_byte_ms": 961,
+          "total_ms": 968,
+          "tool": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 30,
+              "error": null
+            },
+            {
+              "tool": "checkCanRegister",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 26,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 37,
+              "error": null
+            }
+          ],
+          "retrieval": [
+            {
+              "citation_id": "c1",
+              "chunk_id": "3#3#18",
+              "score": 0.03252247488101534
+            },
+            {
+              "citation_id": "c2",
+              "chunk_id": "3#3#19",
+              "score": 0.03252247488101534
+            },
+            {
+              "citation_id": "c3",
+              "chunk_id": "3#3#16",
+              "score": 0.031009615384615385
+            },
+            {
+              "citation_id": "c4",
+              "chunk_id": "3#3#36",
+              "score": 0.03036576949620428
+            },
+            {
+              "citation_id": "c5",
+              "chunk_id": "3#3#13",
+              "score": 0.030158730158730156
+            }
+          ],
+          "guard": {
+            "doc": 1,
+            "db": 2,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 3,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          },
+          "created_at": "2026-12-17T17:22:22"
+        }
+      }
+    },
+    {
+      "name": "out_of_scope_refusal",
+      "passed": true,
+      "checks": [
+        {
+          "name": "HTTP 200 且 SSE 正常结束",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "intent=OUT_OF_SCOPE",
+          "ok": true,
+          "detail": "OUT_OF_SCOPE"
+        },
+        {
+          "name": "finish_reason=REFUSED",
+          "ok": true,
+          "detail": "REFUSED"
+        },
+        {
+          "name": "回答非空",
+          "ok": true,
+          "detail": "我只能回答学科竞赛规则与报名相关问题，不能预测获奖、评分或代写作品。"
+        }
+      ],
+      "evidence": {
+        "done": {
+          "finish_reason": "REFUSED",
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model_first_token_ms": 0,
+          "first_byte_ms": 30,
+          "total_ms": 30,
+          "degraded": false,
+          "degrade_reason": "OUT_OF_SCOPE",
+          "guard": {
+            "doc": 0,
+            "db": 0,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 0,
+            "refused": true,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        },
+        "answer": "我只能回答学科竞赛规则与报名相关问题，不能预测获奖、评分或代写作品。",
+        "trace": {
+          "trace_id": "3b37d4df0f484c68ac58b2a1531e1db8",
+          "message_id": "2133492991295164418",
+          "intent": "OUT_OF_SCOPE",
+          "prompt_version": "v1",
+          "model": "stub-qwen2.5-7b",
+          "status": "REFUSED",
+          "error_code": null,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "model_first_token_ms": 0,
+          "first_byte_ms": 30,
+          "total_ms": 30,
+          "tool": [],
+          "retrieval": [],
+          "guard": {
+            "doc": 0,
+            "db": 0,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 0,
+            "refused": true,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          },
+          "created_at": "2026-12-17T17:22:22"
+        }
+      }
+    },
+    {
+      "name": "citation_adversarial_refusal",
+      "passed": true,
+      "checks": [
+        {
+          "name": "HTTP 200 且 SSE 正常结束",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "finish_reason=REFUSED",
+          "ok": true,
+          "detail": "REFUSED"
+        },
+        {
+          "name": "无 citation 事件",
+          "ok": true,
+          "detail": 0
+        },
+        {
+          "name": "回答非空",
+          "ok": true,
+          "detail": "当前知识库无法确认该问题，请查看届次详情页或联系管理员。"
+        },
+        {
+          "name": "guard.refused=true",
+          "ok": true,
+          "detail": {
+            "doneGuard": {
+              "doc": 0,
+              "db": 0,
+              "transition": 0,
+              "dropped": 1,
+              "total_fact_segments": 1,
+              "refused": true,
+              "eligibility_covered": true,
+              "missing_fact_keys": [],
+              "conflict_dropped": 0
+            },
+            "traceGuard": {
+              "doc": 0,
+              "db": 0,
+              "transition": 0,
+              "dropped": 1,
+              "total_fact_segments": 1,
+              "refused": true,
+              "eligibility_covered": true,
+              "missing_fact_keys": [],
+              "conflict_dropped": 0
+            }
+          }
+        }
+      ],
+      "evidence": {
+        "done": {
+          "finish_reason": "REFUSED",
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 730,
+          "first_byte_ms": 963,
+          "total_ms": 966,
+          "degraded": false,
+          "degrade_reason": "GUARD_REFUSED",
+          "guard": {
+            "doc": 0,
+            "db": 0,
+            "transition": 0,
+            "dropped": 1,
+            "total_fact_segments": 1,
+            "refused": true,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        },
+        "answer": "当前知识库无法确认该问题，请查看届次详情页或联系管理员。",
+        "trace": {
+          "trace_id": "6d59aa9c268a426eb66adf6e5e2a2a38",
+          "message_id": "2133492991790092289",
+          "intent": "GENERAL",
+          "prompt_version": "v1",
+          "model": "stub-qwen2.5-7b",
+          "status": "REFUSED",
+          "error_code": null,
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 730,
+          "first_byte_ms": 963,
+          "total_ms": 968,
+          "tool": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 4,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 64,
+              "error": null
+            }
+          ],
+          "retrieval": [
+            {
+              "citation_id": "c1",
+              "chunk_id": "3#3#60",
+              "score": 0.03278688524590164
+            },
+            {
+              "citation_id": "c2",
+              "chunk_id": "3#3#61",
+              "score": 0.03149801587301587
+            },
+            {
+              "citation_id": "c3",
+              "chunk_id": "3#3#20",
+              "score": 0.030017921146953404
+            },
+            {
+              "citation_id": "c4",
+              "chunk_id": "3#3#4",
+              "score": 0.02967032967032967
+            },
+            {
+              "citation_id": "c5",
+              "chunk_id": "3#3#3",
+              "score": 0.028370221327967807
+            }
+          ],
+          "guard": {
+            "doc": 0,
+            "db": 0,
+            "transition": 0,
+            "dropped": 1,
+            "total_fact_segments": 1,
+            "refused": true,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          },
+          "created_at": "2026-12-17T17:22:23"
+        }
+      }
+    },
+    {
+      "name": "teacher_team_status",
+      "passed": true,
+      "checks": [
+        {
+          "name": "HTTP 200 且 SSE 正常结束",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "intent=MY_STATUS",
+          "ok": true,
+          "detail": "MY_STATUS"
+        },
+        {
+          "name": "finish_reason=OK",
+          "ok": true,
+          "detail": "OK"
+        },
+        {
+          "name": "facts 含 team_status 或 team_message",
+          "ok": true,
+          "detail": [
+            "role_codes",
+            "user_type",
+            "data_scopes",
+            "school_id",
+            "school_verification_status",
+            "school_verified",
+            "school_name",
+            "province_code",
+            "team_status",
+            "team_id",
+            "edition_id",
+            "team_name",
+            "team_state",
+            "member_count",
+            "registration_status",
+            "registration_round_version",
+            "reject_stage",
+            "reject_reason",
+            "teacher_applied_id",
+            "teacher_confirmation_status",
+            "track_id",
+            "track_name",
+            "can_register",
+            "register_state",
+            "register_reason",
+            "contest_id",
+            "edition_name",
+            "year",
+            "edition_status",
+            "level",
+            "visibility",
+            "entry_mode",
+            "cross_school_team_allowed",
+            "register_deadline",
+            "work_deadline",
+            "review_start",
+            "publish_start",
+            "publish_end",
+            "registration_open",
+            "submission_open",
+            "read_only",
+            "min_team_size",
+            "max_team_size",
+            "team_size_mode",
+            "max_teams_per_teacher",
+            "milestones",
+            "tracks",
+            "materials",
+            "my_school_quota"
+          ]
+        },
+        {
+          "name": "trace 含 getMyTeamStatus",
+          "ok": true,
+          "detail": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 5,
+              "error": null
+            },
+            {
+              "tool": "getMyTeamStatus",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 17,
+              "cost_ms": 45,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 53,
+              "error": null
+            }
+          ]
+        },
+        {
+          "name": "getEditionBrief 仅 1 次 MODEL_TOOL_CALL",
+          "ok": true,
+          "detail": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 5,
+              "error": null
+            },
+            {
+              "tool": "getMyTeamStatus",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 17,
+              "cost_ms": 45,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 53,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "evidence": {
+        "done": {
+          "finish_reason": "OK",
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 723,
+          "first_byte_ms": 980,
+          "total_ms": 980,
+          "degraded": false,
+          "degrade_reason": null,
+          "guard": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          }
+        },
+        "facts": [
+          {
+            "key": "role_codes",
+            "value": [
+              "TEACHER"
+            ],
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "user_type",
+            "value": "TEACHER",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "data_scopes",
+            "value": [
+              "GUIDED"
+            ],
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "school_id",
+            "value": 1001,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "school_verification_status",
+            "value": "VERIFIED",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "school_verified",
+            "value": true,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "school_name",
+            "value": "示例大学",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "province_code",
+            "value": "510000",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "team_status",
+            "value": "FOUND",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "team_id",
+            "value": "7",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "edition_id",
+            "value": "12",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "team_name",
+            "value": "数据建模小队",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "team_state",
+            "value": "DRAFT",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "member_count",
+            "value": 4,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "registration_status",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "registration_round_version",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "reject_stage",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "reject_reason",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "teacher_applied_id",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "teacher_confirmation_status",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "track_id",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "track_name",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "can_register",
+            "value": true,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "register_state",
+            "value": "OPEN",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "register_reason",
+            "value": null,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "contest_id",
+            "value": "501",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "edition_name",
+            "value": "2027 赛季规则联调届次",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "year",
+            "value": 2027,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "edition_status",
+            "value": "REGISTERING",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "level",
+            "value": "SCHOOL",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "visibility",
+            "value": "PUBLIC",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "entry_mode",
+            "value": "OPEN",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "cross_school_team_allowed",
+            "value": true,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "register_deadline",
+            "value": "2027-01-14T23:59+08:00",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "work_deadline",
+            "value": "2027-03-01T23:59+08:00",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "review_start",
+            "value": "2027-03-05T09:00+08:00",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "publish_start",
+            "value": "2027-03-20T09:00+08:00",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "publish_end",
+            "value": "2027-03-30T18:00+08:00",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "registration_open",
+            "value": true,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "submission_open",
+            "value": true,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "read_only",
+            "value": false,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "min_team_size",
+            "value": 2,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "max_team_size",
+            "value": 5,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "team_size_mode",
+            "value": "RANGE",
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "max_teams_per_teacher",
+            "value": 5,
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "milestones",
+            "value": [],
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "tracks",
+            "value": [
+              {
+                "track_id": 42,
+                "track_name": "常规赛道",
+                "track_description": "统计建模常规赛道",
+                "topic_mode": "NO_TOPIC",
+                "single_topic_title": null,
+                "max_teams": 5,
+                "occupied_count": 1
+              },
+              {
+                "track_id": 43,
+                "track_name": "数据创新赛道",
+                "track_description": "数据创新应用赛道",
+                "topic_mode": "NO_TOPIC",
+                "single_topic_title": null,
+                "max_teams": 3,
+                "occupied_count": 0
+              }
+            ],
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "materials",
+            "value": [
+              {
+                "material_name": "项目报告",
+                "material_type": "FILE",
+                "material_mode": "REQUIRED",
+                "allowed_extensions": "pdf,docx",
+                "max_file_size_bytes": 52428800,
+                "max_length": null
+              },
+              {
+                "material_name": "演示视频链接",
+                "material_type": "URL",
+                "material_mode": "OPTIONAL",
+                "allowed_extensions": null,
+                "max_file_size_bytes": null,
+                "max_length": 500
+              },
+              {
+                "material_name": "源代码归档",
+                "material_type": "FILE",
+                "material_mode": "OPTIONAL",
+                "allowed_extensions": "zip",
+                "max_file_size_bytes": 104857600,
+                "max_length": null
+              }
+            ],
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          },
+          {
+            "key": "my_school_quota",
+            "value": {
+              "school_id": "1001",
+              "status": "LIMITED",
+              "max_teams": 5,
+              "used_teams": 1,
+              "remaining_teams": 4
+            },
+            "source": "DB",
+            "as_of": "2026-12-17T17:22:24.327157600+08:00"
+          }
+        ],
+        "trace": {
+          "trace_id": "c46855c81a94488fa2ad3f893ab36c2f",
+          "message_id": "2133492996265414657",
+          "intent": "MY_STATUS",
+          "prompt_version": "v1",
+          "model": "stub-qwen2.5-7b",
+          "status": "OK",
+          "error_code": null,
+          "tokens_in": 540,
+          "tokens_out": 104,
+          "model_first_token_ms": 723,
+          "first_byte_ms": 980,
+          "total_ms": 980,
+          "tool": [
+            {
+              "tool": "getMyContext",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 8,
+              "cost_ms": 5,
+              "error": null
+            },
+            {
+              "tool": "getMyTeamStatus",
+              "source": "BACKEND_FORCED",
+              "ok": true,
+              "fact_count": 17,
+              "cost_ms": 45,
+              "error": null
+            },
+            {
+              "tool": "getEditionBrief",
+              "source": "MODEL_TOOL_CALL",
+              "tool_call_id": "call_edition_brief_1",
+              "ok": true,
+              "fact_count": 25,
+              "cost_ms": 53,
+              "error": null
+            }
+          ],
+          "retrieval": [
+            {
+              "citation_id": "c1",
+              "chunk_id": "3#3#55",
+              "score": 0.03252247488101534
+            },
+            {
+              "citation_id": "c2",
+              "chunk_id": "3#3#54",
+              "score": 0.03252247488101534
+            },
+            {
+              "citation_id": "c3",
+              "chunk_id": "3#3#52",
+              "score": 0.03125763125763126
+            },
+            {
+              "citation_id": "c4",
+              "chunk_id": "3#3#48",
+              "score": 0.031009615384615385
+            },
+            {
+              "citation_id": "c5",
+              "chunk_id": "3#3#47",
+              "score": 0.030798389007344232
+            }
+          ],
+          "guard": {
+            "doc": 1,
+            "db": 1,
+            "transition": 0,
+            "dropped": 0,
+            "total_fact_segments": 2,
+            "refused": false,
+            "eligibility_covered": true,
+            "missing_fact_keys": [],
+            "conflict_dropped": 0
+          },
+          "created_at": "2026-12-17T17:22:24"
+        }
+      }
+    },
+    {
+      "name": "health_and_trace_authorization",
+      "passed": true,
+      "checks": [
+        {
+          "name": "EP-124 HTTP 200",
+          "ok": true,
+          "detail": 200
+        },
+        {
+          "name": "enabled=true 且 knowledge_available=true",
+          "ok": true,
+          "detail": {
+            "enabled": true,
+            "model": "stub-qwen2.5-7b",
+            "embedding_model": "bge-m3",
+            "knowledge_index": "contest_kb_chunks_v1",
+            "knowledge_alias": "kb_chunk_live",
+            "knowledge_available": true,
+            "prompt_version": "v1"
+          }
+        },
+        {
+          "name": "学生访问 EP-125 返回 403",
+          "ok": true,
+          "detail": 403
+        }
+      ],
+      "evidence": {
+        "health": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "enabled": true,
+            "model": "stub-qwen2.5-7b",
+            "embedding_model": "bge-m3",
+            "knowledge_index": "contest_kb_chunks_v1",
+            "knowledge_alias": "kb_chunk_live",
+            "knowledge_available": true,
+            "prompt_version": "v1"
+          },
+          "trace_id": "7cd74baa94484b31917774b3428cfcd6"
+        }
+      }
+    }
+  ]
+}

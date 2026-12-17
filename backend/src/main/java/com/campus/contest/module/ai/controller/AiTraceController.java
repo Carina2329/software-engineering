@@ -47,7 +47,7 @@ public class AiTraceController {
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("trace_id", log.getTraceId());
-        result.put("message_id", log.getMessageId());
+        result.put("message_id", log.getMessageId() == null ? null : String.valueOf(log.getMessageId()));
         result.put("intent", log.getIntent());
         result.put("prompt_version", log.getPromptVersion());
         result.put("model", log.getModel());

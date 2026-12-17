@@ -1,5 +1,6 @@
 # 业务核心公共契约变更记录
 
+<<<<<<< HEAD
 ## 2026-12-17 - 评审成绩排名导出前端实现
 
 - 在现有“作品与评审”管理员工作区增加第三个“成绩排名”页签，直接使用 `/admin/reviews?edition_id=...&tab=ranking`，不新增独立页面、兼容路由、管理员导航或公共壳。
@@ -10,6 +11,17 @@
 - `reviewNextAction` 仅在 `publish_start` 已设置且当前时间达到后返回“查看成绩排名”；未到时间继续使用既有评审进度动作。
 - `pnpm run build` 通过；真实浏览器验收脚本完成 78 项检查、0 失败，并保存 375/768/1024/1280 及空数据、未开放、数据异常、导出失败截图，证据位于 `frontend/evidence/review-result-export/`。
 - 不新增依赖、业务表、权限码、第二套 Axios/Auth Store 或导出历史；公共 `request.ts` 未修改。
+=======
+## 2026-12-17 - AI 规则与报名助手 v1 登记
+
+- 新增 EP-122 AI 规则与报名助手 SSE 问答、EP-123 回答反馈、EP-124 可用性检查和 EP-125 调用明细只读查询；OpenAPI 与接口汇总升级至 `1.11.0`，接口数调整为 `108`。
+- EP-122 事件顺序固定为 `meta → facts → verdict? → citation* → delta* → done`，异常发送 `error`；回答先经过引用与资格覆盖校验，资格结论只由后端 `checkCanRegister` 生成。
+- `getEditionBrief` 仅在模型 `tool_calls` 阶段由模型真实调用一次并写入 trace（`source=MODEL_TOOL_CALL`），后端不再预先调用；降级路径才补充后端确定性调用。
+- 知识库发布新版本时先切换别名再删除旧版本 chunk；进入删除旧阶段后失败不清理新 chunk，避免新旧版本同时缺失。
+- `ai_call_log.first_byte_ms` 在首个 delta 发出时测量，随后再落库；`ai_call_log`、`ai_message`、`ai_feedback`、`knowledge_doc`、`knowledge_chunk` 由 `docs/sql/2026-12-16-ai-assistant-foundation.sql` 创建。
+- 权限 `ai:trace:read` 在同一 SQL 中登记为隐藏按钮并授予 `ADMIN / SCHOOL_ADMIN / PROVINCE_ADMIN / NATIONAL_ADMIN / EVENT_MANAGER`，回滚脚本为 `docs/sql/2026-12-16-ai-assistant-rollback.sql`。
+- 不新增或修改既有业务表，不新增公共错误码；`50001` 继续专指 AI 服务暂不可用。
+>>>>>>> b56a25c (fix(ai): 本机全链路联调收尾；放行SSE ASYNC派发、EP-125越权改403、message_id字符串化、ES写入Refresh.True、意图路由补问法、评测执行器CSRF；新增联调与60条评测证据，后端827测试通过)
 
 ## 2026-12-16 - 评审成绩排名导出后端实现
 

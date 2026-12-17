@@ -60,7 +60,7 @@ class AiFeedbackServiceTest {
 
         Map<String, Object> result = service.submit(55L, new AiFeedbackRequest("up", "  回答清楚  "));
 
-        assertThat(result.get("message_id")).isEqualTo(55L);
+        assertThat(result.get("message_id")).isEqualTo("55");
         assertThat(result.get("rating")).isEqualTo("UP");
         verify(feedbackMapper).insert(any(AiFeedbackDO.class));
     }

@@ -2,6 +2,7 @@ package com.campus.contest.module.knowledge.service;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.Refresh;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
@@ -84,6 +85,8 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
                         .id(document.chunkId())
                         .document(document)));
             }
+            // 入库后立即做 _id 差集校验，必须强制刷新，避免 ES 近实时刷新窗口误判缺失。
+            builder.refresh(Refresh.True);
             BulkResponse response = elasticsearchClient.bulk(builder.build());
             List<String> failedIds = new ArrayList<>();
             for (BulkResponseItem item : response.items()) {
@@ -159,6 +162,7 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
                         .index(properties.getKnowledgeIndex())
                         .id(chunkId)));
             }
+            builder.refresh(Refresh.True);
             elasticsearchClient.bulk(builder.build());
         } catch (IOException exception) {
             throw unavailable(exception);

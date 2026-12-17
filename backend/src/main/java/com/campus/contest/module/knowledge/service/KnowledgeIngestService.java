@@ -49,8 +49,9 @@ import java.util.stream.Collectors;
  *
  * <p>只支持 MD/TXT 与本地离线命令，不开放管理 API/页面。入库流程：
  * StorageService 写原件 → 切片 → 批量 Embedding → ES bulk → item/差集校验 →
- * READY → 发布时删除旧版本 chunk → 切别名 → PUBLISHED。失败时置 FAILED，
- * 并清理本次已写入的 chunk，不切别名。</p>
+ * READY → 发布时先切别名，再删除旧版本 chunk → PUBLISHED → 旧版本置 ARCHIVED。
+ * 切别名前失败会清理本次已写入的新 chunk；进入删除旧 chunk 的破坏性阶段后失败
+ * 保留新 chunk，避免新旧版本都不存在。</p>
  */
 @Slf4j
 @Service
@@ -72,8 +73,10 @@ public class KnowledgeIngestService {
 
     public KnowledgeDocDO ingest(KnowledgeIngestCommand command) {
         validate(command);
-        List<String> archivedDocIds = new ArrayList<>();
+        List<String> previousDocIds = new ArrayList<>();
+        List<KnowledgeDocDO> previousDocs = new ArrayList<>();
         Set<String> writtenChunkIds = new LinkedHashSet<>();
+        boolean[] cleanupOnFailure = {true};
         try {
             byte[] bytes = Files.readAllBytes(command.file());
             if (bytes.length == 0) {
@@ -99,9 +102,12 @@ public class KnowledgeIngestService {
             storageService.write(relativePath, new ByteArrayInputStream(bytes));
 
             int version = nextVersion(command, scopeType, scopeId);
-            archivedDocIds.addAll(archivePreviousVersions(
+            previousDocs.addAll(previousVersions(
                     titleOf(command), scopeType, scopeId, version,
                     existing == null ? null : existing.getId()));
+            previousDocIds.addAll(previousDocs.stream()
+                    .map(doc -> String.valueOf(doc.getId()))
+                    .toList());
             LocalDateTime now = LocalDateTime.now(clock);
             KnowledgeDocDO doc = existing == null ? new KnowledgeDocDO() : existing;
             doc.setTitle(StringUtils.hasText(command.title()) ? command.title().trim() : fileTitle(command.file()));
@@ -155,15 +161,20 @@ public class KnowledgeIngestService {
             writeAndVerify(documents);
             updateStatus(doc, KnowledgeDocStatus.READY);
             if (command.publish()) {
-                publish(doc, archivedDocIds);
+                publishInternal(doc, previousDocIds, () -> cleanupOnFailure[0] = false);
+                archiveDocs(previousDocs);
             }
             return doc;
         } catch (BizException exception) {
-            cleanupWrittenChunks(writtenChunkIds);
+            if (cleanupOnFailure[0]) {
+                cleanupWrittenChunks(writtenChunkIds);
+            }
             markFailedIfPossible(command);
             throw exception;
         } catch (Exception exception) {
-            cleanupWrittenChunks(writtenChunkIds);
+            if (cleanupOnFailure[0]) {
+                cleanupWrittenChunks(writtenChunkIds);
+            }
             markFailedIfPossible(command);
             log.warn("knowledge ingest failed: {}", exception.getClass().getSimpleName());
             throw new BizException(
@@ -178,22 +189,46 @@ public class KnowledgeIngestService {
     }
 
     /**
-     * 发布新版本：先删除旧版本文档的 chunk，再切别名，避免新旧规则同时被检索。
+     * 发布新版本：先切别名（非破坏、失败可完整清理新 chunk），再删除旧版本文档的 chunk。
+     * 删除旧 chunk 前通过回调标记破坏性阶段开始，之后的失败不再清理新 chunk，
+     * 避免出现旧版本与新版本同时不存在的情况。
      */
     public KnowledgeDocDO publish(KnowledgeDocDO doc, Collection<String> previousDocIds) {
+        return publishInternal(doc, previousDocIds, () -> {
+        });
+    }
+
+    private KnowledgeDocDO publishInternal(
+            KnowledgeDocDO doc,
+            Collection<String> previousDocIds,
+            Runnable beforeDeletePrevious
+    ) {
         if (!KnowledgeDocStatus.READY.name().equals(doc.getStatus())
                 && !KnowledgeDocStatus.PUBLISHED.name().equals(doc.getStatus())) {
             throw new IllegalStateException("文档状态不允许发布");
         }
+        indexGateway.switchAlias();
         if (previousDocIds != null && !previousDocIds.isEmpty()) {
+            beforeDeletePrevious.run();
             indexGateway.deleteByDocIds(previousDocIds);
         }
-        indexGateway.switchAlias();
         doc.setStatus(KnowledgeDocStatus.PUBLISHED.name());
         doc.setPublishedAt(LocalDateTime.now(clock));
         doc.setUpdatedAt(LocalDateTime.now(clock));
         docMapper.updateById(doc);
         return doc;
+    }
+
+    private void archiveDocs(List<KnowledgeDocDO> previousDocs) {
+        for (KnowledgeDocDO previous : previousDocs) {
+            if (previous.getId() == null
+                    || KnowledgeDocStatus.ARCHIVED.name().equals(previous.getStatus())) {
+                continue;
+            }
+            previous.setStatus(KnowledgeDocStatus.ARCHIVED.name());
+            previous.setUpdatedAt(LocalDateTime.now(clock));
+            docMapper.updateById(previous);
+        }
     }
 
     private void cleanupWrittenChunks(Set<String> writtenChunkIds) {
@@ -353,7 +388,7 @@ public class KnowledgeIngestService {
         return latest == null || latest.getVersion() == null ? 1 : latest.getVersion() + 1;
     }
 
-    private List<String> archivePreviousVersions(
+    private List<KnowledgeDocDO> previousVersions(
             String title,
             String scopeType,
             String scopeId,
@@ -368,19 +403,9 @@ public class KnowledgeIngestService {
                 .eq(KnowledgeDocDO::getScopeType, scopeType)
                 .eq(KnowledgeDocDO::getScopeId, scopeId)
                 .lt(KnowledgeDocDO::getVersion, currentVersion));
-        List<String> archivedIds = new ArrayList<>();
-        for (KnowledgeDocDO doc : old) {
-            if (doc.getId() == null || doc.getId().equals(excludeDocId)) {
-                continue;
-            }
-            archivedIds.add(String.valueOf(doc.getId()));
-            if (!KnowledgeDocStatus.ARCHIVED.name().equals(doc.getStatus())) {
-                doc.setStatus(KnowledgeDocStatus.ARCHIVED.name());
-                doc.setUpdatedAt(LocalDateTime.now(clock));
-                docMapper.updateById(doc);
-            }
-        }
-        return archivedIds;
+        return old.stream()
+                .filter(doc -> doc.getId() != null && !doc.getId().equals(excludeDocId))
+                .toList();
     }
 
     private void updateStatus(KnowledgeDocDO doc, KnowledgeDocStatus status) {

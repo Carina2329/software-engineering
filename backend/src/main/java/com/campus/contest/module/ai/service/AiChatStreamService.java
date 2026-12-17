@@ -180,7 +180,8 @@ public class AiChatStreamService {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("trace_id", turn.traceId());
         meta.put("conversation_id", turn.conversationId());
-        meta.put("message_id", turn.messageId());
+        // 雪花 ID 超出 JS 安全整数范围，统一以字符串下发，避免反馈接口精度丢失。
+        meta.put("message_id", turn.messageId() == null ? null : String.valueOf(turn.messageId()));
         meta.put("model", turn.model());
         meta.put("prompt_version", turn.promptVersion());
         meta.put("intent", turn.intent() == null ? null : turn.intent().name());

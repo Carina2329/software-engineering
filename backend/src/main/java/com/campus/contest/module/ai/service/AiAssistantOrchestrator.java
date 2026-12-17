@@ -128,6 +128,8 @@ public class AiAssistantOrchestrator {
         }
 
         if (!properties.isEnabled() || skipModel) {
+            ensureEditionBriefForDegraded(request, question, facts, toolSummary);
+            toolSummaryJson = writeJson(toolSummary);
             return degradedTurn(
                     userId, conversationId, messageId, actualTraceId, intent,
                     facts, verdict, start, "MODEL_DISABLED",
@@ -187,6 +189,8 @@ public class AiAssistantOrchestrator {
             );
         } catch (ModelAnswerParseException exception) {
             log.warn("AI answer parse failed after retry");
+            ensureEditionBriefForDegraded(request, question, facts, toolSummary);
+            toolSummaryJson = writeJson(toolSummary);
             return degradedTurn(
                     userId, conversationId, messageId, actualTraceId, intent,
                     facts, verdict, start, "PARSE_FAILED",
@@ -194,6 +198,8 @@ public class AiAssistantOrchestrator {
             );
         } catch (Exception exception) {
             log.warn("AI model call failed: {}", exception.getClass().getSimpleName());
+            ensureEditionBriefForDegraded(request, question, facts, toolSummary);
+            toolSummaryJson = writeJson(toolSummary);
             return degradedTurn(
                     userId, conversationId, messageId, actualTraceId, intent,
                     facts, verdict, start, "MODEL_UNAVAILABLE",
@@ -219,7 +225,8 @@ public class AiAssistantOrchestrator {
         List<Map<String, Object>> modelTools = modelToolDefinitions(request.editionId());
         ChatCompletionResult first;
         if (!modelTools.isEmpty()) {
-            // 至少一个非关键只读工具走真实 tool_calls；资格类问题仍由后端强制调用 checkCanRegister。
+            // getEditionBrief 仅由模型通过真实 tool_calls 调用一次，后端不再预调用，避免 trace 重复；
+            // 资格类问题仍由后端强制调用 checkCanRegister。
             Object toolChoice = Map.of(
                     "type", "function",
                     "function", Map.of("name", MODEL_TOOL_EDITION_BRIEF)
@@ -383,10 +390,44 @@ public class AiAssistantOrchestrator {
         if (intent == AiIntent.MY_STATUS && request.editionId() != null) {
             tools.add("getMyTeamStatus");
         }
-        if (request.editionId() != null && tools.size() < 4) {
-            tools.add("getEditionBrief");
+        return tools;
+    }
+
+    /**
+     * 降级路径（模型未启用/不可用/解析失败）下，如果本轮还没有取过届次事实，
+     * 由后端补一次 getEditionBrief，保证降级回答仍能展示数据库速查信息。
+     * 正常模型路径中 getEditionBrief 只由模型真实 tool_calls 调用一次。
+     */
+    private void ensureEditionBriefForDegraded(
+            AiChatRequest request,
+            String question,
+            Map<String, Object> facts,
+            List<Map<String, Object>> toolSummary
+    ) {
+        if (request.editionId() == null) {
+            return;
         }
-        return tools.size() <= 4 ? tools : tools.subList(0, 4);
+        boolean alreadyCalled = toolSummary.stream()
+                .anyMatch(item -> MODEL_TOOL_EDITION_BRIEF.equals(item.get("tool")));
+        if (alreadyCalled) {
+            return;
+        }
+        long toolStart = System.currentTimeMillis();
+        try {
+            ToolResult result = toolRegistry.execute(
+                    MODEL_TOOL_EDITION_BRIEF,
+                    new ToolRequest(request.editionId(), request.teamId(), question)
+            );
+            facts.putAll(result.facts());
+            toolSummary.add(toolSummaryItem(
+                    MODEL_TOOL_EDITION_BRIEF, true, result.facts().keySet().size(),
+                    System.currentTimeMillis() - toolStart, null));
+        } catch (Exception exception) {
+            facts.put("tool_error_" + MODEL_TOOL_EDITION_BRIEF, exception.getMessage());
+            toolSummary.add(toolSummaryItem(
+                    MODEL_TOOL_EDITION_BRIEF, false, 0,
+                    System.currentTimeMillis() - toolStart, exception.getClass().getSimpleName()));
+        }
     }
 
     private AiTurn refusedTurn(

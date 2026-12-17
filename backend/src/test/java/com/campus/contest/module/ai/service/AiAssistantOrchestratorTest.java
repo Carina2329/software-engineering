@@ -144,7 +144,7 @@ class AiAssistantOrchestratorTest {
     }
 
     @Test
-    void real_tool_calls_roundtrip_is_executed_and_recorded_in_trace() {
+    void real_tool_calls_roundtrip_is_executed_and_recorded_in_trace() throws Exception {
         stubEligibilityTools(false, "DEADLINE_PASSED", "报名已截止");
         AiTool editionBrief = mock(AiTool.class);
         when(editionBrief.modelDefinition()).thenReturn(Map.of(
@@ -175,11 +175,57 @@ class AiAssistantOrchestratorTest {
         assertThat(turn.toolSummaryJson()).contains("\"source\":\"MODEL_TOOL_CALL\"")
                 .contains("\"tool\":\"getEditionBrief\"")
                 .contains("\"tool_call_id\":\"call_1\"");
+        // 后端不再预调用 getEditionBrief，trace 中只保留模型真实 tool_calls 的一条记录。
+        var summary = objectMapper.readTree(turn.toolSummaryJson());
+        long editionBriefCount = 0;
+        for (var item : summary) {
+            if ("getEditionBrief".equals(item.path("tool").asText())) {
+                editionBriefCount++;
+                assertThat(item.path("source").asText()).isEqualTo("MODEL_TOOL_CALL");
+                assertThat(item.path("tool_call_id").asText()).isEqualTo("call_1");
+            }
+        }
+        assertThat(editionBriefCount).isEqualTo(1);
+
         ArgumentCaptor<ChatCompletionRequest> captor = ArgumentCaptor.forClass(ChatCompletionRequest.class);
         verify(chatModelClient, org.mockito.Mockito.times(2)).complete(captor.capture());
         ChatCompletionRequest firstRequest = captor.getAllValues().get(0);
         assertThat(firstRequest.tools()).isNotEmpty();
         assertThat(firstRequest.toolChoice()).isNotNull();
+
+        ChatCompletionRequest secondRequest = captor.getAllValues().get(1);
+        assertThat(secondRequest.messages()).anySatisfy(message -> {
+            assertThat(message.role()).isEqualTo("tool");
+            assertThat(message.toolCallId()).isEqualTo("call_1");
+        });
+    }
+
+    @Test
+    void model_disabled_uses_backend_edition_brief_for_degraded_answer() {
+        when(properties.isEnabled()).thenReturn(false);
+        when(retrievalService.retrieve(anyString(), eq(12L))).thenReturn(new KnowledgeRetrievalResult(
+                List.of(new RetrievedChunk("c1", "doc-1#v1#1", "报名章程", 1, "第一章", 1,
+                        "报名截止时间为 2027 年 1 月 14 日 23:59。", 0.9, "2026-09-01T00:00:00")),
+                true, 1.0d, null
+        ));
+        when(toolRegistry.execute(eq("getMyContext"), any(ToolRequest.class)))
+                .thenReturn(new ToolResult("getMyContext", Map.of("user_type", "STUDENT")));
+        when(toolRegistry.execute(eq("getEditionBrief"), any(ToolRequest.class)))
+                .thenReturn(new ToolResult("getEditionBrief", Map.of(
+                        "edition_name", "2026 赛季",
+                        "register_deadline", "2027-01-14T23:59:00"
+                )));
+
+        AiTurn turn = orchestrator.answer(request("报名截止时间是什么时候？", 12L), "trace-6", false);
+
+        assertThat(turn.status()).isEqualTo("DEGRADED");
+        assertThat(turn.degradeReason()).isEqualTo("MODEL_DISABLED");
+        assertThat(turn.answer()).contains("2026 赛季").contains("2027-01-14T23:59:00");
+        verify(toolRegistry, org.mockito.Mockito.times(1))
+                .execute(eq("getEditionBrief"), any(ToolRequest.class));
+        assertThat(turn.toolSummaryJson()).contains("\"tool\":\"getEditionBrief\"")
+                .contains("\"source\":\"BACKEND_FORCED\"");
+        verify(chatModelClient, never()).complete(any(ChatCompletionRequest.class));
     }
 
     @Test
@@ -208,7 +254,7 @@ class AiAssistantOrchestratorTest {
                 .thenReturn(new ToolResult("getMyContext", Map.of("user_type", "STUDENT")));
         when(toolRegistry.execute(eq("checkCanRegister"), any(ToolRequest.class)))
                 .thenReturn(new ToolResult("checkCanRegister", eligibilityFacts, verdict));
-        when(toolRegistry.execute(eq("getEditionBrief"), any(ToolRequest.class)))
+        lenient().when(toolRegistry.execute(eq("getEditionBrief"), any(ToolRequest.class)))
                 .thenReturn(new ToolResult("getEditionBrief", Map.of("edition_name", "2026 赛季")));
     }
 

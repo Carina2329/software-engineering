@@ -1,0 +1,196 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "HTTP 200 且 SSE 正常结束",
+      "ok": true
+    },
+    {
+      "name": "无 error 事件",
+      "ok": true
+    },
+    {
+      "name": "done.degraded=true",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "name": "finish_reason=DEGRADED",
+      "ok": true,
+      "detail": "DEGRADED"
+    },
+    {
+      "name": "degrade_reason=MODEL_UNAVAILABLE",
+      "ok": true,
+      "detail": "MODEL_UNAVAILABLE"
+    },
+    {
+      "name": "降级回答仍含真实截止时间",
+      "ok": true,
+      "detail": "AI 解释暂不可用，以下为数据库速查信息：- 比赛届次：2027 赛季规则联调届次- 届次状态：REGISTERING- 报名截止：2027-01-14T23:59+08:00- 作品截止：2027-03-01T23:59+08:00- 最"
+    },
+    {
+      "name": "first_byte_ms 有效且 <= total_ms",
+      "ok": true,
+      "detail": "152/155"
+    },
+    {
+      "name": "EP-125 trace 可用",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "trace.status=DEGRADED",
+      "ok": true,
+      "detail": "DEGRADED"
+    },
+    {
+      "name": "trace 中 getEditionBrief 仅 1 次",
+      "ok": true,
+      "detail": [
+        {
+          "tool": "getMyContext",
+          "source": "BACKEND_FORCED",
+          "ok": true,
+          "fact_count": 8,
+          "cost_ms": 5,
+          "error": null
+        },
+        {
+          "tool": "getEditionBrief",
+          "source": "BACKEND_FORCED",
+          "ok": true,
+          "fact_count": 25,
+          "cost_ms": 35,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "来源为 BACKEND_FORCED",
+      "ok": true,
+      "detail": {
+        "tool": "getEditionBrief",
+        "source": "BACKEND_FORCED",
+        "ok": true,
+        "fact_count": 25,
+        "cost_ms": 35,
+        "error": null
+      }
+    },
+    {
+      "name": "trace first_byte_ms 与 done 一致",
+      "ok": true,
+      "detail": "152/152"
+    }
+  ],
+  "summary": {
+    "done": {
+      "finish_reason": "DEGRADED",
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "model_first_token_ms": 0,
+      "first_byte_ms": 152,
+      "total_ms": 155,
+      "degraded": true,
+      "degrade_reason": "MODEL_UNAVAILABLE",
+      "guard": {
+        "doc": 0,
+        "db": 0,
+        "transition": 0,
+        "dropped": 0,
+        "total_fact_segments": 0,
+        "refused": false,
+        "eligibility_covered": true,
+        "missing_fact_keys": [],
+        "conflict_dropped": 0
+      }
+    },
+    "answer": "AI 解释暂不可用，以下为数据库速查信息：- 比赛届次：2027 赛季规则联调届次- 届次状态：REGISTERING- 报名截止：2027-01-14T23:59+08:00- 作品截止：2027-03-01T23:59+08:00- 最少人数：2- 最多人数：5- 教师指导上限：5请以届次详情页为准。",
+    "events": [
+      "meta",
+      "facts",
+      "delta",
+      "delta",
+      "delta",
+      "delta",
+      "delta",
+      "delta",
+      "delta",
+      "delta",
+      "delta",
+      "done"
+    ],
+    "trace": {
+      "trace_id": "76e06af0a4d94ce290cff16adb78415e",
+      "message_id": "2133493100724555777",
+      "intent": "TIME_SCHEDULE",
+      "prompt_version": "v1",
+      "model": "stub-qwen2.5-7b",
+      "status": "DEGRADED",
+      "error_code": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "model_first_token_ms": 0,
+      "first_byte_ms": 152,
+      "total_ms": 159,
+      "tool": [
+        {
+          "tool": "getMyContext",
+          "source": "BACKEND_FORCED",
+          "ok": true,
+          "fact_count": 8,
+          "cost_ms": 5,
+          "error": null
+        },
+        {
+          "tool": "getEditionBrief",
+          "source": "BACKEND_FORCED",
+          "ok": true,
+          "fact_count": 25,
+          "cost_ms": 35,
+          "error": null
+        }
+      ],
+      "retrieval": [
+        {
+          "citation_id": "c1",
+          "chunk_id": "3#3#2",
+          "score": 0.01639344262295082
+        },
+        {
+          "citation_id": "c2",
+          "chunk_id": "3#3#56",
+          "score": 0.016129032258064516
+        },
+        {
+          "citation_id": "c3",
+          "chunk_id": "3#3#10",
+          "score": 0.015873015873015872
+        },
+        {
+          "citation_id": "c4",
+          "chunk_id": "3#3#11",
+          "score": 0.015625
+        },
+        {
+          "citation_id": "c5",
+          "chunk_id": "3#3#9",
+          "score": 0.015384615384615385
+        }
+      ],
+      "guard": {
+        "doc": 0,
+        "db": 0,
+        "transition": 0,
+        "dropped": 0,
+        "total_fact_segments": 0,
+        "refused": false,
+        "eligibility_covered": true,
+        "missing_fact_keys": [],
+        "conflict_dropped": 0
+      },
+      "created_at": "2026-12-17T17:22:48"
+    }
+  }
+}

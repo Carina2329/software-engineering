@@ -73,8 +73,8 @@ public class AiFeedbackService {
             feedbackMapper.updateById(feedback);
         }
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("id", feedback.getId());
-        result.put("message_id", messageId);
+        result.put("id", feedback.getId() == null ? null : String.valueOf(feedback.getId()));
+        result.put("message_id", String.valueOf(messageId));
         result.put("rating", rating);
         return result;
     }
