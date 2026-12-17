@@ -1,6 +1,6 @@
 {
   "appBase": "http://127.0.0.1:5173/#",
-  "generatedAt": "2026-12-17T06:48:08.871Z",
+  "generatedAt": "2026-12-17T14:26:10.319Z",
   "scenarios": [
     {
       "scenario": "ranking_only",
@@ -9,6 +9,8 @@
           "首页",
           "作品与评审"
         ],
+        "subtitle": "处理评审运行任务，或进入成绩排名与归档届次。",
+        "visibleStats": [],
         "cards": [
           {
             "title": "2026年四川省统计建模省赛",
@@ -189,6 +191,16 @@
       "details": []
     },
     {
+      "name": "仅有排名权限时工作列表不显示全 0 评审统计",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "工作列表页头副标题覆盖评审运行、成绩排名与归档届次",
+      "pass": true,
+      "details": "处理评审运行任务，或进入成绩排名与归档届次。"
+    },
+    {
       "name": "仅有成绩查看权限的用户可直接进入成绩排名页签",
       "pass": true,
       "details": {
@@ -211,6 +223,31 @@
       "name": "仅有成绩查看权限进入排名页时无页面溢出",
       "pass": true,
       "details": false
+    },
+    {
+      "name": "具备评委分配或评审进度权限时工作列表保留评审统计",
+      "pass": true,
+      "details": {
+        "cards": [
+          {
+            "title": "尚未开放评审届次",
+            "button": "查看评审进度"
+          },
+          {
+            "title": "2026年四川省统计建模省赛",
+            "button": "查看成绩排名"
+          },
+          {
+            "title": "未设置开放时间届次",
+            "button": "进入工作区"
+          },
+          {
+            "title": "2025年历史归档",
+            "button": "查看成绩排名"
+          }
+        ],
+        "statsCardCount": 4
+      }
     },
     {
       "name": "未到 publish_start 时仍返回现有评审进度动作",

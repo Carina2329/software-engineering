@@ -745,6 +745,13 @@ async function verifyRankingOnly(port, downloadPath) {
     const list = await session.evaluate(`(() => ({
       nav: Array.from(document.querySelectorAll('.workspace-nav__item'))
         .map((item) => item.textContent.trim()),
+      subtitle: document.querySelector('.page-header__subtitle')?.textContent?.trim() ?? '',
+      visibleStats: Array.from(document.querySelectorAll('.edition-work-card__stats'))
+        .filter((item) => {
+          const rect = item.getBoundingClientRect()
+          return rect.width > 0 && rect.height > 0
+        })
+        .map((item) => item.textContent.replace(/\\s+/g, ' ').trim()),
       cards: Array.from(document.querySelectorAll('.edition-work-card')).map((card) => ({
         title: card.querySelector('h3')?.textContent.trim() ?? '',
         button: card.querySelector('button')?.textContent.trim() ?? '',
@@ -786,6 +793,18 @@ async function verifyRankingOnly(port, downloadPath) {
       '工作列表加载阶段不提前请求 EP-120',
       earlyRankingRequests.length === 0,
       earlyRankingRequests,
+    )
+    check(
+      '仅有排名权限时工作列表不显示全 0 评审统计',
+      list.visibleStats.length === 0,
+      list.visibleStats,
+    )
+    check(
+      '工作列表页头副标题覆盖评审运行、成绩排名与归档届次',
+      list.subtitle.includes('评审运行')
+        && list.subtitle.includes('成绩排名')
+        && list.subtitle.includes('归档'),
+      list.subtitle,
     )
     await session.navigate(
       `${appBase}/admin/reviews?edition_id=37&tab=ranking`,
@@ -848,13 +867,22 @@ async function verifyFullAdmin(port, downloadPath) {
       `${appBase}/admin/reviews?list=1`,
       "document.querySelectorAll('.edition-work-card').length >= 3",
     )
-    const listCards = await session.evaluate(`(() => (
-      Array.from(document.querySelectorAll('.edition-work-card')).map((card) => ({
+    const listOverview = await session.evaluate(`(() => ({
+      cards: Array.from(document.querySelectorAll('.edition-work-card')).map((card) => ({
         title: card.querySelector('h3')?.textContent.trim() ?? '',
         button: card.querySelector('button')?.textContent.trim() ?? '',
-      }))
-    ))()`)
+      })),
+      statsCardCount: Array.from(document.querySelectorAll('.edition-work-card__stats'))
+        .filter((item) => item.getBoundingClientRect().height > 0)
+        .length,
+    }))()`)
+    const listCards = listOverview.cards
     const listByTitle = new Map(listCards.map((card) => [card.title, card]))
+    check(
+      '具备评委分配或评审进度权限时工作列表保留评审统计',
+      listOverview.statsCardCount === listCards.length,
+      listOverview,
+    )
     check(
       '未到 publish_start 时仍返回现有评审进度动作',
       ['查看结果', '查看评审进度'].includes(

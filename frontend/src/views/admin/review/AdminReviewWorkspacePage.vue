@@ -129,6 +129,9 @@ const canEditRubrics = computed(() => (
   || hasPermission('review:rubric:delete')
 ))
 const canListSubmissions = computed(() => hasPermission('submission:list'))
+const canShowReviewListStats = computed(() => (
+  canViewAssignments.value || canViewProgress.value
+))
 const canEnterWorkspace = computed(() => (
   canViewAssignments.value || canViewProgress.value || canViewRanking.value
 ))
@@ -751,7 +754,7 @@ onMounted(async () => {
       <PageHeader
         title="作品与评审"
         eyebrow="评审工作"
-        subtitle="处理已进入评审运行阶段、且需要继续跟进的届次。"
+        subtitle="处理评审运行任务，或进入成绩排名与归档届次。"
       />
 
       <template v-if="listItems.length">
@@ -761,7 +764,12 @@ onMounted(async () => {
             <p>优先展示有待办、待处理较多、临近公示的届次。</p>
           </div>
           <div class="edition-work-list">
-            <article v-for="item in listItems" :key="item.id" class="edition-work-card">
+            <article
+              v-for="item in listItems"
+              :key="item.id"
+              class="edition-work-card"
+              :class="{ 'has-review-stats': canShowReviewListStats }"
+            >
               <div class="edition-work-card__main">
                 <p>{{ item.contestName }}</p>
                 <h3>{{ item.editionName }}</h3>
@@ -777,7 +785,7 @@ onMounted(async () => {
                   </span>
                 </div>
               </div>
-              <div class="edition-work-card__stats">
+              <div v-if="canShowReviewListStats" class="edition-work-card__stats">
                 <span>待安排 <b>{{ workListPendingCount(item) }}</b></span>
                 <span>待评审 <b>{{ item.counts.pendingReview }}</b></span>
                 <span>评审中 <b>{{ item.counts.inReview }}</b></span>
@@ -1001,7 +1009,7 @@ onMounted(async () => {
 
 .edition-work-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-5);
   min-width: 0;
@@ -1010,6 +1018,10 @@ onMounted(async () => {
   border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
   box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
+}
+
+.edition-work-card.has-review-stats {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 .edition-work-card__main {
@@ -1075,7 +1087,8 @@ onMounted(async () => {
     gap: var(--space-3);
   }
 
-  .edition-work-card {
+  .edition-work-card,
+  .edition-work-card.has-review-stats {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
@@ -1132,7 +1145,8 @@ onMounted(async () => {
     font-size: var(--font-size-base);
   }
 
-  .edition-work-card {
+  .edition-work-card,
+  .edition-work-card.has-review-stats {
     grid-template-columns: 1fr;
     gap: var(--space-3);
     padding: var(--space-4);
