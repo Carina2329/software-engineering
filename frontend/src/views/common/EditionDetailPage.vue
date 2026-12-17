@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PageHeader from '../../components/common/PageHeader.vue'
@@ -19,6 +19,7 @@ import {
   createBehaviorEventId,
   reportContestDetailViewed,
 } from '../../api/recommendation'
+import { ApiError } from '../../api/request'
 import { useContextualReturn } from '../../composables/useContextualReturn'
 import { useAuthStore } from '../../stores/auth'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
@@ -53,17 +54,81 @@ const canManageEligibility = computed(
   () => auth.hasRole('ADMIN') && hasPermission('team:eligibility:manage'),
 )
 
+const BEHAVIOR_REPORT_MAX_RETRIES = 2
+const BEHAVIOR_REPORT_RETRY_DELAYS_MS = [1_000, 2_000]
+let pageDisposed = false
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+}
+
+function isRetryableBehaviorError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) {
+    return true
+  }
+  // 网络异常 status 为 null；服务端 5xx（含 503 + 50004）可重试；4xx 不重试。
+  if (error.status === null) {
+    return true
+  }
+  return error.status >= 500
+}
+
+/**
+ * 上报一次浏览行为；失败时用同一个 event_id 重试。
+ *
+ * 重试前会校验当前仍停留在发起上报的届次，避免用户切到另一个届次后，
+ * 旧请求的迟到重试覆盖 rec:user:{uid}:last_contest。
+ */
+async function reportEditionViewed(
+  contestId: string,
+  editionIdAtStart: string,
+): Promise<void> {
+  const eventId = createBehaviorEventId()
+  const clientTs = new Date().toISOString()
+
+  for (let attempt = 0; attempt <= BEHAVIOR_REPORT_MAX_RETRIES; attempt += 1) {
+    if (attempt > 0) {
+      const wait =
+        BEHAVIOR_REPORT_RETRY_DELAYS_MS[attempt - 1] ??
+        BEHAVIOR_REPORT_RETRY_DELAYS_MS[BEHAVIOR_REPORT_RETRY_DELAYS_MS.length - 1]
+      await delay(wait)
+      if (pageDisposed || editionId.value !== editionIdAtStart) {
+        return
+      }
+    }
+
+    try {
+      await reportContestDetailViewed({
+        event_id: eventId,
+        contest_id: contestId,
+        client_ts: clientTs,
+      })
+      return
+    } catch (error) {
+      if (
+        attempt >= BEHAVIOR_REPORT_MAX_RETRIES ||
+        !isRetryableBehaviorError(error)
+      ) {
+        return
+      }
+    }
+  }
+}
+
 /**
  * 加载届次详情，并在成功展示后上报一次浏览行为。
  *
  * 上报放在三个详情请求全部成功之后，避免用户打开失败页也产生“浏览偏好”。
- * 埋点使用 void + catch，因此 Kafka 或 Flink 暂时不可用时不会影响正常竞赛浏览。
+ * 埋点使用 void，因此 Kafka 或 Flink 暂时不可用时不会影响正常竞赛浏览。
  */
 const load = async (): Promise<void> => {
-  if (!editionId.value) return
+  const requestEditionId = editionId.value
+  if (!requestEditionId) return
   loading.value = true
   try {
-    const detail = await getContestEdition(editionId.value)
+    const detail = await getContestEdition(requestEditionId)
     edition.value = detail
     const [contestDetail, milestoneList] = await Promise.all([
       getContest(detail.contest_id),
@@ -71,20 +136,12 @@ const load = async (): Promise<void> => {
     ])
     contest.value = contestDetail
     milestones.value = milestoneList
-    if (auth.hasRole('STUDENT')) {
+    if (auth.hasRole('STUDENT') && editionId.value === requestEditionId) {
       /*
-       * 每次新的详情加载生成一个新 event_id，表示一次新的逻辑浏览。当前没有为
-       * EP-100 增加显式自动重试；未来若同一次上报需要重试，必须复用这里生成的
-       * ID，不能在中途重新创建，否则服务端无法识别为同一事件。
-       *
-       * client_ts 只是客户端参考时间；后端会使用服务端时间生成 Flink 的
-       * occurred_at，避免本地时钟漂移影响 5 分钟窗口。
+       * 每次新的详情加载生成一个新的逻辑浏览，失败重试复用同一个 event_id；
+       * client_ts 只是客户端参考时间，后端使用服务端时间生成 occurred_at。
        */
-      void reportContestDetailViewed({
-        event_id: createBehaviorEventId(),
-        contest_id: contestDetail.id,
-        client_ts: new Date().toISOString(),
-      }).catch(() => undefined)
+      void reportEditionViewed(contestDetail.id, requestEditionId)
     }
   } catch (error) {
     ElMessage.error(getContestErrorMessage(error, '届次详情加载失败'))
@@ -119,6 +176,10 @@ watch(editionId, (current, previous) => {
   if (current && current !== previous) {
     void load()
   }
+})
+
+onBeforeUnmount(() => {
+  pageDisposed = true
 })
 </script>
 
