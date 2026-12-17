@@ -37,6 +37,8 @@ const idempotencyConfig = (key: string): AxiosRequestConfig => ({
   headers: { 'Idempotency-Key': key },
 })
 
+export const SMALL_FILE_UPLOAD_THRESHOLD = 20 * 1024 * 1024
+
 export const createWorkIdempotencyKey = (): string => crypto.randomUUID()
 
 export const getWorkErrorMessage = (error: unknown, fallback = '作品操作失败'): string => {
@@ -170,8 +172,7 @@ export async function uploadWorkFile(
   onProgress?: (percent: number) => void,
   options: { signal?: AbortSignal; userId?: string } = {},
 ): Promise<string> {
-  const threshold = 20 * 1024 * 1024
-  if (file.size <= threshold) {
+  if (file.size <= SMALL_FILE_UPLOAD_THRESHOLD) {
     const formData = new FormData()
     formData.append('files', file)
     formData.append('purpose', 'WORK')

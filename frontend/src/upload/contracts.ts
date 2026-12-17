@@ -29,6 +29,8 @@ export interface FileUploadInput {
   userId: string
   signal?: AbortSignal
   onProgress?: (progress: FileUploadProgress) => void
+  knownSha256?: string
+  onHashReady?: (sha256: string) => void
 }
 
 export interface FileUploadResult {
@@ -63,8 +65,8 @@ export interface UploadApi {
 }
 
 export class UploadStillMergingError extends Error {
-  constructor() {
-    super('文件仍在处理中，请稍后继续上传')
+  constructor(message = '文件仍在处理中，请稍后继续上传') {
+    super(message)
     this.name = 'UploadStillMergingError'
   }
 }

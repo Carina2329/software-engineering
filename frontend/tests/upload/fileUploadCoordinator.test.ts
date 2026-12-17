@@ -230,6 +230,49 @@ describe('FileUploadCoordinator', () => {
     expect(store.read(SHA)?.initIdempotencyKey).toBe('fresh-key')
   })
 
+  it('cancels the persisted backend task and clears the local checkpoint', async () => {
+    const storage = new MemoryStorage()
+    const store = new UploadResumeStore(USER_ID, storage, () => NOW)
+    store.write(taskRecord('init-key'))
+    const aborted: string[] = []
+    const api = baseApi({
+      abortUpload: async (uploadId) => {
+        aborted.push(uploadId)
+      },
+    })
+    const coordinator = createCoordinator(api, () => store, [])
+
+    await coordinator.cancel({ userId: USER_ID, sha256: SHA })
+
+    expect(aborted).toEqual(['10'])
+    expect(store.read(SHA)).toBeNull()
+  })
+
+  it('does not clear the checkpoint when cancellation races with merging', async () => {
+    const storage = new MemoryStorage()
+    const store = new UploadResumeStore(USER_ID, storage, () => NOW)
+    store.write({
+      ...taskRecord('init-key'),
+      state: 'MERGING',
+      mergeIdempotencyKey: 'merge-key',
+    })
+    let abortCalled = false
+    const api = baseApi({
+      abortUpload: async () => {
+        abortCalled = true
+      },
+    })
+    const coordinator = createCoordinator(api, () => store, [])
+
+    await expect(coordinator.cancel({
+      userId: USER_ID,
+      sha256: SHA,
+    })).rejects.toBeInstanceOf(UploadStillMergingError)
+
+    expect(abortCalled).toBe(false)
+    expect(store.read(SHA)?.state).toBe('MERGING')
+  })
+
   it('rebuilds a task after a 404 without replaying the old initialization key', async () => {
     const storage = new MemoryStorage()
     const store = new UploadResumeStore(USER_ID, storage, () => NOW)

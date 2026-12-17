@@ -45,6 +45,12 @@ export interface FileUploadCoordinatorDependencies {
   maxMergePolls?: number
 }
 
+export interface FileUploadCancelInput {
+  userId: string
+  sha256: string
+  signal?: AbortSignal
+}
+
 export class FileUploadCoordinator {
   private readonly api: UploadApi
   private readonly hashFile: typeof hashFileInWorker
@@ -86,27 +92,39 @@ export class FileUploadCoordinator {
 
     const store = this.storeFactory(userId)
     const report = createProgressReporter(onProgress)
-    report({
-      phase: 'HASHING',
-      percent: 0,
-      uploadedChunks: 0,
-      totalChunks: 0,
-      resumed: false,
-    })
-
-    const sha256 = await this.hashFile(file, {
-      signal,
-      onProgress: (percent) => {
-        report({
-          phase: 'HASHING',
-          percent: scalePercent(percent, 0, 15),
-          uploadedChunks: 0,
-          totalChunks: 0,
-          resumed: false,
-        })
-      },
-    })
+    let sha256: string
+    if (input.knownSha256) {
+      sha256 = input.knownSha256.toLowerCase()
+      report({
+        phase: 'RECOVERING',
+        percent: 15,
+        uploadedChunks: 0,
+        totalChunks: 0,
+        resumed: true,
+      })
+    } else {
+      report({
+        phase: 'HASHING',
+        percent: 0,
+        uploadedChunks: 0,
+        totalChunks: 0,
+        resumed: false,
+      })
+      sha256 = await this.hashFile(file, {
+        signal,
+        onProgress: (percent) => {
+          report({
+            phase: 'HASHING',
+            percent: scalePercent(percent, 0, 15),
+            uploadedChunks: 0,
+            totalChunks: 0,
+            resumed: false,
+          })
+        },
+      })
+    }
     throwIfAborted(signal)
+    input.onHashReady?.(sha256)
 
     const fingerprint: UploadFileFingerprint = {
       fileName: file.name,
@@ -211,6 +229,61 @@ export class FileUploadCoordinator {
         throw error
       }
     }
+  }
+
+  async cancel(input: FileUploadCancelInput): Promise<void> {
+    const userId = input.userId.trim()
+    const sha256 = input.sha256.trim().toLowerCase()
+    if (!userId || !/^[0-9a-f]{64}$/.test(sha256)) {
+      return
+    }
+    throwIfAborted(input.signal)
+
+    const store = this.storeFactory(userId)
+    const record = store.read(sha256)
+    if (!record) return
+    if (record.state === 'MERGING') {
+      throw new UploadStillMergingError('文件正在完成上传，暂时不能取消')
+    }
+
+    let uploadId = record.uploadId
+    if (!uploadId && record.state === 'INIT_PENDING') {
+      try {
+        const initialized = await this.api.initUpload(
+          initPayload(record.fingerprint),
+          record.initIdempotencyKey,
+          input.signal,
+        )
+        uploadId = initialized.upload_id
+      } catch (error) {
+        if (isFileConflict(error)) {
+          store.remove(sha256)
+          return
+        }
+        if (!(error instanceof ApiError && error.status === 404)) {
+          throw error
+        }
+      }
+    }
+
+    if (uploadId) {
+      try {
+        await this.api.abortUpload(uploadId, input.signal)
+      } catch (error) {
+        if (error instanceof ApiError) {
+          const reason = errorReason(error)
+          if (reason === 'upload-merge-in-progress') {
+            throw new UploadStillMergingError('文件正在完成上传，暂时不能取消')
+          }
+          if (error.status !== 404) {
+            throw error
+          }
+        } else {
+          throw error
+        }
+      }
+    }
+    store.remove(sha256)
   }
 
   private async initialize(
