@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * EP-123：AI 回答反馈。
+ * EP-124：AI 回答反馈。
  */
 @RestController
 @RequestMapping("/api/v1/ai")

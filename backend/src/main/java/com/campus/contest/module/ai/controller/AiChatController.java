@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * EP-122：AI 规则与报名助手问答（SSE）。
+ * EP-123：AI 规则与报名助手问答（SSE）。
  */
 @RestController
 @RequestMapping("/api/v1/ai")

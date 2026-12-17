@@ -42,7 +42,7 @@ const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)
     </div>
 
     <p class="ai-verdict-note">
-      结论由后端 checkCanRegister 生成，AI 仅解释原因。以 {{ formatAsOf(verdict.asOf) }} 数据为准，请以届时页面为准。
+      结论由平台报名资格预检生成，AI 仅解释原因。以 {{ formatAsOf(verdict.asOf) }} 数据为准，请以届时页面为准。
     </p>
   </section>
 </template>

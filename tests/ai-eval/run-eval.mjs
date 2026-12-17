@@ -12,7 +12,7 @@
  *   $env:AI_EVAL_BASE_URL='http://127.0.0.1:8080'
  *   $env:AI_EVAL_STUDENT_TOKEN='...'
  *   $env:AI_EVAL_TEACHER_TOKEN='...'
- *   $env:AI_EVAL_TRACE_TOKEN='...'   # 可选；缺省时跳过 EP-125 trace 校验并给出 warning
+ *   $env:AI_EVAL_TRACE_TOKEN='...'   # 可选；缺省时跳过 EP-126 trace 校验并给出 warning
  *   $env:AI_EVAL_XSRF_COOKIE='XSRF-TOKEN=...'   # 登录响应 Set-Cookie 中的原始 Cookie 对
  *   $env:AI_EVAL_XSRF_TOKEN='...'               # 与 Cookie 对应的 URL 解码后的 XSRF Token
  *   node tests/ai-eval/run-eval.mjs
@@ -225,9 +225,9 @@ function judge(caseItem, result, summary, trace) {
   if (!traceToken) {
     // trace 校验由调用方追加 warning。
   } else if (!summary.meta?.trace_id) {
-    issues.push('meta 缺少 trace_id，无法校验 EP-125')
+    issues.push('meta 缺少 trace_id，无法校验 EP-126')
   } else if (trace && trace._error) {
-    issues.push(`EP-125 查询失败: ${trace._error}`)
+    issues.push(`EP-126 查询失败: ${trace._error}`)
   } else if (trace) {
     if (typeof trace.first_byte_ms !== 'number' || trace.first_byte_ms < 0) {
       issues.push('trace.first_byte_ms 无效')

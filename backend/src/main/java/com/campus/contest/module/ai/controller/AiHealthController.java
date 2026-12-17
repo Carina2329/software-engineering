@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * EP-124：AI 助手可用性检查（不返回密钥与内部地址）。
+ * EP-125：AI 助手可用性检查（不返回密钥与内部地址）。
  */
 @RestController
 @RequestMapping("/api/v1/ai")
