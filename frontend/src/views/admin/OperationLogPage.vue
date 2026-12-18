@@ -12,6 +12,7 @@ import type {
 import { getUserFacingError } from '../../utils/userFacingError'
 import AdminListPage from '../../components/admin/AdminListPage.vue'
 import PageState from '../../components/common/PageState.vue'
+import StatusTag from '../../components/common/StatusTag.vue'
 import { formatShanghaiTime } from './dashboard/formatShanghaiTime'
 
 interface OperationLogFilterForm {
@@ -40,6 +41,56 @@ const SORT_OPTIONS = [
   { value: 'duration_ms,created_at', label: '耗时从低到高' },
   { value: '-result,-created_at', label: '结果从失败到成功' },
 ]
+const MODULE_LABELS: Record<string, string> = {
+  AUTH: '账号认证',
+  CONTEST: '赛事配置',
+  FILE: '文件管理',
+  ORGANIZATION: '组织管理',
+  PROFILE: '个人资料',
+  RBAC: '账号与权限',
+  REVIEW: '作品与评审',
+  TEAM: '报名与队伍',
+  WORK: '作品提交',
+}
+const MODULE_OPTIONS = Object.entries(MODULE_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}))
+const OPERATION_LABELS: Record<string, string> = {
+  LOGIN: '登录',
+  LOGOUT: '退出登录',
+  PASSWORD_RESET_REQUEST: '申请重置密码',
+  PASSWORD_RESET_CONFIRM: '完成重置密码',
+  REGISTER: '注册账号',
+  CONTEST_CREATE: '创建竞赛',
+  CONTEST_UPDATE: '修改竞赛',
+  EDITION_CREATE: '创建届次',
+  EDITION_PUBLISH: '发布届次',
+  EDITION_UPDATE: '修改届次',
+  TRACK_CREATE: '创建赛道',
+  TRACK_UPDATE: '修改赛道',
+  ORGANIZATION_CREATE: '创建组织',
+  USER_PROFILE_UPDATE: '修改个人资料',
+  ROLE_AUTHORIZE: '更新角色授权',
+  ROLE_CREATE: '创建角色',
+  ROLE_UPDATE: '修改角色',
+  USER_ACCESS_UPDATE: '更新用户权限',
+  TEAM_ADMIN_APPROVE: '管理员终审队伍',
+  TEAM_CREATE: '创建队伍',
+  TEAM_REGISTRATION_SUBMIT: '提交报名',
+  TEAM_TEACHER_APPROVE: '教师确认报名',
+  TEAM_UPDATE: '修改队伍',
+  WORK_FILE_SET: '设置作品文件',
+  WORK_POLICY_UPDATE: '修改作品材料要求',
+  WORK_SUBMISSION_CREATE: '创建作品草稿',
+  WORK_SUBMISSION_SUBMIT: '提交作品',
+  WORK_SUBMISSION_UPDATE: '修改作品',
+  WORK_SUBMISSION_WITHDRAW: '撤回作品',
+  UPLOAD_INIT: '开始上传文件',
+  UPLOAD_MERGE: '完成上传文件',
+  REVIEW_SCORE_SAVE: '保存评分',
+  REVIEW_SCORE_SUBMIT: '提交评分',
+}
 
 const { ensureCurrentMenus } = useCurrentMenus()
 
@@ -62,9 +113,18 @@ const logs = ref<OperationLogItem[]>([])
 const total = ref(0)
 const page = ref(1)
 const size = ref(DEFAULT_PAGE_SIZE)
+const showMoreFilters = ref(false)
 const emptyLoading = computed(
   () => loading.value && logs.value.length === 0 && !loadError.value,
 )
+const advancedFilterCount = computed(() => {
+  let count = 0
+  if (filters.operation.trim()) count += 1
+  if (filters.result.trim()) count += 1
+  if (filters.traceId.trim()) count += 1
+  if (filters.sort !== DEFAULT_SORT) count += 1
+  return count
+})
 
 let listRequestSerial = 0
 
@@ -78,10 +138,12 @@ let detailRequestSerial = 0
 
 const formattedParams = computed(() => formatJson(detail.value?.params))
 
-const isSuccessResult = (result: string): boolean => result === 'SUCCESS'
+const isSuccessResult = (result: string): boolean => (
+  result === 'SUCCESS' || result === '0'
+)
 
 const resultText = (result: string): string => (
-  isSuccessResult(result) ? '成功' : `错误 ${result}`
+  isSuccessResult(result) ? '成功' : `失败（${result}）`
 )
 
 const formatDuration = (durationMs: number | null): string => (
@@ -92,6 +154,12 @@ const formatText = (value: string | number | null | undefined): string => {
   if (value === null || value === undefined || value === '') return '—'
   return String(value)
 }
+
+const moduleLabel = (value: string): string => MODULE_LABELS[value] || value
+const operationLabel = (value: string): string => OPERATION_LABELS[value] || value
+const actorLabel = (userId: string | null | undefined): string => (
+  userId ? `用户 #${userId}` : '未记录操作人'
+)
 
 const formatJson = (raw: string | null | undefined): string => {
   if (!raw || !raw.trim()) return '—'
@@ -115,7 +183,7 @@ const errorMessage = (error: unknown, fallback: string): string => {
 const validateFilters = (): string | null => {
   const userId = filters.userId.trim()
   if (userId && !/^[1-9]\d*$/.test(userId)) {
-    return '操作人 ID 必须是正整数。'
+    return '请输入正确的操作人编号。'
   }
   if (filters.module.trim().length > 64) {
     return '业务模块不能超过 64 个字符。'
@@ -124,13 +192,13 @@ const validateFilters = (): string | null => {
     return '操作名称不能超过 128 个字符。'
   }
   if (filters.traceId.trim().length > 64) {
-    return 'trace_id 不能超过 64 个字符。'
+    return '请求追踪号不能超过 64 个字符。'
   }
 
   const result = filters.result.trim()
   if (result && result !== 'SUCCESS' && result !== '0') {
     if (!/^[1-9]\d{0,5}$/.test(result) || Number(result) > 999999) {
-      return '执行结果仅支持 SUCCESS、0 或 1～999999 的错误码。'
+      return '执行结果仅支持成功状态或 1～999999 的错误码。'
     }
   }
 
@@ -282,9 +350,9 @@ const copyTraceId = async (traceId: string | null): Promise<void> => {
       throw new Error('Clipboard API is unavailable')
     }
     await navigator.clipboard.writeText(traceId)
-    ElMessage.success('trace_id 已复制')
+    ElMessage.success('请求追踪号已复制')
   } catch {
-    ElMessage.warning('复制失败，请手动选择 trace_id')
+    ElMessage.warning('复制失败，请手动选择请求追踪号')
   }
 }
 
@@ -305,55 +373,6 @@ onMounted(() => {
 
     <template #filters>
       <div class="log-filters" role="search" aria-label="操作日志筛选">
-        <label class="log-filter">
-          <span>操作人 ID</span>
-          <el-input
-            v-model="filters.userId"
-            clearable
-            inputmode="numeric"
-            placeholder="例如 12"
-            @keyup.enter="search"
-          />
-        </label>
-        <label class="log-filter">
-          <span>业务模块</span>
-          <el-input
-            v-model="filters.module"
-            clearable
-            maxlength="64"
-            placeholder="例如 FILE"
-            @keyup.enter="search"
-          />
-        </label>
-        <label class="log-filter">
-          <span>操作名称</span>
-          <el-input
-            v-model="filters.operation"
-            clearable
-            maxlength="128"
-            placeholder="例如 上传初始化"
-            @keyup.enter="search"
-          />
-        </label>
-        <label class="log-filter">
-          <span>执行结果</span>
-          <el-input
-            v-model="filters.result"
-            clearable
-            placeholder="SUCCESS、0 或错误码"
-            @keyup.enter="search"
-          />
-        </label>
-        <label class="log-filter">
-          <span>trace_id</span>
-          <el-input
-            v-model="filters.traceId"
-            clearable
-            maxlength="64"
-            placeholder="请求追踪号"
-            @keyup.enter="search"
-          />
-        </label>
         <label class="log-filter log-filter--range">
           <span>操作时间</span>
           <el-date-picker
@@ -368,10 +387,28 @@ onMounted(() => {
           />
         </label>
         <label class="log-filter">
-          <span>排序</span>
-          <el-select v-model="filters.sort" class="full-width">
+          <span>操作人</span>
+          <el-input
+            v-model="filters.userId"
+            clearable
+            inputmode="numeric"
+            placeholder="输入用户 ID"
+            @keyup.enter="search"
+          />
+        </label>
+        <label class="log-filter">
+          <span>业务模块</span>
+          <el-select
+            v-model="filters.module"
+            clearable
+            filterable
+            allow-create
+            default-first-option
+            placeholder="全部模块"
+            class="full-width"
+          >
             <el-option
-              v-for="option in SORT_OPTIONS"
+              v-for="option in MODULE_OPTIONS"
               :key="option.value"
               :label="option.label"
               :value="option.value"
@@ -379,12 +416,66 @@ onMounted(() => {
           </el-select>
         </label>
         <div class="log-filter__actions">
-          <el-button type="primary" :loading="loading" @click="search">
-            查询
+          <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+          <el-button :disabled="loading" @click="reset">重置</el-button>
+          <el-button plain @click="showMoreFilters = !showMoreFilters">
+            {{
+              showMoreFilters
+                ? '收起筛选'
+                : advancedFilterCount > 0
+                  ? `更多筛选（${advancedFilterCount}）`
+                  : '更多筛选'
+            }}
           </el-button>
-          <el-button :disabled="loading" @click="reset">
-            重置
-          </el-button>
+        </div>
+
+        <div v-if="showMoreFilters" class="log-filters__more">
+          <label class="log-filter">
+            <span>操作名称</span>
+            <el-input
+              v-model="filters.operation"
+              clearable
+              maxlength="128"
+              placeholder="例如：创建竞赛"
+              @keyup.enter="search"
+            />
+          </label>
+          <label class="log-filter">
+            <span>执行结果</span>
+            <el-select
+              v-model="filters.result"
+              clearable
+              filterable
+              allow-create
+              default-first-option
+              placeholder="全部结果"
+              class="full-width"
+            >
+              <el-option label="成功" value="SUCCESS" />
+              <el-option label="成功（结果码 0）" value="0" />
+            </el-select>
+          </label>
+          <label class="log-filter">
+            <span>请求追踪号</span>
+            <el-input
+              v-model="filters.traceId"
+              clearable
+              maxlength="64"
+              placeholder="输入请求追踪号"
+              @keyup.enter="search"
+            />
+          </label>
+          <label class="log-filter">
+            <span>排序</span>
+            <el-select v-model="filters.sort" class="full-width">
+              <el-option
+                v-for="option in SORT_OPTIONS"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+          </label>
         </div>
       </div>
     </template>
@@ -405,61 +496,46 @@ onMounted(() => {
       v-else-if="logs.length === 0"
       state="empty"
       title="暂无符合条件的操作日志"
-      description="可以调整操作人、模块、结果、trace_id 或时间范围后重新查询。"
+      description="可以调整时间范围、操作人或业务模块后重新查询。"
     />
     <template v-else>
-      <div class="log-table-scroll">
+      <div class="desktop-results">
         <el-table
           v-loading="loading"
           :data="logs"
           row-key="id"
-          border
+          class="log-table"
           aria-label="操作日志列表"
         >
-          <el-table-column label="操作时间" width="190">
+          <el-table-column label="操作时间" width="176">
             <template #default="{ row }">
               {{ formatShanghaiTime(row.created_at) }}
             </template>
           </el-table-column>
-          <el-table-column prop="module" label="业务模块" width="130" show-overflow-tooltip />
-          <el-table-column prop="operation" label="操作" min-width="160" show-overflow-tooltip />
-          <el-table-column label="操作人" width="110">
+          <el-table-column label="操作人" width="118">
             <template #default="{ row }">
-              {{ formatText(row.user_id) }}
+              {{ actorLabel(row.user_id) }}
             </template>
           </el-table-column>
-          <el-table-column label="结果" width="125">
+          <el-table-column label="业务模块" width="128">
             <template #default="{ row }">
-              <el-tag
-                :type="isSuccessResult(row.result) ? 'success' : 'danger'"
-                effect="plain"
-              >
-                {{ resultText(row.result) }}
-              </el-tag>
+              {{ moduleLabel(row.module) }}
             </template>
           </el-table-column>
-          <el-table-column label="请求路径" min-width="220" show-overflow-tooltip>
+          <el-table-column label="操作内容" min-width="240">
             <template #default="{ row }">
-              {{ formatText(row.request_uri) }}
+              <span class="operation-name">{{ operationLabel(row.operation) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="耗时" width="100" align="right">
+          <el-table-column label="结果" width="112">
             <template #default="{ row }">
-              {{ formatDuration(row.duration_ms) }}
+              <StatusTag
+                :label="resultText(row.result)"
+                :tone="isSuccessResult(row.result) ? 'success' : 'danger'"
+              />
             </template>
           </el-table-column>
-          <el-table-column label="trace_id" width="270">
-            <template #default="{ row }">
-              <div v-if="row.trace_id" class="trace-cell">
-                <code class="trace-code">{{ row.trace_id }}</code>
-                <el-button link type="primary" @click="copyTraceId(row.trace_id)">
-                  复制
-                </el-button>
-              </div>
-              <span v-else>—</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="90" fixed="right">
+          <el-table-column label="操作" width="104" align="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="openDetail(row.id)">
                 查看详情
@@ -467,6 +543,25 @@ onMounted(() => {
             </template>
           </el-table-column>
         </el-table>
+      </div>
+
+      <div v-loading="loading" class="mobile-results">
+        <article
+          v-for="row in logs"
+          :key="row.id"
+          class="log-card"
+        >
+          <div class="log-card__top">
+            <time>{{ formatShanghaiTime(row.created_at) }}</time>
+            <StatusTag
+              :label="resultText(row.result)"
+              :tone="isSuccessResult(row.result) ? 'success' : 'danger'"
+            />
+          </div>
+          <h3>{{ operationLabel(row.operation) }}</h3>
+          <p>{{ moduleLabel(row.module) }} · {{ actorLabel(row.user_id) }}</p>
+          <el-button plain @click="openDetail(row.id)">查看详情</el-button>
+        </article>
       </div>
     </template>
 
@@ -476,6 +571,7 @@ onMounted(() => {
         :page-size="size"
         :page-sizes="PAGE_SIZE_OPTIONS"
         :total="total"
+        :pager-count="5"
         layout="total, sizes, prev, pager, next"
         background
         @current-change="handlePageChange"
@@ -503,69 +599,89 @@ onMounted(() => {
       @retry="retryDetail"
     />
     <div v-else-if="detail" class="detail-panel">
-      <dl class="detail-grid">
+      <section class="detail-summary">
         <div>
-          <dt>操作时间</dt>
-          <dd>{{ formatShanghaiTime(detail.created_at) }}</dd>
+          <p>{{ moduleLabel(detail.module) }}</p>
+          <h2>{{ operationLabel(detail.operation) }}</h2>
+          <span>{{ actorLabel(detail.user_id) }} · {{ formatShanghaiTime(detail.created_at) }}</span>
         </div>
-        <div>
-          <dt>日志 ID</dt>
-          <dd><code>{{ detail.id }}</code></dd>
-        </div>
-        <div>
-          <dt>操作人 ID</dt>
-          <dd>{{ formatText(detail.user_id) }}</dd>
-        </div>
-        <div>
-          <dt>业务模块</dt>
-          <dd>{{ formatText(detail.module) }}</dd>
-        </div>
-        <div>
-          <dt>操作名称</dt>
-          <dd>{{ formatText(detail.operation) }}</dd>
-        </div>
-        <div>
-          <dt>执行结果</dt>
-          <dd>
-            <el-tag
-              :type="isSuccessResult(detail.result) ? 'success' : 'danger'"
-              effect="plain"
-            >
-              {{ resultText(detail.result) }}
-            </el-tag>
-          </dd>
-        </div>
-        <div>
-          <dt>请求方法</dt>
-          <dd>{{ formatText(detail.request_method) }}</dd>
-        </div>
-        <div>
-          <dt>客户端 IP</dt>
-          <dd>{{ formatText(detail.ip) }}</dd>
-        </div>
-        <div>
-          <dt>请求路径</dt>
-          <dd><code>{{ formatText(detail.request_uri) }}</code></dd>
-        </div>
-        <div>
-          <dt>耗时</dt>
-          <dd>{{ formatDuration(detail.duration_ms) }}</dd>
-        </div>
-        <div class="detail-grid__wide">
-          <dt>trace_id</dt>
-          <dd class="detail-trace">
-            <code>{{ formatText(detail.trace_id) }}</code>
-            <el-button
-              v-if="detail.trace_id"
-              link
-              type="primary"
-              @click="copyTraceId(detail.trace_id)"
-            >
-              复制
-            </el-button>
-          </dd>
-        </div>
-      </dl>
+        <StatusTag
+          :label="resultText(detail.result)"
+          :tone="isSuccessResult(detail.result) ? 'success' : 'danger'"
+        />
+      </section>
+
+      <section class="detail-section">
+        <h3>操作信息</h3>
+        <dl class="detail-grid">
+          <div>
+            <dt>操作时间</dt>
+            <dd>{{ formatShanghaiTime(detail.created_at) }}</dd>
+          </div>
+          <div>
+            <dt>操作人</dt>
+            <dd>{{ actorLabel(detail.user_id) }}</dd>
+          </div>
+          <div>
+            <dt>业务模块</dt>
+            <dd>
+              {{ moduleLabel(detail.module) }}
+              <small>{{ detail.module }}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>操作名称</dt>
+            <dd>
+              {{ operationLabel(detail.operation) }}
+              <small>{{ detail.operation }}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>日志 ID</dt>
+            <dd><code>{{ detail.id }}</code></dd>
+          </div>
+          <div>
+            <dt>执行结果</dt>
+            <dd>{{ resultText(detail.result) }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="detail-section">
+        <h3>请求信息</h3>
+        <dl class="detail-grid">
+          <div>
+            <dt>请求方法</dt>
+            <dd>{{ formatText(detail.request_method) }}</dd>
+          </div>
+          <div>
+            <dt>客户端 IP</dt>
+            <dd>{{ formatText(detail.ip) }}</dd>
+          </div>
+          <div class="detail-grid__wide">
+            <dt>请求路径</dt>
+            <dd><code>{{ formatText(detail.request_uri) }}</code></dd>
+          </div>
+          <div>
+            <dt>耗时</dt>
+            <dd>{{ formatDuration(detail.duration_ms) }}</dd>
+          </div>
+          <div>
+            <dt>请求追踪号</dt>
+            <dd class="detail-trace">
+              <code>{{ formatText(detail.trace_id) }}</code>
+              <el-button
+                v-if="detail.trace_id"
+                link
+                type="primary"
+                @click="copyTraceId(detail.trace_id)"
+              >
+                复制追踪号
+              </el-button>
+            </dd>
+          </div>
+        </dl>
+      </section>
 
       <section class="params-section" aria-labelledby="operation-log-params-title">
         <div class="params-section__heading">
@@ -585,7 +701,7 @@ onMounted(() => {
 
 .log-filters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  grid-template-columns: minmax(300px, 1.7fr) minmax(150px, 0.8fr) minmax(170px, 0.9fr) auto;
   gap: var(--space-3);
   align-items: end;
 }
@@ -602,41 +718,162 @@ onMounted(() => {
   font-weight: var(--font-weight-medium);
 }
 
-.log-filter--range {
-  grid-column: span 2;
-}
-
 .log-filter__actions {
   display: flex;
   gap: var(--space-2);
   align-items: center;
 }
 
-.log-table-scroll {
-  max-width: 100%;
-  overflow-x: auto;
+.log-filter :deep(.el-input__wrapper),
+.log-filter :deep(.el-select__wrapper),
+.log-filter :deep(.el-range-editor.el-input__wrapper) {
+  min-height: 44px;
 }
 
-.trace-cell {
-  display: flex;
+.log-filter__actions :deep(.el-button) {
+  min-height: 44px;
+}
+
+.log-filters__more {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: var(--space-3);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.desktop-results {
   min-width: 0;
-  align-items: center;
-  gap: var(--space-2);
 }
 
-.trace-code,
+.mobile-results {
+  display: none;
+}
+
+.log-table {
+  width: 100%;
+  --el-table-border-color: var(--color-border-light);
+  --el-table-header-bg-color: var(--color-bg-subtle);
+  --el-table-row-hover-bg-color: var(--color-bg-subtle);
+  --el-table-header-text-color: var(--color-text-secondary);
+  --el-table-text-color: var(--color-text-primary);
+}
+
+.log-table :deep(.el-table__inner-wrapper::before) {
+  display: none;
+}
+
+.log-table :deep(th.el-table__cell) {
+  height: 48px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.log-table :deep(td.el-table__cell) {
+  height: 64px;
+  vertical-align: middle;
+}
+
+.log-table :deep(.el-button) {
+  min-height: 44px;
+}
+
+.operation-name {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-regular);
+}
+
+.log-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.log-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.log-card__top time {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-card h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.log-card p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.log-card > .el-button {
+  width: 100%;
+  min-height: 44px;
+}
+
 .detail-panel code {
   overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
 
-.trace-code {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.detail-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.detail-summary p,
+.detail-summary h2,
+.detail-summary span {
+  margin: 0;
+}
+
+.detail-summary p {
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.detail-summary h2 {
+  margin-top: var(--space-1);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.detail-summary span {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.detail-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.detail-section h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
 }
 
 .detail-panel {
@@ -672,6 +909,14 @@ onMounted(() => {
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
+}
+
+.detail-grid dd small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
 }
 
 .detail-grid__wide {
@@ -716,7 +961,7 @@ onMounted(() => {
   border-radius: var(--radius-md);
   margin: 0;
   color: var(--color-text-primary);
-  background: #f7f8f7;
+  background: var(--color-bg-subtle);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.65;
@@ -735,6 +980,30 @@ onMounted(() => {
   .log-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .log-filter--range,
+  .log-filter__actions {
+    grid-column: 1 / -1;
+  }
+
+  .log-filter__actions {
+    justify-content: flex-end;
+  }
+
+  .log-filters__more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .desktop-results {
+    display: none;
+  }
+
+  .mobile-results {
+    display: grid;
+    gap: var(--space-3);
+  }
 }
 
 @media (max-width: 640px) {
@@ -742,8 +1011,13 @@ onMounted(() => {
     grid-template-columns: 1fr;
   }
 
-  .log-filter--range {
+  .log-filter--range,
+  .log-filter__actions {
     grid-column: auto;
+  }
+
+  .log-filters__more {
+    grid-template-columns: 1fr;
   }
 
   .log-filter--range :deep(.el-range-editor.el-input__wrapper) {
@@ -785,11 +1059,18 @@ onMounted(() => {
   }
 
   .log-filter__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
   }
 
   .log-filter__actions .el-button {
-    flex: 1 1 0;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .log-filter__actions .el-button:last-child {
+    grid-column: 1 / -1;
   }
 
   .detail-grid {
@@ -800,10 +1081,26 @@ onMounted(() => {
     grid-column: auto;
   }
 
-  :deep(.el-pagination) {
-    justify-content: flex-start;
+  .detail-summary {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
+  :deep(.el-pagination) {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  :deep(.el-pager li),
+  :deep(.btn-prev),
+  :deep(.btn-next) {
+    min-width: 28px;
+    margin: 0;
+  }
+
+  :deep(.el-pagination__total),
   :deep(.el-pagination__sizes) {
     display: none;
   }

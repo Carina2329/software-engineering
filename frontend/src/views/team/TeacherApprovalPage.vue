@@ -81,12 +81,12 @@ onMounted(async () => {
     <PageHeader
       title="报名确认"
       subtitle="查看成员信息后确认通过，或填写原因驳回。"
-      back-label="返回届次详情"
-      :show-back="Boolean(editionId)"
-      @back="backToEdition"
     >
       <template #actions>
         <el-tag v-if="editionId" effect="plain">{{ total }} 支 · {{ statusSummary }}</el-tag>
+        <el-button v-if="editionId" plain @click="backToEdition">
+          返回届次详情
+        </el-button>
       </template>
     </PageHeader>
     <EditionContextPicker

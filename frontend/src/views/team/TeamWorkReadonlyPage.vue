@@ -163,8 +163,10 @@ function back(): void {
   if (fromAdminApproval.value) {
     const editionId = String(route.query.edition_id ?? '')
     void router.push({
-      name: 'admin-team-approvals',
-      query: editionId ? { edition_id: editionId } : undefined,
+      name: 'admin-team-registration',
+      query: editionId
+        ? { edition_id: editionId, tab: 'approval' }
+        : { list: '1' },
     })
     return
   }

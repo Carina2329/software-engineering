@@ -93,9 +93,6 @@ onMounted(async () => {
     <PageHeader
       :title="detail?.team_name || '队伍详情'"
       :subtitle="detail ? `${detail.team_code} · ${detail.member_count} 人` : ''"
-      back-label="返回队伍列表"
-      show-back
-      @back="back"
     >
       <template #actions>
         <el-tag v-if="detail" :type="TEAM_STATUS_TAG_TYPES[detail.status]" effect="plain">
@@ -104,6 +101,7 @@ onMounted(async () => {
         <el-button v-if="canOpenWork" type="primary" @click="router.push(`/teams/${detail?.id}/work`)">作品工作区</el-button>
         <el-button v-if="canViewWorkHistory" type="primary" @click="router.push(`/teams/${detail?.id}/work-history`)">查看作品版本</el-button>
         <el-button v-if="canWithdraw" type="danger" plain :loading="withdrawing" @click="withdraw">撤回报名</el-button>
+        <el-button plain @click="back">返回队伍列表</el-button>
       </template>
     </PageHeader>
     <template v-if="detail">

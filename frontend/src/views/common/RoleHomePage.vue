@@ -306,9 +306,9 @@ const quickLinks = computed<HomeLink[]>(() => {
     const links: HomeLink[] = []
     if (canManageRegistration.value) {
       links.push({
-        title: '报名组织',
+        title: '报名与队伍',
         description: '处理报名终审和比赛资格名单。',
-        label: '进入报名组织',
+        label: '进入报名与队伍',
         to: '/admin/team-registration',
       })
     }

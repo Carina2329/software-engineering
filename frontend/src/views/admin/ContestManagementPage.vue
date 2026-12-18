@@ -28,6 +28,8 @@ import type {
 } from '../../types/contest'
 import type { DictionaryItem } from '../../types/recommendation'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import AdminWorkspaceHeader from '../../components/common/AdminWorkspaceHeader.vue'
+import WorkspaceSurface from '../../components/common/WorkspaceSurface.vue'
 
 interface ContestForm {
   contest_name: string
@@ -255,17 +257,17 @@ onMounted(() => {
 
 <template>
   <div class="contest-admin-page">
-    <section class="hero-card">
-      <div>
-        <h1>竞赛与届次</h1>
-        <p>竞赛主档记录赛事的稳定信息；每一届的时间、人数与赛题规则在届次下独立配置。</p>
-      </div>
-      <el-button v-if="canCreate" type="primary" @click="openCreate">
-        创建竞赛
-      </el-button>
-    </section>
+    <AdminWorkspaceHeader
+      rounded
+      title="竞赛与届次"
+      description="维护竞赛信息，并进入具体届次配置时间、人数和赛题。"
+    >
+      <template v-if="canCreate" #actions>
+        <el-button type="primary" @click="openCreate">创建竞赛</el-button>
+      </template>
+    </AdminWorkspaceHeader>
 
-    <el-card shadow="never">
+    <WorkspaceSurface padded aria-label="竞赛列表">
       <el-form :inline="true" class="filter-row" @submit.prevent>
         <el-form-item label="竞赛名称/主办方">
           <el-input
@@ -291,36 +293,69 @@ onMounted(() => {
         </el-form-item>
       </el-form>
 
-      <el-table v-loading="loading" :data="contests" border row-key="id">
-        <el-table-column prop="contest_name" label="竞赛名称" min-width="220" />
-        <el-table-column label="系列编码" min-width="180">
-          <template #default="{ row }">
-            <code class="series-code notranslate" translate="no">{{ row.series_code }}</code>
-          </template>
-        </el-table-column>
-        <el-table-column label="级别" width="110">
-          <template #default="{ row }">
-            <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[row.level as ContestLevel] }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="分类" min-width="130">
-          <template #default="{ row }">
-            <el-tag v-if="row.category" effect="plain" type="success">
-              {{ row.category_name || row.category }}
-            </el-tag>
-            <span v-else class="muted-category">未分类</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="organizer" label="主办方" min-width="180">
-          <template #default="{ row }">{{ row.organizer || '未填写' }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑主档</el-button>
-            <el-button link type="primary" @click="openEditions(row)">管理届次</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="desktop-results">
+        <el-table v-loading="loading" :data="contests" row-key="id" class="contest-table">
+          <el-table-column prop="contest_name" label="竞赛名称" min-width="220" />
+          <el-table-column label="系列编码" min-width="180">
+            <template #default="{ row }">
+              <code class="series-code notranslate" translate="no">{{ row.series_code }}</code>
+            </template>
+          </el-table-column>
+          <el-table-column label="级别" width="110">
+            <template #default="{ row }">
+              <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[row.level as ContestLevel] }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="分类" min-width="130">
+            <template #default="{ row }">
+              <el-tag v-if="row.category" effect="plain" type="success">
+                {{ row.category_name || row.category }}
+              </el-tag>
+              <span v-else class="muted-category">未分类</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="organizer" label="主办方" min-width="180">
+            <template #default="{ row }">{{ row.organizer || '未填写' }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="220" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="canUpdate" link type="primary" @click="openEdit(row)">编辑主档</el-button>
+              <el-button link type="primary" @click="openEditions(row)">管理届次</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <div v-loading="loading" class="mobile-results">
+        <article v-for="contest in contests" :key="contest.id" class="contest-card">
+          <div class="contest-card__top">
+            <div>
+              <h3>{{ contest.contest_name }}</h3>
+              <code class="series-code notranslate" translate="no">{{ contest.series_code }}</code>
+            </div>
+            <el-tag effect="plain">{{ CONTEST_LEVEL_LABELS[contest.level] }}</el-tag>
+          </div>
+          <dl>
+            <div>
+              <dt>分类</dt>
+              <dd>
+                <el-tag v-if="contest.category" effect="plain" type="success">
+                  {{ contest.category_name || contest.category }}
+                </el-tag>
+                <span v-else class="muted-category">未分类</span>
+              </dd>
+            </div>
+            <div>
+              <dt>主办方</dt>
+              <dd>{{ contest.organizer || '未填写' }}</dd>
+            </div>
+          </dl>
+          <div class="contest-card__actions">
+            <el-button v-if="canUpdate" plain @click="openEdit(contest)">编辑主档</el-button>
+            <el-button type="primary" @click="openEditions(contest)">管理届次</el-button>
+          </div>
+        </article>
+      </div>
 
       <div class="pagination-row">
         <el-pagination
@@ -334,7 +369,7 @@ onMounted(() => {
           @size-change="handleSearch"
         />
       </div>
-    </el-card>
+    </WorkspaceSurface>
 
     <el-dialog
       v-model="dialogVisible"
@@ -423,48 +458,26 @@ onMounted(() => {
 
 <style scoped>
 .contest-admin-page {
-  padding: 18px;
-}
-
-.hero-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 16px;
-  padding: 28px 30px;
-  border-radius: 18px 18px 18px 5px;
-  color: #f0f5f1;
-  background:
-    radial-gradient(circle at 90% 10%, rgba(216, 186, 112, 0.34), transparent 16rem),
-    linear-gradient(135deg, #143b31, #275b4b);
-}
-
-.hero-card h1 {
-  margin: 7px 0 8px;
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  font-size: 32px;
-  font-weight: 500;
-}
-
-.hero-card p {
-  max-width: 720px;
-  margin: 0;
-  color: rgba(240, 245, 241, 0.72);
-  line-height: 1.7;
-}
-
-.eyebrow {
-  color: #d8ba70 !important;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  display: grid;
+  gap: var(--space-4);
+  width: min(1320px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  box-sizing: border-box;
 }
 
 .filter-row {
   margin-bottom: 4px;
+}
+
+.filter-row :deep(.el-input__wrapper),
+.filter-row :deep(.el-select__wrapper) {
+  min-height: 44px;
+}
+
+.filter-row :deep(.el-button) {
+  min-height: 44px;
 }
 
 .level-select {
@@ -475,6 +488,101 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 18px;
+}
+
+.contest-table {
+  width: 100%;
+  --el-table-border-color: var(--color-border-light);
+  --el-table-header-bg-color: var(--color-bg-subtle);
+  --el-table-row-hover-bg-color: var(--color-bg-subtle);
+  --el-table-header-text-color: var(--color-text-secondary);
+  --el-table-text-color: var(--color-text-primary);
+}
+
+.contest-table :deep(.el-table__inner-wrapper::before) {
+  display: none;
+}
+
+.contest-table :deep(th.el-table__cell) {
+  height: 48px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.contest-table :deep(td.el-table__cell) {
+  height: 64px;
+  vertical-align: middle;
+}
+
+.contest-table :deep(.el-button) {
+  min-height: 44px;
+}
+
+.mobile-results {
+  display: none;
+}
+
+.contest-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.contest-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.contest-card__top > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.contest-card h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  overflow-wrap: anywhere;
+}
+
+.contest-card dl {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.contest-card dl div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.contest-card dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.contest-card dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.contest-card__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.contest-card__actions :deep(.el-button) {
+  width: 100%;
+  min-height: 44px;
+  margin-left: 0;
 }
 
 .full-width {
@@ -501,5 +609,49 @@ onMounted(() => {
   color: #8c9994;
   font-size: 11px;
   line-height: 1.5;
+}
+
+@media (max-width: 820px) {
+  .contest-admin-page {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .desktop-results {
+    display: none;
+  }
+
+  .mobile-results {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .filter-row {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .filter-row :deep(.el-form-item) {
+    display: block;
+    width: 100%;
+    margin-right: 0;
+    margin-bottom: var(--space-3);
+  }
+
+  .filter-row :deep(.el-form-item__content),
+  .filter-row :deep(.el-input),
+  .filter-row :deep(.el-select),
+  .level-select {
+    width: 100%;
+  }
+
+  .pagination-row {
+    justify-content: center;
+  }
+
+  .pagination-row :deep(.el-pagination__total),
+  .pagination-row :deep(.el-pagination__sizes) {
+    display: none;
+  }
 }
 </style>

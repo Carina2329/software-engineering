@@ -89,7 +89,7 @@ async function handleLogout(): Promise<void> {
           plain
           @click="router.push('/admin/team-registration')"
         >
-          报名组织
+          报名与队伍
         </el-button>
         <el-button v-if="adminEntryPath" type="primary" plain @click="router.push(adminEntryPath)">
           组织与权限

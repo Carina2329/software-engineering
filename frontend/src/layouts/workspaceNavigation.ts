@@ -206,7 +206,7 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
     ],
     items: [
       {
-        label: '报名组织',
+        label: '报名与队伍',
         to: '/admin/team-registration',
         routeName: 'admin-team-registration',
         anyPermissions: TEAM_REVIEW_PERMISSIONS,

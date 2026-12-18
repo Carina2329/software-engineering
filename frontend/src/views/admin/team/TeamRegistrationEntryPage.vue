@@ -87,7 +87,7 @@ onMounted(async () => {
       <div class="workspace-heading">
         <div>
           <h2>{{ selectedContest?.contest_name || '选择竞赛与届次' }}</h2>
-          <p>{{ selectedContest?.series_code || '请选择要处理报名组织的竞赛系列。' }}</p>
+          <p>{{ selectedContest?.series_code || '请选择要处理报名与队伍的竞赛系列。' }}</p>
         </div>
         <el-select
           v-model="contestId"
