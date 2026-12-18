@@ -3,6 +3,17 @@ spring:
     active: dev
   application:
     name: contest-agent-platform
+  datasource:
+    hikari:
+      pool-name: ${DB_POOL_NAME:contest-hikari}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:30000}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:600000}
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1800000}
+      validation-timeout: ${DB_POOL_VALIDATION_TIMEOUT_MS:5000}
+      leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:60000}
+      register-mbeans: ${DB_POOL_REGISTER_MBEANS:true}
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
@@ -96,13 +107,13 @@ app:
 
 storage:
   # local：本地磁盘；seaweedfs：SeaweedFS 对象存储
-  type: seaweedfs
-  root: D:/codex/storage
+  type: ${STORAGE_TYPE:seaweedfs}
+  root: ${STORAGE_ROOT:data/storage}
   seaweedfs:
-    endpoint: http://127.0.0.1:8333
-    bucket: contest-files
-    region: us-east-1
+    endpoint: ${SEAWEEDFS_ENDPOINT:http://127.0.0.1:8333}
+    bucket: ${SEAWEEDFS_BUCKET:contest-files}
+    region: ${SEAWEEDFS_REGION:us-east-1}
     # 本地 SeaweedFS 未开启身份认证时留空，使用匿名连接
-    access-key:
-    secret-key:
-    temp-dir: D:/codex/storage/seaweed-temp
+    access-key: ${SEAWEEDFS_ACCESS_KEY:}
+    secret-key: ${SEAWEEDFS_SECRET_KEY:}
+    temp-dir: ${SEAWEEDFS_TEMP_DIR:data/storage/seaweed-temp}
