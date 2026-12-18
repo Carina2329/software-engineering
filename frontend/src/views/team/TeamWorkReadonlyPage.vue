@@ -175,14 +175,17 @@ function back(): void {
 <template>
   <div class="readonly-work-page">
     <PageHeader
+      class="readonly-work-header"
       title="作品版本"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '查看正式提交和撤回的作品版本'"
-      :back-label="fromAdminApproval ? '返回报名终审' : '返回队伍详情'"
-      show-back
       sticky
-      @back="back"
     >
       <StatusTag v-if="canViewReadonly" :label="reviewerLabel" tone="info" />
+      <template #actions>
+        <el-button plain @click="back">
+          {{ fromAdminApproval ? '返回报名终审' : '返回队伍详情' }}
+        </el-button>
+      </template>
     </PageHeader>
 
     <PageState
@@ -290,9 +293,42 @@ function back(): void {
   padding: var(--space-6);
 }
 
+.readonly-work-header {
+  align-items: flex-end;
+}
+
+.readonly-work-page .readonly-work-header :deep(.page-header__actions) {
+  flex: 0 0 auto;
+  width: auto;
+  justify-content: flex-end;
+}
+
+.readonly-work-page .readonly-work-header :deep(.page-header__actions .el-button) {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+}
+
 @media (max-width: 760px) {
   .readonly-work-page {
     padding: var(--space-4);
+  }
+}
+
+@media (max-width: 640px) {
+  .readonly-work-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .readonly-work-page .readonly-work-header :deep(.page-header__actions) {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .readonly-work-page .readonly-work-header :deep(.page-header__actions .el-button) {
+    flex: 0 0 auto;
+    width: auto;
   }
 }
 </style>
