@@ -1,0 +1,257 @@
+{
+  "ok": true,
+  "baseUrl": "http://127.0.0.1:4176",
+  "database": "contest_stage6b_e2e",
+  "user": {
+    "id": "201",
+    "username": "teacher_stage6b",
+    "email": "teacher_stage6b@example.edu",
+    "real_name": "陈老师"
+  },
+  "checks": {
+    "navigation": {
+      "labels": [
+        "首页",
+        "报名确认",
+        "指导队伍"
+      ],
+      "hasReviewTaskEntry": false
+    },
+    "login": {
+      "user": {
+        "id": "201",
+        "username": "teacher_stage6b",
+        "email": "teacher_stage6b@example.edu",
+        "real_name": "陈老师"
+      },
+      "roles": [
+        "TEACHER"
+      ],
+      "relevantPermissions": [
+        "team:list",
+        "submission:list",
+        "team:approve",
+        "team:member:list",
+        "team:view",
+        "submission:view",
+        "file:download"
+      ]
+    },
+    "entryFlow": {
+      "guideTeams": true,
+      "teamDetail": true,
+      "teamId": "5002"
+    },
+    "versionHistory": {
+      "visibleVersions": 2,
+      "submittedVisible": true,
+      "withdrawnVisible": true,
+      "draftHidden": true
+    },
+    "teacherBlindMaterials": {
+      "visibleMaterialCount": 2,
+      "adminOnlyHidden": true,
+      "readOnlyControlsAbsent": true,
+      "legacyFixedMaterialFieldsAbsent": true,
+      "sharedSnapshotComponent": true
+    },
+    "blindDownload": {
+      "filename": "校园能耗优化方案-完整版.txt",
+      "size": 92,
+      "throughUi": true
+    },
+    "backendEnforcement": {
+      "rawSubmissionMaterialCount": 2,
+      "rawVisibility": [
+        "BLIND_REVIEW",
+        "BLIND_REVIEW"
+      ],
+      "adminOnlyNameAndFileIdAbsent": true,
+      "draftSubmissionStatus": 404,
+      "blindFileStatus": 200,
+      "adminOnlyFileStatus": 404
+    },
+    "withdrawnVersion": {
+      "readOnly": true,
+      "blindMaterialVisible": true,
+      "adminOnlyHidden": true
+    }
+  },
+  "layoutResults": [
+    {
+      "page": "teacher-work-history",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-history",
+      "width": 768,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-history",
+      "width": 1024,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-history",
+      "width": 1280,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-history",
+      "width": 1440,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-history",
+      "width": 1920,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-submitted",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-submitted",
+      "width": 768,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-submitted",
+      "width": 1024,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-submitted",
+      "width": 1280,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-submitted",
+      "width": 1440,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-submitted",
+      "width": 1920,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-submitted-materials",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-withdrawn",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "teacher-work-drawer-withdrawn-materials",
+      "width": 375,
+      "issues": []
+    }
+  ],
+  "apiLogs": [
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/captcha?scene=LOGIN",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/menus/current",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/contests?page=1&size=100",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/contests/1/editions?page=1&size=100",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/editions/1/teams?page=1&size=10&sort=-created_at&status=",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/teams/5002/members",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/teams/5002",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/schools?page=1&size=100",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/teams/5002",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/editions/1/submissions?page=1&size=100&team_id=5002",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/submissions/6002",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/files/9001/content",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/submissions/6005",
+      "status": 200
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "screenshots": [
+    "failure-state.png",
+    "teacher-team-detail-1280.png",
+    "teacher-work-drawer-submitted-1024.png",
+    "teacher-work-drawer-submitted-1280.png",
+    "teacher-work-drawer-submitted-1440.png",
+    "teacher-work-drawer-submitted-1920.png",
+    "teacher-work-drawer-submitted-375.png",
+    "teacher-work-drawer-submitted-768.png",
+    "teacher-work-drawer-submitted-materials-1280.png",
+    "teacher-work-drawer-submitted-materials-375.png",
+    "teacher-work-drawer-withdrawn-1280.png",
+    "teacher-work-drawer-withdrawn-375.png",
+    "teacher-work-drawer-withdrawn-materials-375.png",
+    "teacher-work-history-1024.png",
+    "teacher-work-history-1280.png",
+    "teacher-work-history-1440.png",
+    "teacher-work-history-1920.png",
+    "teacher-work-history-375.png",
+    "teacher-work-history-768.png"
+  ]
+}
