@@ -2,9 +2,9 @@ export type AiEntry = 'EDITION_DETAIL' | 'TEAM_DETAIL'
 
 export interface AiChatRequestPayload {
   message: string
-  conversationId?: string | null
-  editionId?: number | string | null
-  teamId?: number | string | null
+  conversation_id?: string | null
+  edition_id?: number | string | null
+  team_id?: number | string | null
   entry?: AiEntry
 }
 
@@ -31,11 +31,11 @@ export interface AiFactsEvent {
 }
 
 export interface AiVerdict {
-  canRegister: boolean
-  registerState: string
+  can_register: boolean
+  register_state: string
   headline: string
-  blockingReasons: string[]
-  asOf: string
+  blocking_reasons: string[]
+  as_of: string
 }
 
 export interface AiCitation {
@@ -166,26 +166,44 @@ export const FACT_LABELS: Record<string, string> = {
 }
 
 export function blockingReasonLabel(code: string): string {
-  return BLOCKING_REASON_LABELS[code] || code
+  return BLOCKING_REASON_LABELS[code] || '未满足条件（以页面提示为准）'
 }
 
 export function nextStepLabel(code: string): string {
   return NEXT_STEP_LABELS[code] || '查看届次详情页或联系管理员'
 }
 
+const EDITION_STATUS_LABELS: Record<string, string> = {
+  DRAFT: '筹备中',
+  REGISTERING: '报名中',
+  SUBMITTING: '作品提交中',
+  REVIEWING: '评审中',
+  PUBLISHING: '结果公示中',
+  ARCHIVED: '已归档'
+}
+
+const QUOTA_STATUS_LABELS: Record<string, string> = {
+  LIMITED: '有限额',
+  UNLIMITED: '不限名额',
+  NO_VERIFIED_SCHOOL: '学校未完成认证',
+  MANAGER: '管理员视图'
+}
+
+function looksLikeCode(value: string): boolean {
+  return /^[A-Z][A-Z0-9_]*$/.test(value)
+}
+
 export function degradeNotice(reason: string | null): string {
   switch (reason) {
-    case 'MODEL_DISABLED':
-      return 'AI 解释暂不可用，以上为规则速查信息。'
     case 'PARSE_FAILED':
-      return 'AI 解释格式异常，已展示可确认信息。'
+      return 'AI 暂时无法整理回答。'
     case 'CONCURRENCY_QUEUE_TIMEOUT':
-      return '当前提问人数较多，先为你展示规则速查信息。'
+      return '当前提问人数较多，先为你展示已核验的规则信息。'
+    case 'MODEL_DISABLED':
     case 'GUARD_REFUSED':
-      return '模型解释未通过引用校验，已展示可确认结论。'
     case 'MODEL_UNAVAILABLE':
     default:
-      return 'AI 解释暂不可用，以上为确定性信息。'
+      return 'AI 暂时无法解释，以下为你展示已核验的信息。'
   }
 }
 
@@ -220,18 +238,21 @@ export function formatFactValue(key: string, value: unknown): string {
     if (status === 'LIMITED') {
       return `已用 ${String(quota.used_teams ?? 0)}/${String(quota.max_teams ?? 0)}，剩余 ${String(quota.remaining_teams ?? 0)}`
     }
-    return JSON.stringify(quota)
+    return QUOTA_STATUS_LABELS[status] || '名额信息以页面为准'
   }
-  if (typeof value === 'string') return value
+  if (key === 'edition_status' && typeof value === 'string') {
+    return EDITION_STATUS_LABELS[value] || '状态以页面为准'
+  }
+  if (typeof value === 'string') {
+    return looksLikeCode(value) ? '以页面显示为准' : value
+  }
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (Array.isArray(value)) return `${value.length} 项`
   const record = value as Record<string, unknown>
   if (typeof record === 'object' && record !== null) {
-    return Object.entries(record)
-      .map(([k, v]) => (typeof v === 'object' ? `${k}: 已配置` : `${k}: ${String(v)}`))
-      .join('；')
+    return '已配置，具体以页面为准'
   }
-  return String(value)
+  return '以页面显示为准'
 }
 
 export interface AiAnswerPart {

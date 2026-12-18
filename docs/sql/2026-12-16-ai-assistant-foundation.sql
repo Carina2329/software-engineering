@@ -151,5 +151,5 @@ FROM sys_role r
 JOIN sys_menu m
   ON m.perms = 'ai:trace:read'
  AND m.deleted = 0
-WHERE r.role_code IN ('ADMIN', 'SCHOOL_ADMIN', 'PROVINCE_ADMIN', 'NATIONAL_ADMIN', 'EVENT_MANAGER')
+WHERE r.role_code = 'ADMIN'
   AND r.deleted = 0;

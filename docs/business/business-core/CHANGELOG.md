@@ -14,11 +14,12 @@
 ## 2026-12-17 - AI 规则与报名助手 v1 登记
 
 - 新增 EP-123 AI 规则与报名助手 SSE 问答、EP-124 回答反馈、EP-125 可用性检查和 EP-126 调用明细只读查询；OpenAPI 与接口汇总升级至 `1.12.0`，接口数调整为 `109`。EP-122 继续保留给 develop 已合并的操作日志详情。
+- EP-123 请求字段统一为 `conversation_id`、`edition_id`、`team_id`；verdict 字段统一为 `can_register`、`register_state`、`blocking_reasons`、`as_of`，与外部 JSON 的 snake_case 约定一致。
 - EP-123 事件顺序固定为 `meta → facts → verdict? → citation* → delta* → done`，异常发送 `error`；回答先经过引用与资格覆盖校验，资格结论只由后端 `checkCanRegister` 生成。
 - `getEditionBrief` 仅在模型 `tool_calls` 阶段由模型真实调用一次并写入 trace（`source=MODEL_TOOL_CALL`），后端不再预先调用；降级路径才补充后端确定性调用。
 - 知识库发布新版本时先切换别名再删除旧版本 chunk；进入删除旧阶段后失败不清理新 chunk，避免新旧版本同时缺失。
 - `ai_call_log.first_byte_ms` 在首个 delta 发出时测量，随后再落库；`ai_call_log`、`ai_message`、`ai_feedback`、`knowledge_doc`、`knowledge_chunk` 由 `docs/sql/2026-12-16-ai-assistant-foundation.sql` 创建。
-- 权限 `ai:trace:read` 在同一 SQL 中登记为隐藏按钮并授予 `ADMIN / SCHOOL_ADMIN / PROVINCE_ADMIN / NATIONAL_ADMIN / EVENT_MANAGER`，回滚脚本为 `docs/sql/2026-12-16-ai-assistant-rollback.sql`。
+- 权限 `ai:trace:read` 在同一 SQL 中登记为隐藏按钮，v1 仅授予 `ADMIN`（EP-126 当前为 ALL 范围、无组织或届次过滤；后续扩展其他管理员前需先为 `ai_call_log` 增加数据范围并做过滤），回滚脚本为 `docs/sql/2026-12-16-ai-assistant-rollback.sql`。
 - 不新增或修改既有业务表，不新增公共错误码；`50001` 继续专指 AI 服务暂不可用。
 
 ## 2026-12-16 - 评审成绩排名导出后端实现

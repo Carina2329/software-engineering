@@ -92,7 +92,7 @@ function dispatchEvent(rawEvent: string, handlers: AiStreamHandlers): void {
     }
     case 'error': {
       const payload = parseJson<AiErrorPayload>(data)
-      handlers.onError?.(payload ?? { code: 50001, message: 'AI 助手暂时不可用', retryable: true })
+      handlers.onError?.(payload ?? { code: 50001, message: 'AI 助手暂时不可用，请稍后重试', retryable: true })
       break
     }
     default:
@@ -103,20 +103,17 @@ function dispatchEvent(rawEvent: string, handlers: AiStreamHandlers): void {
 async function parseErrorResponse(response: Response): Promise<ApiError> {
   const raw = await response.text().catch(() => '')
   const envelope = raw ? parseJson<ErrorEnvelope>(raw) : null
-  if (envelope && typeof envelope.code === 'number') {
-    return new ApiError(envelope.message || '请求失败', {
-      code: envelope.code,
-      status: response.status,
-      traceId: envelope.trace_id,
-    })
-  }
   if (response.status === 429) {
     return new ApiError('提问太频繁了，请稍后再试', { code: 40001, status: 429 })
   }
   if (response.status === 401) {
     return new ApiError('登录已过期，请重新登录', { status: 401 })
   }
-  return new ApiError(`AI 助手暂时不可用（HTTP ${response.status}）`, { status: response.status })
+  return new ApiError('AI 助手暂时不可用，请稍后重试', {
+    code: envelope?.code,
+    status: response.status,
+    traceId: envelope?.trace_id,
+  })
 }
 
 async function requestStream(

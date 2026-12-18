@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { getAiHealth } from '../../../../api/ai'
 import { streamAiChat } from '../../../../api/aiStream'
-import { ApiError, getApiErrorMessage } from '../../../../api/request'
+import { ApiError } from '../../../../api/request'
 import AiComposer from './AiComposer.vue'
 import AiMessageList from './AiMessageList.vue'
 import { degradeNotice } from './aiTypes'
@@ -127,8 +127,14 @@ function applyError(turn: AiAssistantTurn, error: unknown): void {
       turn.retryable = false
       return
     }
+    if (error.status === 400) {
+      turn.status = 'error'
+      turn.errorMessage = '提问内容有误，请修改后重试'
+      turn.retryable = false
+      return
+    }
     turn.status = 'error'
-    turn.errorMessage = getApiErrorMessage(error, 'AI 助手暂时不可用，不影响报名和查看规则')
+    turn.errorMessage = 'AI 助手暂时不可用，请稍后重试'
     turn.retryable = true
     return
   }
@@ -150,9 +156,9 @@ async function sendMessage(text: string): Promise<void> {
 
   const payload: AiChatRequestPayload = {
     message: question,
-    conversationId: conversationId.value,
-    editionId: normalizeId(props.editionId),
-    teamId: normalizeId(props.teamId),
+    conversation_id: conversationId.value,
+    edition_id: normalizeId(props.editionId),
+    team_id: normalizeId(props.teamId),
     entry: props.entry,
   }
 
@@ -185,10 +191,10 @@ async function sendMessage(text: string): Promise<void> {
         }
         scrollToBottomIfNear()
       },
-      onError(error) {
+      onError() {
         turn.status = 'error'
-        turn.errorMessage = error.message || 'AI 助手暂时不可用，请稍后重试'
-        turn.retryable = error.retryable
+        turn.errorMessage = 'AI 助手暂时不可用，请稍后重试'
+        turn.retryable = true
       },
     })
 
@@ -266,7 +272,7 @@ function scrollToBottomIfNear(): void {
             报名资格、截止时间、队伍人数、赛道和材料要求都可以问。回答会带依据；没有依据时会明确说无法确认。
           </p>
           <p class="ai-welcome-caveat">
-            资格结论以后端预检结果为准，AI 只负责解释原因和下一步。
+            资格结论以平台核验结果为准，AI 只负责解释原因和下一步。
           </p>
         </section>
 

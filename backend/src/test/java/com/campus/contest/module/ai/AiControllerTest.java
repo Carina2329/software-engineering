@@ -78,7 +78,7 @@ class AiControllerTest {
         mockMvc.perform(post("/api/v1/ai/chat")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"message":"我们队能不能报名？","conversationId":null,"editionId":12,"teamId":7,"entry":"EDITION_DETAIL"}
+                                {"message":"我们队能不能报名？","conversation_id":null,"edition_id":12,"team_id":7,"entry":"EDITION_DETAIL"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(request().asyncStarted());

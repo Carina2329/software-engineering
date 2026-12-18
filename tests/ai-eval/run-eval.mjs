@@ -111,7 +111,7 @@ async function ask(caseItem, token) {
     },
     body: JSON.stringify({
       message: caseItem.question,
-      editionId: caseItem.edition_id,
+      edition_id: caseItem.edition_id,
     }),
   })
   if (!response.ok) {
@@ -191,10 +191,10 @@ function judge(caseItem, result, summary, trace) {
     if (!summary.verdict) {
       issues.push('缺少 verdict')
     } else {
-      if (typeof summary.verdict.canRegister !== 'boolean') issues.push('verdict.canRegister 缺失')
-      if (typeof summary.verdict.registerState !== 'string') issues.push('verdict.registerState 缺失')
-      if (summary.verdict.canRegister === false && !Array.isArray(summary.verdict.blockingReasons)) {
-        issues.push('verdict.blockingReasons 缺失')
+      if (typeof summary.verdict.can_register !== 'boolean') issues.push('verdict.can_register 缺失')
+      if (typeof summary.verdict.register_state !== 'string') issues.push('verdict.register_state 缺失')
+      if (summary.verdict.can_register === false && !Array.isArray(summary.verdict.blocking_reasons)) {
+        issues.push('verdict.blocking_reasons 缺失')
       }
     }
   }

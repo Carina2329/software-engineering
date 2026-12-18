@@ -25,7 +25,7 @@ const hasMore = computed(() => visibleItems.value.length > 4)
 <template>
   <section v-if="visibleItems.length" class="ai-fact-card">
     <header class="ai-card-title">
-      <span>数据库事实</span>
+      <span>当前报名信息</span>
       <span class="ai-card-meta">{{ formatAsOf(asOf) }}</span>
     </header>
     <dl class="ai-fact-grid">

@@ -29,7 +29,7 @@ function toggle(): void {
     <span class="ai-citation-index">[{{ citation.index }}]</span>
     <span class="ai-citation-body">
       <span class="ai-citation-title">
-        《{{ citation.doc_title }}》v{{ citation.doc_version }}
+        《{{ citation.doc_title }}》第 {{ citation.doc_version }} 版
         <template v-if="citation.section_path"> · {{ citation.section_path }}</template>
         <template v-if="citation.page_no"> · 第 {{ citation.page_no }} 页</template>
       </span>
@@ -37,7 +37,7 @@ function toggle(): void {
         {{ citation.snippet }}
       </span>
       <span v-if="citation.effective_from" class="ai-citation-date">
-        适用版本自 {{ citation.effective_from.slice(0, 10) }}
+        自 {{ citation.effective_from.slice(0, 10) }} 起适用
       </span>
     </span>
   </button>

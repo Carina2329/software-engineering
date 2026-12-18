@@ -7,22 +7,22 @@ const props = defineProps<{
   verdict: AiVerdict
 }>()
 
-const reasons = computed(() => props.verdict.blockingReasons || [])
+const reasons = computed(() => props.verdict.blocking_reasons || [])
 const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)))
 </script>
 
 <template>
   <section
-    :class="['ai-verdict-card', verdict.canRegister ? 'is-allowed' : 'is-blocked']"
+    :class="['ai-verdict-card', verdict.can_register ? 'is-allowed' : 'is-blocked']"
     aria-live="polite"
   >
     <div class="ai-verdict-head">
       <strong>{{ verdict.headline }}</strong>
-      <span class="ai-verdict-badge">后端预检</span>
+      <span class="ai-verdict-badge">平台核验</span>
     </div>
 
-    <div v-if="!verdict.canRegister && reasons.length" class="ai-verdict-reasons">
-      <span>阻断原因：</span>
+    <div v-if="!verdict.can_register && reasons.length" class="ai-verdict-reasons">
+      <span>未满足条件：</span>
       <el-tag
         v-for="reason in reasons"
         :key="reason"
@@ -34,7 +34,7 @@ const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)
       </el-tag>
     </div>
 
-    <div v-if="!verdict.canRegister && steps.length" class="ai-verdict-next">
+    <div v-if="!verdict.can_register && steps.length" class="ai-verdict-next">
       <span class="ai-verdict-next-title">下一步建议</span>
       <ul>
         <li v-for="(step, index) in steps" :key="index">{{ step }}</li>
@@ -42,7 +42,7 @@ const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)
     </div>
 
     <p class="ai-verdict-note">
-      结论由平台报名资格预检生成，AI 仅解释原因。以 {{ formatAsOf(verdict.asOf) }} 数据为准，请以届时页面为准。
+      结论由平台核验生成，AI 仅解释原因。信息截至 {{ formatAsOf(verdict.as_of) }}，请以届时页面为准。
     </p>
   </section>
 </template>

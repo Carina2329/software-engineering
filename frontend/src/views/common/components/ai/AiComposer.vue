@@ -76,7 +76,7 @@ function handleKeydown(event: Event | KeyboardEvent): void {
           :disabled="!canSend"
           @click="submit"
         >
-          {{ sending ? '生成中…' : '发送' }}
+          {{ sending ? '正在回答…' : '发送' }}
         </el-button>
       </div>
     </div>

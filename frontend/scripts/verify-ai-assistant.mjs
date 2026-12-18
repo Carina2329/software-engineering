@@ -342,7 +342,7 @@ function buildChatEvents(body) {
   const baseMeta = {
     trace_id: 'trace-ai-0001',
     conversation_id: 'conv-20261217-0001',
-    message_id: 9001,
+    message_id: '9001',
     model: 'Qwen2.5-7B-Instruct',
     prompt_version: 'ai-rules-v1',
     answer_mode: 'post_validated_stream',
@@ -362,15 +362,15 @@ function buildChatEvents(body) {
       [
         'verdict',
         {
-          canRegister: false,
-          registerState: 'SCHOOL_QUOTA_FULL',
+          can_register: false,
+          register_state: 'OPEN',
           headline: '当前不能报名：学校名额已满',
-          blockingReasons: ['SCHOOL_QUOTA_FULL'],
-          asOf: AS_OF,
+          blocking_reasons: ['SCHOOL_QUOTA_FULL'],
+          as_of: AS_OF,
         },
       ],
       ['citation', CITATION],
-      ['delta', { text: '根据后端预检，你所在学校当前报名名额已满。' }],
+      ['delta', { text: '根据平台核验，你所在学校当前报名名额已满。' }],
       ['delta', { text: '学校名额用满后不再接受新的报名提交[1]。' }],
       ['delta', { text: '建议关注学校是否追加名额，或联系管理员确认。' }],
       [
@@ -397,15 +397,15 @@ function buildChatEvents(body) {
       [
         'verdict',
         {
-          canRegister: true,
-          registerState: 'OK',
+          can_register: true,
+          register_state: 'OPEN',
           headline: '当前可以报名：报名条件已满足',
-          blockingReasons: [],
-          asOf: AS_OF,
+          blocking_reasons: [],
+          as_of: AS_OF,
         },
       ],
       ['citation', CITATION],
-      ['delta', { text: '后端预检显示你所在队伍当前满足报名条件。' }],
+      ['delta', { text: '平台核验显示你所在队伍当前满足报名条件。' }],
       ['delta', { text: '请留意报名截止时间为 2027 年 1 月 14 日 23:59[1]。' }],
       [
         'done',
@@ -996,7 +996,7 @@ async function main() {
         answer: document.querySelector('.ai-answer')?.innerText?.trim() ?? '',
         alert: document.querySelector('.ai-alert')?.innerText?.trim() ?? '',
       }))()`)
-      if (!degraded.notice.includes('AI 解释暂不可用') || !degraded.answer.includes('2027 年 1 月 14 日 23:59') || degraded.alert) {
+      if (!degraded.notice.includes('AI 暂时无法解释') || !degraded.answer.includes('2027 年 1 月 14 日 23:59') || degraded.alert) {
         throw new Error(`Degraded render failed on ${suffix}: ${JSON.stringify(degraded)}`)
       }
       const degradedOverflow = await checkLayout(`degraded-${suffix}`)

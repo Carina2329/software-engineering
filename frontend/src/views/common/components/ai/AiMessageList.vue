@@ -16,8 +16,6 @@ const emit = defineEmits<{
   (event: 'retry', turnId: string): void
 }>()
 
-const showTrace = import.meta.env.DEV
-
 function hasFeedback(turn: AiAssistantTurn): boolean {
   return Boolean(turn.meta?.message_id)
     && ['ok', 'degraded', 'refused'].includes(turn.status)
@@ -35,9 +33,6 @@ function hasFeedback(turn: AiAssistantTurn): boolean {
         <header class="ai-assistant-head">
           <span class="ai-avatar">AI</span>
           <span class="ai-assistant-name">规则助手</span>
-          <span v-if="showTrace && turn.meta" class="ai-trace">
-            trace: {{ turn.meta.trace_id }}
-          </span>
         </header>
 
         <div v-if="turn.status === 'loading'" class="ai-loading">
@@ -165,12 +160,6 @@ function hasFeedback(turn: AiAssistantTurn): boolean {
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-}
-
-.ai-trace {
-  margin-left: auto;
-  color: var(--color-text-muted);
-  font-size: 11px;
 }
 
 .ai-loading {

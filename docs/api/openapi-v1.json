@@ -25,7 +25,7 @@
       "date": "2026-12-17",
       "changes": [
         "新增 EP-123 AI 规则与报名助手 SSE 问答、EP-124 回答反馈、EP-125 可用性检查和 EP-126 调用明细只读查询。",
-        "登记 ai:trace:read 权限；资格结论由后端 checkCanRegister 生成，getEditionBrief 由模型通过真实 tool_calls 调用一次并记录 trace。",
+        "登记 ai:trace:read 权限（v1 仅授予 ADMIN）；EP-123 请求与 verdict 字段统一使用 snake_case；资格结论由后端 checkCanRegister 生成，getEditionBrief 由模型通过真实 tool_calls 调用一次并记录 trace。",
         "知识库新版本发布先切别名再删除旧版 chunk，破坏性阶段失败不清理新 chunk；first_byte_ms 在首个 delta 发出后测量落库。"
       ]
     },
@@ -15443,23 +15443,23 @@
                     "maxLength": 2000,
                     "description": "用户问题，服务端会清理控制字符并 trim"
                   },
-                  "conversationId": {
+                  "conversation_id": {
                     "type": "string",
                     "nullable": true,
                     "maxLength": 64,
                     "description": "会话 ID；为空则新建，非空时必须属于当前用户"
                   },
-                  "editionId": {
+                  "edition_id": {
                     "type": "integer",
                     "format": "int64",
                     "nullable": true,
                     "description": "届次上下文；提供时必须对当前用户可见"
                   },
-                  "teamId": {
+                  "team_id": {
                     "type": "integer",
                     "format": "int64",
                     "nullable": true,
-                    "description": "队伍上下文；必须与 editionId 同时提供并校验归属"
+                    "description": "队伍上下文；必须与 edition_id 同时提供并校验归属"
                   },
                   "entry": {
                     "type": "string",
@@ -15980,7 +15980,7 @@
         },
         "x-endpoint-id": "EP-126",
         "x-permission": "ai:trace:read",
-        "x-data-scope": "ALL（仅返回脱敏摘要）",
+        "x-data-scope": "仅 ADMIN；ALL（仅返回脱敏摘要）",
         "x-idempotency": "否（只读）",
         "x-audit": false,
         "x-tables": [
@@ -17820,7 +17820,7 @@
   "x-project": "AI学科竞赛全流程智能服务平台",
   "x-group": "第6组",
   "x-contract-source": "docs/api/openapi-v1.json",
-  "x-database-tables": 32,
+  "x-database-tables": 37,
   "x-endpoint-count": 109,
   "x-business-baseline": {
     "version": "1.4.1",
