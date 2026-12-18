@@ -1,5 +1,14 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-18 - 阶段 6B 教师材料服务端过滤与公共组件复用
+
+- EP-038 在服务端组装作品详情前按访问角色过滤材料快照：教师等非队长、非管理员访问者只接收 `BLIND_REVIEW` 材料；队长和管理员保持原有完整范围，并继续受作品读取权限约束。
+- 教师响应不再包含 `ADMIN_ONLY` 材料的名称、快照 ID、文件 ID 或原始文件名；过滤发生在读取 `work_file` 和文件主档之前，不能依赖前端隐藏或猜中文件 ID 后下载兜底。
+- 6B 已 rebase 到 `develop@e97deb1`，删除分支里重复的 `SubmittedWorkMaterial*` 定义和旧固定材料字段，统一使用 `WorkSubmissionDetail.materials` 与公共动态材料类型。
+- `TeacherWorkVersionDetail` 只保留教师侧 `BLIND_REVIEW` 且未关闭材料的过滤，并复用 `WorkMaterialSnapshot` 和 `workMaterialCopy.ts` 展示材料、必填状态、链接与下载按钮；不再维护第二套材料渲染和文案。
+- `TeamWorkReadonlyPage` 移除 `PageHeader` 的 `show-back`：教师“返回队伍详情”和管理员“返回报名终审”统一使用页头右侧白底普通按钮；桌面与标题信息区下沿对齐，并给 actions 容器增加 `padding-right: var(--space-6)` 右侧留白；`max-width: 640px` 下重置为 0，按钮位于标题和状态信息下方、左对齐并按内容宽度显示，不修改公共 `PageHeader`。
+- 补充服务层测试，覆盖教师仅返回盲评材料、队长保留管理员材料和角色管理员保留完整材料；完整后端测试 879 项通过、0 失败、97 项按外部依赖开关跳过，`pnpm build` 通过（2489 modules），真实教师与管理员页面完成页头布局、只读材料、盲评下载和管理员材料不可见复验。
+
 ## 2026-12-18 - 阶段 6A 盲评下载名与评委任务页收口
 
 - EP-050 按实际放行的访问关系决定下载响应头文件名：通过 `ASSIGNED + BLIND_REVIEW` 关系访问的评委只获得按 MIME 类型生成的匿名名 `盲评附件-{file_id}.{扩展名}`，不泄露原始文件名；上传人、队长、教师和管理员继续使用原文件名。
