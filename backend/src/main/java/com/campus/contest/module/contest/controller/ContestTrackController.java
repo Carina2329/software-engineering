@@ -61,7 +61,8 @@ public class ContestTrackController {
     public Result<ContestTrackVersionVO> createTrack(
             @PathVariable("edition_id") Long editionId,
             @Valid @RequestBody ContestTrackCreateRequest request,
-            @RequestHeader("Idempotency-Key") String idempotencyKey
+            // 契约必填；Controller 声明 required=false，由 Service#requireIdempotencyKey 统一校验并返回 400 + 10001
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         return Result.ok(trackService.createTrack(editionId, request, idempotencyKey));
     }
@@ -93,7 +94,8 @@ public class ContestTrackController {
     public Result<ContestTopicVersionVO> createTopic(
             @PathVariable("track_id") Long trackId,
             @Valid @RequestBody ContestTopicCreateRequest request,
-            @RequestHeader("Idempotency-Key") String idempotencyKey
+            // 契约必填；Controller 声明 required=false，由 Service#requireIdempotencyKey 统一校验并返回 400 + 10001
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         return Result.ok(trackService.createTopic(trackId, request, idempotencyKey));
     }
