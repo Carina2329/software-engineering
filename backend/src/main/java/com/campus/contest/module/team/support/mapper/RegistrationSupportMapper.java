@@ -221,6 +221,10 @@ public interface RegistrationSupportMapper {
             @Param("editionId") Long editionId
     );
 
+    /**
+     * quotaId 来自当前事务中已校验且加锁的有效名额行（调用方先按 deleted = 0 查询），
+     * 这里按主键原子增减占用数，不再重复拼接 deleted 条件。
+     */
     @Update("""
             UPDATE edition_school_quota
             SET used_teams = used_teams + 1,
@@ -230,6 +234,7 @@ public interface RegistrationSupportMapper {
             """)
     int incrementQuota(@Param("quotaId") Long quotaId);
 
+    /** 同上：quotaId 已在调用方校验有效并加锁，释放占用时按主键递减。 */
     @Update("""
             UPDATE edition_school_quota
             SET used_teams = used_teams - 1,
