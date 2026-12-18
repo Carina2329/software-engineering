@@ -339,7 +339,7 @@ function detailText(material: EditionWorkMaterial): string {
       description="当前修改还没有保存，请按上方提示处理后再试。"
     >
       <template v-if="conflict">
-        <el-button link type="primary" @click="loadPage">重新加载最新配置</el-button>
+        <el-button link type="primary" @click="loadPage">重新加载最新内容</el-button>
       </template>
     </el-alert>
 
@@ -347,7 +347,7 @@ function detailText(material: EditionWorkMaterial): string {
       <div class="toolbar">
         <div>
           <h2>材料清单</h2>
-          <p>完成全部调整后，请在页面底部统一保存。</p>
+          <p>调整完成后，在页面底部统一保存。</p>
         </div>
         <div class="toolbar__actions">
           <StatusTag :label="`${materials.length} / 20 项`" tone="info" />
@@ -412,12 +412,12 @@ function detailText(material: EditionWorkMaterial): string {
               />
             </template>
           </el-table-column>
-          <el-table-column label="评委可见范围" min-width="120">
+          <el-table-column label="可查看范围" min-width="120">
             <template #default="{ row }">
               {{ visibilityLabel(row.visibility) }}
             </template>
           </el-table-column>
-          <el-table-column label="格式与上限" min-width="190">
+          <el-table-column label="填写要求" min-width="190">
             <template #default="{ row }">
               <span class="detail-text">{{ detailText(row) }}</span>
             </template>
@@ -439,9 +439,9 @@ function detailText(material: EditionWorkMaterial): string {
           </div>
           <dl>
             <div><dt>要求</dt><dd>{{ modeLabel(material.material_mode) }}</dd></div>
-            <div><dt>可见范围</dt><dd>{{ visibilityLabel(material.visibility) }}</dd></div>
+            <div><dt>可查看范围</dt><dd>{{ visibilityLabel(material.visibility) }}</dd></div>
             <div><dt>排序</dt><dd>{{ material.sort_no }}</dd></div>
-            <div><dt>格式与上限</dt><dd>{{ detailText(material) }}</dd></div>
+            <div><dt>填写要求</dt><dd>{{ detailText(material) }}</dd></div>
           </dl>
           <div v-if="!readOnly" class="mobile-material-card__actions">
             <el-button
@@ -625,10 +625,8 @@ function detailText(material: EditionWorkMaterial): string {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
 }
 
 .save-bar > div:first-child {
