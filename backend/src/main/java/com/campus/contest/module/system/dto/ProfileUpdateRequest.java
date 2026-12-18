@@ -3,6 +3,9 @@ package com.campus.contest.module.system.dto;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -34,13 +37,24 @@ public class ProfileUpdateRequest {
     public static final String FIELD_SCHOOL_ID = "school_id";
     public static final String FIELD_VERSION = "version";
 
+    // 长度上限与 ProfileServiceImpl 的常量保持一致；均为可选字段（null 不校验），
+    // 角色越界判断仍由 Service 按 presentFields 完成，这里不加 @NotBlank。
+    @Size(max = 32, message = "姓名长度不能超过 32 个字符")
     private String realName;
+    @Size(max = 20, message = "学号长度不能超过 20 个字符")
     private String studentNo;
+    @Size(max = 64, message = "学院长度不能超过 64 个字符")
     private String college;
+    @Size(max = 64, message = "专业长度不能超过 64 个字符")
     private String major;
+    @Size(max = 8, message = "年级长度不能超过 8 个字符")
     private String grade;
+    @Size(max = 32, message = "职称长度不能超过 32 个字符")
     private String title;
     private String schoolId;
+
+    @NotNull(message = "version 不能为空")
+    @Min(value = 0, message = "version 必须为非负整数")
     private Integer version;
 
     /** 请求体中出现过的档案字段名，用于区分“未提交”和“提交了空值” */

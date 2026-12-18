@@ -245,6 +245,62 @@ class RbacHttpAccessTest {
     }
 
     @Test
+    @DisplayName("RBAC DTO 字段级校验：非法 role_code、缺 version、空 role_codes 返回 HTTP 400 + 10001")
+    void rbacRequestDtosAreValidated() throws Exception {
+        MvcResult lowercaseCode = mockMvc.perform(post("/api/v1/roles")
+                .with(authentication(adminAuth()))
+                .with(csrf())
+                .header("Idempotency-Key", "rbac-validation-code-0001")
+                .contentType("application/json")
+                .content("{\"role_code\":\"teacher\",\"role_name\":\"教师\",\"data_scope\":\"SELF\"}")
+        ).andReturn();
+        assertThat(lowercaseCode.getResponse().getStatus()).isEqualTo(400);
+        assertThat(objectMapper.readTree(lowercaseCode.getResponse().getContentAsString())
+                .path("code").asInt()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+
+        MvcResult tooLongName = mockMvc.perform(post("/api/v1/roles")
+                .with(authentication(adminAuth()))
+                .with(csrf())
+                .header("Idempotency-Key", "rbac-validation-name-0001")
+                .contentType("application/json")
+                .content("{\"role_code\":\"TEST_ROLE\",\"role_name\":\"" + "角".repeat(33)
+                        + "\",\"data_scope\":\"SELF\"}")
+        ).andReturn();
+        assertThat(tooLongName.getResponse().getStatus()).isEqualTo(400);
+
+        MvcResult updateMissingVersion = mockMvc.perform(patch("/api/v1/roles/1")
+                .with(authentication(adminAuth()))
+                .with(csrf())
+                .header("Idempotency-Key", "rbac-validation-version-0001")
+                .contentType("application/json")
+                .content("{\"role_name\":\"新名称\"}")
+        ).andReturn();
+        assertThat(updateMissingVersion.getResponse().getStatus()).isEqualTo(400);
+        assertThat(objectMapper.readTree(updateMissingVersion.getResponse().getContentAsString())
+                .path("code").asInt()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+
+        MvcResult permissionsMissingMenuIds = mockMvc.perform(put("/api/v1/roles/1/menus")
+                .with(authentication(adminAuth()))
+                .with(csrf())
+                .header("Idempotency-Key", "rbac-validation-menus-0001")
+                .contentType("application/json")
+                .content("{\"version\":1}")
+        ).andReturn();
+        assertThat(permissionsMissingMenuIds.getResponse().getStatus()).isEqualTo(400);
+
+        MvcResult userAccessEmptyRoles = mockMvc.perform(patch("/api/v1/users/" + STUDENT_B_ID)
+                .with(authentication(adminAuth()))
+                .with(csrf())
+                .header("Idempotency-Key", "rbac-validation-user-0001")
+                .contentType("application/json")
+                .content("{\"role_codes\":[],\"version\":0}")
+        ).andReturn();
+        assertThat(userAccessEmptyRoles.getResponse().getStatus()).isEqualTo(400);
+        assertThat(objectMapper.readTree(userAccessEmptyRoles.getResponse().getContentAsString())
+                .path("code").asInt()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+    }
+
+    @Test
     @DisplayName("管理员可以查询用户列表，分页字段与契约一致")
     void adminCanReadUserPage() throws Exception {
         SysUserDO student = new SysUserDO();
@@ -561,6 +617,11 @@ class RbacHttpAccessTest {
         @Bean
         SessionRevocationService sessionRevocationService() {
             return mock(SessionRevocationService.class);
+        }
+
+        @Bean
+        com.campus.contest.module.contest.service.ContestAuthorizationService contestAuthorizationService() {
+            return mock(com.campus.contest.module.contest.service.ContestAuthorizationService.class);
         }
 
         @Bean
