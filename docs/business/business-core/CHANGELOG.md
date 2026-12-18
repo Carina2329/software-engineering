@@ -6,7 +6,7 @@
 - 教师响应不再包含 `ADMIN_ONLY` 材料的名称、快照 ID、文件 ID 或原始文件名；过滤发生在读取 `work_file` 和文件主档之前，不能依赖前端隐藏或猜中文件 ID 后下载兜底。
 - 6B 已 rebase 到 `develop@e97deb1`，删除分支里重复的 `SubmittedWorkMaterial*` 定义和旧固定材料字段，统一使用 `WorkSubmissionDetail.materials` 与公共动态材料类型。
 - `TeacherWorkVersionDetail` 只保留教师侧 `BLIND_REVIEW` 且未关闭材料的过滤，并复用 `WorkMaterialSnapshot` 和 `workMaterialCopy.ts` 展示材料、必填状态、链接与下载按钮；不再维护第二套材料渲染和文案。
-- `TeamWorkReadonlyPage` 移除 `PageHeader` 的 `show-back`：教师“返回队伍详情”和管理员“返回报名终审”统一使用页头右侧白底普通按钮；桌面与标题信息区下沿对齐，手机端位于标题和状态信息下方、左对齐并按内容宽度显示，不修改公共 `PageHeader`。
+- `TeamWorkReadonlyPage` 移除 `PageHeader` 的 `show-back`：教师“返回队伍详情”和管理员“返回报名终审”统一使用页头右侧白底普通按钮；桌面与标题信息区下沿对齐，并给 actions 容器增加 `padding-right: var(--space-6)` 右侧留白；`max-width: 640px` 下重置为 0，按钮位于标题和状态信息下方、左对齐并按内容宽度显示，不修改公共 `PageHeader`。
 - 补充服务层测试，覆盖教师仅返回盲评材料、队长保留管理员材料和角色管理员保留完整材料；完整后端测试 879 项通过、0 失败、97 项按外部依赖开关跳过，`pnpm build` 通过（2489 modules），真实教师与管理员页面完成页头布局、只读材料、盲评下载和管理员材料不可见复验。
 
 ## 2026-12-17 - 评审成绩排名导出前端实现

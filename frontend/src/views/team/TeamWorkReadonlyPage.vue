@@ -301,6 +301,7 @@ function back(): void {
   flex: 0 0 auto;
   width: auto;
   justify-content: flex-end;
+  padding-right: var(--space-6);
 }
 
 .readonly-work-page .readonly-work-header :deep(.page-header__actions .el-button) {
@@ -324,6 +325,7 @@ function back(): void {
   .readonly-work-page .readonly-work-header :deep(.page-header__actions) {
     width: 100%;
     justify-content: flex-start;
+    padding-right: 0;
   }
 
   .readonly-work-page .readonly-work-header :deep(.page-header__actions .el-button) {
