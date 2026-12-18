@@ -12,6 +12,7 @@ import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.mapper.ContestTopicMapper;
 import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
+import com.campus.contest.module.system.dto.AuthorizationSnapshot;
 import com.campus.contest.module.system.service.AuthorizationSnapshotService;
 import com.campus.contest.module.team.entity.TeamDO;
 import com.campus.contest.module.team.entity.TeamRegistrationDO;
@@ -19,6 +20,7 @@ import com.campus.contest.module.team.enums.TeamStatus;
 import com.campus.contest.module.team.mapper.TeamMapper;
 import com.campus.contest.module.team.mapper.TeamRegistrationMapper;
 import com.campus.contest.module.team.service.TeamAuthorizationService;
+import com.campus.contest.module.team.service.TeamReadScope;
 import com.campus.contest.module.work.dto.WorkFileSetRequest;
 import com.campus.contest.module.work.dto.WorkMaterialUrlUpdateRequest;
 import com.campus.contest.module.work.dto.WorkSubmissionCreateRequest;
@@ -55,11 +57,13 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -424,6 +428,124 @@ class WorkSubmissionServiceImplTest {
                 .containsExactly(1, 2);
         assertThat(captor.getAllValues()).extracting(WorkFileDO::getFileId)
                 .containsExactly(FILE_ID + 1, FILE_ID);
+    }
+
+    @Test
+    void teacherDetailOnlyReturnsBlindReviewMaterials() {
+        WorkSubmissionDO submitted = submission();
+        submitted.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
+        TeamDO team = team();
+        team.setTeacherId(8L);
+        AuthorizationSnapshot teacher = new AuthorizationSnapshot(
+                8L, "teacher", 1, Set.of("TEACHER"),
+                Set.of("submission:view"), Set.of("GUIDED")
+        );
+        stubDetailAccess(
+                submitted, team, 8L, teacher,
+                new TeamReadScope(false, 8L, Set.of(), Set.of(), Set.of())
+        );
+        stubMixedMaterials();
+
+        var response = service.detail(SUBMISSION_ID);
+
+        assertThat(response.materials())
+                .extracting(material -> material.materialName())
+                .containsExactly("主文件");
+        assertThat(response.materials().get(0).files())
+                .extracting(file -> file.fileName())
+                .containsExactly("work.pdf");
+        verify(fileMapper, never()).selectById(FILE_ID + 1);
+    }
+
+    @Test
+    void leaderDetailKeepsAdminOnlyMaterials() {
+        WorkSubmissionDO submitted = submission();
+        submitted.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
+        TeamDO team = team();
+        AuthorizationSnapshot leader = new AuthorizationSnapshot(
+                USER_ID, "leader", 1, Set.of("STUDENT"),
+                Set.of("submission:view"), Set.of("SELF")
+        );
+        stubDetailAccess(
+                submitted, team, USER_ID, leader,
+                new TeamReadScope(false, USER_ID, Set.of(), Set.of(), Set.of())
+        );
+        stubMixedMaterials();
+
+        var response = service.detail(SUBMISSION_ID);
+
+        assertThat(response.materials())
+                .extracting(material -> material.materialName())
+                .containsExactly("主文件", "身份材料");
+        assertThat(response.materials().get(1).files())
+                .extracting(file -> file.fileName())
+                .containsExactly("secret-admin.pdf");
+    }
+
+    @Test
+    void administratorDetailKeepsAdminOnlyMaterials() {
+        WorkSubmissionDO submitted = submission();
+        submitted.setStatus(WorkSubmissionStatus.SUBMITTED.databaseValue());
+        TeamDO team = team();
+        AuthorizationSnapshot administrator = new AuthorizationSnapshot(
+                1L, "admin", 1, Set.of("ADMIN"),
+                Set.of("submission:view"), Set.of("ALL")
+        );
+        stubDetailAccess(
+                submitted, team, 1L, administrator,
+                new TeamReadScope(true, 1L, Set.of(), Set.of(), Set.of())
+        );
+        stubMixedMaterials();
+
+        var response = service.detail(SUBMISSION_ID);
+
+        assertThat(response.materials())
+                .extracting(material -> material.materialName())
+                .containsExactly("主文件", "身份材料");
+        assertThat(response.materials().get(1).files())
+                .extracting(file -> file.fileName())
+                .containsExactly("secret-admin.pdf");
+    }
+
+    private void stubDetailAccess(
+            WorkSubmissionDO submission,
+            TeamDO team,
+            Long userId,
+            AuthorizationSnapshot snapshot,
+            TeamReadScope scope
+    ) {
+        when(submissionMapper.selectById(SUBMISSION_ID)).thenReturn(submission);
+        when(teamMapper.selectById(TEAM_ID)).thenReturn(team);
+        when(editionMapper.selectById(EDITION_ID)).thenReturn(edition());
+        when(currentUserProvider.requireUserId()).thenReturn(userId);
+        when(authorizationSnapshotService.loadRequired(userId)).thenReturn(snapshot);
+        when(teamAuthorizationService.currentReadScope()).thenReturn(scope);
+    }
+
+    private void stubMixedMaterials() {
+        WorkSubmissionMaterialDO blind = snapshot("REQUIRED", "FILE");
+        WorkSubmissionMaterialDO adminOnly = snapshot("REQUIRED", "FILE");
+        adminOnly.setId(SNAPSHOT_ID + 1);
+        adminOnly.setEditionMaterialId(FILE_MATERIAL_ID + 1);
+        adminOnly.setMaterialNameSnapshot("身份材料");
+        adminOnly.setVisibilitySnapshot("ADMIN_ONLY");
+        WorkFileDO blindLink = new WorkFileDO();
+        blindLink.setSubmissionMaterialId(SNAPSHOT_ID);
+        blindLink.setFileId(FILE_ID);
+        WorkFileDO adminLink = new WorkFileDO();
+        adminLink.setSubmissionMaterialId(SNAPSHOT_ID + 1);
+        adminLink.setFileId(FILE_ID + 1);
+        FileDO adminFile = file();
+        adminFile.setId(FILE_ID + 1);
+        adminFile.setOriginalName("secret-admin.pdf");
+        lenient().when(submissionMaterialMapper.selectBySubmissionId(SUBMISSION_ID))
+                .thenReturn(List.of(blind, adminOnly));
+        lenient().when(workFileMapper.selectBySubmissionMaterialId(SNAPSHOT_ID))
+                .thenReturn(List.of(blindLink));
+        lenient().when(workFileMapper.selectBySubmissionMaterialId(SNAPSHOT_ID + 1))
+                .thenReturn(List.of(adminLink));
+        lenient().when(fileMapper.selectById(FILE_ID)).thenReturn(file());
+        lenient().when(fileMapper.selectById(FILE_ID + 1)).thenReturn(adminFile);
     }
 
     private void stubDraftPrerequisites() {
