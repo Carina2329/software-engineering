@@ -8,6 +8,7 @@ import { CSRF_HEADER_NAME, readCsrfToken } from '../auth/csrf'
 import { notifyAuthExpired } from '../auth/events'
 import { clearAuthToken, getAccessToken, setAuthToken } from '../auth/tokenManager'
 import type { AuthTokenData } from '../types/auth'
+import { API_BASE_URL } from './base'
 
 interface ApiEnvelope<T> {
   code: number
@@ -66,7 +67,7 @@ export class ApiError extends Error {
 }
 
 const http = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE_URL,
   timeout: 15000,
   withCredentials: true,
 })
@@ -194,7 +195,7 @@ function normalizeError(error: unknown): ApiError {
 async function performRefresh(): Promise<AuthTokenData> {
   const csrfToken = readCsrfToken()
   const response = await axios.post<ApiEnvelope<AuthTokenData>>(
-    '/api/v1/auth/refresh',
+    `${API_BASE_URL}/auth/refresh`,
     undefined,
     {
       timeout: 15000,

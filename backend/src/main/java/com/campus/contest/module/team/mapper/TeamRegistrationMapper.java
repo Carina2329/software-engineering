@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface TeamRegistrationMapper extends BaseMapper<TeamRegistrationDO> {
 
+    /**
+     * 取该队伍已用过的最大轮次号。
+     * 故意不过滤 deleted = 0：软删除的历史报名仍占用轮次号，
+     * 重新报名必须顺延，避免与 uk_registration_team_round 唯一约束冲突。
+     */
     @Select("""
             SELECT COALESCE(MAX(round_no), 0)
               FROM team_registration
