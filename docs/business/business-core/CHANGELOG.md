@@ -22,6 +22,15 @@
 - 权限 `ai:trace:read` 在同一 SQL 中登记为隐藏按钮，v1 仅授予 `ADMIN`（EP-126 当前为 ALL 范围、无组织或届次过滤；后续扩展其他管理员前需先为 `ai_call_log` 增加数据范围并做过滤），回滚脚本为 `docs/sql/2026-12-16-ai-assistant-rollback.sql`。
 - 不新增或修改既有业务表，不新增公共错误码；`50001` 继续专指 AI 服务暂不可用。
 
+### 2026-12-18 评审整改补充
+
+- 降级与引用校验兜底回答统一改为用户视角文案（平台核验、已核验的信息、页面提示），不再出现“后端确定性结论、阻断原因、数据库速查、引用校验”等开发词。
+- 资格覆盖校验由后端注入的 facts 改为检查模型实际输出的 `DB` segment：必须同时引用 `can_register` 与 `register_state`；同一句同时出现肯定与否定结论一律判为冲突并剔除。
+- EP-123 的 SSE 使用有界线程池与有界队列；并发许可在模型调用前按入队后的剩余排队预算（默认 15 秒）获取，超时或队列满立即降级为 `CONCURRENCY_QUEUE_TIMEOUT`；`SseEmitter` 超时、错误、完成时取消后台任务与模型请求。
+- 知识库检索按 GLOBAL/PROVINCE/CONTEST/EDITION/SCHOOL 五种 scope 做范围过滤，并与届次上下文做 AND 组合；普通用户按本人学校/省份/当前届次命中，管理员按组织/省份/赛事授权命中。
+- 模型单轮 `getEditionBrief` 调用上限为 1；超出上限的 tool call 按对应 `tool_call_id` 回填 `TOOL_CALL_LIMIT_EXCEEDED` 拒绝结果。
+- 面向用户的日期统一按 `Asia/Shanghai` 格式化为“YYYY年M月D日 HH:mm”，不使用 ISO T 格式，也不跟随浏览器本地时区。
+
 ## 2026-12-16 - 评审成绩排名导出后端实现
 
 - 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出；仅授权 `review:result:view` 且具备届次管理范围的用户访问，并要求 `publish_start` 非空且当前时间不早于 `publish_start`。

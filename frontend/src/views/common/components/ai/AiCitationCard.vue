@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { formatUserDate } from './aiTypes'
 import type { AiCitation } from './aiTypes'
 
 const props = defineProps<{
@@ -37,7 +38,7 @@ function toggle(): void {
         {{ citation.snippet }}
       </span>
       <span v-if="citation.effective_from" class="ai-citation-date">
-        自 {{ citation.effective_from.slice(0, 10) }} 起适用
+        自 {{ formatUserDate(citation.effective_from, false) }} 起适用
       </span>
     </span>
   </button>

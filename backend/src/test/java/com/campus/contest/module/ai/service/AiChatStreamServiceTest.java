@@ -25,9 +25,12 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
@@ -59,6 +62,7 @@ class AiChatStreamServiceTest {
     @Mock
     private AiTeamResolver teamResolver;
 
+    private Future<?> executorFuture;
     private AiChatStreamService service;
 
     @BeforeEach
@@ -78,26 +82,21 @@ class AiChatStreamServiceTest {
                 editionService,
                 teamResolver
         );
+        executorFuture = mock(Future.class);
         when(currentUserProvider.requireUserId()).thenReturn(1001L);
-        when(concurrencyLimiter.tryAcquire()).thenReturn(true);
+        when(concurrencyLimiter.queueTimeoutMillis()).thenReturn(15_000L);
+        when(concurrencyLimiter.tryAcquire(anyLong())).thenReturn(true);
         doAnswer(invocation -> {
             Runnable runnable = invocation.getArgument(0);
             runnable.run();
-            return null;
+            return executorFuture;
         }).when(aiExecutor).submit(any(Runnable.class));
     }
 
     @Test
     void call_log_is_persisted_after_first_byte_with_real_first_byte_ms() throws Exception {
-        AiTurn turn = new AiTurn(
-                "trace-1", 1001L, "conv-1", 9001L, AiIntent.RULE_QA,
-                "第一句回答\n第二句回答", List.of(), Map.of("edition_name", "2026 赛季"),
-                null, new GuardStats(0, 0, 2, 0, 0, false, true, List.of(), 0),
-                false, false, null, "OK", null, "qwen2.5-7b",
-                100, 30, 300L, 0L, 500L, "[]", "[]", "v1", List.of()
-        );
-        when(orchestrator.answer(any(AiChatRequest.class), any(), org.mockito.ArgumentMatchers.eq(false)))
-                .thenReturn(turn);
+        when(orchestrator.answer(any(AiChatRequest.class), any(), eq(false)))
+                .thenReturn(turn("trace-1", "OK", null));
 
         SseEmitter emitter = mock(SseEmitter.class);
         service.stream(new AiChatRequest("报名截止时间", null, null, null, "EDITION_DETAIL"), emitter);
@@ -112,5 +111,46 @@ class AiChatStreamServiceTest {
         assertThat(persisted.getTraceId()).isEqualTo("trace-1");
         assertThat(persisted.getFirstByteMs()).isNotNull().isGreaterThanOrEqualTo(0L);
         assertThat(persisted.getTotalMs()).isNotNull().isGreaterThanOrEqualTo(persisted.getFirstByteMs());
+    }
+
+    @Test
+    void queue_timeout_degrades_before_model_call() {
+        when(concurrencyLimiter.tryAcquire(anyLong())).thenReturn(false);
+        when(orchestrator.answer(any(AiChatRequest.class), any(), eq(true)))
+                .thenReturn(turn("trace-2", "DEGRADED", "MODEL_DISABLED"));
+
+        SseEmitter emitter = mock(SseEmitter.class);
+        service.stream(new AiChatRequest("报名截止时间", null, null, null, "EDITION_DETAIL"), emitter);
+
+        ArgumentCaptor<AiCallLogDO> captor = ArgumentCaptor.forClass(AiCallLogDO.class);
+        verify(callLogMapper).insert(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo("DEGRADED");
+        // 并发许可按剩余排队预算获取：入队后最多等待 15 秒预算。
+        verify(concurrencyLimiter).tryAcquire(anyLong());
+    }
+
+    @Test
+    void disconnect_cancels_background_task() {
+        when(orchestrator.answer(any(AiChatRequest.class), any(), eq(false)))
+                .thenReturn(turn("trace-3", "OK", null));
+
+        SseEmitter emitter = mock(SseEmitter.class);
+        service.stream(new AiChatRequest("报名截止时间", null, null, null, "EDITION_DETAIL"), emitter);
+
+        ArgumentCaptor<Runnable> completion = ArgumentCaptor.forClass(Runnable.class);
+        verify(emitter).onCompletion(completion.capture());
+        completion.getValue().run();
+
+        verify(executorFuture).cancel(true);
+    }
+
+    private AiTurn turn(String traceId, String status, String degradeReason) {
+        return new AiTurn(
+                traceId, 1001L, "conv-1", 9001L, AiIntent.RULE_QA,
+                "第一句回答\n第二句回答", List.of(), Map.of("edition_name", "2026 赛季"),
+                null, new GuardStats(0, 0, 2, 0, 0, false, true, List.of(), 0),
+                false, degradeReason != null, degradeReason, status, null, "qwen2.5-7b",
+                100, 30, 300L, 0L, 500L, "[]", "[]", "v1", List.of()
+        );
     }
 }

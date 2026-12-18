@@ -26,12 +26,26 @@ public class LocalConcurrencyLimiter {
     }
 
     public boolean tryAcquire() {
+        return tryAcquire(queueTimeout.toMillis());
+    }
+
+    /**
+     * 按剩余排队预算获取并发许可；预算耗尽立即返回 false，保证 15 秒排队降级可触发。
+     */
+    public boolean tryAcquire(long timeoutMillis) {
+        if (timeoutMillis <= 0) {
+            return semaphore.tryAcquire();
+        }
         try {
-            return semaphore.tryAcquire(queueTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            return semaphore.tryAcquire(timeoutMillis, TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             return false;
         }
+    }
+
+    public long queueTimeoutMillis() {
+        return queueTimeout.toMillis();
     }
 
     public void release() {

@@ -15,88 +15,126 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * 不同角色检索知识库时的可见性过滤测试。
+ * 知识库五种 scope 的可见性过滤测试。
+ *
+ * <p>覆盖 GLOBAL / PROVINCE / CONTEST / EDITION / SCHOOL 的命中条件、
+ * 届次上下文的 AND 条件，以及不同角色之间的越权边界。</p>
  */
 class ElasticsearchKnowledgeIndexGatewayTest {
 
     private final JacksonJsonpMapper mapper = new JacksonJsonpMapper();
     private final ElasticsearchKnowledgeIndexGateway gateway = new ElasticsearchKnowledgeIndexGateway(
             mock(ElasticsearchClient.class),
-            new com.campus.contest.module.search.service.SearchSecurityQueryBuilder(),
             mock(AiProperties.class)
     );
 
     @Test
-    void student_with_school_sees_public_and_own_school_docs_only() {
+    void student_sees_global_public_own_school_own_province_and_current_edition() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
         criteria.setViewerSchoolId(1001L);
         criteria.setViewerProvinceCode(510000L);
 
-        Query security = securityFilter(criteria);
-        String json = JsonpUtils.toJsonString(security, mapper);
+        String json = JsonpUtils.toJsonString(scopeFilter(criteria, 12L), mapper);
 
-        assertThat(security.isBool()).isTrue();
-        assertThat(json).contains("PUBLIC", "SCHOOL", "PROVINCE", "1001", "510000");
-        assertThat(json).doesNotContain("UNLISTED");
-        assertThat(json).contains("REGISTERING", "SUBMITTING", "REVIEWING", "PUBLISHING");
+        assertThat(json).contains("GLOBAL", "PUBLIC");
+        assertThat(json).contains("SCHOOL", "school_id", "1001");
+        assertThat(json).contains("PROVINCE", "province_code", "510000");
+        assertThat(json).contains("CONTEST", "EDITION", "edition_id", "12");
     }
 
     @Test
-    void student_without_school_only_sees_public_docs() {
+    void student_without_school_or_province_only_sees_global_and_current_edition() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
 
-        Query security = securityFilter(criteria);
-        String json = JsonpUtils.toJsonString(security, mapper);
+        String json = JsonpUtils.toJsonString(scopeFilter(criteria, 12L), mapper);
 
-        assertThat(json).contains("PUBLIC");
-        assertThat(json).doesNotContain("\"SCHOOL\"", "\"PROVINCE\"", "UNLISTED");
+        assertThat(json).contains("GLOBAL", "PUBLIC", "CONTEST", "EDITION", "12");
+        assertThat(json).doesNotContain("\"school_id\"", "\"province_code\"");
     }
 
     @Test
-    void non_global_manager_also_sees_global_public_knowledge_docs() {
+    void student_without_edition_context_has_no_contest_or_edition_scope() {
+        ContestAccessCriteria criteria = new ContestAccessCriteria();
+        criteria.setViewerSchoolId(1001L);
+
+        String json = JsonpUtils.toJsonString(scopeFilter(criteria, null), mapper);
+
+        assertThat(json).contains("GLOBAL", "PUBLIC", "SCHOOL", "1001");
+        assertThat(json).doesNotContain("\"CONTEST\"", "\"EDITION\"");
+    }
+
+    @Test
+    void non_global_manager_only_sees_authorized_organization_province_and_edition() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
         criteria.setManager(true);
         criteria.setGlobal(false);
         criteria.setOrganizationIds(List.of(5001L));
         criteria.setProvinceCodes(List.of(510000L));
+        criteria.setEventIds(List.of(12L));
 
-        Query security = securityFilter(criteria);
-        String json = JsonpUtils.toJsonString(security, mapper);
+        String json = JsonpUtils.toJsonString(scopeFilter(criteria, 12L), mapper);
 
-        assertThat(security.isBool()).isTrue();
-        assertThat(security.bool().should()).hasSize(2);
-        assertThat(json).contains("GLOBAL", "PUBLIC", "owner_org_id", "5001", "province_code", "510000");
+        assertThat(json).contains("GLOBAL", "PUBLIC");
+        assertThat(json).contains("CONTEST", "owner_org_id", "5001");
+        assertThat(json).contains("PROVINCE", "province_code", "510000");
+        assertThat(json).contains("EDITION", "12");
+        assertThat(json).doesNotContain("\"school_id\"");
     }
 
     @Test
-    void non_global_manager_with_empty_scope_can_still_read_global_public_docs() {
+    void non_global_manager_without_scope_still_reads_global_public_only() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
         criteria.setManager(true);
         criteria.setGlobal(false);
 
-        Query security = securityFilter(criteria);
-        String json = JsonpUtils.toJsonString(security, mapper);
+        String json = JsonpUtils.toJsonString(scopeFilter(criteria, null), mapper);
 
-        assertThat(security.isBool()).isTrue();
         assertThat(json).contains("GLOBAL", "PUBLIC");
-        assertThat(json).contains("match_none");
+        assertThat(json).doesNotContain("\"CONTEST\"", "\"PROVINCE\"", "\"EDITION\"", "\"SCHOOL\"");
     }
 
     @Test
-    void global_manager_is_not_restricted_by_security_filter() {
+    void global_manager_is_not_restricted_by_scope_filter() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
         criteria.setManager(true);
         criteria.setGlobal(true);
 
-        Query security = securityFilter(criteria);
+        Query scope = scopeFilter(criteria, 12L);
 
-        assertThat(security.isMatchAll()).isTrue();
+        assertThat(scope.isMatchAll()).isTrue();
     }
 
-    private Query securityFilter(ContestAccessCriteria criteria) {
+    @Test
+    void edition_context_is_an_and_condition_with_scope_visibility() {
+        ContestAccessCriteria criteria = new ContestAccessCriteria();
+        criteria.setViewerSchoolId(1001L);
+
         List<Query> filters = gateway.buildFilters(
-                new KnowledgeSearchQuery("报名截止时间", List.of(), criteria, null, 5));
+                new KnowledgeSearchQuery("报名截止时间", List.of(), criteria, 12L, 5));
+
         assertThat(filters).hasSize(2);
+        String scopeJson = JsonpUtils.toJsonString(filters.get(0), mapper);
+        String editionJson = JsonpUtils.toJsonString(filters.get(1), mapper);
+        assertThat(scopeJson).contains("GLOBAL", "SCHOOL", "1001");
+        assertThat(editionJson).contains("edition_id", "12");
+        // 届次上下文同时允许与届次无关（没有 edition_id 字段）的文档。
+        assertThat(editionJson).contains("exists");
+    }
+
+    @Test
+    void no_edition_context_keeps_single_scope_filter() {
+        ContestAccessCriteria criteria = new ContestAccessCriteria();
+        criteria.setViewerProvinceCode(510000L);
+
+        List<Query> filters = gateway.buildFilters(
+                new KnowledgeSearchQuery("报名规则", List.of(), criteria, null, 5));
+
+        assertThat(filters).hasSize(1);
+    }
+
+    private Query scopeFilter(ContestAccessCriteria criteria, Long editionId) {
+        List<Query> filters = gateway.buildFilters(
+                new KnowledgeSearchQuery("报名截止时间", List.of(), criteria, editionId, 5));
         return filters.get(0);
     }
 }

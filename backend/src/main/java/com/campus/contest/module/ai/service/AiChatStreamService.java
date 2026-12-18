@@ -29,7 +29,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * SSE 流式服务：参数/归属校验 → 限流 → 异步编排 → 落库 → 按事件顺序下发。
@@ -100,16 +104,56 @@ public class AiChatStreamService {
             traceId = TraceContext.startTrace();
         }
         String finalTraceId = traceId;
-        aiExecutor.submit(() -> run(request, userId, finalTraceId, emitter));
+        long enqueueAt = System.currentTimeMillis();
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        Future<?> future;
+        try {
+            future = aiExecutor.submit(() -> run(request, userId, finalTraceId, emitter, cancelled, enqueueAt));
+        } catch (RejectedExecutionException rejected) {
+            // 有界队列已满：立即降级，避免请求在队列里无限等待。
+            emitRejected(request, userId, finalTraceId, emitter, enqueueAt);
+            return;
+        }
+        emitter.onTimeout(() -> {
+            cancelled.set(true);
+            future.cancel(true);
+            try {
+                emitter.complete();
+            } catch (Exception ignored) {
+                // 客户端可能已断开
+            }
+        });
+        emitter.onError(error -> {
+            cancelled.set(true);
+            future.cancel(true);
+        });
+        emitter.onCompletion(() -> {
+            cancelled.set(true);
+            future.cancel(true);
+        });
     }
 
-    private void run(AiChatRequest request, Long userId, String traceId, SseEmitter emitter) {
+    private void run(
+            AiChatRequest request,
+            Long userId,
+            String traceId,
+            SseEmitter emitter,
+            AtomicBoolean cancelled,
+            long enqueueAt
+    ) {
         long taskStart = System.currentTimeMillis();
         boolean acquired = false;
         AiTurn turn = null;
         long[] firstByteHolder = {-1L};
         try {
-            acquired = concurrencyLimiter.tryAcquire();
+            if (cancelled.get()) {
+                return;
+            }
+            long budget = concurrencyLimiter.queueTimeoutMillis() - (System.currentTimeMillis() - enqueueAt);
+            acquired = concurrencyLimiter.tryAcquire(budget);
+            if (cancelled.get()) {
+                return;
+            }
             turn = orchestrator.answer(request, traceId, !acquired);
             if (!acquired) {
                 turn = new AiTurn(
@@ -123,6 +167,9 @@ public class AiChatStreamService {
                 );
             }
             persistMessages(request, turn);
+            if (cancelled.get()) {
+                return;
+            }
             emit(turn, emitter, taskStart, firstByteHolder);
             // 先发出首个 delta（或 done）并记录真实首字节耗时，再写入调用日志。
             persistCallLog(
@@ -131,6 +178,9 @@ public class AiChatStreamService {
                     System.currentTimeMillis() - taskStart
             );
         } catch (Exception exception) {
+            if (cancelled.get()) {
+                return;
+            }
             if (turn != null) {
                 try {
                     persistCallLog(
@@ -161,6 +211,47 @@ public class AiChatStreamService {
             if (acquired) {
                 concurrencyLimiter.release();
             }
+            try {
+                emitter.complete();
+            } catch (Exception ignored) {
+                // 客户端可能已断开
+            }
+        }
+    }
+
+    /**
+     * 队列已满时的立即降级：不进入模型，直接返回已核验信息提示。
+     */
+    private void emitRejected(
+            AiChatRequest request,
+            Long userId,
+            String traceId,
+            SseEmitter emitter,
+            long enqueueAt
+    ) {
+        long taskStart = System.currentTimeMillis();
+        String conversationId = StringUtils.hasText(request.conversationId())
+                ? request.conversationId().trim()
+                : UUID.randomUUID().toString();
+        AiTurn turn = new AiTurn(
+                traceId, userId, conversationId, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(),
+                null, "当前提问人数较多，先为你展示已核验的规则信息。",
+                List.of(), Map.of(), null,
+                new GuardStats(0, 0, 0, 0, 0, false, true, List.of(), 0),
+                false, true, "CONCURRENCY_QUEUE_TIMEOUT", "DEGRADED", null,
+                properties.getChatModel(), 0, 0, 0,
+                System.currentTimeMillis() - taskStart, System.currentTimeMillis() - taskStart,
+                "[]", "{}", properties.getPromptVersion(), List.of()
+        );
+        long[] firstByteHolder = {-1L};
+        try {
+            persistMessages(request, turn);
+            emit(turn, emitter, taskStart, firstByteHolder);
+            persistCallLog(turn, resolveFirstByteMs(firstByteHolder, taskStart),
+                    System.currentTimeMillis() - taskStart);
+        } catch (Exception exception) {
+            log.warn("AI rejected stream failed: {}", exception.getClass().getSimpleName());
+        } finally {
             try {
                 emitter.complete();
             } catch (Exception ignored) {

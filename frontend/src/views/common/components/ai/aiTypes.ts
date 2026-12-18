@@ -125,8 +125,8 @@ export const BLOCKING_REASON_LABELS: Record<string, string> = {
   DEADLINE_PASSED: '报名已截止',
   REGISTRATION_NOT_OPEN: '报名尚未开始',
   TEAM_SIZE_INVALID: '队伍人数不符合要求',
-  TEAM_NOT_FOUND: '尚未创建或加入队伍',
-  NO_TEAM: '尚未创建或加入队伍',
+  TEAM_NOT_FOUND: '尚未创建队伍',
+  NO_TEAM: '尚未创建队伍',
   TEAM_AMBIGUOUS: '存在多支队伍，需要指定队伍',
   NEED_EDITION: '尚未指定比赛届次',
   SCHOOL_NOT_VERIFIED: '学校未完成认证',
@@ -144,7 +144,7 @@ export const NEXT_STEP_LABELS: Record<string, string> = {
   DEADLINE_PASSED: '等待下一届报名或查看届次详情',
   REGISTRATION_NOT_OPEN: '留意届次详情页的报名开放时间',
   TEAM_SIZE_INVALID: '到队伍详情页调整队伍人数后重试',
-  NO_TEAM: '先到队伍页创建队伍并邀请成员',
+  NO_TEAM: '先到队伍页创建队伍并维护成员信息',
   SCHOOL_NOT_VERIFIED: '先完善学校认证信息，或联系管理员',
   TEACHER_NOT_CONFIRMED: '提醒指导教师完成确认',
   TRACK_REQUIRED: '在报名面板中选择赛道后重新提交'
@@ -207,12 +207,44 @@ export function degradeNotice(reason: string | null): string {
   }
 }
 
-export function formatAsOf(value: string | null | undefined): string {
+const SHANGHAI_DATE_TIME = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+})
+
+const SHANGHAI_DATE = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric'
+})
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(T|$)/
+
+function formatShanghai(date: Date, withTime: boolean): string {
+  const parts = (withTime ? SHANGHAI_DATE_TIME : SHANGHAI_DATE).formatToParts(date)
+  const valueOf = (type: string): string => parts.find((part) => part.type === type)?.value ?? ''
+  const base = `${valueOf('year')}年${Number(valueOf('month'))}月${Number(valueOf('day'))}日`
+  return withTime ? `${base} ${valueOf('hour')}:${valueOf('minute')}` : base
+}
+
+/**
+ * 统一按 Asia/Shanghai 输出用户可读时间，不使用 ISO T 格式，也不跟随浏览器本地时区。
+ */
+export function formatUserDate(value: string | null | undefined, withTime = true): string {
   if (!value) return '当前数据'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  const pad = (num: number): string => String(num).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return formatShanghai(date, withTime)
+}
+
+export function formatAsOf(value: string | null | undefined): string {
+  return formatUserDate(value, true)
 }
 
 export function formatFactValue(key: string, value: unknown): string {
@@ -244,6 +276,9 @@ export function formatFactValue(key: string, value: unknown): string {
     return EDITION_STATUS_LABELS[value] || '状态以页面为准'
   }
   if (typeof value === 'string') {
+    if (ISO_DATE_PATTERN.test(value)) {
+      return formatUserDate(value, value.includes('T'))
+    }
     return looksLikeCode(value) ? '以页面显示为准' : value
   }
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)

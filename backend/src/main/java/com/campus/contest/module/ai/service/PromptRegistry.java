@@ -21,8 +21,10 @@ public class PromptRegistry {
 
     public String systemPrompt(boolean eligibilityIntent) {
         String eligibilityRule = eligibilityIntent
-                ? "本题是资格类问题。后端已经生成确定性 verdict（能报/不能报），你只负责解释阻断原因和下一步怎么做；"
+                ? "本题是资格类问题。平台已经生成 verdict（能否报名），你只负责解释未满足的条件和下一步怎么做；"
                 + "严禁自行输出“能报/不能报/可以报名/不可以报名”等结论，也不要改写 verdict。"
+                + "必须至少输出一个 kind=DB 的 segment，fact_keys 同时包含 can_register 与 register_state，"
+                + "并据此解释原因。"
                 : "";
         return """
                 你是学科竞赛平台的规则与报名助手。只能依据本轮提供的【知识库片段】和【数据库事实】回答，

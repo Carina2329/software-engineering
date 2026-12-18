@@ -13,13 +13,13 @@ import co.elastic.clients.elasticsearch.core.search.Hit;
 import com.campus.contest.ai.config.AiProperties;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
+import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.knowledge.model.BulkIndexResult;
 import com.campus.contest.module.knowledge.model.IndexVerifyResult;
 import com.campus.contest.module.knowledge.model.KnowledgeIndexDocument;
 import com.campus.contest.module.knowledge.model.KnowledgeSearchHit;
 import com.campus.contest.module.knowledge.model.KnowledgeSearchQuery;
 import com.campus.contest.module.knowledge.model.KnowledgeSearchResult;
-import com.campus.contest.module.search.service.SearchSecurityQueryBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
@@ -40,8 +40,8 @@ import java.util.Set;
  * 基于 Elasticsearch 的知识库索引网关。
  *
  * <p>索引写入使用幂等 _id，校验同时检查 _bulk 每个 item 的 errors 与 _id 集合差集；
- * 检索请求的安全过滤直接复用 {@link SearchSecurityQueryBuilder}，保证与竞赛搜索
- * 使用同一套可见性规则。</p>
+ * 检索使用知识库独立的五种 scope 过滤（GLOBAL/PROVINCE/CONTEST/EDITION/SCHOOL），
+ * 不复用竞赛搜索的文档可见性字段，避免两套语义互相污染。</p>
  */
 @Slf4j
 @Component
@@ -49,7 +49,6 @@ import java.util.Set;
 public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway {
 
     private final ElasticsearchClient elasticsearchClient;
-    private final SearchSecurityQueryBuilder securityQueryBuilder;
     private final AiProperties properties;
 
     @Override
@@ -239,41 +238,93 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
         }
     }
 
+    /**
+     * 知识库最终过滤：范围可见性（OR）与届次上下文（AND）同时生效。
+     *
+     * <p>五种 scope 的规则：</p>
+     * <ul>
+     *   <li>GLOBAL：scope_type=GLOBAL 且 visibility=PUBLIC，所有登录用户可见；</li>
+     *   <li>PROVINCE：scope_type=PROVINCE 且 province_code 命中本人省份（管理员为授权省份集合）；</li>
+     *   <li>SCHOOL：scope_type=SCHOOL 且 school_id 命中本人学校；</li>
+     *   <li>CONTEST：管理员按 owner_org_id 授权；普通用户在届次上下文内按 edition_id 命中；</li>
+     *   <li>EDITION：管理员按 edition_id 授权；普通用户在届次上下文内按当前 edition_id 命中。</li>
+     * </ul>
+     *
+     * <p>带届次上下文时再 AND 一个条件：只保留该届次文档或与届次无关的文档，
+     * 避免其他届次的 EDITION/CONTEST 文档混入结果。</p>
+     */
     List<Query> buildFilters(KnowledgeSearchQuery query) {
         List<Query> filters = new ArrayList<>();
-        filters.add(knowledgeSecurityQuery(query));
+        filters.add(scopeVisibilityQuery(query));
         if (query.editionId() != null) {
-            List<Query> editionClauses = List.of(
-                    Query.of(q -> q.term(term -> term
-                            .field("edition_id")
-                            .value(FieldValue.of(String.valueOf(query.editionId()))))),
-                    terms("scope_type", List.of("GLOBAL", "PROVINCE"))
-            );
-            filters.add(anyOf(editionClauses));
-        } else {
-            filters.add(terms("scope_type", List.of("GLOBAL", "PROVINCE")));
+            filters.add(editionContextQuery(query.editionId()));
         }
         return filters;
     }
 
-    /**
-     * 知识库检索安全过滤。
-     *
-     * <p>非全局管理员复用 {@link SearchSecurityQueryBuilder} 时只匹配其组织/省份/赛事范围，
-     * 不会包含 {@code owner_org_id=null} 的 GLOBAL/PUBLIC 知识文档；这里显式补一个
-     * 「GLOBAL 且 PUBLIC」分支，避免省级/校级/赛事管理员检索不到全局规则。</p>
-     */
-    private Query knowledgeSecurityQuery(KnowledgeSearchQuery query) {
-        Query base = securityQueryBuilder.build(query.criteria());
-        if (query.criteria() != null && query.criteria().isManager() && !query.criteria().isGlobal()) {
-            Query globalPublic = Query.of(q -> q.bool(bool -> bool
-                    .filter(terms("scope_type", List.of("GLOBAL")))
-                    .filter(Query.of(term -> term.term(value -> value
-                            .field("visibility")
-                            .value(FieldValue.of("PUBLIC")))))));
-            return anyOf(List.of(base, globalPublic));
+    private Query scopeVisibilityQuery(KnowledgeSearchQuery query) {
+        ContestAccessCriteria criteria = query.criteria();
+        if (criteria != null && criteria.isManager() && criteria.isGlobal()) {
+            return Query.of(q -> q.matchAll(matchAll -> matchAll));
         }
-        return base;
+        List<Query> clauses = new ArrayList<>();
+        // GLOBAL 规则对所有登录用户开放，但必须是 PUBLIC。
+        clauses.add(Query.of(q -> q.bool(bool -> bool
+                .filter(term("scope_type", "GLOBAL"))
+                .filter(term("visibility", "PUBLIC")))));
+        if (criteria != null && criteria.isManager()) {
+            if (!criteria.getOrganizationIds().isEmpty()) {
+                clauses.add(Query.of(q -> q.bool(bool -> bool
+                        .filter(term("scope_type", "CONTEST"))
+                        .filter(terms("owner_org_id", stringValues(criteria.getOrganizationIds()))))));
+            }
+            if (!criteria.getProvinceCodes().isEmpty()) {
+                clauses.add(Query.of(q -> q.bool(bool -> bool
+                        .filter(term("scope_type", "PROVINCE"))
+                        .filter(terms("province_code", stringValues(criteria.getProvinceCodes()))))));
+            }
+            if (!criteria.getEventIds().isEmpty()) {
+                clauses.add(Query.of(q -> q.bool(bool -> bool
+                        .filter(term("scope_type", "EDITION"))
+                        .filter(terms("edition_id", stringValues(criteria.getEventIds()))))));
+            }
+            return anyOf(clauses);
+        }
+        if (criteria != null) {
+            if (criteria.getViewerSchoolId() != null) {
+                clauses.add(Query.of(q -> q.bool(bool -> bool
+                        .filter(term("scope_type", "SCHOOL"))
+                        .filter(term("school_id", String.valueOf(criteria.getViewerSchoolId()))))));
+            }
+            if (criteria.getViewerProvinceCode() != null) {
+                clauses.add(Query.of(q -> q.bool(bool -> bool
+                        .filter(term("scope_type", "PROVINCE"))
+                        .filter(term("province_code", String.valueOf(criteria.getViewerProvinceCode()))))));
+            }
+        }
+        if (query.editionId() != null) {
+            clauses.add(Query.of(q -> q.bool(bool -> bool
+                    .filter(term("scope_type", "CONTEST"))
+                    .filter(term("edition_id", String.valueOf(query.editionId()))))));
+            clauses.add(Query.of(q -> q.bool(bool -> bool
+                    .filter(term("scope_type", "EDITION"))
+                    .filter(term("edition_id", String.valueOf(query.editionId()))))));
+        }
+        return anyOf(clauses);
+    }
+
+    /** 届次上下文：该届次文档，或与届次无关（edition_id 不存在）的文档。 */
+    private Query editionContextQuery(Long editionId) {
+        Query sameEdition = Query.of(q -> q.term(term -> term
+                .field("edition_id")
+                .value(FieldValue.of(String.valueOf(editionId)))));
+        Query editionAgnostic = Query.of(q -> q.bool(bool -> bool
+                .mustNot(mustNot -> mustNot.exists(exists -> exists.field("edition_id")))));
+        return anyOf(List.of(sameEdition, editionAgnostic));
+    }
+
+    private List<String> stringValues(List<Long> values) {
+        return values.stream().map(String::valueOf).toList();
     }
 
     private Query anyOf(List<Query> clauses) {
@@ -287,6 +338,12 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
                 .field(field)
                 .terms(termValues -> termValues.value(
                         values.stream().map(FieldValue::of).toList()))));
+    }
+
+    private Query term(String field, String value) {
+        return Query.of(q -> q.term(term -> term
+                .field(field)
+                .value(FieldValue.of(value))));
     }
 
     private List<KnowledgeSearchHit> toHits(SearchResponse<KnowledgeIndexDocument> response) {

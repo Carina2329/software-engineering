@@ -67,9 +67,42 @@ class EligibilityVerdictTest {
         EligibilityCoverageValidator.CoverageResult result = validator.validate(
                 verdict,
                 builder.facts(verdict),
-                List.of(new ModelSegment("DB", "你们现在可以报名。", List.of(), List.of("can_register")))
+                List.of(new ModelSegment("DB", "你们现在可以报名。", List.of(),
+                        List.of("can_register", "register_state")))
         );
         assertThat(result.covered()).isTrue();
         assertThat(result.conflictingSegmentIndexes()).containsExactly(0);
+    }
+
+    @Test
+    void coverage_validator_treats_both_positive_and_negative_as_conflict() {
+        EligibilityVerdict verdict = builder.build(
+                new RegistrationEligibilityResult(false, "DEADLINE_PASSED", "报名已截止",
+                        null, null, null, null, null),
+                "2026-12-16T10:00:00+08:00"
+        );
+        EligibilityCoverageValidator.CoverageResult result = validator.validate(
+                verdict,
+                builder.facts(verdict),
+                List.of(new ModelSegment("DB", "你们可以报名，但当前不能报名。", List.of(),
+                        List.of("can_register", "register_state")))
+        );
+        assertThat(result.conflictingSegmentIndexes()).containsExactly(0);
+    }
+
+    @Test
+    void coverage_validator_requires_model_segments_to_cover_conclusion() {
+        EligibilityVerdict verdict = builder.build(
+                new RegistrationEligibilityResult(true, "ALLOW", null,
+                        null, 11L, 2L, 3, 1),
+                "2026-12-16T10:00:00+08:00"
+        );
+        EligibilityCoverageValidator.CoverageResult result = validator.validate(
+                verdict,
+                builder.facts(verdict),
+                List.of(new ModelSegment("TRANSITION", "请查看页面提示。", List.of(), List.of()))
+        );
+        assertThat(result.covered()).isFalse();
+        assertThat(result.missingFactKeys()).contains("can_register", "register_state");
     }
 }

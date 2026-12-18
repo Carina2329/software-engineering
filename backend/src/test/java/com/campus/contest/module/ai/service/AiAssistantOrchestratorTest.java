@@ -139,7 +139,7 @@ class AiAssistantOrchestratorTest {
         assertThat(turn.degraded()).isTrue();
         assertThat(turn.status()).isEqualTo("DEGRADED");
         assertThat(turn.degradeReason()).isEqualTo("MODEL_UNAVAILABLE");
-        assertThat(turn.answer()).contains("AI 解释暂不可用").contains("当前不能报名：学校名额已满");
+        assertThat(turn.answer()).contains("AI 暂时无法解释").contains("当前不能报名：学校名额已满");
         assertThat(turn.verdict()).isNotNull();
     }
 
@@ -161,7 +161,8 @@ class AiAssistantOrchestratorTest {
                 new ChatCompletionResult(
                         """
                         {"segments":[
-                          {"kind":"DOC","text":"报名截止时间为 2027 年 1 月 14 日 23:59。","chunk_ids":["c1"]}
+                          {"kind":"DOC","text":"报名截止时间为 2027 年 1 月 14 日 23:59。","chunk_ids":["c1"]},
+                          {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state"]}
                         ]}
                         """,
                         80, 20, 120
@@ -220,12 +221,93 @@ class AiAssistantOrchestratorTest {
 
         assertThat(turn.status()).isEqualTo("DEGRADED");
         assertThat(turn.degradeReason()).isEqualTo("MODEL_DISABLED");
-        assertThat(turn.answer()).contains("2026 赛季").contains("2027-01-14T23:59:00");
+        assertThat(turn.answer()).contains("2026 赛季").contains("2027年1月14日 23:59");
+        assertThat(turn.answer()).doesNotContain("2027-01-14T23:59:00");
         verify(toolRegistry, org.mockito.Mockito.times(1))
                 .execute(eq("getEditionBrief"), any(ToolRequest.class));
         assertThat(turn.toolSummaryJson()).contains("\"tool\":\"getEditionBrief\"")
                 .contains("\"source\":\"BACKEND_FORCED\"");
         verify(chatModelClient, never()).complete(any(ChatCompletionRequest.class));
+    }
+
+    @Test
+    void extra_tool_calls_beyond_limit_are_rejected_with_tool_call_id() throws Exception {
+        stubEligibilityTools(false, "DEADLINE_PASSED", "报名已截止");
+        AiTool editionBrief = mock(AiTool.class);
+        when(editionBrief.modelDefinition()).thenReturn(Map.of(
+                "type", "function",
+                "function", Map.of("name", "getEditionBrief")
+        ));
+        when(toolRegistry.all()).thenReturn(Map.of("getEditionBrief", editionBrief));
+        when(chatModelClient.complete(any(ChatCompletionRequest.class))).thenReturn(
+                new ChatCompletionResult(
+                        null,
+                        List.of(
+                                new ToolCall("call_1", "getEditionBrief", "{\"editionId\":12}"),
+                                new ToolCall("call_2", "getEditionBrief", "{\"editionId\":12}")
+                        ),
+                        60, 12, 150, "tool_calls"
+                ),
+                new ChatCompletionResult(
+                        """
+                        {"segments":[
+                          {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state"]}
+                        ]}
+                        """,
+                        80, 20, 120
+                )
+        );
+
+        AiTurn turn = orchestrator.answer(request("我们队能不能报名？", 12L), "trace-9", false);
+
+        assertThat(turn.toolSummaryJson()).contains("TOOL_CALL_LIMIT_EXCEEDED");
+        var summary = objectMapper.readTree(turn.toolSummaryJson());
+        long editionBriefCount = 0;
+        for (var item : summary) {
+            if ("getEditionBrief".equals(item.path("tool").asText())) {
+                editionBriefCount++;
+            }
+        }
+        assertThat(editionBriefCount).isEqualTo(2);
+
+        ArgumentCaptor<ChatCompletionRequest> captor = ArgumentCaptor.forClass(ChatCompletionRequest.class);
+        verify(chatModelClient, org.mockito.Mockito.times(2)).complete(captor.capture());
+        assertThat(captor.getAllValues().get(1).messages()).anySatisfy(message -> {
+            assertThat(message.role()).isEqualTo("tool");
+            assertThat(message.toolCallId()).isEqualTo("call_2");
+        });
+    }
+
+    @Test
+    void degraded_answer_uses_user_facing_wording() {
+        stubEligibilityTools(false, "SCHOOL_QUOTA_FULL", "学校名额已满");
+        when(chatModelClient.complete(any(ChatCompletionRequest.class)))
+                .thenThrow(new RuntimeException("model down"));
+
+        AiTurn turn = orchestrator.answer(request("我们队能不能报名？", 12L), "trace-7", false);
+
+        assertThat(turn.status()).isEqualTo("DEGRADED");
+        assertThat(turn.answer()).contains("AI 暂时无法解释");
+        assertUserFacing(turn.answer());
+    }
+
+    @Test
+    void guard_fallback_answer_uses_user_facing_wording() {
+        stubEligibilityTools(false, "DEADLINE_PASSED", "报名已截止");
+        when(chatModelClient.complete(any(ChatCompletionRequest.class))).thenReturn(new ChatCompletionResult(
+                """
+                {"segments":[
+                  {"kind":"DB","text":"你们现在可以报名。","fact_keys":["can_register"]}
+                ]}
+                """,
+                80, 20, 200
+        ));
+
+        AiTurn turn = orchestrator.answer(request("我们队能不能报名？", 12L), "trace-8", false);
+
+        assertThat(turn.status()).isEqualTo("DEGRADED");
+        assertThat(turn.answer()).contains("当前不能报名：报名已截止");
+        assertUserFacing(turn.answer());
     }
 
     @Test
@@ -256,6 +338,15 @@ class AiAssistantOrchestratorTest {
                 .thenReturn(new ToolResult("checkCanRegister", eligibilityFacts, verdict));
         lenient().when(toolRegistry.execute(eq("getEditionBrief"), any(ToolRequest.class)))
                 .thenReturn(new ToolResult("getEditionBrief", Map.of("edition_name", "2026 赛季")));
+    }
+
+    private void assertUserFacing(String answer) {
+        assertThat(answer)
+                .doesNotContain("后端确定性")
+                .doesNotContain("阻断原因")
+                .doesNotContain("数据库速查")
+                .doesNotContain("引用校验")
+                .doesNotContain("模型解释");
     }
 
     private AiChatRequest request(String message, Long editionId) {

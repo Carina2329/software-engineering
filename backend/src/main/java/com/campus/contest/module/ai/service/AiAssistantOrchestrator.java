@@ -31,6 +31,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,7 +54,12 @@ public class AiAssistantOrchestrator {
 
     private static final String MODEL_TOOL_EDITION_BRIEF = "getEditionBrief";
     private static final Set<String> MODEL_CALLABLE_TOOLS = Set.of(MODEL_TOOL_EDITION_BRIEF);
-    private static final int MAX_MODEL_TOOL_CALLS = 2;
+    private static final int MAX_MODEL_TOOL_CALLS = 1;
+
+    /** 用户可读时间统一按 Asia/Shanghai 输出，不使用 ISO T 格式。 */
+    private static final DateTimeFormatter USER_TIME_FORMAT = DateTimeFormatter
+            .ofPattern("yyyy年M月d日 HH:mm")
+            .withZone(ZoneId.of("Asia/Shanghai"));
 
     private final AiProperties properties;
     private final IntentRouter intentRouter;
@@ -122,7 +131,7 @@ public class AiAssistantOrchestrator {
         if (retrieval.chunks().isEmpty() && facts.isEmpty() && verdict == null) {
             return refusedTurn(
                     userId, conversationId, messageId, actualTraceId, intent,
-                    "当前知识库无法确认该问题，请查看届次详情页或联系管理员，或补充更具体的比赛届次信息。",
+                    "这个问题我暂时无法确认，请查看届次详情页，或补充具体的比赛名称后再问我。",
                     facts, verdict, start, "NO_EVIDENCE"
             );
         }
@@ -157,8 +166,8 @@ public class AiAssistantOrchestrator {
             );
             if (guarded.stats().refused()) {
                 String fallbackAnswer = eligibilityIntent && verdict != null
-                        ? verdict.headline() + "\n模型解释未通过引用校验，以上为后端确定性结论，请按阻断原因修正后重试。"
-                        : "当前知识库无法确认该问题，请查看届次详情页或联系管理员。";
+                        ? verdict.headline() + "\n这部分解释我暂时无法确认，以上是平台核验的结论。请按页面提示完善未满足的条件后再试。"
+                        : "这个问题我暂时无法确认，请查看届次详情页或联系管理员。";
                 boolean degraded = eligibilityIntent && verdict != null;
                 return new AiTurn(
                         actualTraceId, userId, conversationId, messageId, intent,
@@ -175,7 +184,7 @@ public class AiAssistantOrchestrator {
                 );
             }
             String answer = guarded.answer().isBlank()
-                    ? "当前知识库无法确认该问题，请查看届次详情页或联系管理员。"
+                    ? "这个问题我暂时无法确认，请查看届次详情页或联系管理员。"
                     : guarded.answer();
             long total = System.currentTimeMillis() - start;
             return new AiTurn(
@@ -261,7 +270,14 @@ public class AiAssistantOrchestrator {
             int executed = 0;
             for (ToolCall call : first.toolCalls()) {
                 if (executed >= MAX_MODEL_TOOL_CALLS) {
-                    break;
+                    // 超出上限的 tool call 也要按 tool_call_id 回填拒绝结果，避免模型侧出现悬空调用。
+                    toolSummary.add(toolSummaryItem(
+                            call.name(), false, 0, 0,
+                            "TOOL_CALL_LIMIT_EXCEEDED",
+                            "MODEL_TOOL_CALL", call.id()));
+                    answerContext.add(ChatMessage.toolResult(
+                            call.id(), "{\"error\":\"TOOL_CALL_LIMIT_EXCEEDED\"}"));
+                    continue;
                 }
                 if (!MODEL_CALLABLE_TOOLS.contains(call.name())) {
                     toolSummary.add(toolSummaryItem(
@@ -485,9 +501,9 @@ public class AiAssistantOrchestrator {
             boolean eligibilityIntent
     ) {
         if (eligibilityIntent && verdict != null) {
-            return "AI 解释暂不可用，以下为后端确定性资格结论：\n"
+            return "AI 暂时无法解释，以下为平台核验的结论：\n"
                     + verdict.headline()
-                    + "\n请按阻断原因修正后重试，或查看届次详情页。";
+                    + "\n请按页面提示完善未满足的条件，或查看届次详情页。";
         }
         List<String> lines = new ArrayList<>();
         appendFactLine(lines, facts, "edition_name", "比赛届次");
@@ -498,9 +514,9 @@ public class AiAssistantOrchestrator {
         appendFactLine(lines, facts, "max_team_size", "最多人数");
         appendFactLine(lines, facts, "max_teams_per_teacher", "教师指导上限");
         if (lines.isEmpty()) {
-            return "当前知识库无法确认该问题，请查看届次详情页或联系管理员。";
+            return "这个问题我暂时无法确认，请查看届次详情页或联系管理员。";
         }
-        return "AI 解释暂不可用，以下为数据库速查信息：\n- "
+        return "AI 暂时无法解释，以下为你展示已核验的信息：\n- "
                 + String.join("\n- ", lines)
                 + "\n请以届次详情页为准。";
     }
@@ -514,7 +530,26 @@ public class AiAssistantOrchestrator {
         if (value instanceof Map<?, ?> map && key.equals("my_school_quota")) {
             return;
         }
-        lines.add(label + "：" + value);
+        lines.add(label + "：" + userReadable(value));
+    }
+
+    /**
+     * 统一按 Asia/Shanghai 输出用户可读时间，避免降级回答出现 ISO T 格式或跟随浏览器时区。
+     */
+    private String userReadable(Object value) {
+        String text = String.valueOf(value);
+        if (text.matches("\\d{4}-\\d{2}-\\d{2}T.*")) {
+            try {
+                return USER_TIME_FORMAT.format(OffsetDateTime.parse(text));
+            } catch (Exception ignored) {
+                try {
+                    return USER_TIME_FORMAT.format(LocalDateTime.parse(text));
+                } catch (Exception ignoredSecond) {
+                    return text;
+                }
+            }
+        }
+        return text;
     }
 
     private Map<String, Object> toolSummaryItem(

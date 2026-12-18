@@ -23,6 +23,10 @@ public class EligibilityCoverageValidator {
     private static final Pattern POSITIVE_CONCLUSION = Pattern.compile(
             "(可以|能够|能|符合).{0,8}(报名|报)"
     );
+    /** 否定词先剔除，避免把“不能报名”里的“能报名”误判成肯定结论。 */
+    private static final Pattern NEGATION_WORDS = Pattern.compile(
+            "(不能|不可以|无法|不得|不符合|不可|未能|未通过|未)"
+    );
 
     public CoverageResult validate(
             EligibilityVerdict verdict,
@@ -55,6 +59,21 @@ public class EligibilityCoverageValidator {
                 }
             }
         }
+        // 结论覆盖必须由模型实际输出的 segment 承担，不能只看后端自己注入的 facts。
+        Set<String> modelFactKeys = new LinkedHashSet<>();
+        if (segments != null) {
+            for (com.campus.contest.ai.guard.ModelSegment segment : segments) {
+                if ("DB".equals(segment.kind()) && segment.factKeys() != null) {
+                    modelFactKeys.addAll(segment.factKeys());
+                }
+            }
+        }
+        if (!modelFactKeys.contains(EligibilityVerdictBuilder.FACT_CAN_REGISTER)) {
+            missing.add(EligibilityVerdictBuilder.FACT_CAN_REGISTER);
+        }
+        if (!modelFactKeys.contains(EligibilityVerdictBuilder.FACT_REGISTER_STATE)) {
+            missing.add(EligibilityVerdictBuilder.FACT_REGISTER_STATE);
+        }
         return new CoverageResult(missing.isEmpty(), List.copyOf(missing), conflicts);
     }
 
@@ -63,11 +82,16 @@ public class EligibilityCoverageValidator {
             return false;
         }
         boolean negative = NEGATIVE_CONCLUSION.matcher(text).find();
-        boolean positive = POSITIVE_CONCLUSION.matcher(text).find();
-        if (verdict.canRegister()) {
-            return negative && !text.contains("不能报名的其他条件");
+        String withoutNegation = NEGATION_WORDS.matcher(text).replaceAll("");
+        boolean positive = POSITIVE_CONCLUSION.matcher(withoutNegation).find();
+        if (negative && positive) {
+            // 同一句里同时出现“能报名”和“不能报名”视为冲突，不能因为双向命中而放行。
+            return true;
         }
-        return positive && !negative;
+        if (verdict.canRegister()) {
+            return negative;
+        }
+        return positive;
     }
 
     public record CoverageResult(
