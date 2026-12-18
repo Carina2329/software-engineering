@@ -12,9 +12,10 @@ import {
   getEditionWorkPolicyConfig,
   listEditionRubrics,
 } from '../../../api/review'
-import PageHeader from '../../../components/common/PageHeader.vue'
+import AdminWorkspaceHeader from '../../../components/common/AdminWorkspaceHeader.vue'
 import PageState from '../../../components/common/PageState.vue'
 import StatusTag from '../../../components/common/StatusTag.vue'
+import WorkspaceSurface from '../../../components/common/WorkspaceSurface.vue'
 import ReviewWorkDetailDrawer from '../../../components/review/ReviewWorkDetailDrawer.vue'
 import ReviewWorkspaceHeader from '../../../components/review/ReviewWorkspaceHeader.vue'
 import ReviewWorkspaceTabs from '../../../components/review/ReviewWorkspaceTabs.vue'
@@ -631,24 +632,18 @@ onMounted(async () => {
 
 <template>
   <div class="review-page">
-    <el-alert
-      v-if="loadError"
-      class="review-load-error"
-      type="error"
-      show-icon
-      :closable="false"
-      :title="LOAD_ERROR_TITLE"
-    >
-      <el-button type="primary" plain @click="reloadPage">重新加载</el-button>
-    </el-alert>
+    <template v-if="workspace">
+      <el-alert
+        v-if="loadError"
+        class="review-load-error"
+        type="error"
+        show-icon
+        :closable="false"
+        :title="LOAD_ERROR_TITLE"
+      >
+        <el-button type="primary" plain @click="reloadPage">重新加载</el-button>
+      </el-alert>
 
-    <PageState
-      v-if="loading && !workspace"
-      state="loading"
-      title="正在加载评审数据"
-    />
-
-    <template v-else-if="workspace">
       <section class="review-masthead">
         <ReviewWorkspaceHeader
           :contest-name="workspace.contestName"
@@ -667,7 +662,7 @@ onMounted(async () => {
         />
       </section>
 
-      <div class="review-workspace-surface">
+      <WorkspaceSurface class="review-workspace-surface">
         <section
           v-if="activeTab !== 'ranking'"
           class="review-summary-band"
@@ -747,22 +742,42 @@ onMounted(async () => {
           title="当前账号暂无可查看的评审页签"
           description="如有疑问，请联系赛事管理员。"
         />
-      </div>
+      </WorkspaceSurface>
     </template>
 
-    <template v-else-if="!loadError">
-      <PageHeader
+    <template v-else>
+      <AdminWorkspaceHeader
+        rounded
         title="作品与评审"
-        eyebrow="评审工作"
-        subtitle="处理评审运行任务，或进入成绩排名与归档届次。"
+        description="选择竞赛届次，安排评委并查看评审进度和成绩排名。"
       />
 
-      <template v-if="listItems.length">
-        <section class="edition-list-section">
-          <div class="edition-list-heading">
-            <h2>评审工作列表</h2>
-            <p>优先展示有待办、待处理较多、临近公示的届次。</p>
+      <WorkspaceSurface class="review-entry-surface">
+        <header class="review-entry-heading">
+          <div>
+            <h2>选择要处理的评审届次</h2>
+            <p v-if="loading">正在整理可处理的评审届次</p>
+            <p v-else-if="loadError">评审数据暂时无法加载</p>
+            <p v-else>共 {{ listItems.length }} 个可进入的评审届次</p>
           </div>
+        </header>
+
+        <PageState
+          v-if="loading"
+          state="loading"
+          title="正在加载评审数据"
+        />
+
+        <PageState
+          v-else-if="loadError"
+          state="error"
+          :title="LOAD_ERROR_TITLE"
+          description="请检查网络连接，或稍后重新加载。"
+          retry-text="重新加载"
+          @retry="reloadPage"
+        />
+
+        <template v-else-if="listItems.length">
           <div class="edition-work-list">
             <article
               v-for="item in listItems"
@@ -796,16 +811,17 @@ onMounted(async () => {
               </el-button>
             </article>
           </div>
-        </section>
-      </template>
-      <PageState
-        v-else
-        state="empty"
-        title="暂无可处理的评审届次"
-        :description="canEnterWorkspace
-          ? '当前没有可进入的评审运行或归档届次。'
-          : '当前账号没有可用的评委分配、评审进度或成绩排名权限。'"
-      />
+        </template>
+
+        <PageState
+          v-else
+          state="empty"
+          title="暂无可处理的评审届次"
+          :description="canEnterWorkspace
+            ? '当前没有可进入的评审运行或归档届次。'
+            : '当前账号没有可用的评委分配、评审进度或成绩排名权限。'"
+        />
+      </WorkspaceSurface>
     </template>
 
     <ReviewWorkDetailDrawer
@@ -861,12 +877,6 @@ onMounted(async () => {
 
 .review-workspace-surface {
   display: grid;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
 }
 
 .review-summary-band {
@@ -980,23 +990,21 @@ onMounted(async () => {
   box-shadow: none;
 }
 
-.edition-list-section {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
+.review-entry-heading {
+  padding: var(--space-5) var(--space-5) var(--space-4);
 }
 
-.edition-list-heading h2,
-.edition-list-heading p {
+.review-entry-heading h2,
+.review-entry-heading p {
   margin: 0;
 }
 
-.edition-list-heading h2 {
+.review-entry-heading h2 {
   color: var(--color-text-primary);
   font-size: var(--font-size-lg);
 }
 
-.edition-list-heading p {
+.review-entry-heading p {
   margin-top: var(--space-1);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
@@ -1004,7 +1012,8 @@ onMounted(async () => {
 
 .edition-work-list {
   display: grid;
-  gap: var(--space-3);
+  gap: 0;
+  border-top: 1px solid var(--color-border-light);
 }
 
 .edition-work-card {
@@ -1013,11 +1022,13 @@ onMounted(async () => {
   align-items: center;
   gap: var(--space-5);
   min-width: 0;
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
+  min-height: 96px;
+  padding: var(--space-4) var(--space-5);
+  box-sizing: border-box;
+}
+
+.edition-work-card + .edition-work-card {
+  border-top: 1px solid var(--color-border-light);
 }
 
 .edition-work-card.has-review-stats {
@@ -1034,15 +1045,17 @@ onMounted(async () => {
 }
 
 .edition-work-card__main p {
-  color: var(--color-primary);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-regular);
 }
 
 .edition-work-card__main h3 {
   margin-top: var(--space-1);
   color: var(--color-text-primary);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
 }
 
@@ -1051,9 +1064,10 @@ onMounted(async () => {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+  margin-top: 6px;
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
 }
 
 .edition-work-card__stats {
@@ -1103,6 +1117,10 @@ onMounted(async () => {
   .review-page {
     gap: var(--space-3);
     padding: var(--space-3);
+  }
+
+  .review-entry-heading {
+    padding: var(--space-4) var(--space-4) var(--space-3);
   }
 
   .review-summary-band {

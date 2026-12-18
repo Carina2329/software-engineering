@@ -43,11 +43,11 @@ withDefaults(defineProps<{
 
 <style scoped>
 .admin-list-page {
-  width: 100%;
-  max-width: 1280px;
+  width: min(1320px, 100%);
   min-width: 0;
   margin: 0 auto;
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  box-sizing: border-box;
 }
 
 .admin-list-card {
@@ -56,7 +56,7 @@ withDefaults(defineProps<{
   border-color: var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
-  box-shadow: 0 8px 24px rgb(23 53 46 / 0.05);
+  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
 }
 
 .admin-list-card :deep(.el-card__header) {
@@ -140,6 +140,15 @@ withDefaults(defineProps<{
 .admin-list-card__content :deep(.el-table td.el-table__cell) {
   height: 64px;
   padding-block: 12px;
+}
+
+.admin-list-card__content :deep(.el-table--border .el-table__cell) {
+  border-right: 0;
+}
+
+.admin-list-card__content :deep(.el-table--border::after),
+.admin-list-card__content :deep(.el-table__inner-wrapper::before) {
+  display: none;
 }
 
 .admin-list-card__footer {

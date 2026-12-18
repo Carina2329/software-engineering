@@ -101,7 +101,17 @@ export const adminChildRoutes: RouteRecordRaw[] = [
   {
     path: 'team-approvals',
     name: 'admin-team-approvals',
-    component: () => import('../views/admin/team/TeamApprovalPage.vue'),
+    redirect: (to) => {
+      const editionId = typeof to.query.edition_id === 'string'
+        ? to.query.edition_id
+        : ''
+      return editionId
+        ? {
+            name: 'admin-team-registration',
+            query: { edition_id: editionId, tab: 'approval' },
+          }
+        : { name: 'admin-team-registration' }
+    },
     meta: {
       requiresAuth: true,
       permissions: ['team:approve'],
@@ -111,7 +121,7 @@ export const adminChildRoutes: RouteRecordRaw[] = [
   {
     path: 'team-registration',
     name: 'admin-team-registration',
-    component: () => import('../views/admin/team/TeamRegistrationEntryPage.vue'),
+    component: () => import('../views/admin/team/TeamRegistrationWorkspacePage.vue'),
     meta: {
       requiresAuth: true,
       anyPermissions: ['team:approve', 'team:eligibility:manage'],
@@ -161,7 +171,13 @@ export const adminChildRoutes: RouteRecordRaw[] = [
   {
     path: 'editions/:editionId/entry-grants',
     name: 'admin-entry-grants',
-    component: () => import('../views/admin/team/EntryGrantManagementPage.vue'),
+    redirect: (to) => ({
+      name: 'admin-team-registration',
+      query: {
+        edition_id: String(to.params.editionId ?? ''),
+        tab: 'grants',
+      },
+    }),
     meta: {
       requiresAuth: true,
       permissions: ['team:eligibility:manage'],
