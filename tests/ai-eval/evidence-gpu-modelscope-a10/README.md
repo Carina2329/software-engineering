@@ -139,8 +139,8 @@ nohup vllm serve /mnt/workspace/models/Qwen3-8B-AWQ \
 
 ```
 INFO Initial profiling/warmup run took 0.10 s
-INFO Available KV cache memory: 8.47 GiB
-INFO GPU KV cache size: 61,648 tokens
+INFO Available KV cache memory: 9.47 GiB
+INFO GPU KV cache size: 68,960 tokens
 INFO Maximum concurrency for 8,192 tokens per request: 7.53x
 INFO Graph capturing finished in 8 secs, took 0.62 GiB
 INFO: Uvicorn running on http://0.0.0.0:8000
@@ -189,6 +189,21 @@ nohup python emb_server.py > logs/emb.log 2>&1 &
 ---
 
 ## 五、验证结果（真实模型，非替身）
+
+### 5.0 验证边界（模型侧 ≠ 系统端到端）
+
+本节所有结果都是**模型侧验证**：直接 `curl` 模型服务，验证模型本身能否按 OpenAI 协议发起并消费 `tool_calls`、是否逐帧流式、首帧时延与向量维度。
+
+以下属于**系统端到端验证**，本环境**均未执行**：
+
+- 后端 `AiModelClient` 对 `tool_calls` 的解析、二次请求拼装与 `role=tool` 回填；
+- 后端真实工具 `getEditionBrief` 的执行与 `source=MODEL_TOOL_CALL` trace 记录（模型侧已用真实工具 schema 验证发起与消费，见 §5.7；后端执行链路仍未验证）；
+- `PromptRegistry` 的 `{"segments":[...]}` 输出约束、`OutputCitationGuard` 的 DOC/DB/TRANSITION 校验；
+- `EligibilityCoverageValidator` 与 `verdict` 覆盖；
+- 后端 EP-123 SSE 事件序列（`meta → facts → verdict? → citation* → delta* → done`）；
+- `ai_call_log` / EP-126 中 `first_byte_ms` 的落库一致性。
+
+因此本记录只证明“该模型在这套 GPU 环境具备被后端使用的基础能力”，不能替代系统端到端验收。
 
 ### 5.1 vLLM 服务
 
@@ -285,6 +300,18 @@ $ curl -X POST http://127.0.0.1:8001/v1/embeddings \
 
 ✅ 1024 维归一化向量正常返回，`device="cuda"`，与 vLLM 共存无 OOM。
 
+### 5.7 后端真实工具 `getEditionBrief`（2026-12-18 追加）
+
+在 `tool_choice=auto` 下，把后端真实工具定义（名称、描述、`editionId: integer` schema）传给模型：
+
+```text
+finish: tool_calls | calls: 1 | name: getEditionBrief | args: {"editionId": 12} | editionId: 12 int
+```
+
+补 `role=tool` 的工具结果后，模型输出队人数 3/5、教师上限 2、学校名额 15/13/2，自动核对全部为 True。
+
+结论：模型能按后端真实工具 schema 主动调用并消费结构化事实。但这仍是模型侧验证——没有经过后端 `AiModelClient`、工具执行、`PromptRegistry`、`OutputCitationGuard`、`EligibilityCoverageValidator`、EP-123 SSE 与 trace 落库。完整原始记录见 `evidence-toolcall-getEditionBrief.txt`。
+
 ---
 
 ## 六、未完成项与原因（如实记录）
@@ -296,6 +323,8 @@ $ curl -X POST http://127.0.0.1:8001/v1/embeddings \
 | SSE 流式验证 | ✅ 完成 | — |
 | `first_byte_ms` 真实测量 | ✅ 完成（容器内） | 不含隧道开销 |
 | **后端 → 模型端到端联调** | ❌ **未完成** | 容器出站仅放行 HTTPS，SSH/隧道协议被拦；DSW 网关强制会话鉴权，无法暴露端口 |
+| 后端真实工具 `getEditionBrief` | ✅ 模型侧完成（2026-12-18） | 真实 schema、`tool_choice=auto`、参数 `editionId:12`、二轮事实复述均正确 |
+| OpenAI 客户端 / 引用与资格校验 / 后端执行 trace | ❌ 未验证 | 未经过后端代码；见 §5.7 边界说明 |
 | **60 条评测（真实模型）** | ❌ **未完成** | 依赖上一项；现有 60/60 结果基于本地协议替身，**不作为真实模型质量结论** |
 | 人工引用 rubric（两人标注 κ≥0.8） | ❌ 未开始 | 与 GPU 无关，需人工投入 |
 
@@ -313,15 +342,19 @@ $ curl -X POST http://127.0.0.1:8001/v1/embeddings \
 ```markdown
 ## 真实 GPU 模型侧验证（ModelScope A10 24G）
 
+> 口径：本节仅为**模型侧验证**（直接调用模型服务），不等于系统端到端验证。
+> 后端 `AiModelClient` 解析、引用校验、资格覆盖、EP-123 SSE 与
+> `first_byte_ms` 落库均未在本环境执行。
+
 环境：ModelScope 免费 DSW 实例，NVIDIA A10 24G / Driver 580.178.04 / CUDA 13.0，
       vLLM 0.27.1 + Qwen3-8B-AWQ + BGE-M3，gpu-memory-utilization=0.70
-      KV cache 8.47 GiB / 61,648 tokens
+      KV cache 9.47 GiB / 68,960 tokens
 
 已验证（真实模型，非替身）：
-- tool_calls 第一轮：finish_reason=tool_calls，
-  function.name=check_eligibility，arguments={"edition_id":"2027"} 正确解析为 JSON
-- tool_calls 第二轮闭环：模型消费 tool 结果 {"eligible":false,...} 后
-  正确输出"不符合 2027 赛季报名资格"，finish_reason=stop
+- 后端真实工具 getEditionBrief：tool_choice=auto 下
+  finish_reason=tool_calls，name=getEditionBrief，arguments={"editionId":12}（int）
+- 工具结果闭环：补 role=tool 后正确复述 3/5 人、教师上限 2、学校名额 15/13/2
+- 通用 tool_calls：临时工具 check_eligibility 两轮闭环同样通过
 - SSE 真流式：object=chat.completion.chunk，delta.content 逐帧递增
 - first_byte：首个 SSE 帧 2.57ms（热）/ 84.4ms（冷）；整段 0.29s～1.24s
   口径：HTTP 首字节，容器内直连，不含隧道开销，非首个 content token
@@ -340,7 +373,14 @@ DSW 自带网关对非 IDE 端口强制 ModelScope 会话鉴权（code=30 校验
 不作为真实模型质量结论。
 
 处置：AI_ENABLED 默认 false，PR 保持 Draft；
-真实端到端评测列为已知限制，待 GPU 资源到位后补跑。
+真实端到端评测与人工 rubric 列为**合并后验收项**，待 GPU 资源到位后补跑。
+
+部署模型结论：默认部署 `Qwen3-8B-AWQ`（唯一经过真实 GPU 验证的模型），
+必须携带 `--enable-auto-tool-choice --tool-call-parser hermes` 与
+`--default-chat-template-kwargs '{"enable_thinking": false}'`；
+`AI_CHAT_MODEL=qwen3-8b-awq`。
+`Qwen2.5-7B-Instruct` 作为 16G 显存或 AWQ 不可用环境的回退方案，
+切换前需按同一套端到端用例重新验证。
 ```
 
 ---
@@ -350,6 +390,8 @@ DSW 自带网关对非 IDE 端口强制 ModelScope 会话鉴权（code=30 校验
 | 文件 | 位置 | 内容 |
 |---|---|---|
 | `evidence-model.txt` | 本目录 `evidence-model.txt`（原始文件名 `evidence-model (1).txt`） | `/v1/models` 返回、TTFT 两次、bge-m3 向量 |
+| `evidence-model-2.txt` | 本目录 `evidence-model-2.txt`（原始文件名 `evidence-model (2).txt`） | 2026-12-18 复跑：`/v1/models`、TTFT 0.0025s、bge-m3 向量 |
+| `evidence-toolcall-getEditionBrief.txt` | 本目录 | 后端真实工具 `getEditionBrief` 的 `tool_choice=auto` 调用、参数与二轮事实复述 |
 | `vllm.log` | 本目录 `vllm.log`（原始容器路径 `/mnt/workspace/logs/vllm.log`） | 完整启动日志（KV cache、CUDA graph、Uvicorn 就绪） |
 | `emb.log` | 容器 `/mnt/workspace/logs/emb.log` | BGE-M3 启动日志（未随 PR 提交） |
 | `dl-qwen.log` / `dl-bge.log` | 容器 `/mnt/workspace/logs/` | 模型下载日志（未随 PR 提交） |

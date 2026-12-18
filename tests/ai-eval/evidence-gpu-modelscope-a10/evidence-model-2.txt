@@ -1,0 +1,4 @@
+== vLLM ==
+{"object":"list","data":[{"id":"qwen3-8b-awq","object":"model","created":1797518099,"owned_by":"vllm","root":"/mnt/workspace/models/Qwen3-8B-AWQ","parent":null,"max_model_len":8192,"permission":[{"id":"modelperm-b0d8fc4bb5457a2b","object":"model_permission","created":1797518099,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuning":false,"organization":"*","group":null,"is_blocking":false}]}]}
+TTFT: 0.002500s
+{"object":"list","model":"bge-m3","data":[{"object":"embedding","index":0,"embedding":[-0.015459909103810787,-0.02229115180671215,-0.02118200622498989,-0.008198361843824387,-0.015182060189545155,-0.01TTFT: 0.002571s total: 1.238523s
