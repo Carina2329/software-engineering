@@ -3,14 +3,17 @@
 任务名称：作品材料、盲评与评分闭环
 执行方式：罗同学使用 AI 辅助独立完成
 执行人：罗同学
-状态：阶段 0～4 已完成并合并；阶段 5A 等待管理员信息架构基线合入 `codex/work-review-stage5a`；阶段 6 等待阶段 5 验收
-外部前置任务：`UX-ADMIN-IA-004` 管理员全平台信息架构与届次工作区统一，由段欣懿负责；未合入阶段 5A 分支前，罗不得继续旧版独立页面开发或正式验收。
+状态：阶段 0～8 已完成并通过验证，等待集成人确认合并
+外部前置任务：无
 来源分支：
 
 - 阶段 0～4：`codex/work-review-scoring`（已通过 PR #69、#70、#71、#73、#74 合并）
-- 管理员信息架构前置：`codex/ux-admin-ia-004`，由段欣懿完成后合入阶段 5A 分支
-- 阶段 5：`codex/work-review-stage5a`（PR #78）
-- 阶段 6：`codex/work-review-scoring-ui`
+- 阶段 5A：`codex/work-review-stage5a`（PR #78）
+- 阶段 5B：`codex/work-review-stage5b`（PR #81）
+- 阶段 6A：`codex/work-review-stage6a`（PR #85）
+- 阶段 6B：`codex/work-review-stage6b`（PR #86）
+- 阶段 7：`codex/work-review-stage7-cleanup`（PR #103）
+- 阶段 8：在阶段 7 分支完成完整回归并提交 Ready PR #103
 
 目标分支：`develop`
 冻结契约：`docs/business/business-core/work-review-scoring-contract.md`
@@ -28,24 +31,27 @@
 
 ## 2. 开始条件
 
-- 阶段 0～4 已完成；`UX-ADMIN-IA-004` 合入 `codex/work-review-stage5a` 后，罗才能继续阶段 5A。
-- 阶段 5 已核对基线至少为 `d0eb9ab`；如 `develop` 已更新，以最新提交为准。
+- 阶段 0～8 已完成并通过验证，等待集成人确认合并；本任务卡保留各阶段范围、验收项与交付记录。
+- 开工前重新执行 `git fetch origin` 并核对最新 `develop`；不得把旧基线提交当作当前基线。
 - 不把其他工作区未提交的 `docker/canal/entrypoint.sh` 带入任务。
-- 本地 MySQL 8、SeaweedFS、后端和前端可用。
-- 开始前运行现有后端测试和前端构建，基线不通过时停止。
-- 完整阅读 `AGENTS.md`、冻结契约、OpenAPI、接口汇总、作品提交 SQL、`docs/frontend/前端UX实现与视觉验收规范-v1.0.md` 和当前作品模块代码。
-- 管理员全平台信息架构与届次工作区基线已合入；顶部导航、工作区头、页签和返回路径由公共实现统一提供，罗不得另建页面级导航壳或第二套视觉结构。
-- 阶段 5A/5B 开工前分别提交页面结构和交互原型，由段欣懿确认后再批量接接口。
+- 本地 MySQL 8、SeaweedFS、后端、前端和校验脚本环境可用；数据库 cleanup 验证必须使用独立测试库。
+- 开始前在最新 `develop` 上运行后端完整测试和前端生产构建，基线不通过时停止。
+- 已知 `validate-work-review-scoring-stage0.mjs`、`validate-business-core.mjs` 因硬编码旧版本/接口数已经失败；该问题属于阶段 7 前置修复内容，不作为跳过清理前检查的理由。
+- 完整阅读 `AGENTS.md`、冻结契约、本任务卡、OpenAPI、接口汇总、作品提交 SQL、阶段 1 至阶段 4 迁移/回填/清理脚本、`docs/db/data-persistence-overview.md` 和当前作品/评审代码。
+- 阶段 7 只实施下方冻结的 6 项清理范围，不重新讨论业务规则，不增加新功能。
 
 ## 3. 修改授权
 
 本任务明确授权修改：
 
 - 与本任务直接相关的新增数据库脚本和权限种子。
+- `docs/sql/2026-12-09-work-review-scoring-preflight.sql` 和 `docs/sql/2026-12-10-work-review-scoring-*.sql` 中为完成阶段 7 校验、回填、清理和交付所必需的修订。
+- `docs/db/data-persistence-overview.md`
+- `scripts/validate-work-review-scoring-stage0.mjs` 至 `stage4.mjs`、`scripts/validate-business-core.mjs` 及相关校验脚本。
 - `docs/api/openapi-v1.json`
 - `docs/api/接口汇总.md`
 - `docs/business/business-core/CHANGELOG.md`
-- 动态材料和评审相关的后端、前端文件。
+- 动态材料和评审相关的后端、前端文件，包括阶段 7 明确列出的旧组件、旧类型、旧实体字段和旧权限引用清理。
 - `frontend/src/router/index.ts` 中必要的增量路由。
 - `frontend/src/views/common/RoleHomePage.vue` 中管理员/评委真实任务入口的必要增量。
 - `frontend/src/api/review.ts`、`frontend/src/types/review.ts` 和评审页面组件。
@@ -62,6 +68,9 @@
 - 修改 `EditionWorkspaceHeader.vue`、`EditionWorkspaceTabs.vue`、`WorkspaceLayout.vue`、`AdminSectionLayout.vue`、导航构建逻辑或另建页面级公共导航；这些由管理员信息架构基线统一完成。
 - 为阶段 5 页面另建一套颜色、卡片、按钮、间距和页头样式。
 - 在页面尚未真实可用时提前开放导航项或提交占位路由。
+- 删除作品、报名、文件、材料快照或评审业务数据。
+- 删除冻结目标之外的数据库表，或在旧代码、旧后端实例仍可能访问旧列时先执行 cleanup。
+- 通过弱化领域校验或删除历史归档来让过期校验脚本“通过”。
 
 ## 4. 阶段计划
 
@@ -534,16 +543,76 @@
 
 ### 阶段 7：旧模型清理
 
-完成：
+前置：
 
-- 删除 `edition_work_policy` 读写。
-- 删除固定 URL 字段读写。
-- 清理 `work_file.file_type` 和最终冗余字段。
-- 删除前端固定四项材料字段、旧材料类型和旧 URL 字段。
-- 删除 `EditionEditorPage.vue` 中重复的材料、维度和评审配置入口。
-- 更新 OpenAPI、接口汇总和既有契约。
+- 阶段 0～6 已完成并合并。
+- 开工前重新同步最新 `origin/develop`，并从最新基线创建 `codex/work-review-stage7-cleanup`。
+- 最新 `develop` 上的前端生产构建和后端完整测试通过。
+- 真实数据库验证只在备份后的独立 MySQL 8 测试库执行，不连接正式数据库。
 
-执行清理前确认当前代码不再引用：
+#### 7.1 冻结清理清单（6 项）
+
+1. **前端旧材料类型按文件区分清理**
+   - 删除废弃组件 `frontend/src/components/contest/WorkMaterialPolicyEditor.vue`。
+   - 删除 `frontend/src/api/contest.ts` 中只服务该旧组件的 `getEditionWorkPolicyForManage`、`updateEditionWorkPolicy`。
+   - 删除 `frontend/src/types/contest.ts` 中的 `EditionWorkPolicy`、`EditionWorkPolicyUpdateRequest` 和 `WORK_MATERIAL_MODE_OPTIONS`。
+   - 保留 `frontend/src/types/review.ts` 的 `WORK_MATERIAL_MODE_OPTIONS`，它服务于正式动态材料页面。
+   - 保留 `frontend/src/types/contest.ts` 的 `WorkMaterialMode`，因为 `frontend/src/types/work.ts` 仍依赖它。
+
+2. **数据库文档区分当前态、目标态和不同统计口径**
+   - `OpenAPI x-database-tables`：清理前为 32；删除 `edition_work_policy` 及其对应实体后为 31。
+   - `docs/db/data-persistence-overview.md` 不再把历史 `uk_work_file_type(submission_id, file_type)` 描述为清理后的有效结构，也不能同时把 `edition_work_policy` 写成现存表和已删除。
+   - 实际物理表数量必须等隔离 MySQL 8 执行 cleanup 后通过 `information_schema.tables` 现场核对并回填文档，不按旧口径推算。
+   - 文档中分别说明“物理表数量”和“OpenAPI 有效表数量”的统计来源、统计时间和清理前后状态。
+
+3. **历史 URL 回填增加 cleanup 前独立校验**
+   - 保留 cleanup 脚本现有的动态材料映射和快照完整性检查。
+   - 执行 cleanup 前独立核对历史 `work_submission.demo_video_url`、`git_repo_url` 是否完整迁移到对应的动态 URL 材料快照，覆盖非空值、对应关系及内容一致性。
+   - 该校验是 cleanup 前置门禁，不得仅凭 `work_file` 映射检查通过就删除旧列。
+
+4. **开工前重新同步主线并重跑基线**
+   - 正式开工前执行 `git fetch origin` 核对最新 `develop`，从最新基线创建或同步阶段 7 工作分支。
+   - 在最新 `develop` 上重新运行前端生产构建、后端完整测试和适用校验脚本。
+   - 当前已知主线已包含 PR #101 的 Redis 字典缓存，但不得把该提交号当作后续最新基线。
+
+5. **固定清理执行顺序**
+   - 先清理旧代码、旧实体映射和旧前端组件，确保运行时不再访问旧模型。
+   - 确认所有旧后端实例已经下线，不再读写旧字段。
+   - 备份数据库。
+   - 在隔离 MySQL 8 测试库执行预检和最后一次幂等回填。
+   - 执行独立的历史 URL 完整性校验。
+   - 执行 cleanup，验证 `submission_material_id NOT NULL`、旧列旧表已移除且业务行未被删除。
+   - 启动清理后的新后端，验证动态材料、学生作品、教师只读、管理员查看、文件下载和评审回归。
+   - 严禁旧实体或旧实例仍可能访问旧列时先删除数据库列。
+
+6. **清理过期校验脚本中的全局基线硬编码**
+   - 当前契约校验脚本统一校验当前 OpenAPI 版本、接口数和清理后的有效表数量，不再写死已过期的历史数字。
+   - 阶段 0、阶段 1 等历史阶段脚本只校验本阶段负责的领域契约，不再把旧版本、旧接口总数或旧表总数作为当前全局门禁。
+   - 移除硬编码或改为读取统一维护的当前基线，不在多个脚本中分别维护同一组全局数字。
+
+#### 7.2 具体代码清理范围
+
+后端直接删除的旧代码：
+
+- `EditionWorkPolicyDO.java`、`EditionWorkPolicyMapper.java`：只绑定旧 `edition_work_policy` 表，当前没有业务注入或调用。
+- `WorkFileType.java`：旧固定文件类型枚举，当前零引用。
+- `WorkFileDO.submissionId`、`WorkFileDO.fileType`：只保留旧实体字段，活跃业务读写使用 `submissionMaterialId`、`fileId`、`sortNo` 等新字段。
+- `WorkSubmissionDO.demoVideoUrl`、`WorkSubmissionDO.gitRepoUrl`：当前无活跃读写调用。
+
+后端必须保留的现行实现：
+
+- `EditionWorkPolicyController`、`EditionWorkPolicyService`、`EditionWorkPolicyServiceImpl`、相关 DTO/VO 仍承载 EP-109～EP-111。
+- 当前实现实际读写 `edition_work_config`、`edition_work_material`，不能按 `Policy` 名称误删。
+- `/editions/{edition_id}/work-policy` 与 `/editions/{edition_id}/work-policy/manage` 仍是冻结的动态材料接口路径。
+- 已通过 `EditionMaterialsPanel`、`EditionRubricsPanel` 及相关组件挂载的正式页面保留；不再恢复旧内嵌表单或旧入口。
+
+前端必须保留的现行实现：
+
+- `frontend/src/api/review.ts` 的 `getEditionWorkPolicyConfig`、`saveEditionWorkPolicyConfig`。
+- `frontend/src/types/review.ts` 的 `EditionWorkPolicyConfig`、`WorkMaterialMode`、`WORK_MATERIAL_MODE_OPTIONS`。
+- `EditionMaterialsPanel.vue`、`MaterialEditorDrawer.vue`、`EditionRubricsPanel.vue` 等正式动态材料与评分维度页面。
+
+清理完成后确认当前代码、当前 OpenAPI 和当前 SQL 中不再存在：
 
 ```text
 edition_work_policy
@@ -555,24 +624,77 @@ work_file.submission_id
 
 历史归档允许保留旧编号和旧定义。
 
+#### 7.3 数据库 cleanup 目标与保留项
+
+数据库 DDL 目标：
+
+- 将 `work_file.submission_material_id` 收紧为 `NOT NULL`。
+- 删除 `work_file.submission_id`、`work_file.file_type`、旧 `uk_work_file_type` 和 `chk_work_file_type`。
+- 删除 `work_submission.demo_video_url`、`work_submission.git_repo_url`。
+- 删除 `edition_work_policy` 表。
+- 保留全部作品、报名、动态材料快照、文件元数据和评审业务行，不执行 `DELETE` 或 `TRUNCATE`。
+
+在隔离 MySQL 8 测试库中必须覆盖：
+
+- 最新基线下的 preflight、最后一次幂等 backfill 和 cleanup 实跑。
+- 所有 `work_file` 均有有效的动态材料快照映射，且不存在旧 `submission_id` 冲突。
+- 历史 URL 与动态 URL 快照对应关系和内容一致。
+- cleanup 成功路径和冲突中止路径均可验证。
+- cleanup 后动态材料读取、作品提交、教师只读、管理员查看、文件下载和评审接口正常。
+- 清理后通过 `information_schema.tables` 核对实际物理表数量，并核对 OpenAPI `x-database-tables = 31`。
+
+历史 migration、rollback 和 rollout 说明：
+
+- `2026-12-09-work-review-scoring-preflight.sql`、阶段 1 `foundation/backfill` 依赖旧表和旧列，只能在 cleanup 前使用。
+- 阶段 1 `rollback.sql` 依赖旧列存在；cleanup 执行后不能再依靠它回退，应按数据库备份恢复或前向修复处理。
+- 历史 migration 脚本作为审计和迁移历史保留；运行手册必须说明 cleanup 是兼容窗口终点，cleanup 后不能再执行旧 backfill。
+
+#### 7.4 校验脚本修复与验证
+
+清理前先修复以下脚本，使其能在当前 `develop` 上通过：
+
+- `scripts/validate-work-review-scoring-stage0.mjs`：当前写死 `1.9.1 / 109`；当前 OpenAPI 为 `1.11.2 / 105`。
+- `scripts/validate-work-review-scoring-stage1.mjs`：当前写死 `x-database-tables = 32`；cleanup 后应为 31，同时保留对 cleanup 删除旧表、旧列的专项检查。
+- `scripts/validate-business-core.mjs`：当前写死 `1.9.1 / 109 / 32`，统一改为当前基线校验。
+- 阶段 0～4 其他适用校验脚本、相关说明、任务卡和交付文档中的版本、接口数、表数量口径同步更新。
+
+校验脚本修复只处理验证口径，不等于执行代码或数据库 cleanup。
+
+#### 7.5 完成验证与留证
+
+- 最新 `develop` 基线测试和构建结果已记录。
+- 旧代码清理后再次运行前端构建和后端完整测试。
+- 隔离 MySQL 8 的 preflight、回填、URL 校验、cleanup 成功路径和冲突中止路径结果已记录；记录实际命令、退出码和结果。
+- 清理后重新运行阶段 0～4、business-core 等适用校验脚本，全部通过。
+- 数据库文档、OpenAPI 表数量和实际 `information_schema` 结果一致。
+- 不留下任何未备份、未验证或为通过检查而弱化的清理项。
+
 ### 阶段 8：完整回归和 PR
+
+前置：
+
+- 阶段 7 清理、文档更新和校验脚本修复已完成。
+- 清理后的代码和 SQL 已在隔离 MySQL 8 测试库验证通过。
 
 执行：
 
-- `mvn -B test`
-- 真实 MySQL 迁移、约束、并发和回滚测试
-- `pnpm run build`
-- business-core 契约校验
+- `mvn -B clean test`
+- `corepack pnpm run build`
+- 阶段 0～4、business-core 等适用校验脚本
+- 隔离 MySQL 8 的 preflight、回填、URL 校验、cleanup 成功与冲突中止验证
+- 清理后动态材料、学生作品、教师只读、管理员查看、文件下载和评审接口冒烟
 - `git diff --check`
-- 学生、教师、管理员、范围管理员、评委真实接口和页面冒烟
+- 受影响页面和接口的真实冒烟验证
 
 提交 Ready PR，包含：
 
 - 分支和 HEAD。
 - 修改文件清单。
-- 迁移、回填、清理和回滚结果。
-- 测试命令与结果。
-- 学生、教师、管理员、范围管理员、评委截图。
+- 旧代码、旧实体字段、旧前端类型和旧后端实例清理说明。
+- 迁移、回填、历史 URL 校验、cleanup 成功和冲突中止结果。
+- cleanup 后数据库实际结构、`information_schema` 物理表数量和 OpenAPI `x-database-tables` 核对结果。
+- 构建、测试和校验脚本的实际命令、退出码和结果。
+- 受影响页面、文件下载和评审接口冒烟证据。
 - 使用的 EP 编号。
 - 未解决风险。
 
@@ -582,31 +704,27 @@ work_file.submission_id
 
 出现以下情况立即停止并交段欣懿处理：
 
-- 公共 SQL、OpenAPI、权限种子存在未合并冲突。
-- 旧数据无法安全迁移。
-- 需要删除或猜测业务数据才能继续。
-- 材料配置冻结和草稿创建无法通过事务串行。
-- 并发分配、确认或名额类事务只能靠前端保证。
-- 盲评文件权限不能在后端统一完成。
-- 前端公共骨架需要重构。
-- 需要把阶段 5/6 的业务字段直接堆回 `EditionEditorPage.vue`，而不是通过页签内容面板挂载。
-- 管理员入口、工作区步骤或评委导航未确认就开始批量接接口。
-- 新材料、维度、分配和进度无法复用同一套状态文案。
-- `UX-ADMIN-IA-004` 未合入阶段 5A 分支就开始继续页面或重新建立独立路由。
-- 材料或评分维度被重新放入“作品与评审”运行模块。
-- 公共顶部导航和管理侧边栏需要罗在业务页面内自行兼容。
+- 最新 `develop` 同步后构建、测试或领域校验无法通过，且无法判定为已知的过期脚本硬编码问题。
+- 旧数据预检失败、动态材料映射不完整、旧 `submission_id` 冲突或历史 URL 无法完整对应。
+- 无法完成数据库备份，或无法在隔离 MySQL 8 测试库执行验证。
+- 旧后端实例仍在线，或当前代码仍会读写待删除的旧字段。
+- cleanup 需要删除、猜测或清空任何业务数据，或需要删除冻结目标之外的数据库表。
+- cleanup 结果没有保持 `submission_material_id NOT NULL`、旧列旧表清理完成和业务行数量不变。
+- 校验脚本仍依赖过期版本/接口数/表数硬编码，或只能通过弱化领域检查才能通过。
+- OpenAPI、数据库文档和隔离环境 `information_schema` 结果无法统一。
+- 清理后动态材料、作品、文件下载或评审接口出现回归。
+- 需要修改冻结业务规则或扩大为新的功能范围。
 
 ## 6. 当前交付顺序
 
-阶段 0～4 已完成并合并，不再重复实施。当前顺序：
+阶段 0～8 已完成并通过验证，等待集成人确认合并。当前交付记录：
 
-1. 段欣懿完成 `UX-ADMIN-IA-004` 并合入 `codex/work-review-stage5a`。
-2. 罗同步阶段 5A 分支，核对共享页头和页签基线，再提交新的 5A 页面原型。
-3. 5A 完成届次工作区中的材料页签和维度页签并验收。
-4. 5B 实现作品与评审中的分配、取消、进度和结果并验收。
-5. 阶段 5 验收通过后进入阶段 6A 评委评分闭环。
-6. 阶段 6A 验收通过后进入阶段 6B 教师材料可见范围。
-7. 阶段 6 完成后进入阶段 7 旧模型清理。
-8. 阶段 8 执行完整回归并提交 Ready PR。
+1. 本任务卡已合入 `develop`。
+2. 已重新同步最新 `origin/develop`，创建 `codex/work-review-stage7-cleanup`。
+3. 已修复阶段 0、阶段 1 和 business-core 等过期校验脚本，使其在 cleanup 前通过当前基线。
+4. 已完成阶段 7 的旧代码、旧实体字段、旧前端组件和旧类型清理，并完成构建与后端完整测试。
+5. 已按冻结顺序完成旧实例下线确认、备份、预检、最后一次幂等回填、历史 URL 独立校验和隔离 MySQL 8 cleanup。
+6. 已验证 cleanup 结果、业务行保留、新接口和受影响页面；已更新数据库文档、OpenAPI 有效表数量并重跑适用校验脚本。
+7. 阶段 8 已完成完整回归并提交 Ready PR #103，包含实际命令、退出码、测试结果、清理证据和未解决风险；等待集成人最终确认合并。
 
-阶段 5 和阶段 6 必须分别提供分支、HEAD、页面范围、未纳入页面、截图、测试结果和已知例外。公共信息架构前置由 `UX-ADMIN-IA-004` 独立验收后合入阶段 5A 基线；未完成阶段 5 时不得提前开始阶段 6A。
+未经集成人确认，不直接合并公共分支。任何阶段发现需要扩大清理范围、删除业务数据或修改业务规则的情况，立即停止并反馈。

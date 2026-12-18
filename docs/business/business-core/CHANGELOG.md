@@ -1,5 +1,16 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-19 - 阶段 7 旧作品材料模型清理
+
+- 清理过期契约校验口径：新增统一当前基线模块，`validate-business-core.mjs` 校验当前 OpenAPI `1.11.2`、105 个接口和 cleanup 后 31 张有效表；阶段 0/1 历史校验脚本只保留各自领域断言，不再固定历史全局版本、接口总数或表数量。
+- 删除旧 `EditionWorkPolicyDO`、`EditionWorkPolicyMapper`、`WorkFileType`、`WorkFileDO.submissionId/fileType`、`WorkSubmissionDO.demoVideoUrl/gitRepoUrl`，以及废弃前端 `WorkMaterialPolicyEditor.vue`、旧固定材料 API/类型和 `types/contest.ts` 的旧 `WORK_MATERIAL_MODE_OPTIONS`；保留动态材料现行服务、`types/review.ts` 选项、共享 `WorkMaterialMode` 与 `/work-policy` 接口。
+- 修正迁移 preflight 对混跑状态的边界：旧 `submission_id/file_type` 已迁移或新动态关系为 NULL 时不再误报 `unsupported_work_file_type`，旧模型不完整映射仍以 SQLSTATE `45000` 中止。
+- 新增独立历史 URL 完整性校验 `2026-12-19-work-review-scoring-legacy-url-integrity.sql`：在 cleanup 前核对非空 `demo_video_url/git_repo_url` 与动态 URL 快照的对应关系、类型、顺序及区分大小写的 URL 内容；失败以 SQLSTATE `45000` 中止。cleanup 脚本文档同步注明兼容窗口终点，旧 backfill/rollback 不得在 cleanup 后继续执行。
+- 2026-12-19 在独立 MySQL 8 测试库 `contest_stage7_cleanup_it_20261219` 完成 backup、preflight、两次幂等 backfill、URL 完整性校验、cleanup 成功路径、URL 冲突路径和映射冲突中止路径验证。重复 backfill 前后配置 5、活动材料定义 21、快照 40、已映射文件 7、material_version 合计 5 均不变；cleanup 后作品 8、快照 40、文件关联 7 等业务行数量不变，`work_file.submission_material_id` 已为 `NOT NULL` 且 7 条全部映射，旧 4 列与 `edition_work_policy` 已移除，`information_schema.tables` 实测物理表由 38 变为 37。
+- OpenAPI `x-database-tables` 和相关统一基线更新为 31；数据库文档明确区分 OpenAPI 有效表 31、隔离库 cleanup 后物理表 37 和旧模型清理前后口径。
+- 清理后使用真实学生、教师、管理员、评委账号完成 EP-036/EP-038/EP-050/EP-052/EP-055/EP-109～EP-110/EP-115/EP-117 读取与下载冒烟：教师只看到 4 项 `BLIND_REVIEW` 材料、管理员看到完整 5 项含 `ADMIN_ONLY`，管理员文件下载 200、教师访问管理员文件 404；学生草稿回填的 Git URL 与动态快照一致，响应不含旧固定字段。
+- 清理后前端 `pnpm build` 通过（2497 modules），后端 `mvn -B clean test` 通过（`Tests run: 915, Failures: 0, Errors: 0, Skipped: 105`）；阶段 0～4、阶段 7 与 business-core 静态校验脚本全部通过。
+
 ## 2026-12-18 - 阶段 6B 教师材料服务端过滤与公共组件复用
 
 - EP-038 在服务端组装作品详情前按访问角色过滤材料快照：教师等非队长、非管理员访问者只接收 `BLIND_REVIEW` 材料；队长和管理员保持原有完整范围，并继续受作品读取权限约束。

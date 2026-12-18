@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { CURRENT_CONTRACT_BASELINE } from './current-contract-baseline.mjs'
 
 const root = process.cwd()
 const fail = (message) => {
@@ -11,10 +12,19 @@ const assert = (condition, message) => {
 }
 
 const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
-assert(openapi.info.version === '1.9.1', 'OpenAPI version must be 1.9.1')
+assert(
+  openapi.info.version === CURRENT_CONTRACT_BASELINE.openapiVersion,
+  `OpenAPI version must be ${CURRENT_CONTRACT_BASELINE.openapiVersion}`,
+)
 assert(openapi['x-business-baseline']?.source_branch === 'develop@63c2a14', 'business baseline must use PR12 develop')
-assert(openapi['x-database-tables'] === 32, 'OpenAPI database table count must be 32')
-assert(openapi['x-endpoint-count'] === 109, 'OpenAPI endpoint count must be 109')
+assert(
+  openapi['x-database-tables'] === CURRENT_CONTRACT_BASELINE.databaseTables,
+  `OpenAPI database table count must be ${CURRENT_CONTRACT_BASELINE.databaseTables}`,
+)
+assert(
+  openapi['x-endpoint-count'] === CURRENT_CONTRACT_BASELINE.endpointCount,
+  `OpenAPI endpoint count metadata must be ${CURRENT_CONTRACT_BASELINE.endpointCount}`,
+)
 
 const operationIds = new Set()
 const endpointIds = new Set()
@@ -43,6 +53,10 @@ for (const item of Object.values(openapi.paths)) {
     }
   }
 }
+assert(
+  endpointIds.size === CURRENT_CONTRACT_BASELINE.endpointCount,
+  `OpenAPI must contain ${CURRENT_CONTRACT_BASELINE.endpointCount} endpoints, got ${endpointIds.size}`,
+)
 
 for (const ref of refs) {
   if (!ref.startsWith('#/')) fail(`external ref is not expected in baseline: ${ref}`)
@@ -257,8 +271,14 @@ assert(
 )
 
 const summary = read('docs/api/接口汇总.md')
-assert(summary.includes('文档版本：1.9.1'), 'interface summary version is not 1.9.1')
-assert(summary.includes('接口数量：109'), 'interface summary operation count is not 109')
+assert(
+  summary.includes(`文档版本：${CURRENT_CONTRACT_BASELINE.openapiVersion}`),
+  `interface summary version is not ${CURRENT_CONTRACT_BASELINE.openapiVersion}`,
+)
+assert(
+  summary.includes(`接口数量：${CURRENT_CONTRACT_BASELINE.endpointCount}`),
+  `interface summary operation count is not ${CURRENT_CONTRACT_BASELINE.endpointCount}`,
+)
 assert(summary.includes('| EP-114 |'), 'interface summary is missing EP-114')
 assert(summary.includes('| EP-115 |'), 'interface summary is missing EP-115')
 assert(summary.includes('| EP-116 |'), 'interface summary is missing EP-116')
@@ -270,4 +290,7 @@ assert(summary.includes('archive/接口汇总-v1.3.1.md'), 'v1.3.1 archive link 
 assert(summary.includes('archive/接口汇总-v1.3.0.md'), 'v1.3.0 archive link is missing')
 assert(summary.includes('archive/接口汇总-v1.2.1.md'), 'v1.2.1 archive link is missing')
 
-console.log(`business-core contract valid: ${operationIds.size} operations, ${refs.length} refs`)
+console.log(
+  `business-core contract valid: OpenAPI ${openapi.info.version}, ${endpointIds.size} endpoints, `
+  + `${openapi['x-database-tables']} tables, ${refs.length} refs`,
+)

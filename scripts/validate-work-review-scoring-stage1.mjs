@@ -13,6 +13,7 @@ const foundation = read('docs/sql/2026-12-10-work-review-scoring-foundation.sql'
 const backfill = read('docs/sql/2026-12-10-work-review-scoring-backfill.sql')
 const cleanup = read('docs/sql/2026-12-10-work-review-scoring-cleanup.sql')
 const rollback = read('docs/sql/2026-12-10-work-review-scoring-rollback.sql')
+const urlIntegrity = read('docs/sql/2026-12-19-work-review-scoring-legacy-url-integrity.sql')
 const changelog = read('docs/business/business-core/CHANGELOG.md')
 const openapiSource = read('docs/api/openapi-v1.json')
 const openapi = JSON.parse(openapiSource)
@@ -124,6 +125,36 @@ assert(
   cleanup.includes('work_review_scoring_cleanup_completed_without_business_row_deletion'),
   'cleanup completion marker is missing'
 )
+assert(
+  cleanup.includes('2026-12-19-work-review-scoring-legacy-url-integrity.sql'),
+  'cleanup instructions must require the independent legacy URL integrity check'
+)
+
+assert(!/\bDELETE\s+FROM\b/i.test(urlIntegrity), 'URL integrity check must be read-only')
+assert(!/\bUPDATE\b/i.test(urlIntegrity), 'URL integrity check must not update business rows')
+assert(
+  urlIntegrity.includes('submission.demo_video_url')
+  && urlIntegrity.includes('submission.git_repo_url'),
+  'URL integrity check must cover both legacy URL fields'
+)
+assert(
+  urlIntegrity.includes("snapshot.material_type_snapshot <> 'URL'")
+  && urlIntegrity.includes('snapshot.sort_no_snapshot <> 3')
+  && urlIntegrity.includes('snapshot.sort_no_snapshot <> 4'),
+  'URL integrity check must verify URL snapshot type and material mapping'
+)
+assert(
+  urlIntegrity.includes('BINARY COALESCE(TRIM(snapshot.url_value), \'\')'),
+  'URL integrity check must compare normalized URL content case-sensitively'
+)
+assert(
+  urlIntegrity.includes("SIGNAL SQLSTATE '45000'"),
+  'URL integrity check must fail closed with SQLSTATE 45000'
+)
+assert(
+  urlIntegrity.includes('work_review_scoring_legacy_url_integrity_passed'),
+  'URL integrity check completion marker is missing'
+)
 
 assert(
   rollback.includes('work_submission_material contains new business rows'),
@@ -138,7 +169,6 @@ assert(
   changelog.includes('2026-12-10 - 作品动态材料阶段 1 数据结构'),
   'changelog is missing the stage 1 entry'
 )
-assert(openapi['x-database-tables'] === 32, 'OpenAPI database table count must be 32')
 assert(
   openapi.paths['/review-assignments'].post.description.includes('重复的 submission_id 必须拒绝'),
   'EP-056 must document duplicate submission_id rejection'
@@ -156,9 +186,9 @@ console.log(
       ok: true,
       tables: 3,
       legacy_materials: 4,
-      openapi_database_tables: openapi['x-database-tables'],
       cleanup_deletes_business_rows: false,
-      rollback_deletes_business_rows: false
+      rollback_deletes_business_rows: false,
+      legacy_url_integrity_check: true
     },
     null,
     2
