@@ -38,7 +38,7 @@
 | `team` | 队伍主表 | 逻辑删除；`current_registration_id` 指向当前/最近报名轮次（`fk_team_current_registration`）；`status` CHECK 限制 0～5；`uk_team_edition_name`、`uk_team_code` 唯一键 |
 | `team_member` | 队伍成员 | 逻辑删除；成员姓名/学校/学号冗余快照 `member_name`/`school_id`/`student_no`；生成列 `active_edition_id`/`active_school_id`/`active_student_no`/`active_leader_team_id` 实现“仅活跃成员”的学号唯一与队长唯一 |
 | `team_registration` | 队长代办制报名轮次、审核结果与历史快照 | 逻辑删除；`members_snapshot` JSON + CHECK（数量 1～5）；`eligibility_snapshot`、`quota_snapshot`；赛道迁移后新增 `track_id`、`track_name_snapshot`、`track_quota_limited_snapshot`、`track_max_teams_snapshot`、`track_quota_held` 五个快照字段；`uk_registration_team_round(team_id, round_no)` 唯一；`idx_registration_edition_track` 支撑届次+赛道查询 |
-| `team_registration_attachment` | 报名材料与文件元数据关联 | 无 `deleted` 列；唯一键 `(registration_id, file_id)`；**当前后端代码未引用（见第 4 节）** |
+| `team_registration_attachment` | 报名材料与文件元数据关联 | 无 `deleted` 列；唯一键 `(registration_id, file_id)`；**当前报名流程未接入的关系表（见第 4 节）** |
 | `team_teacher_application` | 队伍与指导教师申请/确认 | 逻辑删除；状态 + 唯一关系约束 |
 | `edition_school_quota` | 届次-学校报名名额与占用计数 | 逻辑删除 + 恢复（`updateMaxTeams` 会将 `deleted` 置回 0）；`used_teams` 原子增减，`softDeleteIfUnused` 仅允许 `used_teams = 0` 时删除 |
 | `edition_entry_grant` | 届次参赛名额/准入授权 | 逻辑删除；`SELECT ... FOR UPDATE` 行锁更新 |
@@ -64,7 +64,9 @@
 | --- | --- | --- |
 | `sys_oper_log` | 操作审计日志（登录、RBAC、档案修改、赛道变更、评审排名导出、文件访问等） | 逻辑删除；`result` 整型结果码（`2026-12-16-sys-oper-log-result-int-and-index.sql` 调整）；按模块/操作人/时间建立查询索引；导出审计与业务写在同一事务中（失败回滚不留成功日志） |
 
-### 1.6 AI / 知识库与结果发布（4 张，当前为预留表）
+### 1.6 AI / 知识库与结果发布（4 张，初始设计的后续预留表）
+
+这 4 张表来自初始建表脚本的领域模型，当前迭代未实现对应模块、无实体与 Mapper 引用；属于后续功能预留，不应表述为“当前已在用”。
 
 | 表 | 职责 | 代表性设计 / 现状 |
 | --- | --- | --- |
@@ -138,9 +140,11 @@
 - `team` 的 `uk_team_edition_name`/`uk_team_code` 也是全局唯一（不含 `deleted`），当前队伍无删除接口/逻辑删除由状态字段表达，暂不冲突；新增删除能力时需同步评估。
 - `EditionWorkPolicyDO` / `EditionWorkPolicyMapper` 是历史遗留代码，仍写着 `edition_work_policy` 表（该表已被 `2026-12-10-work-review-scoring-cleanup.sql` 删除）；当前 `EditionWorkPolicyServiceImpl` 已改用 `edition_work_config` 与 `edition_work_material`，没有任何 Bean 注入该 Mapper，因此不影响运行，但属于可清理的死代码，建议后续任务移除。
 
-## 4. 如何确认“没有无引用表”
+## 4. 表与代码引用关系的核对方法（含已知未接入表）
 
 思路：以数据库实际元数据为基准，与后端代码/SQL 中的表名引用交叉比对，而不是只看建表脚本。
+
+> **口径说明（答辩注意）**：本项目**不能表述为“所有表当前都有代码引用”或“项目完全没有无用表”**。截至本次核对，37 张表中有 5 张在当前后端代码中没有实体/Mapper 引用，其中 4 张是初始设计预留表、1 张是已建但业务流程尚未接入的关系表，详见下方第 3 点。本次只记录差异，**不修改建表 SQL、不删除任何表**。
 
 1. **从数据库导出表清单**（或从 `docs/sql` 汇总，当前全新初始化后为 37 张）：
 
@@ -153,7 +157,7 @@
    ```
 
 2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，当前命中 32 张表；再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表（如 `sys_user_role` 的投影）。
-3. **反向核对未命中表**：对“有建表无代码引用”的表逐个人工确认是预留设计还是遗漏。当前剩余 5 张：
-   - `ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal`：`2026-11-08-contest-db-base.sql` 中的前瞻预留表，当前功能用不到（评审排名导出只用 `contest_edition.publish_start` + `sys_oper_log`），答辩时明确说明“预留、后续迭代接入”。
-   - `team_registration_attachment`：报名附件关联表已建但当前上传/报名流程未写入（报名材料走 `work_file`/`file` 路径），属于待接入或可清理项；本次不改表结构，记录为已知差异。
+3. **反向核对未命中表**：对“有建表、当前无实体/Mapper 引用”的表逐个人工分类，当前共 5 张，分为两类：
+   - **初始设计的后续预留表（4 张）**：`ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal`。它们来自 `2026-11-08-contest-db-base.sql` 的初始领域设计，分别对应 AI 预检、预检报告、结果发布、申诉等后续迭代功能；当前迭代未实现对应后端模块（评审排名导出的发布动作只使用 `contest_edition.publish_start` 与 `sys_oper_log`，不经过 `result_publication`）。答辩时应表述为“按初始领域模型预留、后续迭代接入”，而不是“当前已使用”。
+   - **已建但当前业务流程未接入的关系表（1 张）**：`team_registration_attachment` 是报名记录与附件文件的关联表，已随初始脚本创建，但当前报名材料实际通过作品文件链路（`work_file`/`file`）维护，报名流程未写入该表。它属于“表结构先行、代码尚未接入”的关系表，与上面 4 张功能预留表性质不同；本次不删表、不改 SQL，仅记录为已知差异，后续要么在报名附件功能中接入，要么在确认无数据依赖后再评估清理。
 4. **对表内字段/索引做同样核对**：用 `information_schema.columns` 对比实体字段，用 `SHOW INDEX FROM <table>` 对比建表脚本，确保迁移脚本确实落到库（特别是生成列唯一索引、CHECK 约束、外键）。
