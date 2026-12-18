@@ -18,6 +18,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -39,6 +40,8 @@ import java.util.Set;
 public class ReviewRankingServiceImpl implements ReviewRankingService {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+    /** top_n 上限：与 OpenAPI 说明保持一致，避免一次性拉取并生成过大的排名/导出结果 */
+    private static final int MAX_TOP_N = 10000;
     private static final BigDecimal MIN_SCORE = BigDecimal.ZERO;
     private static final BigDecimal MAX_SCORE = new BigDecimal("100.00");
     private static final TypeReference<List<RegistrationMemberSnapshot>> MEMBERS_TYPE =
@@ -59,6 +62,7 @@ public class ReviewRankingServiceImpl implements ReviewRankingService {
     private final Clock clock;
 
     @Override
+    @Transactional(readOnly = true)
     public ReviewVos.ReviewRankingVO ranking(Long editionId, String topN) {
         Integer normalizedTopN = parseTopN(topN);
         ContestEditionDO edition = managedOpenEdition(editionId);
@@ -69,6 +73,9 @@ public class ReviewRankingServiceImpl implements ReviewRankingService {
     public ReviewRankingExportFile export(Long editionId, String topN) {
         Integer normalizedTopN = parseTopN(topN);
         Long userId = currentUserProvider.requireUserId();
+        // 本流程用 TransactionTemplate 显式开启只写事务：排名查询、Excel 生成与导出审计在同一事务内。
+        // 取舍：把 Excel 生成放在事务里会延长连接持有时间，但能保证“审计写入失败则不出文件”，
+        // 且导出失败时不会留下成功审计记录；导出属于低频管理动作，暂不拆分异步任务。
         return transactionTemplate.execute(status -> {
             ContestEditionDO edition = managedOpenEdition(editionId);
             ReviewVos.ReviewRankingVO ranking = rank(edition.getId(), normalizedTopN);
@@ -246,6 +253,9 @@ public class ReviewRankingServiceImpl implements ReviewRankingService {
             int parsed = Integer.parseInt(value);
             if (parsed <= 0) {
                 throw invalid("top_n 必须为正整数");
+            }
+            if (parsed > MAX_TOP_N) {
+                throw invalid("top_n 不能超过 " + MAX_TOP_N);
             }
             return parsed;
         } catch (NumberFormatException exception) {
