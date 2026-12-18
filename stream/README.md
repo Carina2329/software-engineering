@@ -47,7 +47,61 @@ mvn package
 
 作业 JAR：`stream/target/recommendation-stream.jar`。Flink 核心依赖使用 `provided`，生产 JAR 不携带 Flink 运行时。
 
-## 提交到现有 Flink
+## 一键启动（Docker Compose，含作业提交与 checkpoint 持久化）
+
+先构建作业 JAR：
+
+```powershell
+cd stream
+mvn -B package
+```
+
+然后在仓库根目录执行：
+
+```powershell
+docker compose -f docker/docker-compose.yml up -d
+```
+
+`docker/docker-compose.yml` 中的 `flink-job-submit` 会等待 Kafka 初始化与 Flink JobManager 就绪，检查是否已有 `recommendation-stream` 的 RUNNING 作业：已存在则跳过提交，不存在才执行 `flink run -d`，并在提交后轮询确认作业进入 RUNNING。重复执行 `docker compose up -d` 不会提交第二个同名作业。
+
+JobManager / TaskManager 通过共享卷 `flink-checkpoints` 将 checkpoint 持久化到容器内 `file:///flink-checkpoints`。**checkpoint 已持久化，支持手动恢复，不自动恢复旧作业**：容器重建后 `flink-job-submit` 仍是普通 `flink run -d`，会启动一个新作业；如需从 checkpoint 恢复，需要手工执行带 `-s` 的命令（见下方）。
+
+确认作业已运行：
+
+```powershell
+docker logs contest-flink-job-submit
+docker exec contest-flink-jobmanager /opt/flink/bin/flink list -m flink-jobmanager:8081
+```
+
+预期只看到 1 个 `recommendation-stream` 且状态为 `RUNNING`；Flink UI：`http://localhost:8081`。
+
+### 手动从 checkpoint 恢复
+
+checkpoint 目录位于共享卷 `flink-checkpoints` 的 `/flink-checkpoints/<job-id>/chk-<n>`。先查看最新 checkpoint：
+
+```powershell
+docker exec contest-flink-jobmanager ls -la /flink-checkpoints
+docker exec contest-flink-jobmanager find /flink-checkpoints -maxdepth 3 -type d
+```
+
+确认路径后，先把作业 JAR 复制到 JobManager 容器，再手工以 `-s` 提交恢复（把 `<job-id>/chk-<n>` 替换为最新 checkpoint）：
+
+```powershell
+docker cp stream/target/recommendation-stream.jar contest-flink-jobmanager:/tmp/
+docker exec -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 `
+  -e REDIS_HOST=redis `
+  contest-flink-jobmanager /opt/flink/bin/flink run -d `
+  -m flink-jobmanager:8081 `
+  -s file:///flink-checkpoints/<job-id>/chk-<n> `
+  -c com.campus.contest.recommendation.stream.RecommendationStreamJob `
+  /tmp/recommendation-stream.jar
+```
+
+说明：这是手动恢复流程，不是 compose 自动恢复；答辩口径统一为“checkpoint 已持久化，支持手动恢复”。
+
+## 手动提交（备用）
+
+若未使用 compose 的 `flink-job-submit`，可手工提交：
 
 ```powershell
 docker cp stream/target/recommendation-stream.jar contest-flink-jobmanager:/tmp/
@@ -59,6 +113,27 @@ docker exec -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 `
 ```
 
 Flink 官方镜像没有预建 `/opt/flink/usrlib`，因此示例复制到 `/tmp`。
+
+## 可观测与验证
+
+Flink UI → `recommendation-stream` → Metrics 可查看三个 Counter：
+
+- `recommendation_events_received`
+- `recommendation_events_deduplicated`
+- `recommendation_preference_windows_written`
+
+Redis 偏好桶与去重键：
+
+```powershell
+docker exec -it contest-redis redis-cli HGETALL "rec:user:<uid>:cat:<CATEGORY>"
+docker exec -it contest-redis redis-cli GET "rec:flink:dedup:<event_id>"
+```
+
+checkpoint 持久化目录：
+
+```powershell
+docker exec contest-flink-jobmanager ls -la /flink-checkpoints
+```
 
 可覆盖的配置：
 

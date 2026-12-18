@@ -98,6 +98,9 @@ public class DashboardWebSocketHandler extends TextWebSocketHandler {
 
     @Scheduled(fixedRate = 30_000, initialDelay = 30_000)
     public void broadcastNow() {
+        if (connections.isEmpty()) {
+            return;
+        }
         DashboardOverviewVO overview;
         String payload;
         try {

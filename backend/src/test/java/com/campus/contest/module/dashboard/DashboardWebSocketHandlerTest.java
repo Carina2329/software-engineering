@@ -184,6 +184,13 @@ class DashboardWebSocketHandlerTest {
     }
 
     @Test
+    void broadcastSkipsAggregationWhenNoConnections() {
+        handler.broadcastNow();
+
+        verify(overviewService, never()).buildSnapshot();
+    }
+
+    @Test
     void aggregationFailureClosesConnections1013() throws Exception {
         WebSocketSession session = validSession("ws-aggregate-error", "aggregate-ticket");
         handler.afterConnectionEstablished(session);

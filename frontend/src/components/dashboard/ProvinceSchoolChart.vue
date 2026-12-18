@@ -16,11 +16,29 @@ const props = defineProps<{
 const chartElement = ref<HTMLDivElement | null>(null)
 let chart: ECharts | null = null
 let resizeObserver: ResizeObserver | null = null
+let resizeFrame: number | null = null
+let lastRenderedKey = ''
+
+function scheduleResize() {
+  if (resizeFrame !== null) {
+    return
+  }
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = null
+    chart?.resize()
+  })
+}
 
 function renderChart() {
   if (!chart) {
     return
   }
+
+  const dataKey = JSON.stringify(props.data)
+  if (dataKey === lastRenderedKey) {
+    return
+  }
+  lastRenderedKey = dataKey
 
   const rows = [...props.data].reverse()
   const option: EChartsCoreOption = {
@@ -80,16 +98,22 @@ onMounted(() => {
 
   chart = echarts.init(chartElement.value)
   renderChart()
-  resizeObserver = new ResizeObserver(() => chart?.resize())
+  resizeObserver = new ResizeObserver(scheduleResize)
   resizeObserver.observe(chartElement.value)
 })
 
 watch(() => props.data, renderChart, { deep: true })
 
 onBeforeUnmount(() => {
+  if (resizeFrame !== null) {
+    cancelAnimationFrame(resizeFrame)
+    resizeFrame = null
+  }
   resizeObserver?.disconnect()
+  resizeObserver = null
   chart?.dispose()
   chart = null
+  lastRenderedKey = ''
 })
 </script>
 
