@@ -3,7 +3,7 @@
 任务名称：作品材料、盲评与评分闭环
 执行方式：罗同学使用 AI 辅助独立完成
 执行人：罗同学
-状态：阶段 0～8 已完成并通过验证，等待集成人确认合并
+状态：阶段 0～8 的代码与文档已完成、已合并并通过合并后回归；正式 `contest_db` cleanup 尚未执行，待部署窗口单独确认
 外部前置任务：无
 来源分支：
 
@@ -12,8 +12,8 @@
 - 阶段 5B：`codex/work-review-stage5b`（PR #81）
 - 阶段 6A：`codex/work-review-stage6a`（PR #85）
 - 阶段 6B：`codex/work-review-stage6b`（PR #86）
-- 阶段 7：`codex/work-review-stage7-cleanup`（PR #103）
-- 阶段 8：在阶段 7 分支完成完整回归并提交 Ready PR #103
+- 阶段 7：`codex/work-review-stage7-cleanup`（PR #103，合并提交 `e7dca9a1d7ac01e809b11a546ac76d02a085062c`）
+- 阶段 8：在阶段 7 分支完成完整回归，随 PR #103 合并
 
 目标分支：`develop`
 冻结契约：`docs/business/business-core/work-review-scoring-contract.md`
@@ -715,9 +715,9 @@ work_file.submission_id
 - 清理后动态材料、作品、文件下载或评审接口出现回归。
 - 需要修改冻结业务规则或扩大为新的功能范围。
 
-## 6. 当前交付顺序
+## 6. 最终交付记录
 
-阶段 0～8 已完成并通过验证，等待集成人确认合并。当前交付记录：
+阶段 0～8 的代码与文档已完成、已合并，并在合并后 `develop@e7dca9a` 上完成回归：
 
 1. 本任务卡已合入 `develop`。
 2. 已重新同步最新 `origin/develop`，创建 `codex/work-review-stage7-cleanup`。
@@ -725,6 +725,7 @@ work_file.submission_id
 4. 已完成阶段 7 的旧代码、旧实体字段、旧前端组件和旧类型清理，并完成构建与后端完整测试。
 5. 已按冻结顺序完成旧实例下线确认、备份、预检、最后一次幂等回填、历史 URL 独立校验和隔离 MySQL 8 cleanup。
 6. 已验证 cleanup 结果、业务行保留、新接口和受影响页面；已更新数据库文档、OpenAPI 有效表数量并重跑适用校验脚本。
-7. 阶段 8 已完成完整回归并提交 Ready PR #103，包含实际命令、退出码、测试结果、清理证据和未解决风险；等待集成人最终确认合并。
+7. 阶段 8 已完成完整回归；PR #103 已合并到 `develop`，合并提交为 `e7dca9a1d7ac01e809b11a546ac76d02a085062c`。
+8. 合并后已在 `develop@e7dca9a` 上重新运行：前端生产构建通过（2497 modules），后端完整测试 915 项、0 失败、0 错误、105 跳过，阶段 0、1、2、3、4、7 和 business-core 校验全部通过。
 
-未经集成人确认，不直接合并公共分支。任何阶段发现需要扩大清理范围、删除业务数据或修改业务规则的情况，立即停止并反馈。
+本任务内的正式 `contest_db` cleanup 尚未执行。后续如清理正式库，仍须由集成人单独确认维护窗口，完成旧实例下线确认和正式库备份后，按 preflight → 最后一次幂等 backfill → 独立历史 URL 校验 → cleanup → 新接口回归的顺序执行。
