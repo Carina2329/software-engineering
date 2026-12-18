@@ -4,6 +4,7 @@ import com.campus.contest.recommendation.stream.config.StreamSettings;
 import com.campus.contest.recommendation.stream.event.BehaviorEvent;
 import com.campus.contest.recommendation.stream.event.BehaviorEventKafkaDeserializer;
 import com.campus.contest.recommendation.stream.function.EventDeduplicationProcessFunction;
+import com.campus.contest.recommendation.stream.sink.LateEventLogSink;
 import com.campus.contest.recommendation.stream.sink.NoOpSink;
 import com.campus.contest.recommendation.stream.window.PreferenceRedisWindowFunction;
 import com.campus.contest.recommendation.stream.window.PreferenceWindowResult;
@@ -24,6 +25,7 @@ import org.apache.flink.util.OutputTag;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 
 import java.time.Duration;
+import java.util.Properties;
 
 /**
  * 实时推荐流处理作业的入口。
@@ -41,8 +43,8 @@ public final class RecommendationStreamJob {
     /**
      * 超过水位线、无法再进入原窗口的事件侧输出。
      *
-     * <p>第一版没有为侧输出再接下游，因此这些迟到事件会按丢弃处理。保留
-     * OutputTag 的意义是让迟到事件与正常事件分流，不因单条异常数据中断整个作业。</p>
+     * <p>侧输出接有只读的 LateEventLogSink，用于记录事件元数据和递增指标；
+     * 第一版不会自动回补这些超过水位线的数据，也不会因它们中断整个作业。</p>
      */
     public static final OutputTag<BehaviorEvent> LATE_VIEW_EVENTS =
             new OutputTag<BehaviorEvent>("late-contest-detail-views") {
@@ -73,8 +75,9 @@ public final class RecommendationStreamJob {
             StreamSettings settings
     ) {
         /*
-         * 自动提交 Kafka offset 关闭。Flink checkpoint 保存消费进度和窗口状态；
-         * committedOffsets 在首次启动时找不到历史提交则从 earliest 开始。
+         * 自动提交 Kafka offset 关闭，并显式声明消费位点只在 Checkpoint 完成后
+         * 提交。该选项在 Flink Kafka Connector 中默认就是 true，这里显式写出是
+         * 为了固化口径和方便测试，不代表修复了位点不提交的问题。
          */
         KafkaSource<BehaviorEvent> source = KafkaSource.<BehaviorEvent>builder()
                 .setBootstrapServers(settings.getKafkaBootstrapServers())
@@ -83,8 +86,7 @@ public final class RecommendationStreamJob {
                 .setStartingOffsets(
                         OffsetsInitializer.committedOffsets(OffsetResetStrategy.EARLIEST)
                 )
-                .setProperty("enable.auto.commit", "false")
-                .setProperty("partition.discovery.interval.ms", "30000")
+                .setProperties(kafkaSourceProperties())
                 .setDeserializer(new BehaviorEventKafkaDeserializer())
                 .build();
 
@@ -146,6 +148,16 @@ public final class RecommendationStreamJob {
                 .uid("five-minute-preference-window");
 
         /*
+         * 超过 Watermark 的事件仍在 Flink 侧输出中单独分流。这里只记录计数和
+         * 非敏感元数据，便于现场观察，不自动回补窗口，也不写入新的消息 Topic。
+         */
+        preferences
+                .getSideOutput(LATE_VIEW_EVENTS)
+                .addSink(new LateEventLogSink())
+                .name("late-event-log")
+                .uid("late-event-log");
+
+        /*
          * 真正副作用已在 PreferenceRedisWindowFunction 中完成。这里添加 NoOpSink
          * 是为了让窗口算子保持数据流末端，便于 Flink 正确调度、监控和 checkpoint。
          */
@@ -155,8 +167,24 @@ public final class RecommendationStreamJob {
                 .uid("discard-window-result");
     }
 
+    /**
+     * KafkaSource 的消费位点策略。
+     *
+     * <p>关闭自动提交，消费位点只在 Checkpoint 完成后提交；同一 Flink 作业故障
+     * 重启时可从 Checkpoint 恢复，JobManager/TaskManager 容器重建不会自动恢复
+     * 旧作业，仍需按 stream/README.md 手动执行带 {@code -s} 的恢复命令。该属性
+     * 在当前离线版本的 Connector 中默认即为 true，显式配置用于测试和答辩说明。</p>
+     */
+    static Properties kafkaSourceProperties() {
+        Properties properties = new Properties();
+        properties.setProperty("enable.auto.commit", "false");
+        properties.setProperty("commit.offsets.on.checkpoint", "true");
+        properties.setProperty("partition.discovery.interval.ms", "30000");
+        return properties;
+    }
+
     /** 配置并行度、checkpoint 频率以及作业取消后保留的外部 checkpoint。 */
-    private static void configureEnvironment(
+    static void configureEnvironment(
             StreamExecutionEnvironment environment,
             StreamSettings settings
     ) {

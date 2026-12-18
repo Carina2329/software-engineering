@@ -26,8 +26,13 @@ public interface ProfileService {
     /**
      * EP-004 修改当前登录用户的个人档案。
      *
+     * <p>Idempotency-Key 按 OpenAPI 契约为必填请求头。Controller 形参保持
+     * {@code required = false} 以保证请求能进入 Service，由本方法统一校验
+     * 缺失、空白与长度（非法时返回 400/10001），并在同一用户、同一内容重放时
+     * 只生效一次。
+     *
      * @param request        档案修改请求，必须携带 version
-     * @param idempotencyKey 可选的 Idempotency-Key；提供时同一用户、同一内容的重放只生效一次
+     * @param idempotencyKey 必填的 Idempotency-Key，由 Controller 透传请求头
      * @return 用户 ID 与更新后的 version
      */
     IdVersionVO updateMyProfile(ProfileUpdateRequest request, String idempotencyKey);

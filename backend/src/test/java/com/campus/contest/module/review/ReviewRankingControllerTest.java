@@ -116,15 +116,22 @@ class ReviewRankingControllerTest {
     }
 
     @Test
-    @DisplayName("top_n 非法由服务返回统一 400")
+    @DisplayName("top_n 非法或超过 10000 由服务返回统一 400")
     void invalidTopNReturnsUnifiedBadRequest() throws Exception {
         when(service.ranking(30L, "0"))
                 .thenThrow(new BizException(ErrorCode.INVALID_PARAM.getCode(), "top_n 必须为正整数"));
+        when(service.ranking(30L, "10001"))
+                .thenThrow(new BizException(ErrorCode.INVALID_PARAM.getCode(), "top_n 不能超过 10000"));
 
         mockMvc.perform(get("/api/v1/editions/30/review-ranking")
                         .param("top_n", "0"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(10001));
+        mockMvc.perform(get("/api/v1/editions/30/review-ranking")
+                        .param("top_n", "10001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(10001))
+                .andExpect(jsonPath("$.message").value("top_n 不能超过 10000"));
     }
 
     @Test
@@ -143,7 +150,8 @@ class ReviewRankingControllerTest {
                 .andExpect(header().string("Content-Type",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .andExpect(header().string("Content-Disposition",
-                        containsString("attachment; filename*=UTF-8''" + encoded)))
+                        containsString("attachment; filename=\"review-ranking-30.xlsx\"; filename*=UTF-8''"
+                                + encoded)))
                 .andExpect(header().string("Content-Length", String.valueOf(bytes.length)))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().bytes(bytes));

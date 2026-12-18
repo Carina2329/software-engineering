@@ -1,0 +1,163 @@
+# 数据持久化与数据库设计说明（指标 11 / 指标 9 核查）
+
+> 依据：`docs/sql/` 下 41 个迁移脚本、`backend/src/main/java/com/campus/contest` 下的实体与 Mapper 接口。
+> 实际表清单已用全新初始化库（`2026-11-08` 基础脚本 + 后续增量）核对：`information_schema.tables` 共 37 张业务表。
+> 适用对象：答辩/验收时解释“项目搭建与数据持久化”指标 9、11、12 的数据库设计；本文只做设计与核查说明，不替代迁移脚本。
+
+## 1. 整体表清单（37 张，按业务域分组）
+
+> 说明：`deleted` 列表示表是否带逻辑删除字段；“快照/冗余/索引/外键”只列代表性设计，完整定义以 `docs/sql/` 为准。
+
+### 1.1 认证与权限（8 张）
+
+| 表 | 职责 | 代表性设计 |
+| --- | --- | --- |
+| `organization` | 组织/学校主档（学校、学院等） | 多租户前置表；`deleted` + `version`；`org_type`、`status` 区分学校与启用状态 |
+| `sys_user` | 登录账号与个人档案 | 逻辑删除；`(school_id, student_no)` 唯一索引；学校审核状态字段；乐观锁 `version` |
+| `sys_role` | 角色定义（ADMIN/STUDENT/TEACHER/REVIEWER 及自定义角色） | `role_code` 全局唯一索引；逻辑删除；`data_scope` 数据范围 |
+| `sys_user_role` | 用户-角色-范围授权关系 | `deleted` + `status` + 有效期；`upsertBaseRole` 走 `ON DUPLICATE KEY UPDATE` 恢复/新增基础角色；范围授权与基础角色并存 |
+| `sys_menu` | 菜单与权限点 | `perms` 编码与 `@PreAuthorize` 共用一套；逻辑删除 |
+| `sys_role_menu` | 角色-菜单/权限点授权 | 无 `deleted` 列（物理维护关系），唯一键 `(role_id, menu_id)` 防重复授权 |
+| `sys_dict_type` | 字典类型（如竞赛分类、省份） | 逻辑删除；`dict_code` 唯一 |
+| `sys_dict_item` | 字典项 | 逻辑删除；`(dict_type_id, item_value)` 组织字典项 |
+
+### 1.2 竞赛（5 张）
+
+| 表 | 职责 | 代表性设计 |
+| --- | --- | --- |
+| `contest` | 竞赛主档 | 逻辑删除；`category` 学科分类（`sys_dict_item` 引用）；`level`、`school_id`、`province_code` 支持校/省/国三级 |
+| `contest_edition` | 竞赛届次（报名/评审/发布配置） | 逻辑删除；`publish_start` 控制评审排名开放；`topic_mode` 等赛题模式字段在赛道迁移后保留兼容 |
+| `contest_milestone` | 届次关键时间节点 | 逻辑删除；`edition_id` + 时间节点 |
+| `contest_track` | 届次下的赛道、内容模式、赛道名额 | 逻辑删除；生成列唯一索引 `uk_track_default_edition(active_default_edition_id)` 保证每届只有一个隐藏默认赛道；`uk_track_visible_name(edition_id, active_visible_track_name)` 仅对启用且可见赛道做名称唯一；`occupied_count` 配合 `CHECK occupied_count <= max_teams` 做原子名额控制 |
+| `contest_topic` | 赛道下的固定赛题 | 逻辑删除；`fk_topic_track` 外键关联 `contest_track.id`；生成列唯一索引 `uk_topic_track_code(track_id, active_track_topic_code)` 仅对启用赛题保证编码唯一；cleanup 脚本在断言通过后删除旧列（`edition_id` 等），业务读写统一以 `track_id` 为准 |
+
+### 1.3 队伍报名（7 张）
+
+| 表 | 职责 | 代表性设计 |
+| --- | --- | --- |
+| `team` | 队伍主表 | 逻辑删除；`current_registration_id` 指向当前/最近报名轮次（`fk_team_current_registration`）；`status` CHECK 限制 0～5；`uk_team_edition_name`、`uk_team_code` 唯一键 |
+| `team_member` | 队伍成员 | 逻辑删除；成员姓名/学校/学号冗余快照 `member_name`/`school_id`/`student_no`；生成列 `active_edition_id`/`active_school_id`/`active_student_no`/`active_leader_team_id` 实现“仅活跃成员”的学号唯一与队长唯一 |
+| `team_registration` | 队长代办制报名轮次、审核结果与历史快照 | 逻辑删除；`members_snapshot` JSON + CHECK（数量 1～5）；`eligibility_snapshot`、`quota_snapshot`；赛道迁移后新增 `track_id`、`track_name_snapshot`、`track_quota_limited_snapshot`、`track_max_teams_snapshot`、`track_quota_held` 五个快照字段；`uk_registration_team_round(team_id, round_no)` 唯一；`idx_registration_edition_track` 支撑届次+赛道查询 |
+| `team_registration_attachment` | 报名材料与文件元数据关联 | 无 `deleted` 列；唯一键 `(registration_id, file_id)`；**当前报名流程未接入的关系表（见第 4 节）** |
+| `team_teacher_application` | 队伍与指导教师申请/确认 | 逻辑删除；状态 + 唯一关系约束 |
+| `edition_school_quota` | 届次-学校报名名额与占用计数 | 逻辑删除 + 恢复（`updateMaxTeams` 会将 `deleted` 置回 0）；`used_teams` 原子增减，`softDeleteIfUnused` 仅允许 `used_teams = 0` 时删除 |
+| `edition_entry_grant` | 届次参赛名额/准入授权 | 逻辑删除；`SELECT ... FOR UPDATE` 行锁更新 |
+
+### 1.4 作品评审（含作品材料与文件，12 张）
+
+| 表 | 职责 | 代表性设计 |
+| --- | --- | --- |
+| `work_submission` | 作品提交主表（版本化） | 逻辑删除；`version_no` 版本号，`uk_submission_version(team_id, version_no)` 防止重复版本；`idx_submission_edition_status` 支撑届次+状态查询 |
+| `work_file` | 作品与文件关联（物理维护关系） | 无 `deleted` 列；`uk_work_file_type(submission_id, file_type)`；删除采用物理删除或重建关联；查询时联表 `file.deleted = 0` |
+| `edition_work_config` | 届次评审配置（每届一份） | 无 `deleted` 列；`edition_id` 查询 `LIMIT 1`，更新走 `FOR UPDATE` |
+| `work_content_lock` | 作品内容编辑锁（每报名一份） | 无 `deleted` 列；`registration_id` 唯一并 `FOR UPDATE` 锁行，避免同一报名并发编辑作品 |
+| `edition_work_material` | 届次作品材料项配置 | 逻辑删除；`idx` 按 `edition_id` + 排序；关闭材料项用 `deleted = 1` 保留历史 |
+| `work_submission_material` | 作品提交中各材料项的版本/内容 | 逻辑删除；按 `submission_id`、`material_id` 查询；与 `edition_work_material` 做配置快照 |
+| `review_rubric` | 评审评分维度/细则 | 逻辑删除；按 `edition_id` 查询 |
+| `review_assignment` | 评审任务分配 | 逻辑删除；状态机字段；`FOR UPDATE` 行锁；`idx` 按评审人/届次/作品查询 |
+| `review_score` | 评审评分明细 | 逻辑删除；评分维度调整时允许恢复已删行（`selectAllByAssignmentId` 故意包含已删行，见第 3 节） |
+| `file` / `upload_task` / `file_chunk` | 文件元数据、分片上传任务、分片记录 | 有 `deleted` 列但**不使用 MyBatis-Plus `@TableLogic`**，由 `FileServiceImpl`/`UploadServiceImpl` 手动维护 `deleted` 并在查询中显式过滤，配合 `sha256` 秒传去重 |
+
+### 1.5 日志（1 张）
+
+| 表 | 职责 | 代表性设计 |
+| --- | --- | --- |
+| `sys_oper_log` | 操作审计日志（登录、RBAC、档案修改、赛道变更、评审排名导出、文件访问等） | 逻辑删除；`result` 整型结果码（`2026-12-16-sys-oper-log-result-int-and-index.sql` 调整）；按模块/操作人/时间建立查询索引；导出审计与业务写在同一事务中（失败回滚不留成功日志） |
+
+### 1.6 AI / 知识库与结果发布（4 张，初始设计的后续预留表）
+
+这 4 张表来自初始建表脚本的领域模型，当前迭代未实现对应模块、无实体与 Mapper 引用；属于后续功能预留，不应表述为“当前已在用”。
+
+| 表 | 职责 | 代表性设计 / 现状 |
+| --- | --- | --- |
+| `ai_precheck` | 作品 AI 预检主记录（预留） | 逻辑删除；当前无实体与代码引用 |
+| `ai_precheck_report` | AI 预检报告（预留） | 逻辑删除；当前无实体与代码引用 |
+| `result_publication` | 结果发布记录（预留） | 逻辑删除；当前评审排名导出走 `publish_start` + 审计，不依赖该表 |
+| `appeal` | 申诉记录（预留） | 逻辑删除；当前无实体与代码引用 |
+
+## 2. 代表性持久化设计
+
+### 2.1 快照与冗余
+
+- **成员快照**：`team_registration.members_snapshot`（JSON，CHECK 限制 1～5 人）在提交时固化成员姓名、学校、学号，后续成员变动不影响历史报名与评审排名展示；`team_member` 同时冗余 `member_name`、`school_id`、`student_no`，用生成列唯一索引保证“同届同校学号唯一”，避免查账号表才能唯一约束。
+- **名额快照**：`team_registration.quota_snapshot` 与赛道迁移新增的 `track_name_snapshot` / `track_quota_limited_snapshot` / `track_max_teams_snapshot` 固化报名时的学校与赛道名额口径；即使后续管理员修改名额上限，历史报名仍能解释当时是否占名额、占了多少。
+- **计数冗余**：`contest_track.occupied_count` 与 `edition_school_quota.used_teams` 是带原子更新（`UPDATE ... SET occupied_count = occupied_count + 1 WHERE ...`）的计数器，配合 `CHECK` 约束与事务行锁避免并发超卖；真实占用以 `team_registration.track_quota_held` / `quota_held` 为准，计数与明细在同一事务中增减。
+
+### 2.2 索引 / 生成列 / 约束 / 外键
+
+- **生成列实现“活跃行唯一”**：`contest_track`、`contest_topic`、`team_member` 均使用 `GENERATED ALWAYS AS (... CASE WHEN deleted = 0 AND status = 1 THEN ... ELSE NULL END) STORED` + 唯一索引。MySQL 唯一索引允许多个 `NULL`，因此已停用/已删除的历史行不会阻塞新行，同时活跃行仍被数据库强约束。
+- **CHECK 约束**：赛道名额上下限（`occupied_count >= 0`、`occupied_count <= max_teams`）、报名状态枚举、`quota_held IN (0,1)`、`members_snapshot` 人数范围等均由数据库兜底，代码校验是第一道、CHECK 是最后一道。
+- **外键**：赛道迁移新增 `fk_topic_track`（`contest_topic.track_id -> contest_track.id`），报名表新增 `fk_team_current_registration`（`team.current_registration_id -> team_registration.id`）；其余跨表关联按项目约定由 Service 层“先校验再写入”并在事务内加行锁，避免大量跨模块外键导致迁移与分库受限。
+- **逻辑删除语义**：业务表统一 `deleted`（0/1）+ `deleted_at` + `version`；MyBatis-Plus 实体加 `@TableLogic` 后 BaseMapper 查询自动追加 `deleted = 0`，自定义 `@Select` / `@Update` 必须手写 `deleted = 0`；`version` 配合 `OptimisticLockerInnerInterceptor` 做乐观锁，涉及并发名额/轮次时叠加 `SELECT ... FOR UPDATE` 行锁。
+
+### 2.3 事务取舍说明（指标 12）
+
+- 评审成绩排名导出流程 `ReviewRankingServiceImpl.export()` 使用 `TransactionTemplate` 显式开启事务：排名查询、Excel 生成、导出审计（`REVIEW_RANKING_EXPORT`）在同一事务内提交/回滚，确保“审计失败则不出文件、导出失败不留成功日志”；代价是 Excel 生成期间持有数据库连接，导出为低频管理动作，暂不改为异步。
+- 单条查询接口 `ranking()` 使用 `@Transactional(readOnly = true)`，仅读一致性快照、不写库。
+- 赛道更新/创建同样使用 `TransactionTemplate` + 行锁 + 乐观锁，而不是整个项目统一嵌套 `@Transactional`；其他模块按各自事务边界使用 `@Transactional` 或编程式事务，并非“整个项目不用 `@Transactional`”。
+
+### 2.4 赛道迁移脚本怎么讲（指标 11 答辩口径）
+
+`docs/sql/2026-11-29-contest-track-content-*.sql` 按“五步法”组织：
+
+1. **preflight（只读断言）**：检查前置表、旧 `topic_mode` 非法值、旧赛题无法映射、旧 `max_teams`/`chosen_count` 脏数据、`team.topic_id` 遗留选择、`team_topic_application` 存量审核行；任一命中即 `SIGNAL SQLSTATE '45000'` 中止，保证迁移前可发现问题且不破坏数据。
+2. **foundation（兼容新增）**：新建 `contest_track` 表、`contest_topic` 补 `track_id`/`topic_code`/`topic_description`/`status`/`sort_order`、`team_registration` 补 5 个赛道快照字段；为每个届次生成隐藏默认赛道并回填旧赛题（含已逻辑删除赛题）；再加 `UNIQUE KEY`、`FOREIGN KEY`、`CHECK` 与生成列唯一索引。
+3. **backfill**：为存量届次补齐默认赛道与历史报名快照，并带断言确认无遗漏。
+4. **cleanup（先断言后删旧列）**：确认所有数据已映射后，删除旧权限点、`contest_topic` 旧字段、`contest_edition` 旧模式字段与 `team.topic_id`，避免长期双写。
+5. **rollback**：可回滚脚本，但检测到已有新赛道/报名数据时中止，避免回滚覆盖线上数据。
+
+## 3. MyBatis 逻辑删除核查（指标 9）
+
+核查范围：46 个 `@Mapper` 接口（全部注解 SQL，无 Mapper XML）+ Service 中的 `LambdaQueryWrapper`/`LambdaUpdateWrapper` 实体查询。
+
+### 3.1 `@TableLogic` 覆盖情况
+
+- 业务表共 32 张含 `deleted` 列；对应实体中 25 个标记 `@TableLogic`（如 `ContestTrackDO`、`ContestTopicDO`、`SysUserDO`、`SysRoleDO`、`TeamRegistrationDO`、`WorkSubmissionDO` 等；4 张预留表暂无实体）。
+- 3 个实体有 `deleted` 字段但**故意不加 `@TableLogic`**：`FileDO`、`UploadTaskDO`、`FileChunkDO`。原因：上传/文件生命周期需要显式把 `deleted` 置 1、筛选时显式判断 `deleted == 0`（`FileServiceImpl`、`UploadServiceImpl`、`FileAccessGuardImpl` 均已显式处理），且 `file` 的秒传查询需要按 `deleted = 0` 精确控制；不加 `@TableLogic` 保持现有显式语义，不批量修改。
+- `ScopeGrantDO` 是 `sys_user_role` 的只读查询投影（不是独立表实体），无 `@TableLogic` 属预期。
+- `sys_role_menu`、`work_file`、`team_registration_attachment`、`edition_work_config`、`edition_work_policy`、`work_content_lock` 表本身无 `deleted` 列，物理维护。
+
+### 3.2 自定义 SQL 逐条核查结果
+
+- 赛道/赛题：`ContestTrackMapper`、`ContestTopicMapper` 所有查询均手写 `deleted = 0`；`ContestAccessSqlProvider` 查询 `contest`/`contest_edition` 也带 `deleted = 0`。
+- 报名/队伍：`TeamMapper`、`TeamMemberMapper`、`TeamRegistrationMapper`、`TeamTeacherApplicationMapper`、`RegistrationSupportMapper`、`EditionEntryGrantMapper` 的查询/更新均带 `deleted = 0`（`RegistrationSupportMapper` 的 `updateQuotaSnapshot` 等已带）。
+- 评审/导出：`ReviewAssignmentMapper`、`ReviewRubricMapper`、`ReviewScoreMapper.selectActiveByAssignmentId`、`ReviewRankingMapper`、`AvailableReviewerMapper`、`WorkSubmissionMapper`、`WorkFileMapper`、`WorkSubmissionMaterialMapper`、`FileAccessScopeMapper` 查询均显式过滤 `deleted = 0`。
+- 系统/仪表盘：`DashboardMapper`、`RoleAssignmentMapper`、`SchoolAffiliationMapper`、`RecommendationCandidateMapper`、`AvailableTeacherMapper`、`OrganizationScopeMapper`、`SysDictItemMapper`、`SysDictTypeMapper` 均过滤 `deleted = 0`。
+
+### 3.3 故意绕过逻辑删除的查询（已在代码注释说明原因）
+
+| 位置 | 为什么不加 `deleted = 0` |
+| --- | --- |
+| `SysUserMapper#countByStudentNoExcluding`、`#countByStudentNoInSchoolExcluding` | 数据库唯一索引 `uk_sys_user_school_student(school_id, student_no)` 包含逻辑删除账号，必须绕过 `@TableLogic` 才能与唯一约束一致（原有注释已说明） |
+| `TeamRegistrationMapper#selectMaxRoundNo` | 软删除的历史报名仍占用轮次号，重新报名必须顺延，避免 `uk_registration_team_round` 冲突（已补注释） |
+| `ReviewScoreMapper#selectAllByAssignmentId`、`#selectAllByAssignmentIdForUpdate` | 评分维度调整后需要恢复/锁定历史评分行，与只查活跃行的 `selectActiveByAssignmentId` 区分（已补注释） |
+| `RegistrationSupportMapper#incrementQuota`、`#decrementQuota` | `quotaId` 来自同一事务内已按 `deleted = 0` 校验并加锁的有效名额行，按主键原子增减占用数（已补注释） |
+| `EditionSchoolQuotaMapper#selectByEditionForUpdate` | 重新配置学校名额时需要读取已软删除但 `used_teams = 0` 的旧行以原地恢复；调用方 `EditionServiceImpl` 在内存中按 `deleted` 区分处理（已补注释） |
+
+### 3.4 已知注意点（本次只记录，不改语义）
+
+- `sys_role.role_code` 的唯一索引 `uk_sys_role_role_code(role_code)` 不含 `deleted`，而 `RoleServiceImpl.existsRoleCode` 走 `@TableLogic` 自动过滤 `deleted = 0`。当前 RBAC 没有“删除角色”接口，正常流程不会产生逻辑删除角色，因此不冲突；若后续新增删除角色接口，需要与学号同理处理（原生 SQL 统计全部行，或把唯一索引改为只约束活跃行）。
+- `team` 的 `uk_team_edition_name`/`uk_team_code` 也是全局唯一（不含 `deleted`），当前队伍无删除接口/逻辑删除由状态字段表达，暂不冲突；新增删除能力时需同步评估。
+- `EditionWorkPolicyDO` / `EditionWorkPolicyMapper` 是历史遗留代码，仍写着 `edition_work_policy` 表（该表已被 `2026-12-10-work-review-scoring-cleanup.sql` 删除）；当前 `EditionWorkPolicyServiceImpl` 已改用 `edition_work_config` 与 `edition_work_material`，没有任何 Bean 注入该 Mapper，因此不影响运行，但属于可清理的死代码，建议后续任务移除。
+
+## 4. 表与代码引用关系的核对方法（含已知未接入表）
+
+思路：以数据库实际元数据为基准，与后端代码/SQL 中的表名引用交叉比对，而不是只看建表脚本。
+
+> **口径说明（答辩注意）**：本项目**不能表述为“所有表当前都有代码引用”或“项目完全没有无用表”**。截至本次核对，37 张表中有 5 张在当前后端代码中没有实体/Mapper 引用，其中 4 张是初始设计预留表、1 张是已建但业务流程尚未接入的关系表，详见下方第 3 点。本次只记录差异，**不修改建表 SQL、不删除任何表**。
+
+1. **从数据库导出表清单**（或从 `docs/sql` 汇总，当前全新初始化后为 37 张）：
+
+   ```sql
+   SELECT table_name
+     FROM information_schema.tables
+    WHERE table_schema = DATABASE()
+      AND table_type = 'BASE TABLE'
+    ORDER BY table_name;
+   ```
+
+2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，当前命中 32 张表；再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表（如 `sys_user_role` 的投影）。
+3. **反向核对未命中表**：对“有建表、当前无实体/Mapper 引用”的表逐个人工分类，当前共 5 张，分为两类：
+   - **初始设计的后续预留表（4 张）**：`ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal`。它们来自 `2026-11-08-contest-db-base.sql` 的初始领域设计，分别对应 AI 预检、预检报告、结果发布、申诉等后续迭代功能；当前迭代未实现对应后端模块（评审排名导出的发布动作只使用 `contest_edition.publish_start` 与 `sys_oper_log`，不经过 `result_publication`）。答辩时应表述为“按初始领域模型预留、后续迭代接入”，而不是“当前已使用”。
+   - **已建但当前业务流程未接入的关系表（1 张）**：`team_registration_attachment` 是报名记录与附件文件的关联表，已随初始脚本创建，但当前报名材料实际通过作品文件链路（`work_file`/`file`）维护，报名流程未写入该表。它属于“表结构先行、代码尚未接入”的关系表，与上面 4 张功能预留表性质不同；本次不删表、不改 SQL，仅记录为已知差异，后续要么在报名附件功能中接入，要么在确认无数据依赖后再评估清理。
+4. **对表内字段/索引做同样核对**：用 `information_schema.columns` 对比实体字段，用 `SHOW INDEX FROM <table>` 对比建表脚本，确保迁移脚本确实落到库（特别是生成列唯一索引、CHECK 约束、外键）。
