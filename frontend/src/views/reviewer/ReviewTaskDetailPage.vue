@@ -703,6 +703,7 @@ function backToTasks(): void {
 <template>
   <div class="review-task-detail">
     <PageHeader
+      class="review-task-header"
       eyebrow="盲评任务"
       :title="detailTitle"
       :subtitle="detailSubtitle"
@@ -716,7 +717,7 @@ function backToTasks(): void {
         <StatusTag :label="`第 ${detail.version_no} 版`" tone="info" effect="plain" />
       </div>
       <template #actions>
-        <el-button type="primary" @click="backToTasks">返回任务列表</el-button>
+        <el-button plain @click="backToTasks">返回任务列表</el-button>
       </template>
     </PageHeader>
 
@@ -1121,6 +1122,22 @@ function backToTasks(): void {
   margin: 0 auto;
   padding: var(--space-6) var(--space-6) 64px;
   box-sizing: border-box;
+}
+
+.review-task-header {
+  align-items: flex-end;
+}
+
+.review-task-detail .review-task-header :deep(.page-header__actions) {
+  flex: 0 0 auto;
+  width: auto;
+  justify-content: flex-end;
+}
+
+.review-task-detail .review-task-header :deep(.page-header__actions .el-button) {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
 }
 
 .header-tags {
@@ -1629,6 +1646,23 @@ function backToTasks(): void {
 
   .score-actions :deep(.el-button:first-child) {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .review-task-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .review-task-detail .review-task-header :deep(.page-header__actions) {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .review-task-detail .review-task-header :deep(.page-header__actions .el-button) {
+    flex: 0 0 auto;
+    width: auto;
   }
 }
 

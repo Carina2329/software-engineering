@@ -150,7 +150,6 @@ function openTask(task: ReviewAssignmentItem): void {
 <template>
   <div class="reviewer-task-page">
     <PageHeader
-      eyebrow="评委工作台"
       title="评审任务"
       subtitle="查看分配给当前账号的匿名评审任务，在截止前完成评分并最终确认。"
       sticky
@@ -158,77 +157,78 @@ function openTask(task: ReviewAssignmentItem): void {
       <StatusTag v-if="loaded && !loadError" :label="`共 ${total} 项`" tone="info" effect="plain" />
     </PageHeader>
 
-    <FilterPanel
-      title="筛选任务"
-      :loading="loading"
-    >
-      <div class="status-field">
-        <label for="review-task-status">任务状态</label>
-        <el-select
-          id="review-task-status"
-          :model-value="currentStatus"
-          clearable
-          placeholder="全部状态"
-          aria-label="任务状态"
-          @change="applyStatus"
-        >
-          <el-option
-            v-for="status in STATUS_VALUES"
-            :key="status"
-            :label="REVIEW_ASSIGNMENT_STATUS_LABELS[status]"
-            :value="status"
-          />
-        </el-select>
-      </div>
-      <template #actions>
-        <el-button :disabled="loading" @click="loadTasks">刷新列表</el-button>
-      </template>
-    </FilterPanel>
-
-    <PageState
-      v-if="loading && !loaded"
-      state="loading"
-      loading-text="正在加载评审任务"
-    />
-
-    <PageState
-      v-else-if="loadError"
-      state="error"
-      title="评审任务暂时加载失败"
-      :description="loadError"
-      retry-text="重新加载"
-      @retry="loadTasks"
-    />
-
-    <PageState
-      v-else-if="loaded && items.length === 0"
-      state="empty"
-      :title="currentStatus ? '当前状态下没有评审任务' : '暂无评审任务'"
-      :description="currentStatus
-        ? '可以清除筛选条件，查看其他状态的评审任务。'
-        : '任务分配后会出现在这里；现在可以稍后再来查看。'"
-    >
-      <template #actions>
-        <el-button
-          v-if="currentStatus"
-          type="primary"
-          @click="applyStatus('')"
-        >
-          查看全部任务
-        </el-button>
-      </template>
-    </PageState>
-
-    <section v-else-if="loaded" class="task-list-card" aria-labelledby="task-list-title">
+    <section class="task-list-card" aria-labelledby="task-list-title">
       <header class="task-list-card__header">
-        <div>
+        <div class="task-list-card__heading">
           <h2 id="task-list-title">任务列表</h2>
           <p>{{ filterDescription }}</p>
+          <span v-if="loading" class="task-list-card__busy" role="status">正在更新列表…</span>
         </div>
-        <span v-if="loading" class="task-list-card__busy" role="status">正在更新列表…</span>
+        <FilterPanel
+          class="task-list-card__filters"
+          embedded
+          aria-label="任务筛选"
+          :loading="loading"
+        >
+          <div class="status-field">
+            <label for="review-task-status">任务状态</label>
+            <el-select
+              id="review-task-status"
+              :model-value="currentStatus"
+              clearable
+              placeholder="全部状态"
+              aria-label="任务状态"
+              @change="applyStatus"
+            >
+              <el-option
+                v-for="status in STATUS_VALUES"
+                :key="status"
+                :label="REVIEW_ASSIGNMENT_STATUS_LABELS[status]"
+                :value="status"
+              />
+            </el-select>
+          </div>
+          <template #actions>
+            <el-button :disabled="loading" @click="loadTasks">刷新列表</el-button>
+          </template>
+        </FilterPanel>
       </header>
 
-      <ul class="task-list">
+      <PageState
+        v-if="loading && !loaded"
+        state="loading"
+        loading-text="正在加载评审任务"
+      />
+
+      <PageState
+        v-else-if="loadError"
+        state="error"
+        title="评审任务暂时加载失败"
+        :description="loadError"
+        retry-text="重新加载"
+        @retry="loadTasks"
+      />
+
+      <PageState
+        v-else-if="loaded && items.length === 0"
+        state="empty"
+        :title="currentStatus ? '当前状态下没有评审任务' : '暂无评审任务'"
+        :description="currentStatus
+          ? '可以清除筛选条件，查看其他状态的评审任务。'
+          : '任务分配后会出现在这里；现在可以稍后再来查看。'"
+      >
+        <template #actions>
+          <el-button
+            v-if="currentStatus"
+            type="primary"
+            @click="applyStatus('')"
+          >
+            查看全部任务
+          </el-button>
+        </template>
+      </PageState>
+
+      <ul v-else-if="loaded" class="task-list">
         <li v-for="task in items" :key="task.id" class="task-row">
           <div class="task-row__main">
             <p class="task-row__context">
@@ -280,7 +280,7 @@ function openTask(task: ReviewAssignmentItem): void {
         </li>
       </ul>
 
-      <footer class="task-list-card__footer">
+      <footer v-if="loaded && !loadError && items.length > 0" class="task-list-card__footer">
         <span>第 {{ currentPage }} / {{ totalPages }} 页 · 每页 {{ PAGE_SIZE }} 项</span>
         <div class="pager">
           <el-button :disabled="loading || !hasPrevious" @click="goPage(currentPage - 1)">
@@ -333,11 +333,15 @@ function openTask(task: ReviewAssignmentItem): void {
 
 .task-list-card__header {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
   padding: var(--space-5) var(--space-6);
   border-bottom: 1px solid var(--color-border);
+}
+
+.task-list-card__heading {
+  min-width: 0;
 }
 
 .task-list-card__header h2,
@@ -358,9 +362,16 @@ function openTask(task: ReviewAssignmentItem): void {
 }
 
 .task-list-card__busy {
+  display: inline-block;
+  margin-top: var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   white-space: nowrap;
+}
+
+.task-list-card__filters {
+  flex: 0 1 360px;
+  min-width: 0;
 }
 
 .task-list {
@@ -501,6 +512,18 @@ function openTask(task: ReviewAssignmentItem): void {
 
   .task-row__meta div:first-child {
     grid-column: auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .task-list-card__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .task-list-card__filters {
+    flex: 1 1 auto;
+    width: 100%;
   }
 }
 
