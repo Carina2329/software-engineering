@@ -4,6 +4,7 @@ import request, {
   getApiErrorMessage,
   refreshAccessToken,
 } from './request'
+import { API_BASE_URL } from './base'
 import { getAccessToken } from '../auth/tokenManager'
 import type {
   AvailableReviewerPage,
@@ -179,7 +180,7 @@ export async function downloadReviewRanking(
 }
 
 function reviewRankingExportUrl(editionId: string, topN?: number): string {
-  const path = `/api/v1/editions/${encodeURIComponent(editionId)}/review-ranking/export`
+  const path = `${API_BASE_URL}/editions/${encodeURIComponent(editionId)}/review-ranking/export`
   return topN === undefined ? path : `${path}?top_n=${encodeURIComponent(String(topN))}`
 }
 

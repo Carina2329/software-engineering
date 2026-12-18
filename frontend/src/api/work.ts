@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig } from 'axios'
 import request, { ApiError, getApiErrorMessage, refreshAccessToken } from './request'
+import { API_BASE_URL } from './base'
 import { getAccessToken } from '../auth/tokenManager'
 import type { ContestTopicItem } from '../types/contest'
 import type {
@@ -216,7 +217,7 @@ export async function downloadWorkFile(fileId: string, fileName: string): Promis
 
 function requestFile(fileId: string): Promise<Response> {
   const token = getAccessToken()
-  return fetch(`/api/v1/files/${encodeURIComponent(fileId)}/content`, {
+  return fetch(`${API_BASE_URL}/files/${encodeURIComponent(fileId)}/content`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
 }
