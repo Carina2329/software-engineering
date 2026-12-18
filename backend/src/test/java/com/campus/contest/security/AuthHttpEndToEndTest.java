@@ -204,7 +204,6 @@ class AuthHttpEndToEndTest {
         assertEquals(HttpStatus.OK, duplicateLogout.getStatusCode(), duplicateLogout.getBody());
     }
 
-
     @Test
     void logoutWithoutIdempotencyKeyReturnsBadRequest() throws Exception {
         String loginJson = objectMapper.writeValueAsString(Map.of(
@@ -231,6 +230,61 @@ class AuthHttpEndToEndTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), response.getBody());
         assertEquals(ErrorCode.INVALID_PARAM.getCode(), json(response).path("code").asInt());
     }
+
+    @Test
+    void refreshAndLogoutRequireCsrfToken() throws Exception {
+        String loginJson = objectMapper.writeValueAsString(Map.of(
+                "login_type", "USERNAME_PASSWORD",
+                "username", username,
+                "password", PASSWORD,
+                "captcha_id", "captcha-http-csrf",
+                "captcha_code", "AB12"
+        ));
+        ResponseEntity<String> login = postJson("/api/v1/auth/login", loginJson, new HttpHeaders());
+        assertEquals(HttpStatus.OK, login.getStatusCode(), login.getBody());
+        Map<String, String> loginCookies = cookies(login.getHeaders());
+
+        HttpHeaders refreshWithoutCsrf = cookieHeaders(loginCookies);
+        ResponseEntity<String> refreshNoCsrf = restTemplate.exchange(
+                "/api/v1/auth/refresh",
+                HttpMethod.POST,
+                new HttpEntity<>(refreshWithoutCsrf),
+                String.class
+        );
+        assertEquals(HttpStatus.FORBIDDEN, refreshNoCsrf.getStatusCode(), refreshNoCsrf.getBody());
+
+        HttpHeaders refreshWithWrongCsrf = cookieHeaders(loginCookies);
+        refreshWithWrongCsrf.add("X-XSRF-TOKEN", "wrong-csrf-token");
+        ResponseEntity<String> refreshWrongCsrf = restTemplate.exchange(
+                "/api/v1/auth/refresh",
+                HttpMethod.POST,
+                new HttpEntity<>(refreshWithWrongCsrf),
+                String.class
+        );
+        assertEquals(HttpStatus.FORBIDDEN, refreshWrongCsrf.getStatusCode(), refreshWrongCsrf.getBody());
+
+        HttpHeaders logoutWithoutCsrf = cookieHeaders(loginCookies);
+        logoutWithoutCsrf.add("Idempotency-Key", "csrf-logout-missing");
+        ResponseEntity<String> logoutNoCsrf = restTemplate.exchange(
+                "/api/v1/auth/logout",
+                HttpMethod.POST,
+                new HttpEntity<>(logoutWithoutCsrf),
+                String.class
+        );
+        assertEquals(HttpStatus.FORBIDDEN, logoutNoCsrf.getStatusCode(), logoutNoCsrf.getBody());
+
+        HttpHeaders logoutWithWrongCsrf = cookieHeaders(loginCookies);
+        logoutWithWrongCsrf.add("Idempotency-Key", "csrf-logout-wrong");
+        logoutWithWrongCsrf.add("X-XSRF-TOKEN", "wrong-csrf-token");
+        ResponseEntity<String> logoutWrongCsrf = restTemplate.exchange(
+                "/api/v1/auth/logout",
+                HttpMethod.POST,
+                new HttpEntity<>(logoutWithWrongCsrf),
+                String.class
+        );
+        assertEquals(HttpStatus.FORBIDDEN, logoutWrongCsrf.getStatusCode(), logoutWrongCsrf.getBody());
+    }
+
     private ResponseEntity<String> postJson(
             String path,
             String json,

@@ -61,7 +61,42 @@ class WorkFileContentValidatorTest {
         assertThatThrownBy(() ->
                 validator.validate(file, "pdf", 10_000)
         ).isInstanceOf(BizException.class)
-                .hasMessageContaining("MIME 类型与扩展名不匹配");
+                .hasMessageContaining("文件 MIME 类型与扩展名不匹配");
+    }
+
+    @Test
+    void rejectsWrongMagicForPdf() {
+        FileDO file = file("work.pdf", "application/pdf");
+        when(storageService.open("work.pdf")).thenReturn(
+                new ByteArrayInputStream("NOTPDF".getBytes())
+        );
+
+        assertThatThrownBy(() ->
+                validator.validate(file, "pdf", 10_000)
+        ).isInstanceOf(BizException.class)
+                .hasMessageContaining("文件内容与扩展名不匹配");
+    }
+
+    @Test
+    void rejectsEmptyFile() {
+        FileDO file = file("work.pdf", "application/pdf");
+        file.setFileSize(0L);
+
+        assertThatThrownBy(() ->
+                validator.validate(file, "pdf", 10_000)
+        ).isInstanceOf(BizException.class)
+                .hasMessageContaining("文件内容为空");
+    }
+
+    @Test
+    void rejectsOversizedFile() {
+        FileDO file = file("work.pdf", "application/pdf");
+        file.setFileSize(10_001L);
+
+        assertThatThrownBy(() ->
+                validator.validate(file, "pdf", 10_000)
+        ).isInstanceOf(BizException.class)
+                .hasMessageContaining("文件大小超过届次限制");
     }
 
     private FileDO file(String name, String mimeType) {

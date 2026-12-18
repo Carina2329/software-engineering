@@ -7,6 +7,8 @@ import com.campus.contest.common.idempotency.IdempotencyScope;
 import com.campus.contest.common.idempotency.IdempotencyService;
 import com.campus.contest.common.trace.TraceIdFilter;
 import com.campus.contest.config.CorsConfig;
+import com.campus.contest.config.TimeConfig;
+import com.campus.contest.module.contest.service.ContestAuthorizationService;
 import com.campus.contest.module.system.controller.PermissionResourceController;
 import com.campus.contest.module.system.controller.RoleController;
 import com.campus.contest.module.system.controller.UserController;
@@ -482,6 +484,7 @@ class RbacHttpAccessTest {
             com.campus.contest.common.GlobalExceptionHandler.class,
             TraceIdFilter.class,
             CorsConfig.class,
+            TimeConfig.class,
             RoleController.class,
             PermissionResourceController.class,
             UserController.class,
@@ -591,6 +594,11 @@ class RbacHttpAccessTest {
         @Bean
         FileAccessScopeMapper fileAccessScopeMapper() {
             return mock(FileAccessScopeMapper.class);
+        }
+
+        @Bean
+        ContestAuthorizationService contestAuthorizationService() {
+            return mock(ContestAuthorizationService.class);
         }
 
         @Bean

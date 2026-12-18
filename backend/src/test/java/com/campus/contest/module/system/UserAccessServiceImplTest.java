@@ -156,6 +156,15 @@ class UserAccessServiceImplTest {
     }
 
     @Test
+    @DisplayName("sort 含 SQL 注入样式时返回 400")
+    void pageUsersRejectsSqlLikeSort() {
+        assertThatThrownBy(() ->
+                userAccessService.pageUsers(query(1, 20, "id; DROP TABLE sys_user", null, null))
+        ).isInstanceOfSatisfying(BizException.class, error ->
+                assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+    }
+
+    @Test
     @DisplayName("修改用户角色成功后版本号加一，并撤销该用户旧会话")
     void updateUserAccessRevokesSessionsWhenRolesChange() {
         when(userMapper.selectById(TARGET_USER_ID)).thenReturn(user(TARGET_USER_ID, "student01", 1));
