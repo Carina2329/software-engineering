@@ -1,0 +1,411 @@
+{
+  "ok": true,
+  "baseUrl": "http://127.0.0.1:4175",
+  "database": "contest_stage6a_e2e",
+  "user": {
+    "id": "102",
+    "username": "reviewer_02",
+    "email": "reviewer_02@example.edu",
+    "real_name": "李华评委"
+  },
+  "checks": {
+    "login": {
+      "user": {
+        "id": "102",
+        "username": "reviewer_02",
+        "email": "reviewer_02@example.edu",
+        "real_name": "李华评委"
+      },
+      "roles": [
+        "REVIEWER"
+      ],
+      "permissions": [
+        "review:rubric:list",
+        "review:score:submit",
+        "review:assignment:list",
+        "review:assignment:view"
+      ],
+      "throughRealLoginPage": true
+    },
+    "home": "真实待办、最近截止、继续评分入口可见；评委导航包含评审任务",
+    "taskList": "待办优先排序；无返回首页、地址栏说明和重复小标题；筛选与任务列表合为一张卡；四种状态完整",
+    "blindPrivacy": "只显示 BLIND_REVIEW 材料；原文件名与 ADMIN_ONLY 材料未出现",
+    "initialState": "任务状态统一为待处理，空评分状态显示尚未填写评分",
+    "detailHeader": {
+      "plainButton": true,
+      "desktopBottomAligned": true,
+      "singleReturnEntry": true,
+      "mobileLeftContentWidth": true,
+      "actionRightGap": true
+    },
+    "download": {
+      "suggestedFilename": "作品主文件-附件1.txt",
+      "serverDisposition": "盲评附件-9001.txt",
+      "size": 92,
+      "sourceOriginalNameHidden": true
+    },
+    "unsavedGuard": {
+      "routeDialog": true,
+      "beforeUnload": true,
+      "modificationPreservedAfterCancel": true
+    },
+    "partialSave": {
+      "api": {
+        "status": "IN_PROGRESS",
+        "version": 1,
+        "assignment_id": "8001",
+        "total_score": "57.00"
+      },
+      "restoredAfterRefresh": true,
+      "confirmDisabledUntilComplete": true
+    },
+    "realClosure": {
+      "load": {
+        "assignmentId": "8001",
+        "status": "PENDING"
+      },
+      "partialSave": {
+        "status": "IN_PROGRESS",
+        "version": 1,
+        "assignment_id": "8001",
+        "total_score": "57.00"
+      },
+      "finalSave": {
+        "status": "IN_PROGRESS",
+        "version": 2,
+        "assignment_id": "8001",
+        "total_score": "84.38"
+      },
+      "confirm": {
+        "status": "SUBMITTED",
+        "assignment_id": "8001"
+      },
+      "readOnlyAfterConfirm": true,
+      "footerReturnRemoved": true
+    },
+    "returnAfterConfirm": "返回列表保留 status=PENDING 筛选；切换到已确认后仍可查看刚提交任务",
+    "versionConflict": {
+      "concurrentVersion": {
+        "status": "IN_PROGRESS",
+        "version": 3,
+        "assignment_id": "8002",
+        "total_score": "57.60"
+      },
+      "uiConflict": {
+        "code": 20001,
+        "message": "评审任务版本冲突",
+        "data": null,
+        "trace_id": "a4704dfcae4c4bc3b0dc689b664fb09e"
+      },
+      "reloadRestoredServerValue": true
+    },
+    "deadlineReadOnly": true,
+    "cancelledUnavailable": true,
+    "listErrorRetry": true
+  },
+  "layoutResults": [
+    {
+      "page": "home",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "task-list-initial",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "task-list-initial",
+      "width": 768,
+      "issues": []
+    },
+    {
+      "page": "task-list-initial",
+      "width": 1024,
+      "issues": []
+    },
+    {
+      "page": "task-list-initial",
+      "width": 1280,
+      "issues": []
+    },
+    {
+      "page": "task-list-initial",
+      "width": 1440,
+      "issues": []
+    },
+    {
+      "page": "task-list-initial",
+      "width": 1920,
+      "issues": []
+    },
+    {
+      "page": "task-detail-initial",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "task-detail-initial",
+      "width": 768,
+      "issues": []
+    },
+    {
+      "page": "task-detail-initial",
+      "width": 1024,
+      "issues": []
+    },
+    {
+      "page": "task-detail-initial",
+      "width": 1280,
+      "issues": []
+    },
+    {
+      "page": "task-detail-initial",
+      "width": 1440,
+      "issues": []
+    },
+    {
+      "page": "task-detail-initial",
+      "width": 1920,
+      "issues": []
+    },
+    {
+      "page": "task-detail-submitted",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "task-list-empty",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "task-detail-expired",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "task-list-final",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "task-list-final",
+      "width": 768,
+      "issues": []
+    },
+    {
+      "page": "task-list-final",
+      "width": 1024,
+      "issues": []
+    },
+    {
+      "page": "task-list-final",
+      "width": 1280,
+      "issues": []
+    },
+    {
+      "page": "task-list-final",
+      "width": 1440,
+      "issues": []
+    },
+    {
+      "page": "task-list-final",
+      "width": 1920,
+      "issues": []
+    }
+  ],
+  "apiLogs": [
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/captcha?scene=LOGIN",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=PENDING&page=1&size=100",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=IN_PROGRESS&page=1&size=100",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?page=1&size=10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=PENDING&page=1&size=10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments/8001",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/files/9001/content",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "url": "/api/v1/review-assignments/8001/scores",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/refresh",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments/8001",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "url": "/api/v1/review-assignments/8001/scores",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/review-assignments/8001/submit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments/8001",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=PENDING&page=1&size=10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=SUBMITTED&page=1&size=10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=IN_PROGRESS&page=1&size=10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments/8002",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "url": "/api/v1/review-assignments/8002/scores",
+      "status": 409
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments/8002",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/refresh",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/users/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments/8002",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments/8004",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=CANCELLED&page=1&size=10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?page=1&size=10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=PENDING&page=1&size=100",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/review-assignments?status=IN_PROGRESS&page=1&size=100",
+      "status": 200
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "screenshots": [
+    "confirm-review-dialog-1280.png",
+    "home-1280.png",
+    "home-375.png",
+    "home-final-1280.png",
+    "task-detail-cancelled-unavailable-1280.png",
+    "task-detail-deadline-readonly-1280.png",
+    "task-detail-deadline-readonly-375.png",
+    "task-detail-initial-1024.png",
+    "task-detail-initial-1280.png",
+    "task-detail-initial-1440.png",
+    "task-detail-initial-1920.png",
+    "task-detail-initial-375.png",
+    "task-detail-initial-768.png",
+    "task-detail-partial-saved-1280.png",
+    "task-detail-submitted-1280.png",
+    "task-detail-submitted-375.png",
+    "task-detail-version-conflict-1280.png",
+    "task-list-empty-pending-1280.png",
+    "task-list-empty-pending-375.png",
+    "task-list-final-1024.png",
+    "task-list-final-1280.png",
+    "task-list-final-1440.png",
+    "task-list-final-1920.png",
+    "task-list-final-375.png",
+    "task-list-final-768.png",
+    "task-list-initial-1024.png",
+    "task-list-initial-1280.png",
+    "task-list-initial-1440.png",
+    "task-list-initial-1920.png",
+    "task-list-initial-375.png",
+    "task-list-initial-768.png",
+    "task-list-load-error-1280.png",
+    "unsaved-leave-confirm-1280.png"
+  ]
+}
