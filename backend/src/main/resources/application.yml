@@ -55,6 +55,7 @@ spring:
         enable.idempotence: ${KAFKA_ENABLE_IDEMPOTENCE:true}
         max.in.flight.requests.per.connection: ${KAFKA_MAX_IN_FLIGHT:5}
         delivery.timeout.ms: ${KAFKA_DELIVERY_TIMEOUT_MS:120000}
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:5000}
   servlet:
     multipart:
       max-file-size: 2GB
