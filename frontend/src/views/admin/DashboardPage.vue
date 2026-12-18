@@ -381,6 +381,27 @@ onBeforeUnmount(() => {
   }
 }
 
+@media (max-height: 1120px) {
+  .dashboard-frame {
+    padding-top: 24px;
+    padding-bottom: 14px;
+  }
+
+  .metrics-grid {
+    margin-top: 14px;
+  }
+
+  .charts-grid,
+  .operations-grid {
+    margin-top: 12px;
+  }
+
+  .dashboard-footer {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+}
+
 @media (max-height: 820px) {
   .dashboard-frame {
     padding-top: 16px;

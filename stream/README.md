@@ -62,7 +62,9 @@ mvn -B package
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-`docker/docker-compose.yml` 中的 `flink-job-submit` 会等待 Kafka 初始化与 Flink JobManager 就绪，自动提交 `recommendation-stream` 作业。JobManager / TaskManager 通过共享卷 `flink-checkpoints` 将 checkpoint 持久化到容器内 `file:///flink-checkpoints`，容器重建后仍可恢复。
+`docker/docker-compose.yml` 中的 `flink-job-submit` 会等待 Kafka 初始化与 Flink JobManager 就绪，检查是否已有 `recommendation-stream` 的 RUNNING 作业：已存在则跳过提交，不存在才执行 `flink run -d`，并在提交后轮询确认作业进入 RUNNING。重复执行 `docker compose up -d` 不会提交第二个同名作业。
+
+JobManager / TaskManager 通过共享卷 `flink-checkpoints` 将 checkpoint 持久化到容器内 `file:///flink-checkpoints`。**checkpoint 已持久化，支持手动恢复，不自动恢复旧作业**：容器重建后 `flink-job-submit` 仍是普通 `flink run -d`，会启动一个新作业；如需从 checkpoint 恢复，需要手工执行带 `-s` 的命令（见下方）。
 
 确认作业已运行：
 
@@ -71,7 +73,31 @@ docker logs contest-flink-job-submit
 docker exec contest-flink-jobmanager /opt/flink/bin/flink list -m flink-jobmanager:8081
 ```
 
-预期看到 `recommendation-stream` 状态为 `RUNNING`；Flink UI：`http://localhost:8081`。
+预期只看到 1 个 `recommendation-stream` 且状态为 `RUNNING`；Flink UI：`http://localhost:8081`。
+
+### 手动从 checkpoint 恢复
+
+checkpoint 目录位于共享卷 `flink-checkpoints` 的 `/flink-checkpoints/<job-id>/chk-<n>`。先查看最新 checkpoint：
+
+```powershell
+docker exec contest-flink-jobmanager ls -la /flink-checkpoints
+docker exec contest-flink-jobmanager find /flink-checkpoints -maxdepth 3 -type d
+```
+
+确认路径后，先把作业 JAR 复制到 JobManager 容器，再手工以 `-s` 提交恢复（把 `<job-id>/chk-<n>` 替换为最新 checkpoint）：
+
+```powershell
+docker cp stream/target/recommendation-stream.jar contest-flink-jobmanager:/tmp/
+docker exec -e KAFKA_BOOTSTRAP_SERVERS=kafka:29092 `
+  -e REDIS_HOST=redis `
+  contest-flink-jobmanager /opt/flink/bin/flink run -d `
+  -m flink-jobmanager:8081 `
+  -s file:///flink-checkpoints/<job-id>/chk-<n> `
+  -c com.campus.contest.recommendation.stream.RecommendationStreamJob `
+  /tmp/recommendation-stream.jar
+```
+
+说明：这是手动恢复流程，不是 compose 自动恢复；答辩口径统一为“checkpoint 已持久化，支持手动恢复”。
 
 ## 手动提交（备用）
 

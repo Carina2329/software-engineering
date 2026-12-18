@@ -93,6 +93,12 @@ h1 {
   white-space: nowrap;
 }
 
+@media (max-height: 1120px) {
+  .dashboard-header {
+    padding-bottom: 18px;
+  }
+}
+
 @media (max-height: 820px) {
   .dashboard-header {
     padding-bottom: 14px;

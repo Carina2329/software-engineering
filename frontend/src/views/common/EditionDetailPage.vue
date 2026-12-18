@@ -78,8 +78,9 @@ function isRetryableBehaviorError(error: unknown): boolean {
 /**
  * 上报一次浏览行为；失败时用同一个 event_id 重试。
  *
- * 重试前会校验当前仍停留在发起上报的届次，避免用户切到另一个届次后，
- * 旧请求的迟到重试覆盖 rec:user:{uid}:last_contest。
+ * 重试前会校验当前仍停留在发起上报的届次，阻止切届次后的后续重试，
+ * 降低迟到请求覆盖 rec:user:{uid}:last_contest 的概率；
+ * 已经在途的请求仍可能在切换后完成，整体仍是 best-effort。
  */
 async function reportEditionViewed(
   contestId: string,

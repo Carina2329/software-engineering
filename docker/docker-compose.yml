@@ -181,10 +181,25 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic contest-behavior --partitions 3 --replication-factor 1 --config retention.ms=604800000
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic contest-behavior
 
+  flink-checkpoint-init:
+    image: flink:1.18.1-scala_2.12-java11
+    container_name: contest-flink-checkpoint-init
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /flink-checkpoints
+        chown -R 9999:9999 /flink-checkpoints
+    volumes:
+      - flink-checkpoints:/flink-checkpoints
+    restart: "no"
+
   flink-jobmanager:
     image: flink:1.18.1-scala_2.12-java11
     container_name: contest-flink-jobmanager
     command: jobmanager
+    depends_on:
+      flink-checkpoint-init:
+        condition: service_completed_successfully
     ports:
       - "8081:8081"
     environment:
@@ -231,9 +246,30 @@ services:
       - |
         set -e
         until (echo > /dev/tcp/flink-jobmanager/8081) >/dev/null 2>&1; do sleep 2; done
+
+        JOB_NAME="recommendation-stream"
+        running_jobs="$$(/opt/flink/bin/flink list -r -m flink-jobmanager:8081 2>/dev/null || true)"
+        if echo "$$running_jobs" | grep -q "$$JOB_NAME"; then
+          echo "[flink-job-submit] $$JOB_NAME already RUNNING, skip submit"
+          exit 0
+        fi
+
+        echo "[flink-job-submit] submitting $$JOB_NAME"
         /opt/flink/bin/flink run -d -m flink-jobmanager:8081 \
           -c com.campus.contest.recommendation.stream.RecommendationStreamJob \
           /opt/flink/job-jars/recommendation-stream.jar
+
+        for i in $$(seq 1 15); do
+          running_jobs="$$(/opt/flink/bin/flink list -r -m flink-jobmanager:8081 2>/dev/null || true)"
+          if echo "$$running_jobs" | grep -q "$$JOB_NAME"; then
+            echo "[flink-job-submit] $$JOB_NAME is RUNNING"
+            exit 0
+          fi
+          sleep 2
+        done
+
+        echo "[flink-job-submit] $$JOB_NAME did not reach RUNNING" >&2
+        exit 1
     restart: "no"
 
   nginx:
