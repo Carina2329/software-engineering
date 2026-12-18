@@ -33,7 +33,7 @@ public class AiTraceController {
     private final ObjectMapper objectMapper;
 
     @GetMapping("/traces/{traceId}")
-    @PreAuthorize("hasAuthority('ai:trace:read')")
+    @PreAuthorize("hasAuthority('ai:trace:read') and hasRole('ADMIN')")
     public Result<Map<String, Object>> trace(@PathVariable("traceId") String traceId) {
         AiCallLogDO log = callLogMapper.selectOne(Wrappers.<AiCallLogDO>lambdaQuery()
                 .eq(AiCallLogDO::getTraceId, traceId)
@@ -61,7 +61,12 @@ public class AiTraceController {
         result.put("tool", readJson(log.getToolJson()));
         result.put("retrieval", readJson(log.getRetrievalJson()));
         result.put("guard", readJson(log.getGuardJson()));
-        result.put("created_at", log.getCreatedAt() == null ? null : log.getCreatedAt().toString());
+        result.put("created_at", log.getCreatedAt() == null
+                ? null
+                : log.getCreatedAt()
+                        .atZone(java.time.ZoneId.of("Asia/Shanghai"))
+                        .toOffsetDateTime()
+                        .toString());
         return Result.ok(result);
     }
 

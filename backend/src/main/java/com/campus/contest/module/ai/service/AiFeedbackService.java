@@ -68,7 +68,21 @@ public class AiFeedbackService {
         feedback.setUpdatedAt(now);
         if (existing == null) {
             feedback.setCreatedAt(now);
-            feedbackMapper.insert(feedback);
+            try {
+                feedbackMapper.insert(feedback);
+            } catch (org.springframework.dao.DuplicateKeyException duplicate) {
+                // 并发提交时唯一键冲突，改为更新已有反馈，保持“重复提交会更新”的契约。
+                AiFeedbackDO concurrent = feedbackMapper.selectOne(Wrappers.<AiFeedbackDO>lambdaQuery()
+                        .eq(AiFeedbackDO::getMessageId, messageId)
+                        .eq(AiFeedbackDO::getUserId, userId)
+                        .last("LIMIT 1"));
+                if (concurrent == null) {
+                    throw duplicate;
+                }
+                feedback.setId(concurrent.getId());
+                feedback.setCreatedAt(concurrent.getCreatedAt());
+                feedbackMapper.updateById(feedback);
+            }
         } else {
             feedbackMapper.updateById(feedback);
         }

@@ -77,6 +77,7 @@ public class KnowledgeIngestService {
         List<KnowledgeDocDO> previousDocs = new ArrayList<>();
         Set<String> writtenChunkIds = new LinkedHashSet<>();
         boolean[] cleanupOnFailure = {true};
+        String stagingIndex = null;
         try {
             byte[] bytes = Files.readAllBytes(command.file());
             if (bytes.length == 0) {
@@ -157,23 +158,27 @@ public class KnowledgeIngestService {
                     .toList());
             updateStatus(doc, KnowledgeDocStatus.EMBEDDED);
 
-            indexGateway.ensureIndex();
-            writeAndVerify(documents);
+            // 每次入库写入独立 staging 索引，未发布前不会进入线上别名。
+            stagingIndex = indexGateway.createStagingIndex(String.valueOf(doc.getId()));
+            indexGateway.copyFromAlias(stagingIndex, String.valueOf(doc.getId()));
+            writeAndVerify(stagingIndex, documents);
             updateStatus(doc, KnowledgeDocStatus.READY);
             if (command.publish()) {
-                publishInternal(doc, previousDocIds, () -> cleanupOnFailure[0] = false);
+                publishInternal(doc, previousDocIds, stagingIndex, () -> cleanupOnFailure[0] = false);
                 archiveDocs(previousDocs);
             }
             return doc;
         } catch (BizException exception) {
             if (cleanupOnFailure[0]) {
-                cleanupWrittenChunks(writtenChunkIds);
+                cleanupWrittenChunks(stagingIndex, writtenChunkIds);
+                deleteStagingQuietly(stagingIndex);
             }
             markFailedIfPossible(command);
             throw exception;
         } catch (Exception exception) {
             if (cleanupOnFailure[0]) {
-                cleanupWrittenChunks(writtenChunkIds);
+                cleanupWrittenChunks(stagingIndex, writtenChunkIds);
+                deleteStagingQuietly(stagingIndex);
             }
             markFailedIfPossible(command);
             log.warn("knowledge ingest failed: {}", exception.getClass().getSimpleName());
@@ -194,23 +199,31 @@ public class KnowledgeIngestService {
      * 避免出现旧版本与新版本同时不存在的情况。
      */
     public KnowledgeDocDO publish(KnowledgeDocDO doc, Collection<String> previousDocIds) {
-        return publishInternal(doc, previousDocIds, () -> {
+        String stagingIndex = indexGateway.stagingIndexName(String.valueOf(doc.getId()));
+        return publishInternal(doc, previousDocIds, stagingIndex, () -> {
         });
     }
 
     private KnowledgeDocDO publishInternal(
             KnowledgeDocDO doc,
             Collection<String> previousDocIds,
+            String stagingIndex,
             Runnable beforeDeletePrevious
     ) {
         if (!KnowledgeDocStatus.READY.name().equals(doc.getStatus())
                 && !KnowledgeDocStatus.PUBLISHED.name().equals(doc.getStatus())) {
             throw new IllegalStateException("文档状态不允许发布");
         }
-        indexGateway.switchAlias();
+        String previousIndex = indexGateway.currentAliasIndex();
+        // 先把 staging 文档标记为 PUBLISHED，再原子切别名，保证检索只命中一个版本。
+        indexGateway.markPublished(stagingIndex, List.of(String.valueOf(doc.getId())));
+        indexGateway.switchAliasTo(stagingIndex);
         if (previousDocIds != null && !previousDocIds.isEmpty()) {
             beforeDeletePrevious.run();
-            indexGateway.deleteByDocIds(previousDocIds);
+            indexGateway.deleteByDocIds(stagingIndex, previousDocIds);
+        }
+        if (previousIndex != null && !previousIndex.equals(stagingIndex)) {
+            indexGateway.deleteIndex(previousIndex);
         }
         doc.setStatus(KnowledgeDocStatus.PUBLISHED.name());
         doc.setPublishedAt(LocalDateTime.now(clock));
@@ -231,19 +244,30 @@ public class KnowledgeIngestService {
         }
     }
 
-    private void cleanupWrittenChunks(Set<String> writtenChunkIds) {
-        if (writtenChunkIds.isEmpty()) {
+    private void cleanupWrittenChunks(String index, Set<String> writtenChunkIds) {
+        if (index == null || writtenChunkIds.isEmpty()) {
             return;
         }
         try {
-            indexGateway.deleteByChunkIds(writtenChunkIds);
+            indexGateway.deleteByChunkIds(index, writtenChunkIds);
         } catch (Exception exception) {
             log.warn("cleanup failed knowledge chunks error: {}", exception.getClass().getSimpleName());
         }
     }
 
-    private void writeAndVerify(List<KnowledgeIndexDocument> documents) {
-        BulkIndexResult result = indexGateway.bulkIndex(documents);
+    private void deleteStagingQuietly(String stagingIndex) {
+        if (stagingIndex == null) {
+            return;
+        }
+        try {
+            indexGateway.deleteIndex(stagingIndex);
+        } catch (Exception exception) {
+            log.warn("cleanup failed staging index error: {}", exception.getClass().getSimpleName());
+        }
+    }
+
+    private void writeAndVerify(String index, List<KnowledgeIndexDocument> documents) {
+        BulkIndexResult result = indexGateway.bulkIndex(index, documents);
         if (!result.success()) {
             Set<String> failed = Set.copyOf(result.failedIds());
             List<KnowledgeIndexDocument> retry = documents.stream()
@@ -252,7 +276,7 @@ public class KnowledgeIngestService {
             if (retry.isEmpty()) {
                 throw new IllegalStateException("ES bulk 写入失败");
             }
-            BulkIndexResult retryResult = indexGateway.bulkIndex(retry);
+            BulkIndexResult retryResult = indexGateway.bulkIndex(index, retry);
             if (!retryResult.success()) {
                 throw new IllegalStateException("ES bulk 差集重试失败: " + retryResult.failedIds());
             }
@@ -260,7 +284,7 @@ public class KnowledgeIngestService {
         Set<String> expectedIds = documents.stream()
                 .map(KnowledgeIndexDocument::chunkId)
                 .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
-        IndexVerifyResult verify = indexGateway.verifyIds(expectedIds);
+        IndexVerifyResult verify = indexGateway.verifyIds(index, expectedIds);
         if (!verify.consistent()) {
             throw new IllegalStateException("ES 写入校验不一致，缺失=" + verify.missingIds()
                     + "，多余=" + verify.extraIds());
@@ -346,11 +370,11 @@ public class KnowledgeIngestService {
     private SecurityFields securityFields(KnowledgeDocDO doc, ContestEditionDO edition) {
         KnowledgeScopeType type = KnowledgeScopeType.parse(doc.getScopeType());
         if (type == KnowledgeScopeType.GLOBAL) {
-            return new SecurityFields("PUBLISHING", "PUBLIC", null, null, null);
+            return new SecurityFields("READY", "PUBLIC", null, null, null);
         }
         if (type == KnowledgeScopeType.PROVINCE) {
             return new SecurityFields(
-                    "PUBLISHING",
+                    "READY",
                     "PROVINCE",
                     doc.getProvinceCode(),
                     doc.getSchoolId() == null ? null : String.valueOf(doc.getSchoolId()),
@@ -359,7 +383,7 @@ public class KnowledgeIngestService {
         }
         if (type == KnowledgeScopeType.SCHOOL) {
             return new SecurityFields(
-                    "PUBLISHING",
+                    "READY",
                     "SCHOOL",
                     doc.getProvinceCode(),
                     doc.getSchoolId() == null ? null : String.valueOf(doc.getSchoolId()),

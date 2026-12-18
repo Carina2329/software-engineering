@@ -1,8 +1,10 @@
 package com.campus.contest.module.ai.tool;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.campus.contest.module.contest.entity.ContestEditionDO;
 import com.campus.contest.module.contest.entity.ContestMilestoneDO;
 import com.campus.contest.module.contest.entity.ContestTrackDO;
+import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.mapper.ContestMilestoneMapper;
 import com.campus.contest.module.contest.mapper.ContestTrackMapper;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
@@ -17,6 +19,7 @@ import com.campus.contest.module.work.vo.EditionWorkMaterialVO;
 import com.campus.contest.module.work.vo.EditionWorkPolicyVO;
 import com.campus.contest.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ import java.util.Map;
  * 届次规则速查：状态、赛程、人数、教师上限、赛道、本校名额、材料要求。
  * 名额按学校裁剪：学生/教师只看本校，管理员按数据范围。
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class GetEditionBriefTool implements AiTool {
@@ -35,6 +39,7 @@ public class GetEditionBriefTool implements AiTool {
     private final EditionService editionService;
     private final EditionWorkPolicyService workPolicyService;
     private final ContestAuthorizationService authorizationService;
+    private final ContestEditionMapper editionMapper;
     private final ContestMilestoneMapper milestoneMapper;
     private final ContestTrackMapper trackMapper;
     private final SysUserMapper userMapper;
@@ -101,11 +106,32 @@ public class GetEditionBriefTool implements AiTool {
         facts.put("milestones", milestones(request.editionId()));
         facts.put("tracks", tracks(request.editionId()));
         facts.put("materials", materials(request.editionId()));
-        facts.put("my_school_quota", mySchoolQuota(detail));
-        if (authorizationService.canManage()) {
+        boolean scopedManager = hasEditionManageScope(request.editionId());
+        facts.put("my_school_quota", mySchoolQuota(detail, scopedManager));
+        if (scopedManager) {
             facts.put("school_quotas", safeQuotas(detail).stream().map(this::quotaMap).toList());
         }
         return new ToolResult(name(), facts);
+    }
+
+    /**
+     * 全部学校名额只对有该届次管理范围的管理员返回；无范围的管理员按普通用户视角处理。
+     */
+    private boolean hasEditionManageScope(Long editionId) {
+        if (!authorizationService.canManage() || editionId == null) {
+            return false;
+        }
+        try {
+            ContestEditionDO edition = editionMapper.selectById(editionId);
+            if (edition == null) {
+                return false;
+            }
+            authorizationService.requireContestEventManageable(edition);
+            return true;
+        } catch (Exception exception) {
+            log.warn("edition manage scope check failed: {}", exception.getClass().getSimpleName());
+            return false;
+        }
     }
 
     private List<Map<String, Object>> milestones(Long editionId) {
@@ -150,7 +176,8 @@ public class GetEditionBriefTool implements AiTool {
         try {
             policy = workPolicyService.getStudentPolicy(editionId);
         } catch (Exception exception) {
-            return List.of();
+            // 查询失败必须进入工具错误分支，不能伪装成“没有材料要求”。
+            throw new IllegalStateException("材料要求查询失败", exception);
         }
         if (policy == null || policy.materials() == null) {
             return List.of();
@@ -169,11 +196,11 @@ public class GetEditionBriefTool implements AiTool {
         return result;
     }
 
-    private Map<String, Object> mySchoolQuota(EditionDetailVO detail) {
+    private Map<String, Object> mySchoolQuota(EditionDetailVO detail, boolean scopedManager) {
         Long userId = currentUserProvider.requireUserId();
         SysUserDO viewer = userMapper.selectById(userId);
         Map<String, Object> quota = new LinkedHashMap<>();
-        if (authorizationService.canManage()) {
+        if (scopedManager) {
             quota.put("scope", "MANAGER");
             quota.put("records", safeQuotas(detail).stream().map(this::quotaMap).toList());
             return quota;

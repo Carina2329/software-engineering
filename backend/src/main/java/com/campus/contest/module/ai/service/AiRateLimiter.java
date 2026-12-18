@@ -15,8 +15,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * AI 应用层限流：按用户每分钟/每日计数。Redis 不可用时记录告警并放行，
- * 避免辅助能力影响现有页面；全局并发由 LocalConcurrencyLimiter 兜底。
+ * AI 应用层限流：按用户每分钟/每日计数。Redis 不可用时 fail-closed，
+ * 返回 503 + 50001，避免限流失效后请求击穿模型服务。
  */
 @Slf4j
 @Component
@@ -53,7 +53,11 @@ public class AiRateLimiter {
         } catch (BizException exception) {
             throw exception;
         } catch (Exception exception) {
-            log.warn("AI rate limiter unavailable, fail-open: {}", exception.getClass().getSimpleName());
+            log.error("AI rate limiter unavailable, fail-closed: {}", exception.getClass().getSimpleName());
+            throw new BizException(
+                    ErrorCode.AI_SERVICE_UNAVAILABLE.getCode(),
+                    ErrorCode.AI_SERVICE_UNAVAILABLE.getMessage()
+            );
         }
     }
 

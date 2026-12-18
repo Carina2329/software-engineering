@@ -19,6 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -57,6 +58,7 @@ public class AiChatStreamService {
     private final LocalConcurrencyLimiter concurrencyLimiter;
     private final AiMessageMapper messageMapper;
     private final AiCallLogMapper callLogMapper;
+    private final TransactionTemplate transactionTemplate;
     private final CurrentUserProvider currentUserProvider;
     private final ObjectMapper objectMapper;
     private final Clock clock;
@@ -264,6 +266,25 @@ public class AiChatStreamService {
         long[] firstByteHolder = {-1L};
         try {
             persistMessages(request, turn);
+        } catch (Exception exception) {
+            log.error("persist rejected AI messages failed", exception);
+            try {
+                Map<String, Object> error = new LinkedHashMap<>();
+                error.put("code", ErrorCode.AI_SERVICE_UNAVAILABLE.getCode());
+                error.put("message", "AI 助手暂时不可用，请稍后重试");
+                error.put("retryable", true);
+                emitter.send(SseEmitter.event().name("error").data(error));
+            } catch (Exception ignored) {
+                // 连接可能已断开
+            }
+            try {
+                emitter.complete();
+            } catch (Exception ignored) {
+                // 客户端可能已断开
+            }
+            return;
+        }
+        try {
             emit(turn, emitter, taskStart, firstByteHolder);
             persistCallLog(turn, resolveFirstByteMs(firstByteHolder, taskStart),
                     System.currentTimeMillis() - taskStart);
@@ -392,32 +413,39 @@ public class AiChatStreamService {
     private void persistMessages(AiChatRequest request, AiTurn turn) {
         LocalDateTime now = LocalDateTime.now(clock);
         try {
-            AiMessageDO userMessage = new AiMessageDO();
-            userMessage.setUserId(turn.userId());
-            userMessage.setConversationId(turn.conversationId());
-            userMessage.setRole(ROLE_USER);
-            userMessage.setContent(request.message().trim());
-            userMessage.setTraceId(turn.traceId());
-            userMessage.setCreatedAt(now);
-            messageMapper.insert(userMessage);
+            // 用户消息与助手消息必须在同一事务中写入，避免只保存一半。
+            transactionTemplate.executeWithoutResult(status -> {
+                AiMessageDO userMessage = new AiMessageDO();
+                userMessage.setUserId(turn.userId());
+                userMessage.setConversationId(turn.conversationId());
+                userMessage.setRole(ROLE_USER);
+                userMessage.setContent(request.message().trim());
+                userMessage.setTraceId(turn.traceId());
+                userMessage.setCreatedAt(now);
+                messageMapper.insert(userMessage);
 
-            AiMessageDO assistantMessage = new AiMessageDO();
-            assistantMessage.setId(turn.messageId());
-            assistantMessage.setUserId(turn.userId());
-            assistantMessage.setConversationId(turn.conversationId());
-            assistantMessage.setRole(ROLE_ASSISTANT);
-            assistantMessage.setContent(turn.answer());
-            assistantMessage.setCitationsJson(writeJson(turn.citations()));
-            Map<String, Object> factsPayload = new LinkedHashMap<>();
-            factsPayload.put("facts", turn.facts());
-            factsPayload.put("verdict", turn.verdict());
-            factsPayload.put("guard", guardMap(turn.guard()));
-            assistantMessage.setFactsJson(writeJson(factsPayload));
-            assistantMessage.setTraceId(turn.traceId());
-            assistantMessage.setCreatedAt(now);
-            messageMapper.insert(assistantMessage);
+                AiMessageDO assistantMessage = new AiMessageDO();
+                assistantMessage.setId(turn.messageId());
+                assistantMessage.setUserId(turn.userId());
+                assistantMessage.setConversationId(turn.conversationId());
+                assistantMessage.setRole(ROLE_ASSISTANT);
+                assistantMessage.setContent(turn.answer());
+                assistantMessage.setCitationsJson(writeJson(turn.citations()));
+                Map<String, Object> factsPayload = new LinkedHashMap<>();
+                factsPayload.put("facts", turn.facts());
+                factsPayload.put("verdict", turn.verdict());
+                factsPayload.put("guard", guardMap(turn.guard()));
+                assistantMessage.setFactsJson(writeJson(factsPayload));
+                assistantMessage.setTraceId(turn.traceId());
+                assistantMessage.setCreatedAt(now);
+                messageMapper.insert(assistantMessage);
+            });
         } catch (Exception exception) {
-            log.warn("persist AI messages failed: {}", exception.getClass().getSimpleName());
+            log.error("persist AI messages failed", exception);
+            throw new BizException(
+                    ErrorCode.AI_SERVICE_UNAVAILABLE.getCode(),
+                    "AI 消息保存失败，请稍后重试"
+            );
         }
     }
 
@@ -444,7 +472,7 @@ public class AiChatStreamService {
             callLog.setCreatedAt(LocalDateTime.now(clock));
             callLogMapper.insert(callLog);
         } catch (Exception exception) {
-            log.warn("persist AI call log failed: {}", exception.getClass().getSimpleName());
+            log.error("persist AI call log failed", exception);
         }
     }
 

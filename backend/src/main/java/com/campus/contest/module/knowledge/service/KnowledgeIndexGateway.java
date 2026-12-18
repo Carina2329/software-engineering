@@ -10,27 +10,61 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * AI 知识库索引网关。索引与现网检索隔离，读取使用别名 kb_chunk_live。
+ * AI 知识库索引网关。
+ *
+ * <p>写入使用按文档隔离的版本化 staging 索引，发布时原子切换别名
+ * {@code kb_chunk_live} 后删除旧索引；检索只走别名，未发布内容不可见。</p>
  */
 public interface KnowledgeIndexGateway {
 
-    void ensureIndex();
+    /**
+     * 为指定文档创建（或重建）staging 索引，返回索引名。
+     */
+    String createStagingIndex(String docKey);
 
-    BulkIndexResult bulkIndex(List<KnowledgeIndexDocument> documents);
+    /**
+     * 按文档键推导 staging 索引名，供显式发布时定位。
+     */
+    String stagingIndexName(String docKey);
 
-    IndexVerifyResult verifyIds(Collection<String> expectedIds);
+    /**
+     * 把当前别名索引中除指定文档外的已发布 chunk 复制到 staging，保证切换后其他文档仍可检索。
+     */
+    void copyFromAlias(String stagingIndex, String excludeDocId);
+
+    BulkIndexResult bulkIndex(String index, List<KnowledgeIndexDocument> documents);
+
+    IndexVerifyResult verifyIds(String index, Collection<String> expectedIds);
 
     /**
      * 删除旧版本文档的全部 chunk（按 doc_id 精确删除），避免新旧规则同时被检索。
      */
-    void deleteByDocIds(Collection<String> docIds);
+    void deleteByDocIds(String index, Collection<String> docIds);
 
     /**
      * 清理失败入库写入的 chunk，幂等操作。
      */
-    void deleteByChunkIds(Collection<String> chunkIds);
+    void deleteByChunkIds(String index, Collection<String> chunkIds);
 
-    void switchAlias();
+    /**
+     * 发布前把 staging 中文档状态改为 PUBLISHED，检索只返回 PUBLISHED 文档。
+     */
+    void markPublished(String index, Collection<String> docIds);
+
+    /**
+     * 原子切换别名到新索引，并移除旧索引上的同名别名。
+     */
+    void switchAliasTo(String index);
+
+    /**
+     * 当前别名指向的物理索引；没有别名时返回 null。
+     */
+    String currentAliasIndex();
+
+    /**
+     * 删除旧版本物理索引；索引不存在时忽略。
+     */
+    void deleteIndex(String index);
 
     KnowledgeSearchResult search(KnowledgeSearchQuery query);
 

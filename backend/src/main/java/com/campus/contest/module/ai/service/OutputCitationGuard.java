@@ -76,7 +76,7 @@ public class OutputCitationGuard {
                 totalFacts++;
             }
             boolean conflict = conflictIndexes.contains(index);
-            boolean validSegment = !conflict && isValidSegment(segment, chunkById.keySet(), safeFacts);
+            boolean validSegment = !conflict && isValidSegment(segment, chunkById, safeFacts);
             if (!validSegment) {
                 dropped++;
                 if (conflict) {
@@ -112,6 +112,10 @@ public class OutputCitationGuard {
         }
 
         boolean refused = totalFacts > 0 && (double) droppedFacts / totalFacts >= 0.5d;
+        // 纯衔接语、没有任何事实段的回答不能以 OK 返回。
+        if (docCount == 0 && dbCount == 0) {
+            refused = true;
+        }
         if (eligibilityIntent && !eligibilityCovered) {
             refused = true;
         }
@@ -136,18 +140,38 @@ public class OutputCitationGuard {
 
     private boolean isValidSegment(
             ModelSegment segment,
-            Set<String> candidateChunkIds,
+            Map<String, RetrievedChunk> chunkById,
             Map<String, Object> facts
     ) {
         return switch (segment.kind()) {
-            case "DOC" -> !segment.chunkIds().isEmpty()
-                    && candidateChunkIds.containsAll(segment.chunkIds());
+            case "DOC" -> isValidDocSegment(segment, chunkById);
             case "DB" -> !segment.factKeys().isEmpty()
                     && segment.factKeys().stream().allMatch(facts::containsKey)
                     && numbersSupported(segment.text(), segment.factKeys(), facts);
             case "TRANSITION" -> isTransition(segment.text());
             default -> false;
         };
+    }
+
+    /**
+     * DOC 段不仅要求 chunk_id 来自本轮候选，还要求回答中的数字都能在被引用 chunk 原文中找到。
+     */
+    private boolean isValidDocSegment(ModelSegment segment, Map<String, RetrievedChunk> chunkById) {
+        if (segment.chunkIds().isEmpty() || !chunkById.keySet().containsAll(segment.chunkIds())) {
+            return false;
+        }
+        Set<String> required = numbersOf(segment.text());
+        if (required.isEmpty()) {
+            return true;
+        }
+        StringBuilder source = new StringBuilder();
+        for (String chunkId : segment.chunkIds()) {
+            RetrievedChunk chunk = chunkById.get(chunkId);
+            if (chunk != null && chunk.content() != null) {
+                source.append(chunk.content()).append(' ');
+            }
+        }
+        return numbersOf(source.toString()).containsAll(required);
     }
 
     private boolean isTransition(String text) {

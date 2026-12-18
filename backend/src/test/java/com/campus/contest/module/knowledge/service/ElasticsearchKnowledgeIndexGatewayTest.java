@@ -118,23 +118,23 @@ class ElasticsearchKnowledgeIndexGatewayTest {
         List<Query> filters = gateway.buildFilters(
                 new KnowledgeSearchQuery("报名截止时间", List.of(), criteria, 12L, 5L, 5));
 
-        assertThat(filters).hasSize(2);
+        assertThat(filters).hasSizeGreaterThanOrEqualTo(2);
         String scopeJson = JsonpUtils.toJsonString(filters.get(0), mapper);
-        String editionJson = JsonpUtils.toJsonString(filters.get(1), mapper);
+        String editionJson = JsonpUtils.toJsonString(filters.get(filters.size() - 1), mapper);
         assertThat(scopeJson).contains("GLOBAL", "SCHOOL", "1001");
         assertThat(editionJson).contains("edition_id", "12");
         assertThat(editionJson).contains("exists");
     }
 
     @Test
-    void no_edition_context_keeps_single_scope_filter() {
+    void no_edition_context_keeps_scope_filter() {
         ContestAccessCriteria criteria = new ContestAccessCriteria();
         criteria.setViewerProvinceCode(510000L);
 
         List<Query> filters = gateway.buildFilters(
                 new KnowledgeSearchQuery("报名规则", List.of(), criteria, null, null, 5));
 
-        assertThat(filters).hasSize(1);
+        assertThat(filters).hasSizeGreaterThanOrEqualTo(1);
     }
 
     @Test
@@ -180,6 +180,27 @@ class ElasticsearchKnowledgeIndexGatewayTest {
         assertThat(matches(filters, Map.of("scope_type", "GLOBAL", "visibility", "SCHOOL"))).isFalse();
     }
 
+    @Test
+    void unpublished_or_out_of_window_documents_are_not_searchable() {
+        ContestAccessCriteria criteria = new ContestAccessCriteria();
+        criteria.setViewerSchoolId(1001L);
+        List<Query> filters = gateway.buildFilters(
+                new KnowledgeSearchQuery("报名规则", List.of(), criteria, 12L, 5L, 5));
+
+        assertThat(matches(filters, Map.of(
+                "scope_type", "GLOBAL", "visibility", "PUBLIC", "status", "READY"))).isFalse();
+        assertThat(matches(filters, Map.of(
+                "scope_type", "GLOBAL", "visibility", "PUBLIC",
+                "effective_from", "2099-01-01T00:00:00+08:00"))).isFalse();
+        assertThat(matches(filters, Map.of(
+                "scope_type", "GLOBAL", "visibility", "PUBLIC",
+                "effective_to", "2020-01-01T00:00:00+08:00"))).isFalse();
+        assertThat(matches(filters, Map.of(
+                "scope_type", "GLOBAL", "visibility", "PUBLIC",
+                "effective_from", "2026-01-01T00:00:00+08:00",
+                "effective_to", "2099-01-01T00:00:00+08:00"))).isTrue();
+    }
+
     private Query scopeFilter(ContestAccessCriteria criteria, Long editionId, Long contestId) {
         List<Query> filters = gateway.buildFilters(
                 new KnowledgeSearchQuery("报名截止时间", List.of(), criteria, editionId, contestId, 5));
@@ -188,6 +209,8 @@ class ElasticsearchKnowledgeIndexGatewayTest {
 
     private boolean matches(List<Query> filters, Map<String, Object> document) {
         Map<String, Object> doc = new LinkedHashMap<>(document);
+        doc.putIfAbsent("status", "PUBLISHED");
+        doc.putIfAbsent("effective_from", "2026-01-01T00:00:00+08:00");
         return filters.stream().allMatch(query -> matches(query, doc));
     }
 
@@ -212,6 +235,26 @@ class ElasticsearchKnowledgeIndexGatewayTest {
         if (query.isExists()) {
             return doc.get(query.exists().field()) != null;
         }
+        if (query.isRange()) {
+            try {
+                var range = query.range();
+                Object raw = doc.get(range.field());
+                if (raw == null) {
+                    return false;
+                }
+                java.time.OffsetDateTime value = java.time.OffsetDateTime.parse(String.valueOf(raw));
+                boolean matched = true;
+                if (range.lte() != null) {
+                    matched = !value.isAfter(parseTime(range.lte()));
+                }
+                if (range.gte() != null) {
+                    matched = matched && !value.isBefore(parseTime(range.gte()));
+                }
+                return matched;
+            } catch (Exception exception) {
+                return false;
+            }
+        }
         if (query.isBool()) {
             var bool = query.bool();
             boolean matched = bool.filter().stream().allMatch(item -> matches(item, doc))
@@ -223,5 +266,9 @@ class ElasticsearchKnowledgeIndexGatewayTest {
             return matched;
         }
         throw new IllegalArgumentException("unsupported query type: " + query);
+    }
+
+    private java.time.OffsetDateTime parseTime(Object raw) {
+        return java.time.OffsetDateTime.parse(String.valueOf(raw).replace("\"", ""));
     }
 }

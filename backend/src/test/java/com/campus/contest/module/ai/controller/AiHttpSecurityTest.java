@@ -151,6 +151,22 @@ class AiHttpSecurityTest {
                 .path("code").asInt()).isEqualTo(ErrorCode.FUNCTION_FORBIDDEN.getCode());
     }
 
+    @Test
+    @DisplayName("仅有 ai:trace:read 的学校管理员仍不能查询全平台 trace")
+    void schoolAdminWithTracePermissionCannotReadTrace() throws Exception {
+        Authentication auth = auth(4L, "session-school-admin", Set.of("SCHOOL_ADMIN"),
+                Set.of("ai:trace:read"), Set.of("ORGANIZATION"));
+
+        MvcResult result = mockMvc.perform(get("/api/v1/ai/traces/trace-1")
+                        .with(authentication(auth)))
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(objectMapper.readTree(
+                result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("code").asInt()).isEqualTo(ErrorCode.FUNCTION_FORBIDDEN.getCode());
+    }
+
     private Authentication studentAuth() {
         return auth(2L, "session-student", Set.of("STUDENT"), Set.of("contest:read"), Set.of("SELF"));
     }

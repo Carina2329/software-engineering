@@ -18,6 +18,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -58,6 +59,8 @@ class AiChatStreamServiceTest {
     @Mock
     private AiCallLogMapper callLogMapper;
     @Mock
+    private TransactionTemplate transactionTemplate;
+    @Mock
     private CurrentUserProvider currentUserProvider;
     @Mock
     private ExecutorService aiExecutor;
@@ -82,6 +85,7 @@ class AiChatStreamServiceTest {
                 concurrencyLimiter,
                 messageMapper,
                 callLogMapper,
+                transactionTemplate,
                 currentUserProvider,
                 objectMapper,
                 Clock.fixed(Instant.parse("2026-12-16T02:00:00Z"), ZoneId.of("Asia/Shanghai")),
@@ -95,6 +99,12 @@ class AiChatStreamServiceTest {
         when(currentUserProvider.requireUserId()).thenReturn(1001L);
         when(concurrencyLimiter.queueTimeoutMillis()).thenReturn(15_000L);
         lenient().when(concurrencyLimiter.tryAcquire(anyLong())).thenReturn(true);
+        lenient().doAnswer(invocation -> {
+            java.util.function.Consumer<org.springframework.transaction.TransactionStatus> action =
+                    invocation.getArgument(0);
+            action.accept(mock(org.springframework.transaction.TransactionStatus.class));
+            return null;
+        }).when(transactionTemplate).executeWithoutResult(any());
         org.mockito.Mockito.doReturn(queueTimeoutFuture).when(aiQueueTimeoutScheduler)
                 .schedule(any(Runnable.class), anyLong(), any(TimeUnit.class));
         lenient().doAnswer(invocation -> {

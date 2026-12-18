@@ -37,6 +37,14 @@
 - 排队降级改为“入队后 15 秒未获得执行机会即降级”，由调度线程直接下发；队列已满或入队超时使用 `CONCURRENCY_QUEUE_FULL`，facts 为空时文案改为“当前提问人数较多，请稍后再试”。
 - 知识库过滤补齐两类场景：非全局管理员按本校 `school_id` 命中 SCHOOL 文档；普通用户可通过当前届次所属 `contest_id` 命中只带 contest_id 的 CONTEST 文档。
 
+#### 2026-12-19 评审整改
+
+- 知识库写入改为版本化 staging 索引：先复制既有已发布文档，再写入并校验；发布时原子切换别名后删除旧索引；未发布内容不进入别名、不可检索；检索要求 `status=PUBLISHED` 并校验 `effective_from/effective_to` 生效窗口。
+- 引用守卫新增 DOC 数字校验（回答中的数字必须在被引用 chunk 原文中出现）与“禁止纯过渡句通过”；资格不通过时覆盖校验还必须包含 `blocking_reasons`。
+- 前端在关闭抽屉、切换入口/届次/队伍、组件卸载与新提问时使用 `AbortController` 中止 SSE；v1 明确为单轮问答，新提问替换上一轮。
+- `AiRateLimiter` 在 Redis 不可用时 fail-closed（HTTP 503 + 50001）；用户消息与助手消息改为同一事务写入，消息失败发送 `error` 事件，调用日志失败记录 error 级别日志。
+- EP-126 同时要求 `ai:trace:read` 与 ADMIN 角色；`getEditionBrief` 的全量学校名额必须通过届次管理范围校验；反馈写入改为唯一键冲突后更新。
+
 ## 2026-12-16 - 评审成绩排名导出后端实现
 
 - 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出；仅授权 `review:result:view` 且具备届次管理范围的用户访问，并要求 `publish_start` 非空且当前时间不早于 `publish_start`。

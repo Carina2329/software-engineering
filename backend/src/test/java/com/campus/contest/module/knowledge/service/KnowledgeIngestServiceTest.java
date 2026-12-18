@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -44,6 +45,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class KnowledgeIngestServiceTest {
+
+    private static final String STAGING = "kb-staging-11";
 
     @Mock
     private AiProperties properties;
@@ -67,6 +70,8 @@ class KnowledgeIngestServiceTest {
         lenient().when(properties.getChunkSize()).thenReturn(500);
         lenient().when(properties.getChunkOverlap()).thenReturn(50);
         lenient().when(storageService.type()).thenReturn(1);
+        lenient().when(indexGateway.createStagingIndex(anyString())).thenReturn(STAGING);
+        lenient().when(indexGateway.currentAliasIndex()).thenReturn("kb-old");
         service = new KnowledgeIngestService(
                 properties,
                 new KnowledgeChunker(),
@@ -96,8 +101,10 @@ class KnowledgeIngestServiceTest {
             List<String> texts = invocation.getArgument(0);
             return texts.stream().map(text -> new float[]{0.1f, 0.2f}).toList();
         });
-        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
-        when(indexGateway.verifyIds(anyCollection())).thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
+        when(indexGateway.bulkIndex(anyString(), anyList()))
+                .thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyString(), anyCollection()))
+                .thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
 
         KnowledgeIngestCommand command = new KnowledgeIngestCommand(
                 file, "报名规则", "GLOBAL", "0", null, null, null, null,
@@ -112,20 +119,23 @@ class KnowledgeIngestServiceTest {
         assertThat(doc.getStoragePath()).startsWith("ai/knowledge/");
         assertThat(doc.getPublishedAt()).isNotNull();
         verify(storageService).write(any(String.class), any());
-        verify(indexGateway).ensureIndex();
-        verify(indexGateway).switchAlias();
-        verify(indexGateway).verifyIds(anyCollection());
+        verify(indexGateway).createStagingIndex("10");
+        verify(indexGateway).copyFromAlias(STAGING, "10");
+        verify(indexGateway).markPublished(STAGING, List.of("10"));
+        verify(indexGateway).switchAliasTo(STAGING);
+        verify(indexGateway).verifyIds(anyString(), anyCollection());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<KnowledgeIndexDocument>> captor = ArgumentCaptor.forClass(List.class);
-        verify(indexGateway).bulkIndex(captor.capture());
+        verify(indexGateway).bulkIndex(anyString(), captor.capture());
         assertThat(captor.getValue()).isNotEmpty();
         assertThat(captor.getValue().get(0).chunkId()).startsWith("10#1#");
         assertThat(captor.getValue().get(0).visibility()).isEqualTo("PUBLIC");
+        assertThat(captor.getValue().get(0).status()).isEqualTo("READY");
     }
 
     @Test
-    void publishing_new_version_deletes_previous_es_chunks(@TempDir Path tempDir) throws Exception {
+    void publishing_new_version_switches_alias_then_deletes_previous_chunks(@TempDir Path tempDir) throws Exception {
         Path file = tempDir.resolve("rules.md");
         Files.writeString(file, "# 报名规则\n新版规则：报名截止时间延长至 2027 年 1 月 20 日。\n",
                 StandardCharsets.UTF_8);
@@ -145,8 +155,10 @@ class KnowledgeIngestServiceTest {
         }).when(docMapper).insert(any(KnowledgeDocDO.class));
         when(chunkMapper.insert(any(KnowledgeChunkDO.class))).thenReturn(1);
         when(embeddingClient.embed(anyList())).thenReturn(List.of(new float[]{0.1f, 0.2f}));
-        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
-        when(indexGateway.verifyIds(anyCollection())).thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
+        when(indexGateway.bulkIndex(anyString(), anyList()))
+                .thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyString(), anyCollection()))
+                .thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
 
         KnowledgeIngestCommand command = new KnowledgeIngestCommand(
                 file, "报名规则", "GLOBAL", "0", null, null, null, null,
@@ -158,13 +170,15 @@ class KnowledgeIngestServiceTest {
         assertThat(doc.getStatus()).isEqualTo(KnowledgeDocStatus.PUBLISHED.name());
         assertThat(oldDoc.getStatus()).isEqualTo(KnowledgeDocStatus.ARCHIVED.name());
         org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(indexGateway);
-        inOrder.verify(indexGateway).switchAlias();
-        inOrder.verify(indexGateway).deleteByDocIds(org.mockito.ArgumentMatchers.argThat(
+        inOrder.verify(indexGateway).markPublished(anyString(), anyCollection());
+        inOrder.verify(indexGateway).switchAliasTo(anyString());
+        inOrder.verify(indexGateway).deleteByDocIds(anyString(), org.mockito.ArgumentMatchers.argThat(
                 ids -> ids.contains("10")));
+        inOrder.verify(indexGateway).deleteIndex("kb-old");
     }
 
     @Test
-    void alias_switch_failure_keeps_old_chunks_and_cleans_new_chunks(@TempDir Path tempDir) throws Exception {
+    void alias_switch_failure_keeps_old_chunks_and_cleans_staging(@TempDir Path tempDir) throws Exception {
         Path file = tempDir.resolve("rules.md");
         Files.writeString(file, "# 报名规则\n新版规则：报名截止时间延长至 2027 年 1 月 20 日。\n",
                 StandardCharsets.UTF_8);
@@ -184,10 +198,12 @@ class KnowledgeIngestServiceTest {
         }).when(docMapper).insert(any(KnowledgeDocDO.class));
         when(chunkMapper.insert(any(KnowledgeChunkDO.class))).thenReturn(1);
         when(embeddingClient.embed(anyList())).thenReturn(List.of(new float[]{0.1f, 0.2f}));
-        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
-        when(indexGateway.verifyIds(anyCollection())).thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
+        when(indexGateway.bulkIndex(anyString(), anyList()))
+                .thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyString(), anyCollection()))
+                .thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
         org.mockito.Mockito.doThrow(new IllegalStateException("alias down"))
-                .when(indexGateway).switchAlias();
+                .when(indexGateway).switchAliasTo(anyString());
 
         KnowledgeIngestCommand command = new KnowledgeIngestCommand(
                 file, "报名规则", "GLOBAL", "0", null, null, null, null,
@@ -195,10 +211,12 @@ class KnowledgeIngestServiceTest {
         );
         assertThatThrownBy(() -> service.ingest(command)).isInstanceOf(BizException.class);
 
-        // 切别名失败发生在删除旧 chunk 之前：旧版本完好保留，仅清理本次写入的新 chunk。
-        verify(indexGateway, org.mockito.Mockito.never()).deleteByDocIds(anyCollection());
-        verify(indexGateway).deleteByChunkIds(org.mockito.ArgumentMatchers.argThat(
+        // 切别名失败发生在删除旧 chunk 之前：旧版本完好保留，仅清理本次写入的新 chunk 与 staging。
+        verify(indexGateway, org.mockito.Mockito.never())
+                .deleteByDocIds(anyString(), anyCollection());
+        verify(indexGateway).deleteByChunkIds(anyString(), org.mockito.ArgumentMatchers.argThat(
                 ids -> ids.stream().anyMatch(id -> id.startsWith("11#2#"))));
+        verify(indexGateway).deleteIndex(STAGING);
         assertThat(oldDoc.getStatus()).isEqualTo(KnowledgeDocStatus.PUBLISHED.name());
     }
 
@@ -223,10 +241,12 @@ class KnowledgeIngestServiceTest {
         }).when(docMapper).insert(any(KnowledgeDocDO.class));
         when(chunkMapper.insert(any(KnowledgeChunkDO.class))).thenReturn(1);
         when(embeddingClient.embed(anyList())).thenReturn(List.of(new float[]{0.1f, 0.2f}));
-        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
-        when(indexGateway.verifyIds(anyCollection())).thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
+        when(indexGateway.bulkIndex(anyString(), anyList()))
+                .thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyString(), anyCollection()))
+                .thenReturn(new IndexVerifyResult(Set.of(), Set.of()));
         org.mockito.Mockito.doThrow(new IllegalStateException("delete old failed"))
-                .when(indexGateway).deleteByDocIds(anyCollection());
+                .when(indexGateway).deleteByDocIds(anyString(), anyCollection());
 
         KnowledgeIngestCommand command = new KnowledgeIngestCommand(
                 file, "报名规则", "GLOBAL", "0", null, null, null, null,
@@ -235,12 +255,13 @@ class KnowledgeIngestServiceTest {
         assertThatThrownBy(() -> service.ingest(command)).isInstanceOf(BizException.class);
 
         // 已进入删除旧 chunk 的破坏性阶段：失败时不能清理新 chunk，避免新旧版本都不存在。
-        verify(indexGateway, org.mockito.Mockito.never()).deleteByChunkIds(anyCollection());
+        verify(indexGateway, org.mockito.Mockito.never())
+                .deleteByChunkIds(anyString(), anyCollection());
         assertThat(oldDoc.getStatus()).isEqualTo(KnowledgeDocStatus.PUBLISHED.name());
     }
 
     @Test
-    void failed_verify_cleans_up_written_chunks(@TempDir Path tempDir) throws Exception {
+    void failed_verify_cleans_up_written_chunks_and_staging(@TempDir Path tempDir) throws Exception {
         Path file = tempDir.resolve("rules.md");
         Files.writeString(file, "# 报名规则\n报名截止时间为 2027 年 1 月 14 日 23:59。\n",
                 StandardCharsets.UTF_8);
@@ -252,8 +273,9 @@ class KnowledgeIngestServiceTest {
         }).when(docMapper).insert(any(KnowledgeDocDO.class));
         when(chunkMapper.insert(any(KnowledgeChunkDO.class))).thenReturn(1);
         when(embeddingClient.embed(anyList())).thenReturn(List.of(new float[]{0.1f, 0.2f}));
-        when(indexGateway.bulkIndex(anyList())).thenReturn(new BulkIndexResult(true, 1, List.of()));
-        when(indexGateway.verifyIds(anyCollection()))
+        when(indexGateway.bulkIndex(anyString(), anyList()))
+                .thenReturn(new BulkIndexResult(true, 1, List.of()));
+        when(indexGateway.verifyIds(anyString(), anyCollection()))
                 .thenReturn(new IndexVerifyResult(Set.of("10#1#1"), Set.of()));
 
         KnowledgeIngestCommand command = new KnowledgeIngestCommand(
@@ -261,8 +283,9 @@ class KnowledgeIngestServiceTest {
                 1L, null, null, true
         );
         assertThatThrownBy(() -> service.ingest(command)).isInstanceOf(BizException.class);
-        verify(indexGateway).deleteByChunkIds(org.mockito.ArgumentMatchers.argThat(
+        verify(indexGateway).deleteByChunkIds(anyString(), org.mockito.ArgumentMatchers.argThat(
                 ids -> ids.contains("10#1#1")));
+        verify(indexGateway).deleteIndex(STAGING);
     }
 
     @Test

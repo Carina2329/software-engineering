@@ -52,19 +52,51 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     private final AiProperties properties;
 
     @Override
-    public void ensureIndex() {
+    public String createStagingIndex(String docKey) {
+        String index = stagingIndexName(docKey);
         try {
             boolean exists = elasticsearchClient.indices()
-                    .exists(request -> request.index(properties.getKnowledgeIndex()))
+                    .exists(request -> request.index(index))
                     .value();
             if (exists) {
-                return;
+                elasticsearchClient.indices().delete(request -> request.index(index));
             }
             try (var input = new ClassPathResource("ai/kb-index-mapping.json").getInputStream();
                  Reader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
                 elasticsearchClient.indices().create(request -> request
-                        .index(properties.getKnowledgeIndex())
+                        .index(index)
                         .withJson(reader));
+            }
+            return index;
+        } catch (IOException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public String stagingIndexName(String docKey) {
+        String safe = docKey == null ? "unknown" : docKey.replaceAll("[^a-zA-Z0-9_-]", "_");
+        return properties.getKnowledgeIndex() + "_staging_" + safe;
+    }
+
+    @Override
+    public void copyFromAlias(String stagingIndex, String excludeDocId) {
+        String currentIndex = currentAliasIndex();
+        if (currentIndex == null) {
+            return;
+        }
+        try {
+            var response = elasticsearchClient.reindex(request -> request
+                    .source(source -> source
+                            .index(properties.getKnowledgeAlias())
+                            .query(query -> query.bool(bool -> bool
+                                    .mustNot(mustNot -> mustNot.term(term -> term
+                                            .field("doc_id")
+                                            .value(FieldValue.of(excludeDocId)))))))
+                    .dest(dest -> dest.index(stagingIndex))
+                    .refresh(true));
+            if (response.failures() != null && !response.failures().isEmpty()) {
+                throw new IllegalStateException("ES 既有文档复制失败");
             }
         } catch (IOException exception) {
             throw unavailable(exception);
@@ -72,15 +104,15 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     }
 
     @Override
-    public BulkIndexResult bulkIndex(List<KnowledgeIndexDocument> documents) {
+    public BulkIndexResult bulkIndex(String index, List<KnowledgeIndexDocument> documents) {
         if (documents == null || documents.isEmpty()) {
             return new BulkIndexResult(true, 0, List.of());
         }
         try {
             BulkRequest.Builder builder = new BulkRequest.Builder();
             for (KnowledgeIndexDocument document : documents) {
-                builder.operations(operation -> operation.index(index -> index
-                        .index(properties.getKnowledgeIndex())
+                builder.operations(operation -> operation.index(indexBuilder -> indexBuilder
+                        .index(index)
                         .id(document.chunkId())
                         .document(document)));
             }
@@ -100,7 +132,7 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     }
 
     @Override
-    public IndexVerifyResult verifyIds(Collection<String> expectedIds) {
+    public IndexVerifyResult verifyIds(String index, Collection<String> expectedIds) {
         Set<String> expected = new LinkedHashSet<>(expectedIds);
         if (expected.isEmpty()) {
             return new IndexVerifyResult(Set.of(), Set.of());
@@ -108,7 +140,7 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
         try {
             SearchResponse<Void> response = elasticsearchClient.search(
                     request -> request
-                            .index(properties.getKnowledgeIndex())
+                            .index(index)
                             .size(Math.max(10, expected.size() + 20))
                             .query(query -> query.ids(ids -> ids.values(new ArrayList<>(expected))))
                             .source(source -> source.fetch(false)),
@@ -129,13 +161,13 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     }
 
     @Override
-    public void deleteByDocIds(Collection<String> docIds) {
+    public void deleteByDocIds(String index, Collection<String> docIds) {
         if (docIds == null || docIds.isEmpty()) {
             return;
         }
         try {
             var response = elasticsearchClient.deleteByQuery(request -> request
-                    .index(properties.getKnowledgeIndex())
+                    .index(index)
                     .refresh(true)
                     .query(query -> query.terms(term -> term
                             .field("doc_id")
@@ -150,7 +182,7 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     }
 
     @Override
-    public void deleteByChunkIds(Collection<String> chunkIds) {
+    public void deleteByChunkIds(String index, Collection<String> chunkIds) {
         if (chunkIds == null || chunkIds.isEmpty()) {
             return;
         }
@@ -158,7 +190,7 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
             BulkRequest.Builder builder = new BulkRequest.Builder();
             for (String chunkId : chunkIds) {
                 builder.operations(operation -> operation.delete(delete -> delete
-                        .index(properties.getKnowledgeIndex())
+                        .index(index)
                         .id(chunkId)));
             }
             builder.refresh(Refresh.True);
@@ -169,14 +201,62 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     }
 
     @Override
-    public void switchAlias() {
+    public void switchAliasTo(String index) {
         try {
             var remove = co.elastic.clients.elasticsearch.indices.update_aliases.Action.of(action ->
                     action.remove(rem -> rem.index("*").alias(properties.getKnowledgeAlias())));
             var add = co.elastic.clients.elasticsearch.indices.update_aliases.Action.of(action ->
-                    action.add(added -> added.index(properties.getKnowledgeIndex())
+                    action.add(added -> added.index(index)
                             .alias(properties.getKnowledgeAlias())));
             elasticsearchClient.indices().updateAliases(request -> request.actions(remove, add));
+        } catch (IOException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public String currentAliasIndex() {
+        try {
+            var response = elasticsearchClient.indices()
+                    .getAlias(request -> request.name(properties.getKnowledgeAlias()));
+            return response.result().keySet().stream().findFirst().orElse(null);
+        } catch (Exception exception) {
+            return null;
+        }
+    }
+
+    @Override
+    public void deleteIndex(String index) {
+        if (index == null || index.isBlank()) {
+            return;
+        }
+        try {
+            elasticsearchClient.indices().delete(request -> request
+                    .index(index)
+                    .ignoreUnavailable(true));
+        } catch (IOException exception) {
+            throw unavailable(exception);
+        }
+    }
+
+    @Override
+    public void markPublished(String index, Collection<String> docIds) {
+        if (docIds == null || docIds.isEmpty()) {
+            return;
+        }
+        try {
+            var response = elasticsearchClient.updateByQuery(request -> request
+                    .index(index)
+                    .refresh(true)
+                    .query(query -> query.terms(term -> term
+                            .field("doc_id")
+                            .terms(terms -> terms.value(
+                                    docIds.stream().map(FieldValue::of).toList()))))
+                    .script(script -> script.inline(inline -> inline
+                            .source("ctx._source.status = 'PUBLISHED'"))));
+            if (response.failures() != null && !response.failures().isEmpty()) {
+                throw new IllegalStateException("ES 发布状态更新失败");
+            }
         } catch (IOException exception) {
             throw unavailable(exception);
         }
@@ -256,10 +336,37 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
     List<Query> buildFilters(KnowledgeSearchQuery query) {
         List<Query> filters = new ArrayList<>();
         filters.add(scopeVisibilityQuery(query));
+        // 只有已发布文档可被检索；入库中（READY/EMBEDDED/PUBLISHING）一律不可见。
+        filters.add(term("status", "PUBLISHED"));
+        String now = java.time.OffsetDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).toString();
+        filters.add(effectiveFromQuery(now));
+        filters.add(effectiveToQuery(now));
         if (query.editionId() != null) {
             filters.add(editionContextQuery(query.editionId()));
         }
         return filters;
+    }
+
+    /** 生效时间：未设置视为立即生效，设置后必须不晚于当前时间。 */
+    private Query effectiveFromQuery(String now) {
+        return Query.of(q -> q.bool(bool -> bool
+                .should(inner -> inner.bool(missing -> missing
+                        .mustNot(mustNot -> mustNot.exists(exists -> exists.field("effective_from")))))
+                .should(inner -> inner.range(range -> range
+                        .field("effective_from")
+                        .lte(co.elastic.clients.json.JsonData.of(now))))
+                .minimumShouldMatch("1")));
+    }
+
+    /** 失效时间：未设置视为长期有效，设置后必须不早于当前时间。 */
+    private Query effectiveToQuery(String now) {
+        return Query.of(q -> q.bool(bool -> bool
+                .should(inner -> inner.bool(missing -> missing
+                        .mustNot(mustNot -> mustNot.exists(exists -> exists.field("effective_to")))))
+                .should(inner -> inner.range(range -> range
+                        .field("effective_to")
+                        .gte(co.elastic.clients.json.JsonData.of(now))))
+                .minimumShouldMatch("1")));
     }
 
     private Query scopeVisibilityQuery(KnowledgeSearchQuery query) {

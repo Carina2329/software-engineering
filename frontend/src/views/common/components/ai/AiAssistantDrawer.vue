@@ -39,6 +39,14 @@ const activeCitation = ref<number | null>(null)
 const aiDisabled = ref(false)
 const bodyRef = ref<HTMLElement | null>(null)
 let turnSequence = 0
+let chatAbortController: AbortController | null = null
+
+function abortActiveRequest(): void {
+  if (chatAbortController) {
+    chatAbortController.abort()
+    chatAbortController = null
+  }
+}
 
 const drawerSize = computed(() => {
   if (viewportWidth.value < 640) return '100%'
@@ -58,7 +66,15 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
+  abortActiveRequest()
 })
+
+watch(
+  () => [props.entry, props.editionId, props.teamId],
+  () => {
+    abortActiveRequest()
+  },
+)
 
 watch(
   () => props.modelValue,
@@ -81,6 +97,7 @@ async function loadHealth(): Promise<void> {
 
 function close(): void {
   emit('update:modelValue', false)
+  abortActiveRequest()
 }
 
 function normalizeId(value: number | string | null | undefined): number | string | null {
@@ -148,8 +165,13 @@ async function sendMessage(text: string): Promise<void> {
   if (!question || sending.value || aiDisabled.value) return
   sending.value = true
   activeCitation.value = null
+  abortActiveRequest()
+  const controller = new AbortController()
+  chatAbortController = controller
 
   const turn = reactive(createTurn(question))
+  // v1 为单轮问答：新提问替换上一轮，不暗示支持连续追问。
+  turns.value.splice(0, turns.value.length)
   turns.value.push(turn)
   await nextTick()
   scrollToBottom()
@@ -196,7 +218,7 @@ async function sendMessage(text: string): Promise<void> {
         turn.errorMessage = 'AI 助手暂时不可用，请稍后重试'
         turn.retryable = true
       },
-    })
+    }, controller.signal)
 
     if (!turn.meta && !turn.errorMessage) {
       turn.status = 'error'
@@ -207,8 +229,17 @@ async function sendMessage(text: string): Promise<void> {
       turn.retryable = true
     }
   } catch (error) {
+    if (controller.signal.aborted) {
+      turn.status = 'error'
+      turn.errorMessage = '已取消本次提问'
+      turn.retryable = true
+      return
+    }
     applyError(turn, error)
   } finally {
+    if (chatAbortController === controller) {
+      chatAbortController = null
+    }
     sending.value = false
     scrollToBottomIfNear()
   }
