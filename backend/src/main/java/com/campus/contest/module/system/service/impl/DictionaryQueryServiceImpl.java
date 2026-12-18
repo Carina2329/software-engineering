@@ -1,10 +1,5 @@
 package com.campus.contest.module.system.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.campus.contest.module.system.entity.SysDictItemDO;
-import com.campus.contest.module.system.entity.SysDictTypeDO;
-import com.campus.contest.module.system.mapper.SysDictItemMapper;
-import com.campus.contest.module.system.mapper.SysDictTypeMapper;
 import com.campus.contest.module.system.service.DictionaryQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,29 +14,29 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class DictionaryQueryServiceImpl implements DictionaryQueryService {
 
-    private final SysDictTypeMapper dictTypeMapper;
-    private final SysDictItemMapper dictItemMapper;
+    private final DictionarySnapshotCache dictionarySnapshotCache;
 
     @Override
     public List<DictionaryItem> listEnabledItems(String dictCode) {
-        SysDictTypeDO type = enabledType(dictCode);
-        if (type == null) {
-            return List.of();
-        }
-        return enabledItems(type.getId()).stream()
-                .map(this::toItem)
-                .toList();
+        DictionarySnapshot snapshot = snapshot(dictCode);
+        return snapshot.enabledItems();
     }
 
     @Override
     public boolean containsEnabledValue(String dictCode, String itemValue) {
-        return findEnabledItem(dictCode, itemValue).isPresent();
+        String normalizedValue = normalize(itemValue);
+        return normalizedValue != null
+                && findEnabledItem(snapshot(dictCode), normalizedValue).isPresent();
     }
 
     @Override
     public Optional<String> findEnabledName(String dictCode, String itemValue) {
-        return findEnabledItem(dictCode, itemValue)
-                .map(SysDictItemDO::getItemLabel);
+        String normalizedValue = normalize(itemValue);
+        if (normalizedValue == null) {
+            return Optional.empty();
+        }
+        return findEnabledItem(snapshot(dictCode), normalizedValue)
+                .map(DictionaryItem::name);
     }
 
     @Override
@@ -50,72 +45,37 @@ public class DictionaryQueryServiceImpl implements DictionaryQueryService {
         if (normalizedValue == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(listDisplayNames(dictCode).get(normalizedValue));
+        DictionarySnapshot snapshot = snapshot(dictCode);
+        return snapshot.exists()
+                ? Optional.ofNullable(snapshot.displayNames().get(normalizedValue))
+                : Optional.empty();
     }
 
     @Override
     public Map<String, String> listDisplayNames(String dictCode) {
-        SysDictTypeDO type = anyType(dictCode);
-        if (type == null) {
-            return Map.of();
-        }
-        List<SysDictItemDO> items = dictItemMapper.selectList(
-                new LambdaQueryWrapper<SysDictItemDO>()
-                        .eq(SysDictItemDO::getDictTypeId, type.getId())
-                        .orderByAsc(SysDictItemDO::getSortNo)
-                        .orderByAsc(SysDictItemDO::getId)
-        );
-        Map<String, String> names = new LinkedHashMap<>();
-        if (items != null) {
-            items.forEach(item -> names.putIfAbsent(item.getItemValue(), item.getItemLabel()));
-        }
-        return names;
+        DictionarySnapshot snapshot = snapshot(dictCode);
+        return snapshot.exists()
+                ? new LinkedHashMap<>(snapshot.displayNames())
+                : Map.of();
     }
 
-    private SysDictTypeDO anyType(String dictCode) {
+    private DictionarySnapshot snapshot(String dictCode) {
         String normalizedCode = normalize(dictCode);
-        if (normalizedCode == null) {
-            return null;
-        }
-        List<SysDictTypeDO> types = dictTypeMapper.selectList(
-                new LambdaQueryWrapper<SysDictTypeDO>()
-                        .eq(SysDictTypeDO::getDictCode, normalizedCode)
-                        .orderByAsc(SysDictTypeDO::getId)
-        );
-        return types == null || types.isEmpty() ? null : types.get(0);
+        return normalizedCode == null
+                ? DictionarySnapshot.missing()
+                : dictionarySnapshotCache.getSnapshot(normalizedCode);
     }
 
-    private Optional<SysDictItemDO> findEnabledItem(String dictCode, String itemValue) {
-        String normalizedValue = normalize(itemValue);
-        if (normalizedValue == null) {
+    private Optional<DictionaryItem> findEnabledItem(
+            DictionarySnapshot snapshot,
+            String normalizedValue
+    ) {
+        if (!snapshot.exists()) {
             return Optional.empty();
         }
-        SysDictTypeDO type = enabledType(dictCode);
-        if (type == null) {
-            return Optional.empty();
-        }
-        return enabledItems(type.getId()).stream()
-                .filter(item -> normalizedValue.equals(item.getItemValue()))
+        return snapshot.enabledItems().stream()
+                .filter(item -> normalizedValue.equals(item.code()))
                 .findFirst();
-    }
-
-    private SysDictTypeDO enabledType(String dictCode) {
-        String normalizedCode = normalize(dictCode);
-        return normalizedCode == null ? null : dictTypeMapper.selectEnabledByCode(normalizedCode);
-    }
-
-    private List<SysDictItemDO> enabledItems(Long dictTypeId) {
-        List<SysDictItemDO> items = dictItemMapper.selectEnabledByTypeId(dictTypeId);
-        return items == null ? List.of() : items;
-    }
-
-    private DictionaryItem toItem(SysDictItemDO item) {
-        return new DictionaryItem(
-                item.getId() == null ? null : String.valueOf(item.getId()),
-                item.getItemValue(),
-                item.getItemLabel(),
-                item.getSortNo()
-        );
     }
 
     private String normalize(String value) {
