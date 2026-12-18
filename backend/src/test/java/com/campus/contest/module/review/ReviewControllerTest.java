@@ -147,13 +147,16 @@ class ReviewControllerTest {
                 "1", "PENDING", "60", 1, "作品", "说明",
                 "赛道", "NO_TOPIC", null, null, null, null,
                 null, null, null, null, null,
-                List.of(), List.of(), List.of(), "0.00", null, 0, true, false
+                List.of(), List.of(), List.of(), "0.00", null, 0,
+                "竞赛", "届次", null, null, true, false
         ));
 
         mockMvc.perform(get("/api/v1/review-assignments/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.assignment_id").value("1"))
                 .andExpect(jsonPath("$.data.submission_id").value("60"))
+                .andExpect(jsonPath("$.data.contest_name").value("竞赛"))
+                .andExpect(jsonPath("$.data.edition_name").value("届次"))
                 .andExpect(jsonPath("$.data.can_score").value(true));
     }
 

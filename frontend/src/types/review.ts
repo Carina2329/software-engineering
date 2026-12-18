@@ -94,6 +94,13 @@ export interface ReviewAssignmentItem {
   total_score: string | null
   submitted_at: string | null
   version: number
+  contest_name: string | null
+  edition_name: string | null
+  work_title: string | null
+  completed_dimensions: number
+  total_dimensions: number
+  review_start: string | null
+  publish_start: string | null
 }
 
 export interface ReviewAssignmentPage {
@@ -152,6 +159,82 @@ export interface ReviewScoreItem {
   rubric_id: string
   score: string
   comment: string | null
+}
+
+export interface ReviewScoreDraftItem {
+  rubric_id: string
+  score: number
+  comment?: string | null
+}
+
+export interface ReviewScoreSaveRequest {
+  scores: ReviewScoreDraftItem[]
+  comment?: string | null
+  version: number
+}
+
+export interface ReviewScoreSaveResult {
+  assignment_id: string
+  total_score: string
+  status: 'IN_PROGRESS'
+  version: number
+}
+
+export interface ReviewSubmitRequest {
+  version: number
+}
+
+export interface ReviewSubmitResult {
+  assignment_id: string
+  status: 'SUBMITTED'
+}
+
+export interface BlindReviewFile {
+  file_id: string
+  mime_type: string | null
+  file_size: number
+  sort_no: number
+}
+
+export interface BlindReviewMaterial {
+  submission_material_id: string
+  material_name: string
+  material_type: WorkMaterialType
+  sort_no: number
+  url_value: string | null
+  files: BlindReviewFile[]
+}
+
+export interface BlindSubmissionDetail {
+  assignment_id: string
+  status: 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED'
+  submission_id: string
+  version_no: number
+  work_title: string | null
+  summary: string | null
+  track_name_snapshot: string | null
+  topic_mode_snapshot: string | null
+  single_topic_title_snapshot: string | null
+  single_topic_description_snapshot: string | null
+  topic_name_snapshot: string | null
+  topic_description_snapshot: string | null
+  project_name: string | null
+  project_direction: string | null
+  project_description: string | null
+  tech_keywords: string | null
+  innovation_summary: string | null
+  materials: BlindReviewMaterial[]
+  dimensions: ReviewRubric[]
+  scores: ReviewScoreItem[]
+  total_score: string | null
+  comment: string | null
+  version: number
+  contest_name: string | null
+  edition_name: string | null
+  review_start: string | null
+  publish_start: string | null
+  can_score: boolean
+  read_only: boolean
 }
 
 export interface ReviewAssignmentResult {

@@ -58,11 +58,6 @@ const REVIEW_MANAGE_PERMISSIONS = [
   'review:result:view',
 ]
 
-const REVIEWER_TASK_PERMISSIONS = [
-  'review:assignment:list',
-  'review:assignment:view',
-]
-
 const ADMIN_BACKEND_PERMISSIONS = [
   'system:user:list',
   'system:role:list',
@@ -161,7 +156,7 @@ export function buildWorkspaceNavItems(
 
   if (
     role === 'REVIEWER'
-    && canAny(can, REVIEWER_TASK_PERMISSIONS)
+    && can('review:assignment:list')
     && hasRoute('reviewer-tasks')
   ) {
     items.push({ label: '评审任务', to: '/reviews', routeName: 'reviewer-tasks' })

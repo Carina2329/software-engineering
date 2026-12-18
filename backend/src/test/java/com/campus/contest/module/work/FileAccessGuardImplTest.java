@@ -95,8 +95,8 @@ class FileAccessGuardImplTest {
     void adminCanAccessAnyFile() {
         login(ADMIN_ID, Set.of("ADMIN"), Set.of("ALL"));
 
-        assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))
-                .doesNotThrowAnyException();
+        assertThat(guard.requireDownloadable(file(STUDENT_B)))
+                .isEqualTo("真实作者-论文.pdf");
     }
 
     @Test
@@ -224,8 +224,8 @@ class FileAccessGuardImplTest {
         when(fileAccessScopeMapper.countFormalReferences(FILE_ID)).thenReturn(1L);
         when(fileAccessScopeMapper.countGuidedAccess(FILE_ID, 5L)).thenReturn(1L);
 
-        assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))
-                .doesNotThrowAnyException();
+        assertThat(guard.requireDownloadable(file(STUDENT_B)))
+                .isEqualTo("真实作者-论文.pdf");
     }
 
     @Test
@@ -235,8 +235,8 @@ class FileAccessGuardImplTest {
         when(fileAccessScopeMapper.countFormalReferences(FILE_ID)).thenReturn(1L);
         when(fileAccessScopeMapper.countAssignedAccess(FILE_ID, 6L)).thenReturn(1L);
 
-        assertThatCode(() -> guard.requireDownloadable(file(STUDENT_B)))
-                .doesNotThrowAnyException();
+        assertThat(guard.requireDownloadable(file(STUDENT_B)))
+                .isEqualTo("盲评附件-9.pdf");
     }
 
     @Test
@@ -309,6 +309,8 @@ class FileAccessGuardImplTest {
         FileDO file = new FileDO();
         file.setId(FILE_ID);
         file.setUploaderId(uploaderId);
+        file.setOriginalName("真实作者-论文.pdf");
+        file.setMimeType("application/pdf");
         file.setDeleted(0);
         return file;
     }
