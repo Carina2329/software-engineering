@@ -7,6 +7,7 @@
 --   3. 每个历史作品只为未关闭材料生成快照；URL 草稿允许为空。
 --   4. work_file.file_type=1/2 回填到对应 submission_material_id。
 --   5. 脚本可重复执行，不重复生成配置、定义、快照或文件映射。
+--   6. 本脚本只能在阶段 7 cleanup 之前运行；cleanup 删除旧列和旧表后不得再执行。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
