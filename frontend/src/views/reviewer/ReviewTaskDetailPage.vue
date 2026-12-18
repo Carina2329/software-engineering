@@ -1132,6 +1132,7 @@ function backToTasks(): void {
   flex: 0 0 auto;
   width: auto;
   justify-content: flex-end;
+  padding-right: var(--space-6);
 }
 
 .review-task-detail .review-task-header :deep(.page-header__actions .el-button) {
@@ -1658,6 +1659,7 @@ function backToTasks(): void {
   .review-task-detail .review-task-header :deep(.page-header__actions) {
     width: 100%;
     justify-content: flex-start;
+    padding-right: 0;
   }
 
   .review-task-detail .review-task-header :deep(.page-header__actions .el-button) {
