@@ -27,6 +27,9 @@ application-local.yml
 logs/
 *.log
 
+# 本地运行数据（本地文件存储、对象存储临时文件）
+data/
+
 # 系统
 .DS_Store
 Thumbs.db
