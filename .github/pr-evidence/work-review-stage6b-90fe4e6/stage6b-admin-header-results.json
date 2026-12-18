@@ -1,0 +1,64 @@
+{
+  "ok": true,
+  "baseUrl": "http://127.0.0.1:4176",
+  "user": {
+    "id": "1",
+    "username": "admin_demo",
+    "email": "admin_demo@example.edu",
+    "real_name": "演示管理员"
+  },
+  "returnLabel": "返回报名终审",
+  "plainButton": true,
+  "desktopBottomAligned": true,
+  "mobileLeftContentWidth": true,
+  "pageHeaderBackRemoved": true,
+  "actionRightGap": true,
+  "adminFullScope": {
+    "rawSubmissionMaterialCount": 3,
+    "rawVisibility": [
+      "ADMIN_ONLY",
+      "BLIND_REVIEW",
+      "BLIND_REVIEW"
+    ],
+    "materialNames": [
+      "作品主文件",
+      "项目演示视频",
+      "身份补充材料"
+    ],
+    "adminOnlyNameAndFileVisible": true,
+    "adminOnlyDownloadStatus": 200,
+    "sharedSnapshotComponent": true,
+    "sharedSnapshotItemCount": 3,
+    "readOnlyControlsAbsent": true
+  },
+  "layoutResults": [
+    {
+      "page": "admin-work-history",
+      "width": 1280,
+      "issues": []
+    },
+    {
+      "page": "admin-work-history",
+      "width": 375,
+      "issues": []
+    },
+    {
+      "page": "admin-work-drawer-materials",
+      "width": 1280,
+      "issues": []
+    },
+    {
+      "page": "admin-work-drawer-materials",
+      "width": 375,
+      "issues": []
+    }
+  ],
+  "screenshots": [
+    "admin-work-history-1280.png",
+    "admin-work-history-375.png",
+    "admin-work-drawer-submitted-1280.png",
+    "admin-work-drawer-submitted-375.png",
+    "admin-work-drawer-materials-1280.png",
+    "admin-work-drawer-materials-375.png"
+  ]
+}
