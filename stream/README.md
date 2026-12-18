@@ -33,9 +33,29 @@
 - 每次写入通过 Lua 原子完成：删除 7 天前字段、保留同窗口较大的计数、写入当前窗口、刷新 TTL
 - 去重键：`rec:flink:dedup:{event_id}`，`SET NX EX 8 天`
 
+同一 `event_id` 重放会被消费侧去重逻辑丢弃，不会重复进入窗口，也不会再次增加
+Redis 偏好计数。
+
 “同窗口保留较大计数”用于降低 Flink checkpoint 恢复后的重复副作用风险，不表示 exactly-once。契约仍然是最佳努力语义。
 
 Hash field 的 epoch 秒编码是由 A 侧确定、供后端 B 读取的统一约定。若段欣懿要求修改 field 编码，只需要调整 `RedisRecommendationKeys.bucketField` 和 `RedisPreferenceCounterWriter`。
+
+## Kafka 消费位点与迟到事件
+
+- KafkaSource 设置 `enable.auto.commit=false`，并显式写
+  `commit.offsets.on.checkpoint=true`。
+- 该选项在 Flink Kafka Connector 中默认本来就是 `true`；显式配置用于固化口径和
+  自动测试，不表示修复了“位点不会提交”的问题。
+- 消费位点只在 Flink Checkpoint 完成后提交；同一 Flink 作业故障重启时可从
+  Checkpoint 恢复。JobManager/TaskManager 容器重建不会自动恢复旧作业，仍需按下方
+  “手动从 checkpoint 恢复”执行带 `-s` 的命令。
+- Checkpoint 使用 `AT_LEAST_ONCE`，不是 exactly-once。
+- 事件时间水位线允许 1 分钟乱序；超过水位线的事件进入 `LATE_VIEW_EVENTS`。
+- 侧输出接入只读 `LateEventLogSink`，递增 `late_recommendation_events` 指标并记录
+  非敏感元数据；第一版不自动回补这些事件。
+
+整体语义是 best-effort / at-least-once。当前公共开发环境为单 Broker、单副本，
+不能对外宣称生产级高可用。
 
 ## 构建与测试
 
@@ -44,6 +64,17 @@ cd stream
 mvn clean test
 mvn package
 ```
+
+真实 Redis 去重集成测试：
+
+```powershell
+$env:RUN_RECOMMENDATION_REDIS_TESTS='true'
+mvn -B -Dtest=RedisEventDeduplicatorIntegrationTest test
+```
+
+该测试使用随机 `event_id`，验证第一次 `SET NX` 成功、第二次被拒绝、TTL 约为
+8 天，并在 `finally` 中只删除本次创建的测试 Key，不执行 `FLUSHDB`，不影响已
+有 Redis 数据。
 
 作业 JAR：`stream/target/recommendation-stream.jar`。Flink 核心依赖使用 `provided`，生产 JAR 不携带 Flink 运行时。
 
@@ -174,3 +205,27 @@ PartitionCount: 3
 ReplicationFactor: 1
 retention.ms=604800000
 ```
+
+## Topic / Consumer LAG 只读检查
+
+```powershell
+pwsh -File scripts/kafka-lag-check.ps1
+```
+
+脚本只读输出：
+
+- Topic 分区、副本和保留期；
+- `recommendation-stream` Consumer Group 的各分区 Offset 与 LAG；
+- 总 LAG 和最大分区 LAG；
+- Flink `recommendation-stream` 作业状态和反压采样；
+- 简单状态判断与处置提示；Topic 分区未全部解析或存在 `null` LAG 时输出
+  `INCOMPLETE_LAG`，不会用部分分区 LAG 判断健康；高反压成立时优先输出
+  `RUNNING_WITH_BACKPRESSURE`。
+
+处置顺序：
+
+1. 先检查 Flink 作业是否运行以及是否存在反压；
+2. 作业正常但 LAG 连续增长时，先增加 TaskManager Slot；
+3. 再把 `RECOMMENDATION_PARALLELISM` 调到最多 3（Topic 当前 3 个分区）。
+
+脚本只检查默认开发和演示环境，不修改 Topic、Consumer Group、Flink 作业或 Redis。
