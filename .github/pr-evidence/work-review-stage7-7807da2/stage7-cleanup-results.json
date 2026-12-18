@@ -1,0 +1,130 @@
+{
+  "ok": true,
+  "baseline": "origin/develop@7807da22daa45805f148e9dbcee30bfc82a277af",
+  "branch": "codex/work-review-stage7-cleanup",
+  "build": {
+    "command": "corepack pnpm run build",
+    "exitCode": 0,
+    "modules": 2497
+  },
+  "backendTests": {
+    "command": "mvn -B clean test",
+    "exitCode": 0,
+    "testsRun": 915,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 105
+  },
+  "validators": {
+    "stage0": 0,
+    "stage1": 0,
+    "stage2": 0,
+    "stage3": 0,
+    "stage4": 0,
+    "stage7": 0,
+    "businessCore": 0,
+    "openapiVersion": "1.11.2",
+    "endpointCount": 105,
+    "openApiDatabaseTables": 31
+  },
+  "isolatedMysql": {
+    "database": "contest_stage7_cleanup_it_20261219",
+    "backupBeforeBackfillAndCleanup": true,
+    "backupBytes": 124716,
+    "backupSha256": "3F151A51FB66C27DA1F707E9934E6EE49A9B644BB2A4441C1DB3424B7D43F73A",
+    "oldBackendInstancesOnline": 0,
+    "activeConnectionsBeforeCleanup": 0,
+    "preflightExit": 0,
+    "firstBackfillExit": 0,
+    "secondIdempotentBackfillExit": 0,
+    "legacyUrlIntegrityExit": 0,
+    "cleanupSuccessExit": 0,
+    "urlConflictExit": 1,
+    "urlConflictSqlState": "45000",
+    "urlConflictViolation": "demo_video_snapshot_content_mismatch",
+    "mappingConflictExit": 1,
+    "mappingConflictSqlState": "45000",
+    "conflictDatabaseOldTableAndColumnsPreserved": true,
+    "physicalTablesBefore": 38,
+    "physicalTablesAfter": 37,
+    "openApiEffectiveTablesAfter": 31,
+    "oldColumnsRemaining": 0,
+    "legacyPolicyTableRemaining": 0,
+    "submissionMaterialIdNotNull": true,
+    "mappedWorkFiles": 7,
+    "unmappedWorkFiles": 0,
+    "legacyUniqueIndexRemaining": 0,
+    "legacyCheckConstraintRemaining": 0,
+    "backfillCountsBeforeSecond": {
+      "configs": 5,
+      "activeMaterialDefinitions": 21,
+      "snapshots": 40,
+      "mappedFiles": 7,
+      "materialVersionTotal": 5
+    },
+    "backfillCountsAfterSecond": {
+      "configs": 5,
+      "activeMaterialDefinitions": 21,
+      "snapshots": 40,
+      "mappedFiles": 7,
+      "materialVersionTotal": 5
+    },
+    "businessRowsBefore": {
+      "contest_edition": 5,
+      "team": 4,
+      "team_member": 0,
+      "team_registration": 4,
+      "work_submission": 8,
+      "work_submission_material": 40,
+      "edition_work_config": 5,
+      "edition_work_material": 21,
+      "work_file": 7,
+      "file": 3,
+      "review_rubric": 0,
+      "review_assignment": 0,
+      "review_score": 0
+    },
+    "businessRowsAfter": {
+      "contest_edition": 5,
+      "team": 4,
+      "team_member": 0,
+      "team_registration": 4,
+      "work_submission": 8,
+      "work_submission_material": 40,
+      "edition_work_config": 5,
+      "edition_work_material": 21,
+      "work_file": 7,
+      "file": 3,
+      "review_rubric": 0,
+      "review_assignment": 0,
+      "review_score": 0
+    }
+  },
+  "postCleanupSmoke": {
+    "teacher": {
+      "ok": true,
+      "visibleVersions": 3,
+      "visibleBlindMaterials": 4,
+      "draftHidden": true,
+      "adminOnlyHidden": true,
+      "adminOnlyFileStatus": 404,
+      "blindDownloadBytes": 92
+    },
+    "admin": {
+      "ok": true,
+      "rawMaterials": 5,
+      "adminOnlyMaterials": 1,
+      "adminOnlyFileStatus": 200,
+      "sharedSnapshotComponent": true,
+      "layoutIssues1280And375": 0
+    },
+    "api": {
+      "ok": true,
+      "studentDynamicPolicyMaterials": 5,
+      "studentDraftMaterials": 5,
+      "teacherBackfilledGitUrl": "https://git.example.edu/legacy/repo-B.git",
+      "availableReviewers": 6,
+      "legacySqlErrorsInBackendLog": 0
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "ok": true,
+  "baseUrl": "http://127.0.0.1:4176",
+  "database": "contest_stage7_cleanup_it_20261219",
+  "users": {
+    "student": {
+      "id": "2",
+      "username": "student_a",
+      "roles": [
+        "STUDENT"
+      ]
+    },
+    "reviewer": {
+      "id": "102",
+      "username": "reviewer_02",
+      "roles": [
+        "REVIEWER"
+      ]
+    },
+    "admin": {
+      "id": "1",
+      "username": "admin_demo",
+      "roles": [
+        "ADMIN"
+      ]
+    }
+  },
+  "checks": {
+    "dynamicMaterialEP109": {
+      "materialCount": 5,
+      "materialVersion": 1,
+      "legacyFixedFieldsAbsent": true
+    },
+    "studentWorkEP038AfterCleanup": {
+      "submissionId": "6202",
+      "teamId": "5001",
+      "status": "DRAFT",
+      "version": 0,
+      "materialCount": 5,
+      "materials": [
+        {
+          "material_name": "作品主文件",
+          "material_type": "FILE",
+          "material_mode": "OPTIONAL",
+          "visibility": "BLIND_REVIEW",
+          "url_value": null
+        },
+        {
+          "material_name": "代码包",
+          "material_type": "FILE",
+          "material_mode": "OPTIONAL",
+          "visibility": "BLIND_REVIEW",
+          "url_value": null
+        },
+        {
+          "material_name": "演示视频",
+          "material_type": "URL",
+          "material_mode": "OPTIONAL",
+          "visibility": "BLIND_REVIEW",
+          "url_value": null
+        },
+        {
+          "material_name": "代码仓库",
+          "material_type": "URL",
+          "material_mode": "OPTIONAL",
+          "visibility": "BLIND_REVIEW",
+          "url_value": "https://git.example.edu/legacy/repo-B.git"
+        },
+        {
+          "material_name": "身份补充材料",
+          "material_type": "FILE",
+          "material_mode": "REQUIRED",
+          "visibility": "ADMIN_ONLY",
+          "url_value": null
+        }
+      ],
+      "legacyColumnsAbsentInResponse": true
+    },
+    "studentSubmissionListEP036": {
+      "itemCount": 2,
+      "includesDraft6202": true
+    },
+    "adminDynamicMaterialEP110": {
+      "materialCount": 5,
+      "materialVersion": 1,
+      "frozen": false
+    },
+    "rubricListEP052": {
+      "rubricVersion": 0,
+      "itemCount": 0
+    },
+    "availableReviewersEP115": {
+      "reviewerCount": 6,
+      "reviewerIds": [
+        "106",
+        "101",
+        "102",
+        "103",
+        "104",
+        "105"
+      ]
+    },
+    "reviewProgressEP117": {
+      "itemCount": 0,
+      "total": 0
+    },
+    "reviewerTaskListEP055": {
+      "itemCount": 0,
+      "total": 0
+    },
+    "adminSubmissionMaterialsEP038": {
+      "materialCount": 5,
+      "adminOnlyCount": 1,
+      "adminOnlyMaterials": [
+        {
+          "material_name": "身份补充材料",
+          "material_type": "FILE",
+          "material_mode": "REQUIRED",
+          "visibility": "ADMIN_ONLY",
+          "url_value": null
+        }
+      ]
+    }
+  }
+}
