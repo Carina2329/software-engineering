@@ -148,25 +148,25 @@ function validate(): boolean {
   if (!Number.isInteger(form.value.sort_no)
     || form.value.sort_no < 1
     || form.value.sort_no > 20) {
-    nextErrors.sort = '排序号必须为 1～20 的整数'
+    nextErrors.sort = '显示顺序必须为 1～20 的整数'
   } else if (props.usedSorts.includes(form.value.sort_no)) {
-    nextErrors.sort = '排序号不能重复'
+    nextErrors.sort = '显示顺序不能重复'
   }
 
   if (form.value.material_type === 'FILE') {
     const extensions = normalizeExtensions(form.value.allowed_extensions)
     const values = extensions.split(',').filter(Boolean)
-    if (!values.length) nextErrors.extensions = '请至少配置一种文件格式'
-    else if (values.length > 20) nextErrors.extensions = '最多配置 20 种文件格式'
+    if (!values.length) nextErrors.extensions = '请至少选择一种允许上传的文件格式'
+    else if (values.length > 20) nextErrors.extensions = '最多选择 20 种文件格式'
     else if (values.some((value) => !SUPPORTED_FILE_EXTENSIONS.has(value))) {
       nextErrors.extensions = '包含不支持的文件格式'
     } else if (extensions.length > 128) {
-      nextErrors.extensions = '扩展名配置不能超过 128 个字符'
+      nextErrors.extensions = '文件格式设置不能超过 128 个字符'
     }
     if (!Number.isFinite(form.value.max_file_size_mb)
       || form.value.max_file_size_mb <= 0
       || form.value.max_file_size_mb > 5120) {
-      nextErrors.size = '单个文件大小上限必须在 0～5120 MB 之间'
+      nextErrors.size = '单个文件大小需在 0～5120 MB 之间'
     }
   } else if (!Number.isInteger(form.value.max_length)
     || form.value.max_length < 1
@@ -330,7 +330,7 @@ function serialize(value: MaterialForm): string {
             </el-select>
           </el-form-item>
 
-          <el-form-item label="排序号" required :error="errors.sort">
+          <el-form-item label="显示顺序" required :error="errors.sort">
             <el-input-number
               v-model="form.sort_no"
               class="full-width"
@@ -361,7 +361,7 @@ function serialize(value: MaterialForm): string {
                 可同时选择多种格式；学生只能上传已选择的类型。
               </p>
             </el-form-item>
-            <el-form-item label="单个文件大小上限（MB）" required :error="errors.size">
+            <el-form-item label="单个文件最大大小（MB）" required :error="errors.size">
               <el-input-number
                 v-model="form.max_file_size_mb"
                 class="full-width"
@@ -373,7 +373,7 @@ function serialize(value: MaterialForm): string {
             </el-form-item>
           </template>
 
-          <el-form-item v-else label="链接最大长度" required :error="errors.length">
+          <el-form-item v-else label="链接最多可填写多少字" required :error="errors.length">
             <el-input-number
               v-model="form.max_length"
               class="full-width"

@@ -75,7 +75,7 @@ public class FileController {
         }
 
         // EP-050 资源归属检查：非上传人且非管理员访问他人文件按不可见处理
-        fileAccessGuard.requireDownloadable(file);
+        String downloadName = fileAccessGuard.requireDownloadable(file);
 
         long length = file.getFileSize() == null ? 0L : file.getFileSize();
         if (length <= 0) {
@@ -114,7 +114,7 @@ public class FileController {
         response.setHeader("Accept-Ranges", "bytes");
         response.setContentType(file.getMimeType() != null ? file.getMimeType() : "application/octet-stream");
         response.setHeader("Content-Disposition",
-                "attachment; filename*=UTF-8''" + encode(file.getOriginalName()));
+                "attachment; filename*=UTF-8''" + encode(downloadName));
         response.setContentLengthLong(count);
 
         if (partial) {

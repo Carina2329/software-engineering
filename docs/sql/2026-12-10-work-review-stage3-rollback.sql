@@ -51,6 +51,13 @@ FROM sys_role_menu srm
 JOIN sys_menu m ON m.id = srm.menu_id
 WHERE m.perms LIKE 'review:%';
 
+DELETE srm
+FROM sys_role_menu srm
+JOIN sys_role r ON r.id = srm.role_id
+JOIN sys_menu m ON m.id = srm.menu_id
+WHERE r.role_code = 'REVIEWER'
+  AND m.perms = 'file:download';
+
 DELETE FROM sys_menu
 WHERE perms LIKE 'review:%';
 

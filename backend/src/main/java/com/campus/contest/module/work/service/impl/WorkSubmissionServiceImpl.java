@@ -356,6 +356,8 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
         }
         WorkSubmissionStatus status = WorkSubmissionStatus.fromDatabaseValue(submission.getStatus());
         boolean leader = Objects.equals(userId, team.getLeaderId());
+        boolean administrator = snapshot.roleCodes() != null
+                && snapshot.roleCodes().stream().anyMatch(ADMIN_ROLES::contains);
         boolean canEdit = leader
                 && status == WorkSubmissionStatus.DRAFT
                 && writable(team, edition, submission);
@@ -364,7 +366,8 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
                 && status == WorkSubmissionStatus.SUBMITTED
                 && writable(team, edition, submission);
         List<WorkSubmissionMaterialVO> materials = listMaterialSnapshots(
-                submission.getId()
+                submission.getId(),
+                !leader && !administrator
         );
         return detailResponse(
                 submission, materials, canEdit, canSubmit, canWithdraw
@@ -1276,11 +1279,16 @@ public class WorkSubmissionServiceImpl implements WorkSubmissionService {
     }
 
     private List<WorkSubmissionMaterialVO> listMaterialSnapshots(
-            Long submissionId
+            Long submissionId,
+            boolean blindReviewOnly
     ) {
         List<WorkSubmissionMaterialVO> result = new ArrayList<>();
         for (WorkSubmissionMaterialDO material :
                 submissionMaterialMapper.selectBySubmissionId(submissionId)) {
+            if (blindReviewOnly
+                    && !"BLIND_REVIEW".equals(material.getVisibilitySnapshot())) {
+                continue;
+            }
             List<WorkFileVO> files = new ArrayList<>();
             for (WorkFileDO link :
                     workFileMapper.selectBySubmissionMaterialId(material.getId())) {

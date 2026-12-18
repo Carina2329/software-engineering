@@ -2,8 +2,13 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI学科竞赛全流程智能服务平台接口",
+
     "version": "1.12.0",
     "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。 1.9.1 为 EP-052 增加 rubric_version 和 rubric_frozen_at，使评分维度页面只依赖 review:rubric:list 即可读取配置状态。 1.10.0 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出，并删除未实现的成绩公示与申诉占位接口。 1.11.0 新增 EP-122 操作日志详情，扩展 EP-010 查询参数与固定返回字段，并明确平台全局管理员、结果映射、上海时区半开区间和稳定排序规则。 1.12.0 新增 AI 规则与报名助手 EP-123～EP-126（SSE 问答、回答反馈、可用性检查、调用明细只读），并登记 ai:trace:read 权限。 1.11.1 明确 EP-120、EP-121 的 top_n 上限为 10000，参数类型保持字符串且省略、空字符串、纯空白语义不变。",
+
+    "version": "1.11.2",
+    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。 1.9.1 为 EP-052 增加 rubric_version 和 rubric_frozen_at，使评分维度页面只依赖 review:rubric:list 即可读取配置状态。 1.10.0 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出，并删除未实现的成绩公示与申诉占位接口。 1.11.0 新增 EP-122 操作日志详情，扩展 EP-010 查询参数与固定返回字段，并明确平台全局管理员、结果映射、上海时区半开区间和稳定排序规则。 1.11.1 明确 EP-120、EP-121 的 top_n 上限为 10000，参数类型保持字符串且省略、空字符串、纯空白语义不变。 1.11.2 补充 EP-055 评委任务列表上下文和 EP-057 盲评时间窗口，不新增路径或权限。",
+
     "contact": {
       "name": "第6组",
       "email": "group6@example.edu"
@@ -20,9 +25,21 @@
     }
   ],
   "x-changelog": [
-    {
+
       "version": "1.12.0",
       "date": "2026-12-17",
+
+      "version": "1.11.2",
+      "date": "2026-12-18",
+      "changes": [
+        "EP-055 补充评委任务列表所需的竞赛、届次、匿名作品标题、维度进度和评审时间窗口。",
+        "EP-057 补充盲评任务的竞赛、届次和评审时间窗口，供评委评分页直接读取。"
+      ]
+    },
+    {
+      "version": "1.11.1",
+      "date": "2026-12-18",
+
       "changes": [
         "新增 EP-123 AI 规则与报名助手 SSE 问答、EP-124 回答反馈、EP-125 可用性检查和 EP-126 调用明细只读查询。",
         "登记 ai:trace:read 权限（v1 仅授予 ADMIN）；EP-123 请求与 verdict 字段统一使用 snake_case；资格结论由后端 checkCanRegister 生成，getEditionBrief 由模型通过真实 tool_calls 调用一次并记录 trace。",
@@ -9100,7 +9117,7 @@
           "评审管理"
         ],
         "summary": "查询评审任务",
-        "description": "评委只看到分配给自己的有效任务；范围管理员可按届次、评委和状态筛选。CANCELLED 不进入有效完成数或平均分。",
+    "description": "评委只看到分配给自己的有效任务；范围管理员可按届次、评委和状态筛选。返回竞赛、届次、匿名作品标题、维度完成进度和评审时间窗口，不返回队伍、成员、学校、教师或原始文件名。CANCELLED 不进入有效完成数或平均分。",
         "operationId": "ep_055",
         "security": [
           {
@@ -9213,6 +9230,22 @@
                           "items": {
                             "type": "object",
                             "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "submission_id",
+                                "reviewer_id",
+                                "status",
+                                "total_score",
+                                "submitted_at",
+                                "version",
+                                "contest_name",
+                                "edition_name",
+                                "work_title",
+                                "completed_dimensions",
+                                "total_dimensions",
+                                "review_start",
+                                "publish_start"
+                              ],
                             "properties": {
                               "id": {
                                 "type": "string",
@@ -9222,17 +9255,72 @@
                                 "type": "string",
                                 "description": "作品版本 ID"
                               },
+                                "reviewer_id": {
+                                  "type": "string",
+                                  "description": "评委用户 ID"
+                                },
                               "status": {
                                 "type": "string",
-                                "description": "评审状态"
+                                  "description": "评审状态",
+                                  "enum": [
+                                    "PENDING",
+                                    "IN_PROGRESS",
+                                    "SUBMITTED",
+                                    "CANCELLED"
+                                  ]
                               },
                               "total_score": {
                                 "type": "string",
-                                "description": "总分"
+                                  "nullable": true,
+                                  "description": "当前已保存评分的加权总分"
                               },
                               "submitted_at": {
                                 "type": "string",
-                                "description": "提交时间"
+                                  "format": "date-time",
+                                  "nullable": true,
+                                  "description": "确认时间"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "任务版本号"
+                                },
+                                "contest_name": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "description": "竞赛名称"
+                                },
+                                "edition_name": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "description": "届次名称"
+                                },
+                                "work_title": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "description": "匿名作品标题"
+                                },
+                                "completed_dimensions": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "当前已保存评分的有效维度数"
+                                },
+                                "total_dimensions": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "当前有效维度总数"
+                                },
+                                "review_start": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true,
+                                  "description": "评审开始时间"
+                                },
+                                "publish_start": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true,
+                                  "description": "评分截止时间"
                               }
                             }
                           }
@@ -9454,7 +9542,7 @@
           "评审管理"
         ],
         "summary": "查询盲评任务",
-        "description": "返回当前评委的类型化盲评视图。仅包含 task、作品版本与内容快照、评分维度和 BLIND_REVIEW 材料；禁止返回队伍、成员、教师、学校、学号、原始文件名或 ADMIN_ONLY 材料。任务取消、非本人或 out-of-scope 统一返回 40404。",
+    "description": "返回当前评委的类型化盲评视图。包含任务、竞赛与届次名称、评审时间窗口、作品版本与内容快照、评分维度和 BLIND_REVIEW 材料；禁止返回队伍、成员、教师、学校、学号、原始文件名或 ADMIN_ONLY 材料。任务取消、非本人或 out-of-scope 统一返回 40404。",
         "operationId": "ep_057",
         "security": [
           {
@@ -9508,6 +9596,10 @@
                         "materials",
                         "dimensions",
                         "version",
+                        "contest_name",
+                        "edition_name",
+                        "review_start",
+                        "publish_start",
                         "can_score",
                         "read_only"
                       ],
@@ -9729,6 +9821,28 @@
                         "version": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "contest_name": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "竞赛名称"
+                        },
+                        "edition_name": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "届次名称"
+                        },
+                        "review_start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "description": "评审开始时间"
+                        },
+                        "publish_start": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "description": "评分截止时间"
                         },
                         "can_score": {
                           "type": "boolean",

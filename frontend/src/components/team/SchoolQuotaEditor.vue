@@ -19,13 +19,13 @@ function validate(): boolean {
   const ids = new Set<string>()
   for (const row of rows.value) {
     if (!row.school_id.trim()) { ElMessage.warning('请选择学校'); return false }
-    if (ids.has(row.school_id.trim())) { ElMessage.warning('学校不能重复配置'); return false }
+    if (ids.has(row.school_id.trim())) { ElMessage.warning('同一所学校只能填写一次'); return false }
     ids.add(row.school_id.trim())
     const used = row.used_teams ?? 0
     const schoolName = props.schools.find((school) => school.id === row.school_id)?.school_name
       || `学校 ${row.school_id}`
-    if (row.max_teams !== null && row.max_teams < used) { ElMessage.warning(`${schoolName} 的名额不能低于已占用数 ${used}`); return false }
-    if (row.max_teams !== null && row.max_teams < 1) { ElMessage.warning('有限名额必须至少为 1'); return false }
+    if (row.max_teams !== null && row.max_teams < used) { ElMessage.warning(`${schoolName} 的名额不能少于当前已报名的 ${used} 支队伍`); return false }
+    if (row.max_teams !== null && row.max_teams < 1) { ElMessage.warning('设置具体名额时至少为 1'); return false }
   }
   return true
 }
@@ -34,8 +34,24 @@ defineExpose({ validate })
 </script>
 <template>
   <section class="quota-editor">
-    <div class="heading"><div><h3>学校名额配置</h3></div>
-      <div class="heading-actions"><el-button :disabled="readOnly" @click="clearAll">清空配置</el-button><el-button type="primary" plain :disabled="readOnly" @click="addRow">添加学校名额</el-button></div>
+    <div class="heading">
+      <div>
+        <h4>学校报名名额</h4>
+        <p>按学校设置报名队伍上限；未设置学校时不单独限制报名队伍数。</p>
+      </div>
+      <div class="heading-actions">
+        <el-button
+          v-if="rows.length"
+          plain
+          :disabled="readOnly"
+          @click="clearAll"
+        >
+          清空名额
+        </el-button>
+        <el-button type="primary" plain :disabled="readOnly" @click="addRow">
+          添加学校名额
+        </el-button>
+      </div>
     </div>
     <div v-if="rows.length" class="quota-list">
       <div v-for="(row, index) in rows" :key="index" class="quota-row">
@@ -53,15 +69,117 @@ defineExpose({ validate })
         <el-button link type="danger" :disabled="readOnly" @click="removeRow(index)">删除</el-button>
       </div>
     </div>
-    <el-empty v-else description="未配置学校名额，空数组表示清除未占用配置" :image-size="58" />
-    <p class="tip">max_teams=null 表示不限量；保存时采用完整替换语义，提交前会校验名额不能低于已占用数。</p>
+    <div v-else class="quota-empty">
+      <strong>暂未设置学校名额</strong>
+      <span>未设置学校名额时，不单独限制各校报名队伍数。</span>
+    </div>
+    <p class="tip">选择“不限量”表示该校不限制名额；设置具体名额时，不能少于当前已报名的队伍数。</p>
   </section>
 </template>
 <style scoped>
-.quota-editor { display: grid; gap: 14px; padding: 18px; border: 1px solid #dfe8e3; border-radius: 14px; background: #fbfdfc; }
-.heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.heading h3 { margin: 4px 0 0; color: #18352e; font-size: 19px; }
-.heading-actions { display: flex; gap: 8px; }.eyebrow { color: #6d8f84; font-size: 10px; letter-spacing: .16em; }
-.quota-list { display: grid; gap: 10px; }.quota-row { display: grid; grid-template-columns: 1fr auto 160px auto auto; gap: 10px; align-items: center; padding: 12px; border: 1px solid #e2e9e5; border-radius: 11px; background: #fff; }
-.used { color: #778a82; font-size: 12px; white-space: nowrap; }.tip { margin: 0; color: #778a82; font-size: 12px; line-height: 1.6; }
-@media (max-width: 760px) { .quota-row { grid-template-columns: 1fr; }.heading { align-items: flex-start; flex-direction: column; } }
+.quota-editor {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.heading > div:first-child {
+  min-width: 0;
+}
+
+.heading h4 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.heading p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.quota-list {
+  display: grid;
+  min-width: 0;
+}
+
+.quota-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 160px auto auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border-light);
+  background: transparent;
+}
+
+.quota-row :deep(.el-input-number) {
+  width: 100%;
+}
+
+.used {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.quota-empty {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border-light);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.quota-empty strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.tip {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+@media (max-width: 760px) {
+  .heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .heading-actions {
+    justify-content: flex-start;
+  }
+
+  .quota-row {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+}
 </style>

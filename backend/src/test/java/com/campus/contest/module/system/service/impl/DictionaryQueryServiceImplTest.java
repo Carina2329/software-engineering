@@ -1,9 +1,5 @@
 package com.campus.contest.module.system.service.impl;
 
-import com.campus.contest.module.system.entity.SysDictItemDO;
-import com.campus.contest.module.system.entity.SysDictTypeDO;
-import com.campus.contest.module.system.mapper.SysDictItemMapper;
-import com.campus.contest.module.system.mapper.SysDictTypeMapper;
 import com.campus.contest.module.system.service.DictionaryQueryService.DictionaryItem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,7 +8,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,75 +21,116 @@ import static org.mockito.Mockito.when;
 class DictionaryQueryServiceImplTest {
 
     @Mock
-    private SysDictTypeMapper dictTypeMapper;
-    @Mock
-    private SysDictItemMapper dictItemMapper;
+    private DictionarySnapshotCache dictionarySnapshotCache;
 
     private DictionaryQueryServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new DictionaryQueryServiceImpl(dictTypeMapper, dictItemMapper);
+        service = new DictionaryQueryServiceImpl(dictionarySnapshotCache);
     }
 
     @Test
     @DisplayName("按字典编码返回启用项并保留配置顺序")
-    void listsEnabledItemsInMapperOrder() {
-        when(dictTypeMapper.selectEnabledByCode("CN_PROVINCE")).thenReturn(type(9L, "CN_PROVINCE"));
-        when(dictItemMapper.selectEnabledByTypeId(9L)).thenReturn(List.of(
-                item(101L, "510000", "四川省"),
-                item(102L, "430000", "湖南省")
-        ));
+    void listsEnabledItemsInSnapshotOrder() {
+        when(dictionarySnapshotCache.getSnapshot("CN_PROVINCE")).thenReturn(
+                new DictionarySnapshot(
+                        true,
+                        List.of(
+                                new DictionaryItem("101", "510000", "四川省", 1),
+                                new DictionaryItem("102", "430000", "湖南省", 2)
+                        ),
+                        Map.of()
+                )
+        );
 
         List<DictionaryItem> items = service.listEnabledItems(" CN_PROVINCE ");
 
         assertThat(items).containsExactly(
-                new DictionaryItem("101", "510000", "四川省"),
-                new DictionaryItem("102", "430000", "湖南省")
+                new DictionaryItem("101", "510000", "四川省", 1),
+                new DictionaryItem("102", "430000", "湖南省", 2)
         );
     }
 
     @Test
-    @DisplayName("编码归属和展示名称只查询启用字典")
+    @DisplayName("编码归属和启用名称只使用启用项")
     void resolvesEnabledValueAndName() {
-        when(dictTypeMapper.selectEnabledByCode("CN_PROVINCE")).thenReturn(type(9L, "CN_PROVINCE"));
-        when(dictItemMapper.selectEnabledByTypeId(9L)).thenReturn(List.of(
-                item(101L, "510000", "四川省")
-        ));
+        when(dictionarySnapshotCache.getSnapshot("CN_PROVINCE")).thenReturn(
+                new DictionarySnapshot(
+                        true,
+                        List.of(new DictionaryItem("101", "510000", "四川省", 1)),
+                        Map.of("510000", "四川省")
+                )
+        );
 
         assertThat(service.containsEnabledValue("CN_PROVINCE", " 510000 ")).isTrue();
         assertThat(service.findEnabledName("CN_PROVINCE", "510000")).contains("四川省");
         assertThat(service.containsEnabledValue("CN_PROVINCE", "990000")).isFalse();
+        assertThat(service.findEnabledName("CN_PROVINCE", "990000")).isEmpty();
     }
 
     @Test
-    @DisplayName("空编码或未知字典返回空结果")
-    void returnsEmptyForBlankOrUnknownDictionary() {
+    @DisplayName("已停用分类仍能返回历史显示名称")
+    void keepsDisplayNameForDisabledHistoricalValue() {
+        Map<String, String> displayNames = new LinkedHashMap<>();
+        displayNames.put("AI", "人工智能");
+        displayNames.put("LEGACY", "历史停用分类");
+        when(dictionarySnapshotCache.getSnapshot("CONTEST_CATEGORY")).thenReturn(
+                new DictionarySnapshot(
+                        true,
+                        List.of(new DictionaryItem("201", "AI", "人工智能", 1)),
+                        displayNames
+                )
+        );
+
+        assertThat(service.containsEnabledValue("CONTEST_CATEGORY", "LEGACY")).isFalse();
+        assertThat(service.findEnabledName("CONTEST_CATEGORY", "LEGACY")).isEmpty();
+        assertThat(service.findDisplayName("CONTEST_CATEGORY", " LEGACY "))
+                .contains("历史停用分类");
+        assertThat(service.listDisplayNames("CONTEST_CATEGORY"))
+                .containsExactlyEntriesOf(displayNames);
+    }
+
+    @Test
+    @DisplayName("字典存在但没有启用项时仍可读取停用项名称")
+    void returnsHistoricalNamesWhenDictionaryExistsWithoutEnabledItems() {
+        when(dictionarySnapshotCache.getSnapshot("CONTEST_CATEGORY")).thenReturn(
+                new DictionarySnapshot(
+                        true,
+                        List.of(),
+                        Map.of("LEGACY", "历史停用分类")
+                )
+        );
+
+        assertThat(service.listEnabledItems("CONTEST_CATEGORY")).isEmpty();
+        assertThat(service.containsEnabledValue("CONTEST_CATEGORY", "LEGACY")).isFalse();
+        assertThat(service.findDisplayName("CONTEST_CATEGORY", "LEGACY"))
+                .contains("历史停用分类");
+        assertThat(service.listDisplayNames("CONTEST_CATEGORY"))
+                .containsExactly(Map.entry("LEGACY", "历史停用分类"));
+    }
+
+    @Test
+    @DisplayName("字典类型不存在时所有查询返回原空结果")
+    void returnsEmptyResultsForMissingDictionary() {
+        when(dictionarySnapshotCache.getSnapshot("UNKNOWN")).thenReturn(DictionarySnapshot.missing());
+
+        assertThat(service.listEnabledItems("UNKNOWN")).isEmpty();
+        assertThat(service.containsEnabledValue("UNKNOWN", "510000")).isFalse();
+        assertThat(service.findEnabledName("UNKNOWN", "510000")).isEqualTo(Optional.empty());
+        assertThat(service.findDisplayName("UNKNOWN", "510000")).isEqualTo(Optional.empty());
+        assertThat(service.listDisplayNames("UNKNOWN")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("空编码或空值不读取缓存快照")
+    void blankInputsDoNotLoadSnapshot() {
         assertThat(service.listEnabledItems("  ")).isEmpty();
         assertThat(service.containsEnabledValue("CN_PROVINCE", " ")).isFalse();
-        verifyNoInteractions(dictTypeMapper, dictItemMapper);
+        assertThat(service.findEnabledName("CN_PROVINCE", null)).isEmpty();
+        assertThat(service.findDisplayName("CN_PROVINCE", "")).isEmpty();
+        assertThat(service.listDisplayNames("\t")).isEmpty();
 
-        when(dictTypeMapper.selectEnabledByCode("UNKNOWN")).thenReturn(null);
-        assertThat(service.listEnabledItems("UNKNOWN")).isEmpty();
-        assertThat(service.findEnabledName("UNKNOWN", "510000")).isEqualTo(Optional.empty());
-    }
-
-    private SysDictTypeDO type(Long id, String code) {
-        SysDictTypeDO type = new SysDictTypeDO();
-        type.setId(id);
-        type.setDictCode(code);
-        type.setStatus(1);
-        type.setDeleted(0);
-        return type;
-    }
-
-    private SysDictItemDO item(Long id, String value, String label) {
-        SysDictItemDO item = new SysDictItemDO();
-        item.setId(id);
-        item.setItemValue(value);
-        item.setItemLabel(label);
-        item.setStatus(1);
-        item.setDeleted(0);
-        return item;
+        verifyNoInteractions(dictionarySnapshotCache);
     }
 }
