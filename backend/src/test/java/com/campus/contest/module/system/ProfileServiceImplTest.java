@@ -49,6 +49,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ProfileServiceImplTest {
 
+    private static final String PROFILE_KEY = "profile-test-key";
+
     private static final Long STUDENT_ID = 21L;
     private static final Long TEACHER_ID = 31L;
 
@@ -136,7 +138,7 @@ class ProfileServiceImplTest {
         request.setRealName("刘蕊");
         request.setStudentNo("202678099999");
 
-        IdVersionVO result = profileService.updateMyProfile(request, null);
+        IdVersionVO result = profileService.updateMyProfile(request, PROFILE_KEY);
 
         assertThat(result.getId()).isEqualTo("21");
         assertThat(result.getVersion()).isEqualTo(4);
@@ -166,7 +168,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setTitle("教授");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
         verify(userMapper, never()).updateById(any(SysUserDO.class));
@@ -181,19 +183,19 @@ class ProfileServiceImplTest {
 
         ProfileUpdateRequest studentNo = request(2, null);
         studentNo.setStudentNo("202678090110");
-        assertThatThrownBy(() -> profileService.updateMyProfile(studentNo, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(studentNo, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
 
         ProfileUpdateRequest major = request(2, null);
         major.setMajor("软件工程");
-        assertThatThrownBy(() -> profileService.updateMyProfile(major, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(major, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
 
         ProfileUpdateRequest grade = request(2, null);
         grade.setGrade("2025");
-        assertThatThrownBy(() -> profileService.updateMyProfile(grade, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(grade, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
         verify(userMapper, never()).updateById(any(SysUserDO.class));
@@ -209,7 +211,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest blankTitle = request(3, "刘蕊");
         blankTitle.setTitle("");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(blankTitle, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(blankTitle, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
                     assertThat(error.getMessage()).isEqualTo("学生档案不允许修改职称");
@@ -228,7 +230,7 @@ class ProfileServiceImplTest {
         blankStudentNo.setCollege("计算机科学学院");
         blankStudentNo.setStudentNo("   ");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(blankStudentNo, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(blankStudentNo, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
                     assertThat(error.getMessage()).isEqualTo("教师档案不允许修改学号");
@@ -237,7 +239,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest nullStudentNo = request(2, null);
         nullStudentNo.setStudentNo(null);
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(nullStudentNo, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(nullStudentNo, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
         verify(userMapper, never()).updateById(any(SysUserDO.class));
@@ -253,7 +255,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setMajor("   ");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
                     assertThat(error.getMessage()).isEqualTo("专业不能为空");
@@ -273,7 +275,7 @@ class ProfileServiceImplTest {
 
         ProfileUpdateRequest request = request(3, "刘蕊");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOf(RuntimeException.class);
     }
 
@@ -287,13 +289,13 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest duplicate = request(3, null);
         duplicate.setStudentNo("202678090111");
         when(userMapper.countByStudentNoExcluding(anyString(), eq(STUDENT_ID))).thenReturn(1L);
-        assertThatThrownBy(() -> profileService.updateMyProfile(duplicate, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(duplicate, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.DUPLICATE_RELATION.getCode()));
 
         when(userMapper.updateById(any(SysUserDO.class))).thenReturn(0);
         ProfileUpdateRequest conflict = request(2, "刘蕊");
-        assertThatThrownBy(() -> profileService.updateMyProfile(conflict, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(conflict, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_CONFLICT.getCode()));
     }
@@ -310,7 +312,7 @@ class ProfileServiceImplTest {
         request.setCollege("数学科学学院");
         request.setTitle("教授");
 
-        IdVersionVO result = profileService.updateMyProfile(request, null);
+        IdVersionVO result = profileService.updateMyProfile(request, PROFILE_KEY);
 
         assertThat(result.getVersion()).isEqualTo(3);
         verify(auditLogService).record(any(AuditLogCommand.class));
@@ -331,7 +333,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(2, null);
         request.setRealName("刘蕊");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_CONFLICT.getCode());
                     assertThat(ErrorCode.resolveHttpStatus(error.getCode()).value()).isEqualTo(409);
@@ -349,7 +351,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setStudentNo("202678090111");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(ErrorCode.DUPLICATE_RELATION.getCode());
                     assertThat(ErrorCode.resolveHttpStatus(error.getCode()).value()).isEqualTo(409);
@@ -370,7 +372,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setStudentNo("202678090112");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.DUPLICATE_RELATION.getCode()));
     }
@@ -385,7 +387,7 @@ class ProfileServiceImplTest {
         request.collectUnexpectedField("status", 0);
         request.collectUnexpectedField("username", "hacker");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
                     assertThat(error.getMessage()).contains("status", "username");
@@ -401,7 +403,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(null, null);
         request.setRealName("刘蕊");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
     }
@@ -413,7 +415,7 @@ class ProfileServiceImplTest {
         when(userMapper.selectById(STUDENT_ID)).thenReturn(studentUser());
         when(authorizationSnapshotService.loadRequired(STUDENT_ID)).thenReturn(snapshot(STUDENT_ID, "STUDENT"));
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request(3, null), null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request(3, null), PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
     }
@@ -427,13 +429,13 @@ class ProfileServiceImplTest {
 
         ProfileUpdateRequest tooLong = request(3, null);
         tooLong.setRealName("名".repeat(33));
-        assertThatThrownBy(() -> profileService.updateMyProfile(tooLong, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(tooLong, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
 
         ProfileUpdateRequest blank = request(3, null);
         blank.setRealName("   ");
-        assertThatThrownBy(() -> profileService.updateMyProfile(blank, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(blank, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
     }
@@ -449,12 +451,12 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(2, null);
         request.setRealName("管理员");
         request.setCollege("教务处");
-        IdVersionVO result = profileService.updateMyProfile(request, null);
+        IdVersionVO result = profileService.updateMyProfile(request, PROFILE_KEY);
         assertThat(result.getVersion()).isEqualTo(3);
 
         ProfileUpdateRequest title = request(2, null);
         title.setTitle("教授");
-        assertThatThrownBy(() -> profileService.updateMyProfile(title, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(title, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
     }
@@ -519,7 +521,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setSchoolId("42");
 
-        IdVersionVO result = profileService.updateMyProfile(request, null);
+        IdVersionVO result = profileService.updateMyProfile(request, PROFILE_KEY);
 
         assertThat(result.getVersion()).isEqualTo(4);
         verify(userMapper, never()).updateById(any(SysUserDO.class));
@@ -540,7 +542,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setSchoolId("42");
 
-        IdVersionVO result = profileService.updateMyProfile(request, null);
+        IdVersionVO result = profileService.updateMyProfile(request, PROFILE_KEY);
 
         assertThat(result.getVersion()).isEqualTo(3);
         verify(userMapper, never()).update(any(), any());
@@ -559,7 +561,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setSchoolId("43");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(ErrorCode.BUSINESS_CONFLICT.getCode());
                     assertThat(error.getMessage()).contains("已确认学校");
@@ -579,7 +581,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setStudentNo("202678090111");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.DUPLICATE_RELATION.getCode()));
         verify(userMapper, never()).updateById(any(SysUserDO.class));
@@ -598,7 +600,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setStudentNo("202678090111");
 
-        assertThat(profileService.updateMyProfile(request, null).getVersion()).isEqualTo(4);
+        assertThat(profileService.updateMyProfile(request, PROFILE_KEY).getVersion()).isEqualTo(4);
     }
 
     @Test
@@ -611,7 +613,7 @@ class ProfileServiceImplTest {
         ProfileUpdateRequest request = request(3, null);
         request.setSchoolId("abc");
 
-        assertThatThrownBy(() -> profileService.updateMyProfile(request, null))
+        assertThatThrownBy(() -> profileService.updateMyProfile(request, PROFILE_KEY))
                 .isInstanceOfSatisfying(BizException.class, error ->
                         assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
         verify(userMapper, never()).update(any(), any());

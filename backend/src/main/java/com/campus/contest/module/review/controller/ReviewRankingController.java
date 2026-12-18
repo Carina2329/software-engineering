@@ -48,9 +48,18 @@ public class ReviewRankingController {
                 .contentType(XLSX)
                 .contentLength(file.content().length)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename*=UTF-8''" + encode(file.filename()))
+                        contentDisposition(editionId, file.filename()))
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(file.content());
+    }
+
+    /**
+     * 同时提供 ASCII 回退文件名与 RFC 5987 的 filename*：
+     * 支持 filename* 的客户端（含本项目前端）优先使用中文原名，旧客户端则回退到纯 ASCII 名称。
+     */
+    private String contentDisposition(Long editionId, String filename) {
+        return "attachment; filename=\"review-ranking-" + editionId + ".xlsx\"; filename*=UTF-8''"
+                + encode(filename);
     }
 
     private String encode(String value) {

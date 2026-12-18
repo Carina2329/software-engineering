@@ -1,7 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWorkspaceRole } from '../../composables/useWorkspaceRole'
+import PageState from '../../components/common/PageState.vue'
+import {
+  getReviewerTaskErrorMessage,
+  listReviewAssignments,
+} from '../../api/review'
+import { formatContestDateTime } from '../../types/contest'
+import type { ReviewAssignmentItem } from '../../types/review'
+import {
+  anonymousWorkTitle,
+  reviewTaskActionLabel,
+} from '../reviewer/reviewTaskHelpers'
 
 interface HomeLink {
   title: string
@@ -22,6 +33,11 @@ interface RoleHomeContent {
 
 const router = useRouter()
 const { auth, role, roleLabel } = useWorkspaceRole()
+
+const reviewerLoading = ref(false)
+const reviewerLoaded = ref(false)
+const reviewerError = ref('')
+const reviewerOpenTasks = ref<ReviewAssignmentItem[]>([])
 
 const contestManagePermissions = [
   'contest:create',
@@ -49,6 +65,101 @@ const reviewManagePermissions = [
 const canManageReviews = computed(
   () => reviewManagePermissions.some((permission) => auth.can(permission)),
 )
+const reviewerActionableTasks = computed(() => (
+  [...reviewerOpenTasks.value]
+    .filter((item) => item.status === 'PENDING' || item.status === 'IN_PROGRESS')
+    .sort((left, right) => {
+      const leftDeadline = left.publish_start
+        ? new Date(left.publish_start).getTime()
+        : Number.POSITIVE_INFINITY
+      const rightDeadline = right.publish_start
+        ? new Date(right.publish_start).getTime()
+        : Number.POSITIVE_INFINITY
+      return leftDeadline - rightDeadline
+    })
+))
+const reviewerNextTask = computed(() => reviewerActionableTasks.value[0] ?? null)
+const reviewerPendingCount = computed(() => (
+  reviewerActionableTasks.value.filter((item) => item.status === 'PENDING').length
+))
+const reviewerProgressCount = computed(() => (
+  reviewerActionableTasks.value.filter((item) => item.status === 'IN_PROGRESS').length
+))
+const reviewerNearestDeadline = computed(() => (
+  formatContestDateTime(reviewerNextTask.value?.publish_start)
+))
+const reviewerFocusTitle = computed(() => {
+  const task = reviewerNextTask.value
+  if (!task) return '当前没有待处理评审'
+  const title = anonymousWorkTitle(task.work_title, task.submission_id)
+  return task.status === 'IN_PROGRESS'
+    ? `继续完成《${title}》`
+    : `开始评审《${title}》`
+})
+const reviewerFocusDescription = computed(() => {
+  const task = reviewerNextTask.value
+  if (!task) {
+    return '已分配的评审任务已处理完成。你仍可进入评审任务查看已确认记录。'
+  }
+  const context = [task.contest_name, task.edition_name].filter(Boolean).join(' / ')
+  const progress = `已评 ${task.completed_dimensions} / ${task.total_dimensions} 项`
+  return `${context || '当前竞赛'} · ${progress} · 最近截止 ${reviewerNearestDeadline.value}`
+})
+const reviewerFocusAction = computed(() => {
+  const task = reviewerNextTask.value
+  if (!task) return '查看全部评审任务'
+  const label = reviewTaskActionLabel(task)
+  if (label === '查看结果') return '查看评审任务'
+  return label
+})
+
+onMounted(() => {
+  if (role.value === 'REVIEWER') {
+    void loadReviewerHome()
+  }
+})
+
+async function loadReviewerHome(): Promise<void> {
+  reviewerLoading.value = true
+  reviewerError.value = ''
+  try {
+    const [pending, inProgress] = await Promise.all([
+      loadAllReviewerTasks('PENDING'),
+      loadAllReviewerTasks('IN_PROGRESS'),
+    ])
+    reviewerOpenTasks.value = [...pending, ...inProgress]
+    reviewerLoaded.value = true
+  } catch (error) {
+    reviewerError.value = getReviewerTaskErrorMessage(
+      error,
+      '评审任务暂时加载失败，请稍后重试。',
+    )
+  } finally {
+    reviewerLoading.value = false
+  }
+}
+
+async function loadAllReviewerTasks(
+  status: 'PENDING' | 'IN_PROGRESS',
+): Promise<ReviewAssignmentItem[]> {
+  const items: ReviewAssignmentItem[] = []
+  let page = 1
+  while (true) {
+    const result = await listReviewAssignments({ status, page, size: 100 })
+    items.push(...result.items)
+    if (!result.has_more || result.items.length === 0) break
+    page += 1
+  }
+  return items
+}
+
+function openReviewerTask(task: ReviewAssignmentItem): void {
+  void router.push({
+    name: 'reviewer-task-detail',
+    params: { assignmentId: task.id },
+    query: { from: '/reviews' },
+  })
+}
 
 const greeting = computed(() => {
   const hour = Number(new Intl.DateTimeFormat('en-GB', {
@@ -132,14 +243,17 @@ const homeContent = computed<RoleHomeContent>(() => {
   }
 
   if (role.value === 'REVIEWER') {
+    const actionable = reviewerActionableTasks.value.length
     return {
       tag: '评审工作',
-      title: '评审任务入口暂未开放',
-      summary: '评分任务开放后，这里会集中展示待处理评审。',
-      description: '评分业务上线后，你可以从分配任务进入匿名材料并完成评分确认。',
+      title: reviewerFocusTitle.value,
+      summary: actionable > 0
+        ? `当前有 ${actionable} 项待处理评审，优先处理临近截止的任务。`
+        : '查看待处理评审、最近截止时间和继续评分入口。',
+      description: reviewerFocusDescription.value,
       actionLabel: null,
       actionTo: null,
-      steps: ['等待任务分配', '阅读匿名材料', '保存并确认评分'],
+      steps: ['查看待处理任务', '阅读匿名材料并评分', '保存后最终确认'],
     }
   }
 
@@ -247,29 +361,121 @@ const quickLinks = computed<HomeLink[]>(() => {
       </div>
     </header>
 
-    <section class="focus-panel" aria-labelledby="focus-title">
-      <div class="focus-panel__copy">
-        <span class="focus-panel__tag">{{ homeContent.tag }}</span>
-        <h2 id="focus-title">{{ homeContent.title }}</h2>
-        <p>{{ homeContent.description }}</p>
-        <el-button
-          v-if="homeContent.actionLabel && homeContent.actionTo"
-          type="primary"
-          @click="router.push(homeContent.actionTo)"
+    <template v-if="role === 'REVIEWER'">
+      <PageState
+        v-if="reviewerLoading && !reviewerLoaded"
+        state="loading"
+        loading-text="正在整理评审任务"
+      />
+      <PageState
+        v-else-if="reviewerError"
+        state="error"
+        title="评审任务暂时加载失败"
+        :description="reviewerError"
+        retry-text="重新加载"
+        @retry="loadReviewerHome"
+      />
+
+      <template v-else>
+        <section class="focus-panel reviewer-focus" aria-labelledby="focus-title">
+          <div class="focus-panel__copy">
+            <span class="focus-panel__tag">{{ homeContent.tag }}</span>
+            <h2 id="focus-title">{{ homeContent.title }}</h2>
+            <p>{{ homeContent.description }}</p>
+            <el-button
+              v-if="reviewerNextTask"
+              type="primary"
+              @click="openReviewerTask(reviewerNextTask)"
+            >
+              {{ reviewerFocusAction }}
+            </el-button>
+            <el-button
+              v-else
+              type="primary"
+              @click="router.push('/reviews')"
+            >
+              {{ reviewerFocusAction }}
+            </el-button>
+          </div>
+
+          <dl class="reviewer-metrics" aria-label="评审待办摘要">
+            <div>
+              <dt>待开始</dt>
+              <dd>{{ reviewerPendingCount }}</dd>
+            </div>
+            <div>
+              <dt>评分中</dt>
+              <dd>{{ reviewerProgressCount }}</dd>
+            </div>
+            <div class="reviewer-metrics__deadline">
+              <dt>最近截止</dt>
+              <dd>{{ reviewerNearestDeadline }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section
+          v-if="reviewerActionableTasks.length > 0"
+          class="quick-section"
+          aria-labelledby="reviewer-todo-title"
         >
-          {{ homeContent.actionLabel }}
-        </el-button>
-      </div>
+          <div class="section-heading">
+            <div>
+              <h2 id="reviewer-todo-title">待处理评审</h2>
+            </div>
+            <el-button link type="primary" @click="router.push('/reviews')">
+              查看全部 {{ reviewerActionableTasks.length }} 项
+            </el-button>
+          </div>
+          <div class="quick-list">
+            <article
+              v-for="task in reviewerActionableTasks.slice(0, 3)"
+              :key="task.id"
+              class="quick-row reviewer-task-row"
+            >
+              <div>
+                <p class="reviewer-task-row__context">
+                  {{ task.contest_name || '未记录竞赛' }} / {{ task.edition_name || '未记录届次' }}
+                </p>
+                <h3>{{ anonymousWorkTitle(task.work_title, task.submission_id) }}</h3>
+                <p>
+                  已评 {{ task.completed_dimensions }} / {{ task.total_dimensions }} 项
+                  · 截止 {{ formatContestDateTime(task.publish_start) }}
+                </p>
+              </div>
+              <el-button @click="openReviewerTask(task)">
+                {{ reviewTaskActionLabel(task) }}
+              </el-button>
+            </article>
+          </div>
+        </section>
+      </template>
+    </template>
 
-      <ol class="workflow" aria-label="建议操作顺序">
-        <li v-for="(step, index) in homeContent.steps" :key="step">
-          <span>{{ index + 1 }}</span>
-          <strong>{{ step }}</strong>
-        </li>
-      </ol>
-    </section>
+    <template v-else>
+      <section class="focus-panel" aria-labelledby="focus-title">
+        <div class="focus-panel__copy">
+          <span class="focus-panel__tag">{{ homeContent.tag }}</span>
+          <h2 id="focus-title">{{ homeContent.title }}</h2>
+          <p>{{ homeContent.description }}</p>
+          <el-button
+            v-if="homeContent.actionLabel && homeContent.actionTo"
+            type="primary"
+            @click="router.push(homeContent.actionTo)"
+          >
+            {{ homeContent.actionLabel }}
+          </el-button>
+        </div>
 
-    <section v-if="quickLinks.length > 0" class="quick-section" aria-labelledby="quick-title">
+        <ol class="workflow" aria-label="建议操作顺序">
+          <li v-for="(step, index) in homeContent.steps" :key="step">
+            <span>{{ index + 1 }}</span>
+            <strong>{{ step }}</strong>
+          </li>
+        </ol>
+      </section>
+
+      <section v-if="quickLinks.length > 0" class="quick-section" aria-labelledby="quick-title">
       <div class="section-heading">
         <div>
           <h2 id="quick-title">常用操作</h2>
@@ -284,7 +490,8 @@ const quickLinks = computed<HomeLink[]>(() => {
           <el-button @click="router.push(item.to)">{{ item.label }}</el-button>
         </article>
       </div>
-    </section>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -423,6 +630,69 @@ const quickLinks = computed<HomeLink[]>(() => {
   font-weight: var(--font-weight-medium);
 }
 
+.reviewer-focus {
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
+}
+
+.reviewer-focus h2 {
+  max-width: none;
+  text-wrap: balance;
+}
+
+.reviewer-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--color-border);
+}
+
+.reviewer-metrics div {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.72);
+}
+
+.reviewer-metrics__deadline {
+  grid-column: 1 / -1;
+}
+
+.reviewer-metrics dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.reviewer-metrics dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-primary);
+  font-size: 26px;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.reviewer-metrics__deadline dd {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.reviewer-task-row__context {
+  margin: 0 0 var(--space-1);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.reviewer-task-row h3 {
+  overflow-wrap: anywhere;
+}
+
 .quick-section {
   margin-top: var(--space-8);
 }
@@ -494,6 +764,17 @@ const quickLinks = computed<HomeLink[]>(() => {
     grid-template-columns: 1fr;
   }
 
+  .reviewer-focus {
+    grid-template-columns: 1fr;
+  }
+
+  .reviewer-metrics {
+    padding-top: var(--space-5);
+    padding-left: 0;
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+
   .workflow {
     padding-left: 0;
     border-left: 0;
@@ -522,6 +803,11 @@ const quickLinks = computed<HomeLink[]>(() => {
   .quick-row :deep(.el-button) {
     width: 100%;
     min-width: 0;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 </style>

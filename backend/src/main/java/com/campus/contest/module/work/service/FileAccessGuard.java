@@ -12,7 +12,9 @@ import com.campus.contest.module.work.entity.FileDO;
 public interface FileAccessGuard {
 
     /**
-     * 校验当前用户是否可以访问该文件，不可访问时抛 BizException(40404)。
+     * 校验当前用户是否可以访问该文件，并返回本次下载应使用的文件名。
+     * 盲评评委只能获得匿名下载名；其他合法访问保持原始文件名。
+     * 不可访问时抛 BizException(40404)。
      */
-    void requireDownloadable(FileDO file);
+    String requireDownloadable(FileDO file);
 }

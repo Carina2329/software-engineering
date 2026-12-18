@@ -66,7 +66,7 @@ FROM sys_role r
 JOIN sys_menu m
   ON m.perms IN (
     'review:rubric:list', 'review:assignment:list',
-    'review:assignment:view', 'review:score:submit'
+    'review:assignment:view', 'review:score:submit', 'file:download'
   )
  AND m.deleted = 0
 WHERE r.role_code = 'REVIEWER'

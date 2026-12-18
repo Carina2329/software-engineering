@@ -11,6 +11,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ReviewScoreMapper extends BaseMapper<ReviewScoreDO> {
+    /**
+     * 故意包含已软删除的评分行：评分维度调整后按 assignment_id 恢复历史行，
+     * 与 selectActiveByAssignmentId（只取 deleted = 0）区分使用。
+     */
     @Select("""
             SELECT * FROM review_score
              WHERE assignment_id = #{assignmentId}
@@ -25,6 +29,7 @@ public interface ReviewScoreMapper extends BaseMapper<ReviewScoreDO> {
             """)
     List<ReviewScoreDO> selectActiveByAssignmentId(@Param("assignmentId") Long assignmentId);
 
+    /** 同上，故意不加 deleted = 0：恢复/覆盖评分前需要锁定该任务下的全部历史行。 */
     @Select("""
             SELECT * FROM review_score
              WHERE assignment_id = #{assignmentId}

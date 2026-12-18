@@ -279,7 +279,7 @@ function weightDeltaText(): string {
       :class="{ 'is-complete': weightBalanced, 'has-result': !weightBalanced }"
     >
       <div>
-        <span>有效维度：</span>
+        <span>评分维度：</span>
         <strong>{{ rubrics.length }} / 10</strong>
       </div>
       <div>
@@ -287,7 +287,7 @@ function weightDeltaText(): string {
         <strong>{{ formatWeight(weightTotal) }}</strong>
       </div>
       <div v-if="!weightBalanced">
-        <span>校验结果：</span>
+        <span>当前情况：</span>
         <strong>{{ weightDeltaText() }}</strong>
       </div>
     </section>
@@ -329,8 +329,8 @@ function weightDeltaText(): string {
       <PageState
         v-else-if="seenRubrics.length === 0"
         state="empty"
-        title="尚未配置评分维度"
-        description="还没有配置评分维度，添加后会在这里显示。"
+        title="尚未设置评分维度"
+        description="还没有评分维度，添加后会在这里显示。"
       >
         <template #actions>
           <el-button v-if="canCreateNow" type="primary" @click="openCreate">

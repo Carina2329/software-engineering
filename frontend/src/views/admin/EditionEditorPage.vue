@@ -16,6 +16,7 @@ import {
   updateContestEdition,
   updateEditionMilestone,
 } from '../../api/contest'
+import { ApiError } from '../../api/request'
 import {
   EDITION_STATUS_LABELS,
   EDITION_VISIBILITY_OPTIONS,
@@ -46,6 +47,8 @@ import SchoolQuotaEditor from '../../components/team/SchoolQuotaEditor.vue'
 import TrackEditor from '../../components/contest/TrackEditor.vue'
 import EditionWorkspaceHeader from '../../components/contest/EditionWorkspaceHeader.vue'
 import EditionWorkspaceTabs from '../../components/contest/EditionWorkspaceTabs.vue'
+import PageState from '../../components/common/PageState.vue'
+import StatusTag from '../../components/common/StatusTag.vue'
 import EditionMaterialsPanel from './EditionMaterialsPanel.vue'
 import EditionRubricsPanel from './EditionRubricsPanel.vue'
 import type { SchoolQuotaItem } from '../../types/team'
@@ -149,6 +152,9 @@ const rules: FormRules = {
 
 const milestones = ref<Milestone[]>([])
 const milestoneLoading = ref(false)
+const milestoneLoaded = ref(false)
+const milestoneForbidden = ref(false)
+const milestoneLoadError = ref('')
 const milestoneVisible = ref(false)
 const milestoneMode = ref<'create' | 'edit'>('create')
 const milestoneSaving = ref(false)
@@ -194,6 +200,23 @@ const availableOwners = computed(() => {
  * 且不会进入相似竞赛推荐。
  */
 const contestCategoryLabel = computed(() => contest.value?.category_name || '未分类')
+
+function yearValue(value: number | undefined): string {
+  return value ? String(value) : ''
+}
+
+function isYearOutOfRange(date: Date): boolean {
+  const year = date.getFullYear()
+  return year < 2000 || year > 2100
+}
+
+function updateYearFilter(value: string): void {
+  yearFilter.value = value ? Number(value) : undefined
+}
+
+function updateFormYear(value: string): void {
+  form.year = value ? Number(value) : new Date().getFullYear()
+}
 
 const provinceOptions = computed(() => {
   const values = new Map<string, string>()
@@ -348,7 +371,7 @@ const savePanelSaving = (value: boolean): void => {
 
 async function confirmWorkspaceLeave(): Promise<boolean> {
   if (activePanelSaving.value) {
-    ElMessage.warning('当前配置正在保存，请等待保存完成后再切换或离开。')
+    ElMessage.warning('正在保存，请稍候再切换页面或离开。')
     return false
   }
   if (!workspaceDirty.value) return true
@@ -486,7 +509,7 @@ const saveEdition = async (): Promise<void> => {
   }
   if (editorMode.value === 'edit' && !schoolQuotaEditorRef.value?.validate()) return
   if (editorMode.value === 'edit' && form.version === null) {
-    formError.value = '届次配置未完整加载，请刷新后重试'
+    formError.value = '页面内容还没有加载完整，请刷新后重试'
     return
   }
 
@@ -537,7 +560,7 @@ const saveEdition = async (): Promise<void> => {
         },
         idempotencyKey.value,
       )
-      ElMessage.success('届次配置已保存')
+      ElMessage.success('基础信息已保存')
       const id = selectedEdition.value.id
       await loadEditions()
       const row = editions.value.find((item) => item.id === id)
@@ -555,9 +578,9 @@ const publish = async (row?: EditionItem): Promise<void> => {
   if (!edition) return
   try {
     await ElMessageBox.confirm(
-      '发布前将校验完整时间、人数、教师指导上限和赛题规则。发布后进入报名中，是否继续？',
+      '发布前会检查时间安排、队伍人数、教师指导人数和赛题设置是否符合要求。发布后赛事进入报名中，是否继续？',
       '发布届次',
-      { type: 'warning', confirmButtonText: '校验并发布', cancelButtonText: '取消' },
+      { type: 'warning', confirmButtonText: '确认发布', cancelButtonText: '取消' },
     )
     await publishContestEdition(
       edition.id,
@@ -586,12 +609,24 @@ const publish = async (row?: EditionItem): Promise<void> => {
 const loadMilestones = async (): Promise<void> => {
   if (!selectedEdition.value) return
   milestoneLoading.value = true
+  milestoneLoaded.value = false
+  milestoneForbidden.value = false
+  milestoneLoadError.value = ''
   try {
     milestones.value = await listEditionMilestones(selectedEdition.value.id)
   } catch (error) {
-    ElMessage.error(getContestErrorMessage(error, '赛程节点加载失败'))
+    milestones.value = []
+    if (error instanceof ApiError && error.status === 403) {
+      milestoneForbidden.value = true
+    } else {
+      milestoneLoadError.value = getContestErrorMessage(
+        error,
+        '赛程节点暂时加载失败，请稍后重试。',
+      )
+    }
   } finally {
     milestoneLoading.value = false
+    milestoneLoaded.value = true
   }
 }
 
@@ -628,7 +663,7 @@ const saveMilestone = async (): Promise<void> => {
     return
   }
   if (milestoneMode.value === 'edit' && milestoneForm.version === null) {
-    milestoneError.value = '赛程节点未完整加载，请刷新后重试'
+    milestoneError.value = '页面内容还没有加载完整，请刷新后重试'
     return
   }
 
@@ -783,7 +818,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
         <div>
           <h1>{{ contest?.contest_name || '竞赛届次' }}</h1>
           <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
-          <p>每届独立配置时间、人数、教师指导上限和赛道；草稿只有管理员可见。</p>
+          <p>每届比赛单独设置时间、队伍人数、教师指导人数和赛道；草稿仅管理员可见。</p>
         </div>
         <div class="page-actions">
           <el-button
@@ -809,12 +844,15 @@ function editionToForm(detail: EditionDetail): EditionForm {
             :value="value"
           />
         </el-select>
-        <el-input-number
-          v-model="yearFilter"
-          :min="2000"
-          :max="2100"
-          controls-position="right"
+        <el-date-picker
+          class="year-filter"
+          :model-value="yearValue(yearFilter)"
+          type="year"
+          format="YYYY 年"
+          value-format="YYYY"
+          :disabled-date="isYearOutOfRange"
           placeholder="举办年份"
+          @update:model-value="updateYearFilter"
         />
         <el-button type="primary" @click="loadEditions">查询</el-button>
         <el-button @click="yearFilter = undefined; statusFilter = ''; loadEditions()">重置</el-button>
@@ -959,7 +997,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
               plain
               @click="publish()"
             >
-              校验并发布
+              发布届次
             </el-button>
           </template>
         </EditionWorkspaceHeader>
@@ -984,37 +1022,43 @@ function editionToForm(detail: EditionDetail): EditionForm {
         class="form-alert"
       />
 
-      <el-form
+      <section
         v-if="workspaceTab === 'basic' || editorMode === 'create'"
-        ref="formRef"
-        :model="form"
-        :rules="rules"
-        :disabled="!editable"
-        label-position="top"
+        class="workspace-tab-section workspace-tab-section--surface edition-basic-panel"
       >
-        <section class="form-section">
-          <h2>基础信息</h2>
+        <el-form
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          :disabled="!editable"
+          label-position="top"
+        >
+        <section class="config-section">
+          <h3>基础信息</h3>
           <div class="two-column">
             <el-form-item label="届次名称" prop="edition_name">
               <el-input v-model="form.edition_name" maxlength="128" show-word-limit />
             </el-form-item>
             <el-form-item label="举办年份">
-              <el-input-number
-                v-model="form.year"
-                :min="2000"
-                :max="2100"
-                controls-position="right"
+              <el-date-picker
+                :model-value="yearValue(form.year)"
+                type="year"
+                format="YYYY 年"
+                value-format="YYYY"
                 class="full-width"
+                :clearable="false"
+                :disabled-date="isYearOutOfRange"
                 :disabled="editorMode === 'edit'"
+                @update:model-value="updateFormYear"
               />
             </el-form-item>
           </div>
         </section>
 
-        <section class="form-section">
-          <h2>比赛归属与范围</h2>
+        <section class="config-section">
+          <h3>比赛归属与范围</h3>
           <p class="section-hint">
-            校级比赛绑定学校，省级比赛绑定省份，国家级比赛不绑定学校或省份。草稿仅管理范围内管理员可见。
+            校级比赛需要选择所属学校，省级比赛需要选择所属省份，国家级比赛不需要填写学校和省份。草稿仅相关管理员可见。
           </p>
           <div class="two-column">
             <el-form-item label="比赛级别">
@@ -1098,10 +1142,10 @@ function editionToForm(detail: EditionDetail): EditionForm {
           </el-form-item>
         </section>
 
-        <section class="form-section">
-          <h2>核心时间</h2>
+        <section class="config-section">
+          <h3>核心时间</h3>
           <p class="section-hint">
-            报名资格只读取报名截止；作品资格只读取作品截止。赛程节点不会参与这里的时间判断。
+            报名截止决定能否报名，作品截止决定能否提交作品；后面的赛程节点只用于展示，不影响这些截止时间。
           </p>
           <div class="two-column">
             <el-form-item label="报名截止">
@@ -1145,16 +1189,14 @@ function editionToForm(detail: EditionDetail): EditionForm {
               />
             </el-form-item>
           </div>
-          <el-alert
-            type="info"
-            :closable="false"
-            show-icon
-            title="发布时必须满足：报名截止 < 作品截止 < 评审开始 < 公示开始 < 公示结束。"
-          />
+          <p class="config-note">
+            发布前请确认：报名截止早于作品截止，作品截止早于评审开始，评审开始早于公示开始，公示开始早于公示结束。
+          </p>
         </section>
 
-        <section class="form-section">
-          <h2>队伍与指导</h2>
+        <section class="config-section">
+          <h3>队伍与名额</h3>
+          <p class="section-hint">设置每队人数、教师指导上限和学校报名名额。</p>
           <div class="two-column">
             <el-form-item label="人数模式">
               <el-radio-group v-model="form.team_size_mode" @change="normalizeTeamSize">
@@ -1203,22 +1245,25 @@ function editionToForm(detail: EditionDetail): EditionForm {
               />
             </el-form-item>
           </div>
+          <div v-if="selectedEdition" class="quota-block">
+            <SchoolQuotaEditor
+              ref="schoolQuotaEditorRef"
+              v-model="schoolQuotas"
+              :schools="schools"
+              :read-only="!editable"
+            />
+          </div>
         </section>
 
-        <section v-if="selectedEdition" class="form-section quota-section">
-          <h2>学校报名名额</h2>
-          <p class="section-hint">
-            未配置学校或不限量时不限制报名队伍数；有限名额不能低于当前已占用数。
-          </p>
-          <SchoolQuotaEditor
-            ref="schoolQuotaEditorRef"
-            v-model="schoolQuotas"
-            :schools="schools"
-            :read-only="!editable"
-          />
-        </section>
+        </el-form>
 
-      </el-form>
+        <div class="workspace-footer">
+          <el-button @click="closeWorkspace">取消</el-button>
+          <el-button v-if="editable" type="primary" :loading="saving" @click="saveEdition">
+            {{ editorMode === 'create' ? '创建届次' : '保存基础配置' }}
+          </el-button>
+        </div>
+      </section>
 
       <section
         v-if="selectedEdition && workspaceTab === 'tracks'"
@@ -1261,68 +1306,135 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
       <section
         v-if="selectedEdition && workspaceTab === 'milestones'"
-        class="milestone-section workspace-tab-section"
+        class="workspace-tab-section workspace-tab-section--surface milestone-panel"
       >
-        <div class="section-heading-row">
+        <div class="section-heading-row panel-heading">
           <div>
-            <h2>补充赛程节点</h2>
-            <p class="section-hint">仅用于展示，不作为报名或作品资格判断依据。</p>
+            <h2>节点清单</h2>
+            <p class="section-hint">用于展示比赛的重要时间安排，不影响报名和作品提交截止时间。</p>
           </div>
-          <el-button
-            v-if="canCreateMilestone && editable"
-            type="primary"
-            plain
-            @click="openMilestoneCreate"
-          >
-            新增节点
-          </el-button>
+          <div class="panel-heading__actions">
+            <span class="panel-count">{{ milestones.length }} 项</span>
+            <el-button
+              v-if="canCreateMilestone && editable"
+              type="primary"
+              @click="openMilestoneCreate"
+            >
+              新增节点
+            </el-button>
+          </div>
         </div>
-        <el-table v-loading="milestoneLoading" :data="milestones" border size="small">
-          <el-table-column label="类型" width="100">
-            <template #default="{ row }">
-              {{ MILESTONE_NODE_OPTIONS.find((item) => item.value === row.node_type)?.label }}
-            </template>
-          </el-table-column>
-          <el-table-column prop="node_name" label="名称" min-width="140" />
-          <el-table-column label="时间" min-width="230">
-            <template #default="{ row }">
-              {{ formatContestDateTime(row.start_time) }} 至 {{ formatContestDateTime(row.end_time) }}
-            </template>
-          </el-table-column>
-          <el-table-column label="启用" width="80">
-            <template #default="{ row }">
-              <el-tag :type="row.enabled ? 'success' : 'info'">
-                {{ row.enabled ? '是' : '否' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="80">
-            <template #default="{ row }">
+        <PageState
+          v-if="milestoneLoading && !milestoneLoaded"
+          state="loading"
+          loading-text="正在加载赛程节点"
+        />
+        <PageState
+          v-else-if="milestoneForbidden"
+          state="forbidden"
+          title="无权查看赛程节点"
+          description="当前账号暂时不能查看赛程安排，请联系赛事管理员。"
+        />
+        <PageState
+          v-else-if="milestoneLoadError"
+          state="error"
+          title="赛程节点暂时加载失败"
+          :description="milestoneLoadError"
+          @retry="loadMilestones"
+        />
+        <PageState
+          v-else-if="milestones.length === 0"
+          state="empty"
+          title="尚未设置赛程节点"
+          description="启用后，学生和管理员都能看到这些比赛时间安排。"
+        >
+          <template #actions>
+            <el-button
+              v-if="canCreateMilestone && editable"
+              type="primary"
+              @click="openMilestoneCreate"
+            >
+              添加第一个节点
+            </el-button>
+          </template>
+        </PageState>
+        <template v-else>
+          <div class="desktop-milestone-table table-wrap">
+            <el-table :data="milestones" border :aria-busy="milestoneLoading">
+              <el-table-column label="类型" width="100">
+                <template #default="{ row }">
+                  {{ MILESTONE_NODE_OPTIONS.find((item) => item.value === row.node_type)?.label }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="node_name" label="名称" min-width="140" />
+              <el-table-column label="时间" min-width="260">
+                <template #default="{ row }">
+                  {{ formatContestDateTime(row.start_time) }} 至 {{ formatContestDateTime(row.end_time) }}
+                </template>
+              </el-table-column>
+              <el-table-column label="启用" width="90">
+                <template #default="{ row }">
+                  <StatusTag
+                    :label="row.enabled ? '已启用' : '未启用'"
+                    :tone="row.enabled ? 'success' : 'info'"
+                    effect="plain"
+                  />
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="90" fixed="right">
+                <template #default="{ row }">
+                  <el-button
+                    v-if="canUpdateMilestone && editable"
+                    link
+                    type="primary"
+                    @click="openMilestoneEdit(row)"
+                  >
+                    编辑
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+          <ul class="mobile-milestone-list" aria-label="赛程节点列表">
+            <li v-for="row in milestones" :key="row.id" class="mobile-milestone-card">
+              <div class="mobile-milestone-card__heading">
+                <strong>{{ row.node_name }}</strong>
+                <StatusTag
+                  :label="row.enabled ? '已启用' : '未启用'"
+                  :tone="row.enabled ? 'success' : 'info'"
+                  effect="plain"
+                />
+              </div>
+              <dl>
+                <div>
+                  <dt>类型</dt>
+                  <dd>{{ MILESTONE_NODE_OPTIONS.find((item) => item.value === row.node_type)?.label }}</dd>
+                </div>
+                <div>
+                  <dt>时间</dt>
+                  <dd>{{ formatContestDateTime(row.start_time) }} 至 {{ formatContestDateTime(row.end_time) }}</dd>
+                </div>
+              </dl>
               <el-button
                 v-if="canUpdateMilestone && editable"
-                link
                 type="primary"
+                plain
                 @click="openMilestoneEdit(row)"
               >
-                编辑
+                编辑节点
               </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+            </li>
+          </ul>
+        </template>
       </section>
 
-      <div v-if="workspaceTab === 'basic' || editorMode === 'create'" class="workspace-footer">
-        <el-button @click="closeWorkspace">取消</el-button>
-        <el-button v-if="editable" type="primary" :loading="saving" @click="saveEdition">
-          {{ editorMode === 'create' ? '创建届次' : '保存基础配置' }}
-        </el-button>
-      </div>
     </section>
 
-    <el-dialog
+    <el-drawer
       v-model="milestoneVisible"
+      class="config-form-drawer"
       :title="milestoneMode === 'create' ? '新增赛程节点' : '编辑赛程节点'"
-      width="500px"
+      size="min(560px, 100vw)"
       destroy-on-close
     >
       <el-alert
@@ -1384,7 +1496,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
           保存节点
         </el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
@@ -1447,6 +1559,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+  margin-top: var(--space-5);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
 }
@@ -1501,6 +1614,10 @@ function editionToForm(detail: EditionDetail): EditionForm {
   width: 150px;
 }
 
+.year-filter {
+  width: 170px;
+}
+
 .pagination-row {
   display: flex;
   justify-content: flex-end;
@@ -1508,31 +1625,59 @@ function editionToForm(detail: EditionDetail): EditionForm {
   margin-top: 16px;
 }
 
-.form-section,
-.milestone-section {
-  margin-bottom: 18px;
-  padding: 18px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: 0 6px 20px rgb(23 53 46 / 0.04);
+.edition-basic-panel {
+  display: grid;
+  gap: 0;
 }
 
-.form-section h2,
-.milestone-section h2 {
-  margin: 0 0 12px;
-  color: #183f35;
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  font-size: 19px;
-  font-weight: 600;
+.config-section {
+  min-width: 0;
+  padding: var(--space-5) 0;
+}
+
+.config-section:first-child {
+  padding-top: 0;
+}
+
+.config-section + .config-section {
+  border-top: 1px solid var(--color-border-light);
+}
+
+.config-section h3,
+.panel-heading h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
 }
 
 .section-hint {
-  margin: -5px 0 14px;
-  color: #8a9792;
-  font-size: 12px;
-  line-height: 1.6;
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.config-section h3 + .two-column {
+  margin-top: var(--space-4);
+}
+
+.config-note {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.quota-block {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border-light);
 }
 
 .two-column {
@@ -1568,6 +1713,105 @@ function editionToForm(detail: EditionDetail): EditionForm {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+}
+
+.panel-heading {
+  align-items: flex-end;
+  margin-bottom: var(--space-4);
+}
+
+.panel-heading .section-hint {
+  margin-bottom: 0;
+}
+
+.panel-heading__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.panel-count {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.table-wrap {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.table-wrap :deep(.el-table) {
+  min-width: 760px;
+}
+
+.mobile-milestone-list {
+  display: none;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mobile-milestone-card {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.mobile-milestone-card__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.mobile-milestone-card__heading strong {
+  min-width: 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mobile-milestone-card__heading :deep(.el-tag) {
+  flex: 0 0 auto;
+}
+
+.mobile-milestone-card dl,
+.mobile-milestone-card dd {
+  margin: 0;
+}
+
+.mobile-milestone-card dl {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mobile-milestone-card dl > div {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.mobile-milestone-card dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.mobile-milestone-card dd {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .edition-row-actions {
@@ -1647,7 +1891,42 @@ function editionToForm(detail: EditionDetail): EditionForm {
   flex: 1 1 140px;
 }
 
+:global(.config-form-drawer .el-drawer__header) {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+:global(.config-form-drawer .el-drawer__body) {
+  padding: var(--space-6);
+  overflow-y: auto;
+}
+
+:global(.config-form-drawer .el-drawer__footer) {
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 900px) {
+  .desktop-milestone-table {
+    display: none;
+  }
+
+  .mobile-milestone-list {
+    display: grid;
+  }
+}
+
 @media (max-width: 760px) {
+  :global(.config-form-drawer .el-drawer__header),
+  :global(.config-form-drawer .el-drawer__body),
+  :global(.config-form-drawer .el-drawer__footer) {
+    padding-inline: var(--space-4);
+  }
+
   .edition-admin-page {
     padding: var(--space-3);
   }
@@ -1665,6 +1944,19 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
   .two-column {
     grid-template-columns: 1fr;
+  }
+
+  .year-filter {
+    width: 100%;
+  }
+
+  .panel-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .panel-heading__actions {
+    justify-content: flex-start;
   }
 
   .workspace-footer .el-button {

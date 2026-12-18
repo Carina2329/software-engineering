@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ContestOperationsPanel from '../../components/dashboard/ContestOperationsPanel.vue'
 import ConnectionStatus from '../../components/dashboard/ConnectionStatus.vue'
 import DashboardHeader from '../../components/dashboard/DashboardHeader.vue'
@@ -12,7 +12,7 @@ import { formatShanghaiTime } from './dashboard/formatShanghaiTime'
 import { useDashboardSocket } from './dashboard/useDashboardSocket'
 import { useContextualReturn } from '../../composables/useContextualReturn'
 
-const { snapshot, connectionState, errorMessage, start, retry } = useDashboardSocket()
+const { snapshot, connectionState, errorMessage, lastValidAt, start, retry } = useDashboardSocket()
 const { returnLabel, handleReturn } = useContextualReturn({
   defaultLabel: '返回首页',
   defaultFallback: '/',
@@ -39,12 +39,55 @@ const initialLoading = computed(
 const showInitialError = computed(() => !snapshot.value && connectionState.value !== 'loading')
 const isForbidden = computed(() => connectionState.value === 'forbidden')
 
+const nowMs = ref(Date.now())
+let clockTimer: ReturnType<typeof setInterval> | null = null
+
+const showStaleAlert = computed(
+  () => snapshot.value !== null && connectionState.value !== 'connected',
+)
+const staleSeconds = computed(() => {
+  if (!showStaleAlert.value || lastValidAt.value === null) {
+    return 0
+  }
+  return Math.max(0, Math.floor((nowMs.value - lastValidAt.value) / 1000))
+})
+const staleAlertText = computed(() => {
+  if (connectionState.value === 'forbidden') {
+    return '当前账号没有平台大屏访问权限'
+  }
+  if (connectionState.value === 'connecting') {
+    return '正在连接实时更新，当前展示为最近一次快照'
+  }
+  return `实时连接中断，当前展示为最后快照（已滞留 ${staleSeconds.value} 秒），正在重连…`
+})
+const footerUpdateText = computed(() => {
+  const base = `数据更新时间：${formatShanghaiTime(generatedAt.value)}`
+  if (
+    showStaleAlert.value &&
+    connectionState.value !== 'connecting' &&
+    connectionState.value !== 'forbidden'
+  ) {
+    return `${base}（已滞留 ${staleSeconds.value} 秒）`
+  }
+  return base
+})
+
 function handleRetry() {
   void retry()
 }
 
 onMounted(() => {
+  clockTimer = setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1_000)
   void start()
+})
+
+onBeforeUnmount(() => {
+  if (clockTimer !== null) {
+    clearInterval(clockTimer)
+    clockTimer = null
+  }
 })
 </script>
 
@@ -59,6 +102,18 @@ onMounted(() => {
         :return-label="returnLabel"
         @return="handleReturn"
       />
+
+      <div
+        v-if="showStaleAlert"
+        class="stale-alert"
+        :class="{ 'is-forbidden': isForbidden }"
+        role="alert"
+      >
+        <ConnectionStatus :state="connectionState" />
+        <span class="stale-message">{{ staleAlertText }}</span>
+        <span v-if="errorMessage && !isForbidden" class="stale-detail">{{ errorMessage }}</span>
+        <el-button v-if="!isForbidden" link type="warning" @click="handleRetry">重试</el-button>
+      </div>
 
       <section v-if="initialLoading" class="initial-state" aria-live="polite">
         <div class="loading-orbit"><span></span><span></span><span></span></div>
@@ -113,14 +168,8 @@ onMounted(() => {
           <UpcomingDeadlineList :data="upcomingDeadlines" />
         </section>
 
-        <div v-if="errorMessage" class="inline-alert">
-          <ConnectionStatus :state="connectionState" />
-          <span>{{ errorMessage }}</span>
-          <el-button link type="warning" @click="handleRetry">重试</el-button>
-        </div>
-
-        <footer class="dashboard-footer">
-          <span>数据更新时间：{{ formatShanghaiTime(generatedAt) }}</span>
+        <footer class="dashboard-footer" :class="{ 'is-stale': showStaleAlert }">
+          <span>{{ footerUpdateText }}</span>
           <span>数据来源：{{ dataSource }}</span>
         </footer>
       </template>
@@ -131,7 +180,7 @@ onMounted(() => {
 <style scoped>
 .dashboard-shell {
   position: relative;
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
   color: #e7efeb;
   background:
@@ -164,7 +213,7 @@ onMounted(() => {
 .dashboard-frame {
   position: relative;
   width: min(100%, 2400px);
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
   padding: clamp(24px, 2vw, 44px) clamp(20px, 2.2vw, 48px) 20px;
 }
@@ -253,21 +302,37 @@ onMounted(() => {
   background: transparent;
 }
 
-.inline-alert {
+.stale-alert {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 16px;
-  padding: 9px 12px;
-  border: 1px solid rgba(220, 116, 94, 0.25);
-  border-radius: 8px;
-  color: #d9b0a6;
-  background: rgba(95, 38, 31, 0.22);
-  font-size: 12px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid rgba(220, 116, 94, 0.45);
+  border-radius: 10px;
+  color: #f0c3b8;
+  background: rgba(95, 38, 31, 0.72);
+  font-size: 13px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
 }
 
-.inline-alert :deep(.connection-status) {
+.stale-alert :deep(.connection-status) {
   flex: 0 0 auto;
+}
+
+.stale-alert.is-forbidden {
+  border-color: rgba(220, 116, 94, 0.6);
+  background: rgba(75, 26, 22, 0.86);
+}
+
+.stale-message {
+  font-weight: 600;
+}
+
+.stale-detail {
+  color: #d6a79c;
+  font-size: 12px;
 }
 
 .dashboard-footer {
@@ -279,6 +344,11 @@ onMounted(() => {
   border-top: 1px solid rgba(223, 195, 122, 0.14);
   color: #788e85;
   font-size: 12px;
+}
+
+.dashboard-footer.is-stale {
+  color: #e3a99b;
+  border-top-color: rgba(220, 116, 94, 0.4);
 }
 
 .dashboard-footer span:last-child {
@@ -308,6 +378,69 @@ onMounted(() => {
   .charts-grid,
   .operations-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 1120px) {
+  .dashboard-frame {
+    padding-top: 24px;
+    padding-bottom: 14px;
+  }
+
+  .metrics-grid {
+    margin-top: 14px;
+  }
+
+  .charts-grid,
+  .operations-grid {
+    margin-top: 12px;
+  }
+
+  .dashboard-footer {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+}
+
+@media (max-height: 820px) {
+  .dashboard-frame {
+    padding-top: 16px;
+    padding-bottom: 14px;
+  }
+
+  .metrics-grid,
+  .charts-grid,
+  .operations-grid {
+    margin-top: 12px;
+  }
+
+  .dashboard-footer {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+
+  .stale-alert {
+    margin-top: 10px;
+    padding: 8px 12px;
+  }
+}
+
+@media (max-height: 720px) {
+  .dashboard-frame {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .metrics-grid,
+  .charts-grid,
+  .operations-grid {
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .dashboard-footer {
+    margin-top: 10px;
+    padding-top: 8px;
   }
 }
 

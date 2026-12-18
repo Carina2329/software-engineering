@@ -126,6 +126,19 @@ class ContestTrackServiceImplTest {
     }
 
     @Test
+    @DisplayName("EP-104 / EP-107 契约必填 Idempotency-Key：缺失或空白由 Service 统一返回 400")
+    void createRequiresIdempotencyKey() {
+        ContestTrackCreateRequest request = request("赛道-无幂等键", "NO_TOPIC", null);
+
+        for (String key : new String[]{null, "", "   "}) {
+            assertThatThrownBy(() -> service.createTrack(EDITION_ID, request, key))
+                    .isInstanceOfSatisfying(BizException.class, error ->
+                            assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode()));
+        }
+        verify(trackMapper, never()).insert(any(ContestTrackDO.class));
+    }
+
+    @Test
     @DisplayName("SINGLE_TOPIC 必须配置统一主题")
     void rejectsSingleTopicWithoutTitle() {
         ContestTrackCreateRequest request = request("赛道-SINGLE", "SINGLE_TOPIC", null);

@@ -112,7 +112,7 @@ class ReviewRankingServiceImplTest {
         stubSchool(1L, "四川演示学校");
         ReviewRankingServiceImpl service = service(TestInfrastructure.noopTransactionManager());
 
-        for (String raw : new String[]{null, "", "   ", "10"}) {
+        for (String raw : new String[]{null, "", "   ", "10", "10000"}) {
             ReviewVos.ReviewRankingVO all = service.ranking(EDITION_ID, raw);
             assertThat(all.items()).hasSize(2);
             assertThat(all.completedCount()).isEqualTo(2);
@@ -127,9 +127,9 @@ class ReviewRankingServiceImplTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "0", "-1", "+1", "1.5", "abc", "1 2", "2147483648", "999999999999999999999"
+            "0", "-1", "+1", "1.5", "abc", "1 2", "10001", "2147483648", "999999999999999999999"
     })
-    @DisplayName("top_n 非正整数、带符号、小数、字母或溢出返回 400")
+    @DisplayName("top_n 非正整数、带符号、小数、字母、超过 10000 或溢出返回 400")
     void invalidTopNReturnsInvalidParam(String raw) {
         ReviewRankingServiceImpl service = service(TestInfrastructure.noopTransactionManager());
 
@@ -137,6 +137,19 @@ class ReviewRankingServiceImplTest {
         assertBiz(() -> service.export(EDITION_ID, raw), ErrorCode.INVALID_PARAM);
         verifyNoInteractions(
                 editionMapper, rankingMapper, auditService, excelService);
+    }
+
+    @Test
+    @DisplayName("top_n 超过 10000 时返回 400 并提示上限，不查询数据库")
+    void topNOverUpperBoundExplainsLimit() {
+        ReviewRankingServiceImpl service = service(TestInfrastructure.noopTransactionManager());
+
+        assertThatThrownBy(() -> service.ranking(EDITION_ID, "10001"))
+                .isInstanceOfSatisfying(BizException.class, error -> {
+                    assertThat(error.getCode()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+                    assertThat(error.getMessage()).contains("10000");
+                });
+        verifyNoInteractions(editionMapper, rankingMapper, auditService, excelService);
     }
 
     @Test
