@@ -32,4 +32,14 @@ public interface StorageService {
 
     /** 创建指定相对路径的输出流（合并分片用） */
     OutputStream create(String relativePath);
+
+    /**
+     * 创建带进展观察的输出流。
+     *
+     * <p>对象存储可能在 close() 时才真正上传，此时只有数据被实际读取/发送才应调用
+     * onProgress；不能使用独立定时线程无条件续租。</p>
+     */
+    default OutputStream create(String relativePath, Runnable onProgress) {
+        return create(relativePath);
+    }
 }

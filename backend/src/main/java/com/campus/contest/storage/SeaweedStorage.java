@@ -16,6 +16,7 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.http.ContentStreamProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
@@ -33,6 +34,7 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -109,7 +111,8 @@ public class SeaweedStorage implements StorageService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("文件为空");
         }
-        String relativePath = "files/" + UUID.randomUUID() + extensionOf(file.getOriginalFilename());
+        StorageFileNames.requireSafeOriginalName(file.getOriginalFilename());
+        String relativePath = "files/" + UUID.randomUUID();
         Path temp = null;
         try {
             Path directory = tempDirectory();
@@ -194,6 +197,11 @@ public class SeaweedStorage implements StorageService {
 
     @Override
     public OutputStream create(String relativePath) {
+        return create(relativePath, null);
+    }
+
+    @Override
+    public OutputStream create(String relativePath, Runnable onProgress) {
         String key = normalizeKey(relativePath);
         try {
             Path directory = Paths.get(tempDir).toAbsolutePath().normalize();
@@ -203,7 +211,7 @@ public class SeaweedStorage implements StorageService {
                     StandardOpenOption.CREATE,
                     StandardOpenOption.TRUNCATE_EXISTING,
                     StandardOpenOption.WRITE);
-            return new UploadOnCloseOutputStream(fileOut, temp, key);
+            return new UploadOnCloseOutputStream(fileOut, temp, key, onProgress);
         } catch (IOException e) {
             throw new RuntimeException("创建临时合并文件失败", e);
         }
@@ -235,13 +243,47 @@ public class SeaweedStorage implements StorageService {
     }
 
     private void putObject(String relativePath, Path source, String contentType) {
+        putObject(relativePath, source, contentType, null);
+    }
+
+    private void putObject(
+            String relativePath,
+            Path source,
+            String contentType,
+            Runnable onProgress
+    ) {
         PutObjectRequest.Builder request = PutObjectRequest.builder()
                 .bucket(bucket)
                 .key(normalizeKey(relativePath));
         if (StringUtils.hasText(contentType)) {
             request.contentType(contentType);
         }
-        s3.putObject(request.build(), RequestBody.fromFile(source));
+        if (onProgress == null) {
+            s3.putObject(request.build(), RequestBody.fromFile(source));
+            return;
+        }
+        long contentLength;
+        try {
+            onProgress.run();
+            contentLength = Files.size(source);
+        } catch (IOException exception) {
+            throw new RuntimeException("读取待上传合并文件失败", exception);
+        }
+        ContentStreamProvider streamProvider = () -> {
+            try {
+                return new ProgressInputStream(Files.newInputStream(source), onProgress);
+            } catch (IOException exception) {
+                throw new UncheckedIOException(exception);
+            }
+        };
+        // ContentStreamProvider 可重新打开文件，保留 SDK 对临时的网络错误进行重试的能力。
+        String bodyContentType = StringUtils.hasText(contentType)
+                ? contentType
+                : "application/octet-stream";
+        s3.putObject(
+                request.build(),
+                RequestBody.fromContentProvider(streamProvider, contentLength, bodyContentType)
+        );
     }
 
     private void putObject(String relativePath, byte[] bytes, String contentType) {
@@ -266,13 +308,6 @@ public class SeaweedStorage implements StorageService {
             throw new IllegalArgumentException("非法存储路径");
         }
         return key;
-    }
-
-    private String extensionOf(String fileName) {
-        if (fileName != null && fileName.lastIndexOf('.') >= 0) {
-            return fileName.substring(fileName.lastIndexOf('.'));
-        }
-        return "";
     }
 
     private Path tempDirectory() throws IOException {
@@ -301,12 +336,19 @@ public class SeaweedStorage implements StorageService {
 
         private final Path temp;
         private final String key;
+        private final Runnable onProgress;
         private boolean closed;
 
-        private UploadOnCloseOutputStream(OutputStream out, Path temp, String key) {
+        private UploadOnCloseOutputStream(
+                OutputStream out,
+                Path temp,
+                String key,
+                Runnable onProgress
+        ) {
             super(out);
             this.temp = temp;
             this.key = key;
+            this.onProgress = onProgress;
         }
 
         @Override
@@ -322,7 +364,7 @@ public class SeaweedStorage implements StorageService {
             closed = true;
             try {
                 out.close();
-                putObject(key, temp, null);
+                putObject(key, temp, null, onProgress);
             } catch (IOException | RuntimeException e) {
                 throw new IOException("上传合并文件到 SeaweedFS 失败", e);
             } finally {

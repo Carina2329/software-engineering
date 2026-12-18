@@ -1,14 +1,38 @@
 import type { ContestTrackTopicMode, WorkMaterialMode } from './contest'
 
 export type WorkSubmissionStatus = 'DRAFT' | 'SUBMITTED' | 'WITHDRAWN'
-export type WorkFileType = 'MAIN_DOCUMENT' | 'CODE_ARCHIVE'
+export type SubmittedWorkMaterialType = 'FILE' | 'URL'
+export type SubmittedWorkMaterialMode = WorkMaterialMode
+export type SubmittedWorkMaterialVisibility = 'BLIND_REVIEW' | 'ADMIN_ONLY'
 
-export interface WorkFileItem {
+export interface SubmittedWorkMaterialFile {
   file_id: string
-  file_type: WorkFileType
   file_name: string
   mime_type: string | null
-  size: number
+  file_size: number
+}
+
+export interface SubmittedWorkMaterial {
+  submission_material_id: string
+  material_name: string
+  material_type: SubmittedWorkMaterialType
+  material_mode: SubmittedWorkMaterialMode
+  visibility: SubmittedWorkMaterialVisibility
+  sort_no: number
+  url_value: string | null
+  files: SubmittedWorkMaterialFile[]
+}
+
+export interface EditionWorkMaterialDefinition {
+  id: string
+  material_name: string
+  material_type: SubmittedWorkMaterialType
+  material_mode: SubmittedWorkMaterialMode
+  visibility: SubmittedWorkMaterialVisibility
+  sort_no: number
+  allowed_extensions: string | null
+  max_file_size_bytes: number | null
+  max_length: number | null
 }
 
 export interface WorkSubmissionItem {
@@ -55,9 +79,7 @@ export interface WorkSubmissionDetail {
   project_description: string | null
   tech_keywords: string | null
   innovation_summary: string | null
-  demo_video_url: string | null
-  git_repo_url: string | null
-  files: WorkFileItem[]
+  materials: SubmittedWorkMaterial[]
   submit_time: string | null
   lock_time: string | null
   withdrawn_at: string | null
@@ -76,8 +98,6 @@ export interface WorkSubmissionContentRequest {
   project_description?: string | null
   tech_keywords?: string | null
   innovation_summary?: string | null
-  demo_video_url?: string | null
-  git_repo_url?: string | null
 }
 
 export interface WorkSubmissionForm {
@@ -89,12 +109,17 @@ export interface WorkSubmissionForm {
   project_description: string
   tech_keywords: string
   innovation_summary: string
-  demo_video_url: string
-  git_repo_url: string
+  material_urls: Record<string, string>
+}
+
+export interface WorkMaterialUrlUpdate {
+  submission_material_id: string
+  url_value: string | null
 }
 
 export interface WorkSubmissionUpdateRequest extends WorkSubmissionContentRequest {
   version: number
+  material_urls?: WorkMaterialUrlUpdate[]
 }
 
 export interface WorkSubmissionVersionResult {
@@ -106,19 +131,11 @@ export interface WorkSubmissionVersionResult {
 
 export interface StudentWorkPolicy {
   edition_id: string
-  main_material_mode?: WorkMaterialMode
-  main_material_name?: string
-  main_material_extensions?: string
-  main_material_max_mb?: number
-  code_archive_mode?: WorkMaterialMode
-  code_archive_extensions?: string
-  code_archive_max_mb?: number
-  demo_video_mode?: WorkMaterialMode
-  demo_video_max_length?: number
-  git_repo_mode?: WorkMaterialMode
-  git_repo_max_length?: number
-  version: number
-  config_frozen: boolean
+  material_version: number
+  material_frozen_at: string | null
+  rubric_version: number
+  rubric_frozen_at: string | null
+  materials: EditionWorkMaterialDefinition[]
 }
 
 export interface WorkSubmissionCreateRequest extends WorkSubmissionContentRequest {
@@ -133,7 +150,14 @@ export interface WorkSubmissionPageQuery {
 }
 
 export interface WorkFileSetRequest {
-  file_id: string
+  file_ids: string[]
+  version: number
+}
+
+export interface WorkMaterialFilesResponse {
+  id: string
+  submission_material_id: string
+  file_ids: string[]
   version: number
 }
 
@@ -154,11 +178,18 @@ export interface BatchUploadResponse {
 }
 
 export interface UploadInitResponse {
-  upload_id: string
+  upload_id: string | null
   total_chunks: number
   chunk_size: number
   already_exists: boolean
   file_id: string | null
+}
+
+export interface UploadInitRequest {
+  file_name: string
+  total_size: number
+  sha256: string
+  chunk_size: number
 }
 
 export interface UploadChunkResponse {
@@ -168,9 +199,20 @@ export interface UploadChunkResponse {
   missing_chunks: number[]
 }
 
+export type UploadTaskStatus = 'UPLOADING' | 'MERGING' | 'COMPLETED' | 'FAILED'
+
+export interface UploadProgressResponse {
+  id: string
+  status: UploadTaskStatus
+  total_chunks: number
+  uploaded_chunks: number
+  missing_chunks: number[]
+  expire_at: string | null
+}
+
 export interface UploadMergeResponse {
   upload_id: string
-  file_id: string
+  file_id: string | null
   status: string
 }
 
@@ -187,9 +229,4 @@ export const WORK_SUBMISSION_STATUS_TONES: Record<
   DRAFT: 'info',
   SUBMITTED: 'success',
   WITHDRAWN: 'warning',
-}
-
-export const WORK_MATERIAL_LABELS: Record<WorkFileType, string> = {
-  MAIN_DOCUMENT: '主作品文件',
-  CODE_ARCHIVE: '代码 / 作品压缩包',
 }

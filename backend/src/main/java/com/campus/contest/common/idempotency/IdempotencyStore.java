@@ -16,6 +16,10 @@ interface IdempotencyStore {
 
     boolean complete(String key, String ownerToken, String resultJson, Duration ttl);
 
+    default boolean renew(String key, String ownerToken, Duration lockTtl) {
+        return false;
+    }
+
     void release(String key, String ownerToken);
 
     enum AcquireState {

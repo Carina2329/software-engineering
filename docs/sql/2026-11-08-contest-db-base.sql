@@ -620,7 +620,7 @@ CREATE TABLE `sys_oper_log` (
   `params` TEXT COMMENT '请求参数',
   `ip` VARCHAR(45) COMMENT '来源 IP',
   `duration_ms` INT COMMENT '耗时',
-  `result` TINYINT NOT NULL COMMENT '执行结果',
+  `result` INT NOT NULL COMMENT '执行结果：0成功，非0为业务或系统错误码',
   `trace_id` VARCHAR(64) NULL COMMENT '请求追踪号',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `created_by` BIGINT NOT NULL COMMENT '创建人',
@@ -630,5 +630,9 @@ CREATE TABLE `sys_oper_log` (
   `deleted_at` DATETIME COMMENT '删除时间',
   `version` INT NOT NULL DEFAULT 0 COMMENT '版本号（乐观锁）',
   KEY `idx_oper_log_user_time` (user_id, created_at),
+  KEY `idx_oper_log_trace_id` (trace_id),
+  KEY `idx_oper_log_created_at` (created_at),
+  KEY `idx_oper_log_module_time` (module, created_at),
+  KEY `idx_oper_log_result_time` (result, created_at),
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='关键操作的审计留痕：谁、何时、做了什么、结果如何';

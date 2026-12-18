@@ -171,6 +171,37 @@ class RedisIdempotencyServiceTest {
         assertThat(executions).hasValue(0);
     }
 
+    @Test
+    void longRunningActionRenewsItsProcessingLockUntilCompletion() throws Exception {
+        FakeStore store = new FakeStore();
+        RedisIdempotencyService service = service(store);
+
+        String result = service.execute(
+                USER_A,
+                "upload.merge",
+                "slow-key",
+                Map.of("upload_id", "1"),
+                Duration.ofHours(1),
+                new IdempotencyExecutionOptions(
+                        Duration.ofMillis(200),
+                        Duration.ofMillis(40)
+                ),
+                String.class,
+                () -> {
+                    try {
+                        Thread.sleep(220);
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(exception);
+                    }
+                    return "merged";
+                }
+        );
+
+        assertThat(result).isEqualTo("merged");
+        assertThat(store.renewals.get()).isGreaterThanOrEqualTo(2);
+    }
+
     private RedisIdempotencyService service(IdempotencyStore store) {
         return new RedisIdempotencyService(store, new ObjectMapper());
     }
@@ -197,6 +228,7 @@ class RedisIdempotencyServiceTest {
         }
 
         private final ConcurrentHashMap<String, Entry> entries = new ConcurrentHashMap<>();
+        private final AtomicInteger renewals = new AtomicInteger();
         private volatile boolean unavailable;
 
         @Override
@@ -252,6 +284,23 @@ class RedisIdempotencyServiceTest {
             entries.put(key, new Entry(
                     entry.fingerprint(), null, AcquireState.COMPLETED, resultJson
             ));
+            return true;
+        }
+
+        @Override
+        public synchronized boolean renew(
+                String key,
+                String ownerToken,
+                Duration lockTtl
+        ) {
+            failIfUnavailable();
+            Entry entry = entries.get(key);
+            if (entry == null
+                    || entry.state() != AcquireState.ACQUIRED
+                    || !ownerToken.equals(entry.owner())) {
+                return false;
+            }
+            renewals.incrementAndGet();
             return true;
         }
 

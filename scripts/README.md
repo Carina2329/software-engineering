@@ -10,3 +10,9 @@
 - 20 份带已知问题的申报书 AI 测试集。
 
 要求：脚本可重复执行、可复现，禁止使用真实学生个人信息。
+
+## 日志恢复演示
+
+- `logging/binlog-recovery-demo.ps1`：启动 A/B 两个隔离 MySQL 8.0 兼容容器，验证“`trace_id` → `sys_oper_log` → binlog 解码 → 全量备份 + 时点回放 → 数据校验”。
+- 脚本不连接开发库或正式库，不发布宿主机端口，数据库密码随机生成，结束后自动清理临时容器和卷。
+- 说明和实测证据见 `docs/logging/binlog-recovery-demo.md`。

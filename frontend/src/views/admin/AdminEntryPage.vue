@@ -41,6 +41,10 @@ onMounted(async () => {
     await router.replace('/admin/menus')
     return
   }
+  if (auth.can('system:log:list')) {
+    await router.replace('/admin/operation-logs')
+    return
+  }
   if (contestManagePermissions.some((permission) => auth.can(permission))) {
     await router.replace('/admin/contests')
     return

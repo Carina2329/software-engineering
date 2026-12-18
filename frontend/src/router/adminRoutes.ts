@@ -41,6 +41,16 @@ export const adminChildRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: 'operation-logs',
+    name: 'admin-operation-logs',
+    component: () => import('../views/admin/OperationLogPage.vue'),
+    meta: {
+      requiresAuth: true,
+      permissions: ['system:log:list'],
+      title: '日志审计',
+    },
+  },
+  {
     path: 'organizations',
     name: 'admin-organizations',
     component: () => import('../views/admin/OrganizationManagementPage.vue'),

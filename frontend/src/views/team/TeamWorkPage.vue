@@ -5,12 +5,14 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import WorkMaterialSnapshot from '../../components/work/WorkMaterialSnapshot.vue'
 import WorkSubmissionEditor from '../../components/work/WorkSubmissionEditor.vue'
+import { WORK_MATERIAL_COPY } from '../../components/work/workMaterialCopy'
 import WorkVersionHistory from '../../components/work/WorkVersionHistory.vue'
 import { getContestEdition } from '../../api/contest'
 import { getTeam } from '../../api/team'
 import {
-  contentPayload,
+  createWorkSubmissionPayload,
   createWorkIdempotencyKey,
   createWorkSubmission,
   downloadWorkFile,
@@ -19,11 +21,11 @@ import {
   getWorkSubmission,
   listWorkSubmissions,
   listWorkTopics,
-  removeWorkSubmissionFile,
-  setWorkSubmissionFile,
+  removeWorkSubmissionMaterialFile,
+  setWorkSubmissionMaterialFiles,
   submitWorkSubmission,
+  updateWorkSubmissionPayload,
   updateWorkSubmission,
-  uploadWorkFile,
   withdrawWorkSubmission,
 } from '../../api/work'
 import type { ContestTopicItem, EditionDetail } from '../../types/contest'
@@ -31,7 +33,6 @@ import { CONTEST_TRACK_TOPIC_MODE_LABELS } from '../../types/contest'
 import type { TeamDetail } from '../../types/team'
 import type {
   StudentWorkPolicy,
-  WorkFileType,
   WorkSubmissionDetail,
   WorkSubmissionForm,
   WorkSubmissionItem,
@@ -138,7 +139,7 @@ onBeforeUnmount(() => {
 
 onBeforeRouteLeave(async () => {
   if (fileOperationBusy.value) {
-    ElMessage.warning('请等待附件操作完成后再离开')
+    ElMessage.warning('请等待文件操作完成后再离开')
     return false
   }
   if (!dirty.value) return true
@@ -233,10 +234,7 @@ async function saveDraft(showSuccess = true): Promise<number | null> {
   try {
     await updateWorkSubmission(
       submission.value.id,
-      {
-        ...contentPayload(form),
-        version: submission.value.version,
-      },
+      updateWorkSubmissionPayload(form, submission.value.version),
       createWorkIdempotencyKey(),
     )
     const refreshed = await getWorkSubmission(submission.value.id)
@@ -256,7 +254,7 @@ async function saveDraft(showSuccess = true): Promise<number | null> {
 async function submit(): Promise<void> {
   if (!submission.value || !canSubmit.value || submitting.value) return
   if (fileOperationBusy.value) {
-    ElMessage.warning('请等待附件操作完成后再提交')
+    ElMessage.warning('请等待文件操作完成后再提交')
     return
   }
   if (!editorRef.value?.validateForSubmit()) return
@@ -332,8 +330,8 @@ async function startDraft(): Promise<void> {
       ? submission.value
       : null
     const payload = seed
-      ? contentPayload(detailToForm(seed))
-      : contentPayload(emptyForm())
+      ? createWorkSubmissionPayload(detailToForm(seed))
+      : createWorkSubmissionPayload(emptyForm())
     await createWorkSubmission(teamId.value, payload, createWorkIdempotencyKey())
     ElMessage.success('作品草稿已创建')
     await loadAll()
@@ -344,52 +342,66 @@ async function startDraft(): Promise<void> {
   }
 }
 
-async function uploadFile(
-  type: WorkFileType,
-  file: File,
-  onProgress: (percent: number) => void,
+async function attachUploadedFile(
+  submissionMaterialId: string,
+  fileId: string,
 ): Promise<void> {
   if (!submission.value || !canEdit.value) throw new Error('当前草稿不可编辑')
+  const material = submission.value.materials.find(
+    (item) => item.submission_material_id === submissionMaterialId,
+  )
+  if (!material || material.material_type !== 'FILE') {
+    throw new Error('当前材料不支持上传文件，请刷新页面后重试')
+  }
+  if (material.files.length >= 20) {
+    throw new Error('每项材料最多上传 20 个文件')
+  }
   if (saving.value || submitting.value) {
-    throw new Error('其他作品操作正在进行中，请稍后再上传')
+    throw new Error('其他作品操作正在进行中，请稍后再保存文件')
   }
-  let fileId: string
-  try {
-    fileId = await uploadWorkFile(file, onProgress)
-  } catch (error) {
-    throw new Error(getWorkErrorMessage(error, '文件上传失败'))
+  const existingFileIds = material.files.map((item) => item.file_id)
+  if (existingFileIds.includes(fileId)) {
+    ElMessage.info('该文件已在当前材料中')
+    return
   }
   try {
-    await setWorkSubmissionFile(
+    await setWorkSubmissionMaterialFiles(
       submission.value.id,
-      type,
-      { file_id: fileId, version: submission.value.version },
+      submissionMaterialId,
+      {
+        file_ids: [...existingFileIds, fileId],
+        version: submission.value.version,
+      },
       createWorkIdempotencyKey(),
     )
     const refreshed = await getWorkSubmission(submission.value.id)
     submission.value = refreshed
     await refreshVersions(refreshed.edition_id)
-    ElMessage.success('文件已保存到当前草稿')
+    ElMessage.success(WORK_MATERIAL_COPY.savedToDraft)
   } catch (error) {
-    throw new Error(`文件已上传，但关联到作品失败：${getWorkErrorMessage(error, '请重试')}`)
+    throw new Error(`文件已上传，但保存到当前草稿失败：${getWorkErrorMessage(error, '请重试')}`)
   }
 }
 
-async function removeFile(type: WorkFileType): Promise<void> {
+async function removeFile(
+  submissionMaterialId: string,
+  fileId: string,
+): Promise<void> {
   if (!submission.value || !canEdit.value) throw new Error('当前草稿不可编辑')
   if (saving.value || submitting.value) {
-    throw new Error('其他作品操作正在进行中，请稍后再移除附件')
+    throw new Error('其他作品操作正在进行中，请稍后再移除文件')
   }
-  await removeWorkSubmissionFile(
+  await removeWorkSubmissionMaterialFile(
     submission.value.id,
-    type,
+    submissionMaterialId,
+    fileId,
     submission.value.version,
     createWorkIdempotencyKey(),
   )
   const refreshed = await getWorkSubmission(submission.value.id)
   submission.value = refreshed
   await refreshVersions(refreshed.edition_id)
-  ElMessage.success('附件已移除')
+  ElMessage.success(WORK_MATERIAL_COPY.removedFromMaterial)
 }
 
 async function downloadFile(fileId: string, fileName: string): Promise<void> {
@@ -439,8 +451,7 @@ function emptyForm(): WorkSubmissionForm {
     project_description: '',
     tech_keywords: '',
     innovation_summary: '',
-    demo_video_url: '',
-    git_repo_url: '',
+    material_urls: {},
   }
 }
 
@@ -454,8 +465,14 @@ function detailToForm(detail: WorkSubmissionDetail): WorkSubmissionForm {
     project_description: detail.project_description ?? '',
     tech_keywords: detail.tech_keywords ?? '',
     innovation_summary: detail.innovation_summary ?? '',
-    demo_video_url: detail.demo_video_url ?? '',
-    git_repo_url: detail.git_repo_url ?? '',
+    material_urls: Object.fromEntries(
+      detail.materials
+        .filter((material) => material.material_type === 'URL')
+        .map((material) => [
+          material.submission_material_id,
+          material.url_value ?? '',
+        ]),
+    ),
   }
 }
 
@@ -572,14 +589,14 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         v-else-if="!edition?.submission_open && !submission"
         state="empty"
         title="当前不在作品提交阶段"
-        description="作品提交开放时间和截止时间由届次统一配置。"
+        description="请在作品提交开放期间完成填写和提交。"
       />
 
       <PageState
         v-else-if="!submission && !canCreateDraft"
         state="empty"
         title="当前没有可编辑的作品"
-        description="请确认报名状态和作品提交时间窗口。"
+        description="请确认报名已通过，并留意作品提交截止时间。"
       />
 
       <div v-else-if="!submission && canCreateDraft" class="start-card">
@@ -609,7 +626,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           show-icon
           title="当前没有进行中的草稿"
           :description="edition?.submission_open
-            ? '可以基于上一版本创建新草稿，旧版本内容和附件不会改变。'
+            ? '可以基于上一版本创建新草稿，旧版本内容和材料不会改变。'
             : '作品提交已截止，只能查看历史版本。'"
         />
 
@@ -625,7 +642,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           :submitting="submitting"
           :dirty="dirty"
           :save-error="actionError"
-          :upload-action="uploadFile"
+          :attach-file-action="attachUploadedFile"
           :remove-file-action="removeFile"
           :download-file-action="downloadFile"
           @update:model-value="updateForm"
@@ -659,20 +676,12 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
               <dd>{{ formatTime(submission.withdrawn_at) }}</dd>
             </div>
             <div>
-              <dt>附件</dt>
+              <dt>作品材料</dt>
               <dd>
-                <div v-if="submission.files.length" class="readonly-files">
-                  <el-button
-                    v-for="file in submission.files"
-                    :key="file.file_id"
-                    link
-                    type="primary"
-                    @click="downloadFile(file.file_id, file.file_name)"
-                  >
-                    {{ file.file_name }}
-                  </el-button>
-                </div>
-                <span v-else>无附件</span>
+                <WorkMaterialSnapshot
+                  :materials="submission.materials"
+                  @download="downloadFile"
+                />
               </dd>
             </div>
           </dl>
@@ -751,21 +760,11 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           <el-descriptions-item v-if="viewedVersion.innovation_summary" label="创新点简述">
             {{ viewedVersion.innovation_summary }}
           </el-descriptions-item>
-          <el-descriptions-item label="演示视频">{{ viewedVersion.demo_video_url || '未填写' }}</el-descriptions-item>
-          <el-descriptions-item label="Git 仓库">{{ viewedVersion.git_repo_url || '未填写' }}</el-descriptions-item>
-          <el-descriptions-item label="附件">
-            <div v-if="viewedVersion.files.length" class="readonly-files">
-              <el-button
-                v-for="file in viewedVersion.files"
-                :key="file.file_id"
-                link
-                type="primary"
-                @click="downloadFile(file.file_id, file.file_name)"
-              >
-                {{ file.file_name }}
-              </el-button>
-            </div>
-            <span v-else>无附件</span>
+          <el-descriptions-item label="作品材料">
+            <WorkMaterialSnapshot
+              :materials="viewedVersion.materials"
+              @download="downloadFile"
+            />
           </el-descriptions-item>
         </el-descriptions>
       </div>
