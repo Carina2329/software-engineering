@@ -245,11 +245,11 @@ export const WORK_MATERIAL_VISIBILITY_OPTIONS: Array<{
   {
     value: 'BLIND_REVIEW',
     label: '盲评可见',
-    description: '匿名评委可以查看该材料',
+    description: '匿名评委和指导教师可以查看该材料',
   },
   {
     value: 'ADMIN_ONLY',
     label: '仅管理员',
-    description: '评委不可见，仅管理员可访问',
+    description: '评委和教师不可见，仅队长和管理员可以查看',
   },
 ]

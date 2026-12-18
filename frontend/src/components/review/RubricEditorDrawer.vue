@@ -118,9 +118,9 @@ function validate(): boolean {
   if (!Number.isInteger(form.value.sort_no)
     || form.value.sort_no < 1
     || form.value.sort_no > 10) {
-    nextErrors.sort = '排序号必须为 1～10 的整数'
+    nextErrors.sort = '显示顺序必须为 1～10 的整数'
   } else if (props.usedSorts.includes(form.value.sort_no)) {
-    nextErrors.sort = '排序号不能重复'
+    nextErrors.sort = '显示顺序不能重复'
   }
 
   errors.value = nextErrors
@@ -230,7 +230,7 @@ function serialize(value: RubricForm): string {
             </el-input>
           </el-form-item>
 
-          <el-form-item label="排序号" required :error="errors.sort">
+          <el-form-item label="显示顺序" required :error="errors.sort">
             <el-input-number
               v-model="form.sort_no"
               class="full-width"
