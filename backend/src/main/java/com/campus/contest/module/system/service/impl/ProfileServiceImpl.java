@@ -169,11 +169,8 @@ public class ProfileServiceImpl implements ProfileService {
         Long userId = currentUserProvider.requireUserId();
         long startedAt = System.currentTimeMillis();
         try {
-            String key = normalizeIdempotencyKey(idempotencyKey);
-            if (key == null) {
-                // 未携带 Idempotency-Key 时仍由 version 乐观锁保证不会重复生效
-                return doUpdateMyProfile(userId, request, startedAt);
-            }
+            // EP-004 契约中 Idempotency-Key 为必填：Controller 声明 required=false，由这里统一校验
+            String key = requireIdempotencyKey(idempotencyKey);
             return idempotencyService.execute(
                     new IdempotencyScope(IdempotencyScope.PrincipalType.USER, String.valueOf(userId)),
                     OPERATION_UPDATE,
@@ -189,9 +186,9 @@ public class ProfileServiceImpl implements ProfileService {
         }
     }
 
-    private String normalizeIdempotencyKey(String idempotencyKey) {
+    private String requireIdempotencyKey(String idempotencyKey) {
         if (!StringUtils.hasText(idempotencyKey)) {
-            return null;
+            throw invalidParam("Idempotency-Key 不能为空");
         }
         String key = idempotencyKey.trim();
         if (key.length() > 64) {

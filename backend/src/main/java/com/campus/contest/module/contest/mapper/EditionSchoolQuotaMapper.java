@@ -13,6 +13,11 @@ import java.util.List;
 @Mapper
 public interface EditionSchoolQuotaMapper extends BaseMapper<EditionSchoolQuotaDO> {
 
+    /**
+     * 故意不过滤 deleted = 0：重新配置学校名额时需要看到已软删除但 used_teams = 0 的旧行，
+     * 以便在原行上恢复（updateMaxTeams 会把 deleted 置回 0）；used_teams > 0 的已删除行会拒绝恢复。
+     * 调用方 EditionServiceImpl 在内存中显式区分 deleted 状态并写审计。
+     */
     @Select("""
             SELECT *
               FROM edition_school_quota

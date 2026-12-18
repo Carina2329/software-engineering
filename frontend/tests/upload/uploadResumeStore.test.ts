@@ -8,12 +8,13 @@ import {
 } from '../../src/upload/uploadResumeStore'
 
 const SHA = 'a'.repeat(64)
+const FIXED_NOW = Date.parse('2026-12-17T04:00:00.000Z')
 
 describe('UploadResumeStore', () => {
   it('isolates checkpoints by user and SHA-256', () => {
     const storage = new MemoryStorage()
-    const first = new UploadResumeStore('user-a', storage)
-    const second = new UploadResumeStore('user-b', storage)
+    const first = new UploadResumeStore('user-a', storage, () => FIXED_NOW)
+    const second = new UploadResumeStore('user-b', storage, () => FIXED_NOW)
     const record = resumeRecord('user-a.pdf')
 
     first.write(record)
@@ -35,7 +36,7 @@ describe('UploadResumeStore', () => {
 
   it('removes checkpoints beyond the backend idempotency retention window', () => {
     const storage = new MemoryStorage()
-    const createdAt = Date.parse('2026-12-17T00:00:00Z')
+    const createdAt = FIXED_NOW
     const store = new UploadResumeStore(
       'user-a',
       storage,
@@ -52,21 +53,17 @@ describe('UploadResumeStore', () => {
 
   it('shares an in-memory fallback when browser storage rejects writes', () => {
     const storage = new FailingStorage()
-    const first = new UploadResumeStore('user-a', storage, () => Date.parse(
-      '2026-12-17T04:00:00.000Z',
-    ))
+    const first = new UploadResumeStore('user-a', storage, () => FIXED_NOW)
     first.write(resumeRecord('fallback.pdf'))
 
-    const continued = new UploadResumeStore('user-a', storage, () => Date.parse(
-      '2026-12-17T04:00:00.000Z',
-    ))
+    const continued = new UploadResumeStore('user-a', storage, () => FIXED_NOW)
 
     expect(continued.read(SHA)?.fingerprint.fileName).toBe('fallback.pdf')
   })
 })
 
 function resumeRecord(fileName: string): UploadResumeRecord {
-  const now = '2026-12-17T04:00:00.000Z'
+  const now = new Date(FIXED_NOW).toISOString()
   return {
     version: 1,
     state: 'INIT_PENDING',

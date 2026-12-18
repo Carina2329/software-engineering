@@ -11,6 +11,7 @@ import com.campus.contest.module.system.service.UserAccessService;
 import com.campus.contest.module.system.vo.CurrentUserVO;
 import com.campus.contest.module.system.vo.IdVersionVO;
 import com.campus.contest.module.system.vo.UserPageVO;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -83,7 +84,7 @@ public class UserController {
     @PatchMapping("/me")
     @PreAuthorize("isAuthenticated()")
     public Result<IdVersionVO> updateMyProfile(
-            @RequestBody ProfileUpdateRequest request,
+            @Valid @RequestBody ProfileUpdateRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         if (profileService == null) {
@@ -109,7 +110,7 @@ public class UserController {
     @PreAuthorize("hasAuthority('system:user:update')")
     public Result<IdVersionVO> updateUserAccess(
             @PathVariable("user_id") Long userId,
-            @RequestBody UserAccessUpdateRequest request,
+            @Valid @RequestBody UserAccessUpdateRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         return Result.ok(userAccessService.updateUserAccess(userId, request, idempotencyKey));

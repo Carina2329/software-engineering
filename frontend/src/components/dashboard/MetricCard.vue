@@ -74,4 +74,30 @@ withDefaults(
 .tone-red .metric-value {
   color: #edb4a6;
 }
+
+@media (max-height: 820px) {
+  .metric-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+
+  .metric-value {
+    margin-top: 6px;
+    font-size: clamp(26px, 2.2vw, 40px);
+  }
+
+  .metric-hint {
+    margin-top: 6px;
+  }
+}
+
+@media (max-height: 720px) {
+  .metric-card {
+    padding: 12px 14px;
+  }
+
+  .metric-value {
+    font-size: clamp(24px, 2vw, 34px);
+  }
+}
 </style>

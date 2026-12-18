@@ -415,12 +415,57 @@ class ProfileHttpTest {
         MvcResult result = mockMvc.perform(patch("/api/v1/users/me")
                 .with(authentication(studentAuth()))
                 .with(csrf())
+                .header("Idempotency-Key", "profile-blank-school-0001")
                 .contentType("application/json")
                 .content("{\"school_id\":\"\",\"version\":3}")
         ).andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(result).path("code").asInt()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+        assertThat(body(result).path("message").asText()).contains("学校");
+    }
+
+    @Test
+    @DisplayName("EP-004 契约要求 Idempotency-Key 必填：缺失时由 Service 统一校验返回 400 + 10001")
+    void missingIdempotencyKeyReturnsBadRequestOverHttp() throws Exception {
+        stubStudentProfile();
+
+        MvcResult missingKey = mockMvc.perform(patch("/api/v1/users/me")
+                .with(authentication(studentAuth()))
+                .with(csrf())
+                .contentType("application/json")
+                .content("{\"real_name\":\"刘蕊\",\"version\":3}")
+        ).andReturn();
+        assertThat(missingKey.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(missingKey).path("code").asInt()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+        assertThat(body(missingKey).path("message").asText()).contains("Idempotency-Key");
+    }
+
+    @Test
+    @DisplayName("EP-004 请求体字段级校验：缺少 version、姓名超长由 Bean Validation 返回 400 + 10001")
+    void profileDtoValidationReturnsBadRequestOverHttp() throws Exception {
+        stubStudentProfile();
+
+        MvcResult missingVersion = mockMvc.perform(patch("/api/v1/users/me")
+                .with(authentication(studentAuth()))
+                .with(csrf())
+                .header("Idempotency-Key", "profile-validation-version-0001")
+                .contentType("application/json")
+                .content("{\"real_name\":\"刘蕊\"}")
+        ).andReturn();
+        assertThat(missingVersion.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(missingVersion).path("code").asInt()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+
+        MvcResult tooLongName = mockMvc.perform(patch("/api/v1/users/me")
+                .with(authentication(studentAuth()))
+                .with(csrf())
+                .header("Idempotency-Key", "profile-validation-name-0001")
+                .contentType("application/json")
+                .content("{\"real_name\":\"" + "名".repeat(33) + "\",\"version\":3}")
+        ).andReturn();
+        assertThat(tooLongName.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(tooLongName).path("code").asInt()).isEqualTo(ErrorCode.INVALID_PARAM.getCode());
+        assertThat(body(tooLongName).path("data").toString()).contains("32");
     }
 
     @Test
@@ -434,6 +479,7 @@ class ProfileHttpTest {
         MvcResult result = mockMvc.perform(patch("/api/v1/users/me")
                 .with(authentication(studentAuth()))
                 .with(csrf())
+                .header("Idempotency-Key", "profile-verified-school-0001")
                 .contentType("application/json")
                 .content("{\"school_id\":\"43\",\"version\":3}")
         ).andReturn();

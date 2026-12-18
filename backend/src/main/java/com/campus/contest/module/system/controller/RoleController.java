@@ -9,6 +9,7 @@ import com.campus.contest.module.system.vo.IdVersionVO;
 import com.campus.contest.module.system.vo.RolePermissionVO;
 import com.campus.contest.module.system.vo.RoleVO;
 import com.campus.contest.module.system.vo.RoleVersionVO;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -50,7 +51,7 @@ public class RoleController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('system:role:create')")
     public Result<RoleVO> createRole(
-            @RequestBody RoleCreateRequest request,
+            @Valid @RequestBody RoleCreateRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         return Result.ok(roleService.createRole(request, idempotencyKey));
@@ -61,7 +62,7 @@ public class RoleController {
     @PreAuthorize("hasAuthority('system:role:update')")
     public Result<IdVersionVO> updateRole(
             @PathVariable("role_id") Long roleId,
-            @RequestBody RoleUpdateRequest request,
+            @Valid @RequestBody RoleUpdateRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         return Result.ok(roleService.updateRole(roleId, request, idempotencyKey));
@@ -79,7 +80,7 @@ public class RoleController {
     @PreAuthorize("hasAuthority('system:role:authorize')")
     public Result<RoleVersionVO> replaceRolePermissions(
             @PathVariable("role_id") Long roleId,
-            @RequestBody RolePermissionUpdateRequest request,
+            @Valid @RequestBody RolePermissionUpdateRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
         return Result.ok(roleService.replaceRolePermissions(roleId, request, idempotencyKey));
