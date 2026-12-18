@@ -33,6 +33,7 @@
 
 - 命令：`node scripts/verify-ai-assistant.mjs`
 - 输出：`AI_ASSISTANT_ACCEPTANCE_PASS screenshots=28 checks=28`
+- 跨时区日期检查：`$env:TZ='UTC'; node scripts/check-date-format.mjs` → `DATE_FORMAT_CHECK_PASS tz=UTC cases=4`；`TZ=America/New_York` 同样通过。
 - 横向溢出检查：28 次全部通过（`documentElement.scrollWidth`、`body.scrollWidth`、抽屉 shell/body 滚动宽度均不超过视口，抽屉内无 `right > innerWidth` 的可见元素）。
 - 运行时异常：0；console error：0。
 - 明细见 `report.json`。

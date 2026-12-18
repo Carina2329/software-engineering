@@ -199,6 +199,8 @@ export function degradeNotice(reason: string | null): string {
       return 'AI 暂时无法整理回答。'
     case 'CONCURRENCY_QUEUE_TIMEOUT':
       return '当前提问人数较多，先为你展示已核验的规则信息。'
+    case 'CONCURRENCY_QUEUE_FULL':
+      return '当前提问人数较多，请稍后再试。'
     case 'MODEL_DISABLED':
     case 'GUARD_REFUSED':
     case 'MODEL_UNAVAILABLE':
@@ -238,9 +240,22 @@ function formatShanghai(date: Date, withTime: boolean): string {
  */
 export function formatUserDate(value: string | null | undefined, withTime = true): string {
   if (!value) return '当前数据'
-  const date = new Date(value)
+  const date = parseUserDate(value)
   if (Number.isNaN(date.getTime())) return value
   return formatShanghai(date, withTime)
+}
+
+/**
+ * 无时区偏移的日期时间先按 Asia/Shanghai 解析，避免浏览器先按本地时区解释再转换。
+ */
+function parseUserDate(value: string): Date {
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(value)) {
+    return new Date(`${value.replace(' ', 'T')}+08:00`)
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T00:00:00+08:00`)
+  }
+  return new Date(value)
 }
 
 export function formatAsOf(value: string | null | undefined): string {

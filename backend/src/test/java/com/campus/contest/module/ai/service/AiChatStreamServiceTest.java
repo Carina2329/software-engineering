@@ -26,6 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,6 +37,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -58,11 +62,14 @@ class AiChatStreamServiceTest {
     @Mock
     private ExecutorService aiExecutor;
     @Mock
+    private ScheduledExecutorService aiQueueTimeoutScheduler;
+    @Mock
     private EditionService editionService;
     @Mock
     private AiTeamResolver teamResolver;
 
     private Future<?> executorFuture;
+    private ScheduledFuture<?> queueTimeoutFuture;
     private AiChatStreamService service;
 
     @BeforeEach
@@ -79,14 +86,18 @@ class AiChatStreamServiceTest {
                 objectMapper,
                 Clock.fixed(Instant.parse("2026-12-16T02:00:00Z"), ZoneId.of("Asia/Shanghai")),
                 aiExecutor,
+                aiQueueTimeoutScheduler,
                 editionService,
                 teamResolver
         );
         executorFuture = mock(Future.class);
+        queueTimeoutFuture = mock(ScheduledFuture.class);
         when(currentUserProvider.requireUserId()).thenReturn(1001L);
         when(concurrencyLimiter.queueTimeoutMillis()).thenReturn(15_000L);
-        when(concurrencyLimiter.tryAcquire(anyLong())).thenReturn(true);
-        doAnswer(invocation -> {
+        lenient().when(concurrencyLimiter.tryAcquire(anyLong())).thenReturn(true);
+        org.mockito.Mockito.doReturn(queueTimeoutFuture).when(aiQueueTimeoutScheduler)
+                .schedule(any(Runnable.class), anyLong(), any(TimeUnit.class));
+        lenient().doAnswer(invocation -> {
             Runnable runnable = invocation.getArgument(0);
             runnable.run();
             return executorFuture;
@@ -127,6 +138,25 @@ class AiChatStreamServiceTest {
         assertThat(captor.getValue().getStatus()).isEqualTo("DEGRADED");
         // 并发许可按剩余排队预算获取：入队后最多等待 15 秒预算。
         verify(concurrencyLimiter).tryAcquire(anyLong());
+    }
+
+    @Test
+    void queue_wait_timeout_degrades_without_waiting_for_worker() throws Exception {
+        // 模拟任务仍在队列中未开始执行（submit 只返回 Future，不执行任务）。
+        org.mockito.Mockito.doReturn(executorFuture).when(aiExecutor).submit(any(Runnable.class));
+
+        SseEmitter emitter = mock(SseEmitter.class);
+        service.stream(new AiChatRequest("报名截止时间", null, null, null, "EDITION_DETAIL"), emitter);
+
+        ArgumentCaptor<Runnable> timeoutTask = ArgumentCaptor.forClass(Runnable.class);
+        verify(aiQueueTimeoutScheduler).schedule(timeoutTask.capture(), anyLong(), any(TimeUnit.class));
+        timeoutTask.getValue().run();
+
+        verify(executorFuture).cancel(true);
+        verify(emitter, atLeastOnce()).send(any(SseEmitter.SseEventBuilder.class));
+        ArgumentCaptor<AiCallLogDO> captor = ArgumentCaptor.forClass(AiCallLogDO.class);
+        verify(callLogMapper).insert(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo("DEGRADED");
     }
 
     @Test

@@ -68,10 +68,27 @@ class EligibilityVerdictTest {
                 verdict,
                 builder.facts(verdict),
                 List.of(new ModelSegment("DB", "你们现在可以报名。", List.of(),
-                        List.of("can_register", "register_state")))
+                        List.of("can_register", "register_state", "blocking_reasons")))
         );
         assertThat(result.covered()).isTrue();
         assertThat(result.conflictingSegmentIndexes()).containsExactly(0);
+    }
+
+    @Test
+    void coverage_validator_requires_blocking_reasons_when_not_allowed() {
+        EligibilityVerdict verdict = builder.build(
+                new RegistrationEligibilityResult(false, "SCHOOL_QUOTA_FULL", "学校名额已满",
+                        null, null, null, null, null),
+                "2026-12-16T10:00:00+08:00"
+        );
+        EligibilityCoverageValidator.CoverageResult result = validator.validate(
+                verdict,
+                builder.facts(verdict),
+                List.of(new ModelSegment("DB", "当前不能报名，请按页面提示完善条件。", List.of(),
+                        List.of("can_register", "register_state")))
+        );
+        assertThat(result.covered()).isFalse();
+        assertThat(result.missingFactKeys()).contains("blocking_reasons");
     }
 
     @Test
@@ -85,7 +102,7 @@ class EligibilityVerdictTest {
                 verdict,
                 builder.facts(verdict),
                 List.of(new ModelSegment("DB", "你们可以报名，但当前不能报名。", List.of(),
-                        List.of("can_register", "register_state")))
+                        List.of("can_register", "register_state", "blocking_reasons")))
         );
         assertThat(result.conflictingSegmentIndexes()).containsExactly(0);
     }

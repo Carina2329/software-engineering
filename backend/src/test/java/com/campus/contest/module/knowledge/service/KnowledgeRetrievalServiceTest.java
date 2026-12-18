@@ -4,6 +4,7 @@ import com.campus.contest.ai.client.EmbeddingClient;
 import com.campus.contest.ai.config.AiProperties;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
+import com.campus.contest.module.contest.service.EditionService;
 import com.campus.contest.module.knowledge.model.KnowledgeRetrievalResult;
 import com.campus.contest.module.knowledge.model.KnowledgeSearchHit;
 import com.campus.contest.module.knowledge.model.KnowledgeSearchQuery;
@@ -31,6 +32,8 @@ class KnowledgeRetrievalServiceTest {
     @Mock
     private ContestAuthorizationService authorizationService;
     @Mock
+    private EditionService editionService;
+    @Mock
     private AiProperties properties;
 
     private KnowledgeRetrievalService service;
@@ -40,7 +43,8 @@ class KnowledgeRetrievalServiceTest {
         lenient().when(properties.getTopK()).thenReturn(2);
         lenient().when(properties.getMinKeywordCoverage()).thenReturn(0.66d);
         lenient().when(authorizationService.currentAccessCriteria()).thenReturn(new ContestAccessCriteria());
-        service = new KnowledgeRetrievalService(indexGateway, embeddingClient, authorizationService, properties);
+        service = new KnowledgeRetrievalService(
+                indexGateway, embeddingClient, authorizationService, editionService, properties);
     }
 
     @Test

@@ -9,6 +9,7 @@ public record KnowledgeSearchQuery(
         List<Float> queryVector,
         ContestAccessCriteria criteria,
         Long editionId,
+        Long contestId,
         int topK
 ) {
 }

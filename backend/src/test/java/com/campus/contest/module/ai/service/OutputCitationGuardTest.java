@@ -103,7 +103,8 @@ class OutputCitationGuardTest {
         );
         Map<String, Object> facts = builder.facts(verdict);
         List<ModelSegment> segments = List.of(
-                new ModelSegment("DB", "当前不能报名，原因是报名已截止。", List.of(), List.of("can_register", "register_state")),
+                new ModelSegment("DB", "当前不能报名，原因是报名已截止。", List.of(),
+                        List.of("can_register", "register_state", "blocking_reasons")),
                 new ModelSegment("DOC", "报名截止时间为 2027 年 1 月 14 日 23:59。", List.of("c1"), List.of())
         );
         GuardResult result = guard.guard(segments, chunks, facts, verdict, true);

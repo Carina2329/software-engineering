@@ -29,7 +29,13 @@
 - EP-123 的 SSE 使用有界线程池与有界队列；并发许可在模型调用前按入队后的剩余排队预算（默认 15 秒）获取，超时或队列满立即降级为 `CONCURRENCY_QUEUE_TIMEOUT`；`SseEmitter` 超时、错误、完成时取消后台任务与模型请求。
 - 知识库检索按 GLOBAL/PROVINCE/CONTEST/EDITION/SCHOOL 五种 scope 做范围过滤，并与届次上下文做 AND 组合；普通用户按本人学校/省份/当前届次命中，管理员按组织/省份/赛事授权命中。
 - 模型单轮 `getEditionBrief` 调用上限为 1；超出上限的 tool call 按对应 `tool_call_id` 回填 `TOOL_CALL_LIMIT_EXCEEDED` 拒绝结果。
-- 面向用户的日期统一按 `Asia/Shanghai` 格式化为“YYYY年M月D日 HH:mm”，不使用 ISO T 格式，也不跟随浏览器本地时区。
+- 面向用户的日期统一按 `Asia/Shanghai` 格式化为“YYYY年M月D日 HH:mm”，不使用 ISO T 格式，也不跟随浏览器本地时区；无时区偏移的时间字符串先按 `Asia/Shanghai` 解析。
+
+#### 复审补充（2026-12-18）
+
+- 资格不通过时，模型实际输出的 `DB` segment 必须同时引用 `can_register`、`register_state` 与 `blocking_reasons`，否则视为未覆盖并降级。
+- 排队降级改为“入队后 15 秒未获得执行机会即降级”，由调度线程直接下发；队列已满或入队超时使用 `CONCURRENCY_QUEUE_FULL`，facts 为空时文案改为“当前提问人数较多，请稍后再试”。
+- 知识库过滤补齐两类场景：非全局管理员按本校 `school_id` 命中 SCHOOL 文档；普通用户可通过当前届次所属 `contest_id` 命中只带 contest_id 的 CONTEST 文档。
 
 ## 2026-12-16 - 评审成绩排名导出后端实现
 

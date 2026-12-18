@@ -90,7 +90,7 @@ class AiAssistantOrchestratorTest {
                 """
                 {"segments":[
                   {"kind":"DOC","text":"报名截止时间为 2027 年 1 月 14 日 23:59。","chunk_ids":["c1"]},
-                  {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state"]}
+                  {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state","blocking_reasons"]}
                 ]}
                 """,
                 120, 40, 300
@@ -162,7 +162,7 @@ class AiAssistantOrchestratorTest {
                         """
                         {"segments":[
                           {"kind":"DOC","text":"报名截止时间为 2027 年 1 月 14 日 23:59。","chunk_ids":["c1"]},
-                          {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state"]}
+                          {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state","blocking_reasons"]}
                         ]}
                         """,
                         80, 20, 120
@@ -251,7 +251,7 @@ class AiAssistantOrchestratorTest {
                 new ChatCompletionResult(
                         """
                         {"segments":[
-                          {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state"]}
+                          {"kind":"DB","text":"当前不能报名，原因是报名已截止。","fact_keys":["can_register","register_state","blocking_reasons"]}
                         ]}
                         """,
                         80, 20, 120

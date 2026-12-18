@@ -74,6 +74,11 @@ public class EligibilityCoverageValidator {
         if (!modelFactKeys.contains(EligibilityVerdictBuilder.FACT_REGISTER_STATE)) {
             missing.add(EligibilityVerdictBuilder.FACT_REGISTER_STATE);
         }
+        if (verdict != null && !verdict.canRegister()
+                && verdict.blockingReasons() != null && !verdict.blockingReasons().isEmpty()
+                && !modelFactKeys.contains(EligibilityVerdictBuilder.FACT_BLOCKING_REASONS)) {
+            missing.add(EligibilityVerdictBuilder.FACT_BLOCKING_REASONS);
+        }
         return new CoverageResult(missing.isEmpty(), List.copyOf(missing), conflicts);
     }
 

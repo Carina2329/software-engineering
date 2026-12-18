@@ -6,6 +6,8 @@ import org.springframework.security.concurrent.DelegatingSecurityContextExecutor
 
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -42,5 +44,18 @@ public class AiConfiguration {
         );
         delegate.prestartAllCoreThreads();
         return new DelegatingSecurityContextExecutorService(delegate);
+    }
+
+    /**
+     * 队列等待超时调度器：任务入队 15 秒仍未获得执行机会时，由调度线程直接降级，
+     * 避免请求要等到任务出队后才触发降级。
+     */
+    @Bean(destroyMethod = "shutdownNow")
+    public ScheduledExecutorService aiQueueTimeoutScheduler() {
+        return Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "ai-queue-timeout");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 }

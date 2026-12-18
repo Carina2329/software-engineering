@@ -288,6 +288,12 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
                         .filter(term("scope_type", "EDITION"))
                         .filter(terms("edition_id", stringValues(criteria.getEventIds()))))));
             }
+            // 学校管理员同样需要按本校 school_id 命中 SCHOOL 文档。
+            if (criteria.getViewerSchoolId() != null) {
+                clauses.add(Query.of(q -> q.bool(bool -> bool
+                        .filter(term("scope_type", "SCHOOL"))
+                        .filter(term("school_id", String.valueOf(criteria.getViewerSchoolId()))))));
+            }
             return anyOf(clauses);
         }
         if (criteria != null) {
@@ -303,9 +309,15 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
             }
         }
         if (query.editionId() != null) {
+            // CONTEST 文档可能只带 contest_id、不带 edition_id，需按当前届次所属竞赛命中。
+            List<Query> contestClauses = new ArrayList<>();
+            contestClauses.add(term("edition_id", String.valueOf(query.editionId())));
+            if (query.contestId() != null) {
+                contestClauses.add(term("contest_id", String.valueOf(query.contestId())));
+            }
             clauses.add(Query.of(q -> q.bool(bool -> bool
                     .filter(term("scope_type", "CONTEST"))
-                    .filter(term("edition_id", String.valueOf(query.editionId()))))));
+                    .filter(anyOf(contestClauses)))));
             clauses.add(Query.of(q -> q.bool(bool -> bool
                     .filter(term("scope_type", "EDITION"))
                     .filter(term("edition_id", String.valueOf(query.editionId()))))));

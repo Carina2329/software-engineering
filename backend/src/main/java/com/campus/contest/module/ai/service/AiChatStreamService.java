@@ -33,6 +33,8 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -59,6 +61,7 @@ public class AiChatStreamService {
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final ExecutorService aiExecutor;
+    private final ScheduledExecutorService aiQueueTimeoutScheduler;
     private final EditionService editionService;
     private final AiTeamResolver teamResolver;
 
@@ -106,16 +109,27 @@ public class AiChatStreamService {
         String finalTraceId = traceId;
         long enqueueAt = System.currentTimeMillis();
         AtomicBoolean cancelled = new AtomicBoolean(false);
+        AtomicBoolean started = new AtomicBoolean(false);
         Future<?> future;
         try {
-            future = aiExecutor.submit(() -> run(request, userId, finalTraceId, emitter, cancelled, enqueueAt));
+            future = aiExecutor.submit(() -> run(
+                    request, userId, finalTraceId, emitter, cancelled, started, enqueueAt));
         } catch (RejectedExecutionException rejected) {
             // 有界队列已满：立即降级，避免请求在队列里无限等待。
-            emitRejected(request, userId, finalTraceId, emitter, enqueueAt);
+            emitQueueFull(request, userId, finalTraceId, emitter, enqueueAt);
             return;
         }
+        // 入队后 15 秒仍未获得执行机会，由调度线程直接降级，不再等待任务出队。
+        java.util.concurrent.ScheduledFuture<?> queueTimeout = aiQueueTimeoutScheduler.schedule(() -> {
+            if (started.compareAndSet(false, true)) {
+                cancelled.set(true);
+                future.cancel(true);
+                emitQueueFull(request, userId, finalTraceId, emitter, enqueueAt);
+            }
+        }, Math.max(1L, concurrencyLimiter.queueTimeoutMillis()), TimeUnit.MILLISECONDS);
         emitter.onTimeout(() -> {
             cancelled.set(true);
+            queueTimeout.cancel(false);
             future.cancel(true);
             try {
                 emitter.complete();
@@ -125,10 +139,12 @@ public class AiChatStreamService {
         });
         emitter.onError(error -> {
             cancelled.set(true);
+            queueTimeout.cancel(false);
             future.cancel(true);
         });
         emitter.onCompletion(() -> {
             cancelled.set(true);
+            queueTimeout.cancel(false);
             future.cancel(true);
         });
     }
@@ -139,6 +155,7 @@ public class AiChatStreamService {
             String traceId,
             SseEmitter emitter,
             AtomicBoolean cancelled,
+            AtomicBoolean started,
             long enqueueAt
     ) {
         long taskStart = System.currentTimeMillis();
@@ -146,7 +163,8 @@ public class AiChatStreamService {
         AiTurn turn = null;
         long[] firstByteHolder = {-1L};
         try {
-            if (cancelled.get()) {
+            // 入队超时已由调度线程降级时，任务出队后直接退出。
+            if (!started.compareAndSet(false, true) || cancelled.get()) {
                 return;
             }
             long budget = concurrencyLimiter.queueTimeoutMillis() - (System.currentTimeMillis() - enqueueAt);
@@ -220,9 +238,9 @@ public class AiChatStreamService {
     }
 
     /**
-     * 队列已满时的立即降级：不进入模型，直接返回已核验信息提示。
+     * 队列已满或入队超时的立即降级：不进入模型，facts 为空时只提示稍后再试。
      */
-    private void emitRejected(
+    private void emitQueueFull(
             AiChatRequest request,
             Long userId,
             String traceId,
@@ -235,10 +253,10 @@ public class AiChatStreamService {
                 : UUID.randomUUID().toString();
         AiTurn turn = new AiTurn(
                 traceId, userId, conversationId, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(),
-                null, "当前提问人数较多，先为你展示已核验的规则信息。",
+                null, "当前提问人数较多，请稍后再试。",
                 List.of(), Map.of(), null,
                 new GuardStats(0, 0, 0, 0, 0, false, true, List.of(), 0),
-                false, true, "CONCURRENCY_QUEUE_TIMEOUT", "DEGRADED", null,
+                false, true, "CONCURRENCY_QUEUE_FULL", "DEGRADED", null,
                 properties.getChatModel(), 0, 0, 0,
                 System.currentTimeMillis() - taskStart, System.currentTimeMillis() - taskStart,
                 "[]", "{}", properties.getPromptVersion(), List.of()

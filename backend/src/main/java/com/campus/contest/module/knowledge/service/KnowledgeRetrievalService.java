@@ -4,6 +4,7 @@ import com.campus.contest.ai.client.EmbeddingClient;
 import com.campus.contest.ai.config.AiProperties;
 import com.campus.contest.module.contest.mapper.ContestAccessCriteria;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
+import com.campus.contest.module.contest.service.EditionService;
 import com.campus.contest.module.knowledge.model.KnowledgeRetrievalResult;
 import com.campus.contest.module.knowledge.model.KnowledgeSearchHit;
 import com.campus.contest.module.knowledge.model.KnowledgeSearchQuery;
@@ -36,6 +37,7 @@ public class KnowledgeRetrievalService {
     private final KnowledgeIndexGateway indexGateway;
     private final EmbeddingClient embeddingClient;
     private final ContestAuthorizationService contestAuthorizationService;
+    private final EditionService editionService;
     private final AiProperties properties;
 
     public KnowledgeRetrievalResult retrieve(String query, Long editionId) {
@@ -64,7 +66,8 @@ public class KnowledgeRetrievalService {
         KnowledgeSearchResult searchResult;
         try {
             searchResult = indexGateway.search(
-                    new KnowledgeSearchQuery(query, vector, criteria, editionId, candidateK)
+                    new KnowledgeSearchQuery(query, vector, criteria, editionId,
+                            resolveContestId(editionId), candidateK)
             );
         } catch (Exception exception) {
             log.warn("knowledge retrieval failed: {}", exception.getClass().getSimpleName());
@@ -95,6 +98,25 @@ public class KnowledgeRetrievalService {
             ));
         }
         return new KnowledgeRetrievalResult(chunks, true, coverage, null);
+    }
+
+    /**
+     * 解析当前届次所属竞赛，用于命中只带 contest_id、不带 edition_id 的 CONTEST 文档。
+     */
+    private Long resolveContestId(Long editionId) {
+        if (editionId == null) {
+            return null;
+        }
+        try {
+            var edition = editionService.get(editionId);
+            if (edition == null || edition.contestId() == null || edition.contestId().isBlank()) {
+                return null;
+            }
+            return Long.valueOf(edition.contestId());
+        } catch (Exception exception) {
+            log.warn("resolve contestId failed for edition {}", editionId);
+            return null;
+        }
     }
 
     List<KnowledgeSearchHit> fuse(
