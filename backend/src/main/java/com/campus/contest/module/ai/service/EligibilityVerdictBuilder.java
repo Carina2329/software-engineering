@@ -26,7 +26,7 @@ public class EligibilityVerdictBuilder {
             return new EligibilityVerdict(
                     false,
                     "UNKNOWN",
-                    "当前无法确认报名资格：未获取到资格结果",
+                    "暂时无法确认报名资格",
                     List.of("UNKNOWN"),
                     asOf
             );

@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-18T08:11:11.088Z",
+  "mode": "local-protocol-stub + real backend/MySQL/Redis/Elasticsearch",
+  "purpose": "验证 EP-123 当前 snake_case 请求与 verdict 字段在真实后端运行态生效",
+  "contract_version": "1.12.0",
+  "checks": [
+    {
+      "name": "规则类 SSE（非资格意图）",
+      "request": {
+        "message": "报名截止时间是什么时候？",
+        "edition_id": 1
+      },
+      "http_status": 200,
+      "events": ["meta", "facts", "delta", "done"],
+      "meta_keys": ["trace_id", "conversation_id", "message_id", "model", "prompt_version", "intent", "answer_mode"],
+      "facts_item_keys": ["key", "value", "source", "as_of"],
+      "finish_reason": "OK",
+      "degraded": false,
+      "error_event": null
+    },
+    {
+      "name": "资格类 SSE（ELIGIBILITY 意图）",
+      "request": {
+        "message": "我们队能不能报名？",
+        "edition_id": 1
+      },
+      "http_status": 200,
+      "events": ["meta", "facts", "verdict", "delta", "done"],
+      "verdict_keys": ["headline", "can_register", "register_state", "blocking_reasons", "as_of"],
+      "finish_reason": "OK",
+      "degraded": false,
+      "error_event": null
+    }
+  ],
+  "notes": [
+    "本文件只验证当前代码在运行态的字段命名与 SSE 事件顺序，不等同于 8/8 场景联调或 60 条评测。",
+    "完整 8/8 与 60 条评测的证据见同目录 integration-report.json、degraded-report.json、eval-report-60-local-stub.json；那三份证据抓取于 snake_case 改造之前，请求与 verdict 仍为旧字段，不能作为当前契约的联调证据。",
+    "本次未重跑 60 条的原因：本机数据库只有 edition 1-5 与演示账号，缺少 60 条用例依赖的 edition 12、归档 edition 9、队伍、学校名额与教师指导数据。",
+    "运行环境使用本地协议兼容替身提供 Chat/Embedding，用于验证后端 SSE、引用与资格链路，不代表真实模型回答质量。"
+  ]
+}

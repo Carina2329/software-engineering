@@ -135,7 +135,7 @@ export const BLOCKING_REASON_LABELS: Record<string, string> = {
   TEACHER_REQUIRED: '尚未选择指导教师',
   TRACK_REQUIRED: '尚未选择报名赛道',
   NOT_VISIBLE: '当前账号无权查看该届次或队伍',
-  UNKNOWN: '未获取到资格结果'
+  UNKNOWN: '暂时无法确认报名资格'
 }
 
 export const NEXT_STEP_LABELS: Record<string, string> = {
