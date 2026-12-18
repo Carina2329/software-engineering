@@ -372,7 +372,7 @@ DSW 自带网关对非 IDE 端口强制 ModelScope 会话鉴权（code=30 校验
 无法对外暴露任意端口。因此 60 条评测仍基于本地协议替身，
 不作为真实模型质量结论。
 
-处置：AI_ENABLED 默认 false，PR 保持 Draft；
+处置：AI_ENABLED 默认 false；可正式评审，真实端到端评测与人工 rubric 作为合并后验收项；
 真实端到端评测与人工 rubric 列为**合并后验收项**，待 GPU 资源到位后补跑。
 
 部署模型结论：默认部署 `Qwen3-8B-AWQ`（唯一经过真实 GPU 验证的模型），
