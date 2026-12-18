@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "baseUrl": "http://127.0.0.1:4176",
+  "user": {
+    "id": "1",
+    "username": "admin_demo",
+    "email": "admin_demo@example.edu",
+    "real_name": "演示管理员"
+  },
+  "returnLabel": "返回报名终审",
+  "plainButton": true,
+  "desktopBottomAligned": true,
+  "mobileLeftContentWidth": true,
+  "pageHeaderBackRemoved": true,
+  "screenshots": [
+    "admin-work-history-1280.png",
+    "admin-work-history-375.png"
+  ]
+}
