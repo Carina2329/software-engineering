@@ -3,7 +3,7 @@
 任务名称：作品材料、盲评与评分闭环
 执行方式：罗同学使用 AI 辅助独立完成
 执行人：罗同学
-状态：阶段 0～6 已完成并合并；阶段 7 旧模型清理口径已冻结，待从最新 `develop` 实施；阶段 8 等待阶段 7 完成
+状态：阶段 0～8 已完成并通过验证，等待集成人确认合并
 外部前置任务：无
 来源分支：
 
@@ -12,8 +12,8 @@
 - 阶段 5B：`codex/work-review-stage5b`（PR #81）
 - 阶段 6A：`codex/work-review-stage6a`（PR #85）
 - 阶段 6B：`codex/work-review-stage6b`（PR #86）
-- 阶段 7：从最新 `origin/develop` 创建 `codex/work-review-stage7-cleanup`
-- 阶段 8：阶段 7 验收完成后从最新 `develop` 创建最终回归分支
+- 阶段 7：`codex/work-review-stage7-cleanup`（PR #103）
+- 阶段 8：在阶段 7 分支完成完整回归并提交 Ready PR #103
 
 目标分支：`develop`
 冻结契约：`docs/business/business-core/work-review-scoring-contract.md`
@@ -31,7 +31,7 @@
 
 ## 2. 开始条件
 
-- 阶段 0～6 已完成并合并，阶段 7 可直接从最新 `origin/develop` 开始。
+- 阶段 0～8 已完成并通过验证，等待集成人确认合并；本任务卡保留各阶段范围、验收项与交付记录。
 - 开工前重新执行 `git fetch origin` 并核对最新 `develop`；不得把旧基线提交当作当前基线。
 - 不把其他工作区未提交的 `docker/canal/entrypoint.sh` 带入任务。
 - 本地 MySQL 8、SeaweedFS、后端、前端和校验脚本环境可用；数据库 cleanup 验证必须使用独立测试库。
@@ -717,14 +717,14 @@ work_file.submission_id
 
 ## 6. 当前交付顺序
 
-阶段 0～6 已完成并合并，不再重复实施。当前顺序：
+阶段 0～8 已完成并通过验证，等待集成人确认合并。当前交付记录：
 
-1. 确认本任务卡已合入 `develop`。
-2. 罗重新同步最新 `origin/develop`，创建 `codex/work-review-stage7-cleanup`。
-3. 先修复阶段 0、阶段 1 和 business-core 等过期校验脚本，使其在 cleanup 前能通过当前基线。
-4. 完成阶段 7 的旧代码、旧实体字段、旧前端组件和旧类型清理，再运行构建和后端完整测试。
-5. 按冻结顺序完成旧实例下线确认、备份、预检、最后一次幂等回填、历史 URL 独立校验和隔离 MySQL 8 cleanup。
-6. 验证 cleanup 结果、业务行保留、新接口和受影响页面；更新数据库文档和 OpenAPI 有效表数量，并重跑适用校验脚本。
-7. 进入阶段 8，执行完整回归并提交 Ready PR，包含实际命令、退出码、测试结果、清理证据和未解决风险。
+1. 本任务卡已合入 `develop`。
+2. 已重新同步最新 `origin/develop`，创建 `codex/work-review-stage7-cleanup`。
+3. 已修复阶段 0、阶段 1 和 business-core 等过期校验脚本，使其在 cleanup 前通过当前基线。
+4. 已完成阶段 7 的旧代码、旧实体字段、旧前端组件和旧类型清理，并完成构建与后端完整测试。
+5. 已按冻结顺序完成旧实例下线确认、备份、预检、最后一次幂等回填、历史 URL 独立校验和隔离 MySQL 8 cleanup。
+6. 已验证 cleanup 结果、业务行保留、新接口和受影响页面；已更新数据库文档、OpenAPI 有效表数量并重跑适用校验脚本。
+7. 阶段 8 已完成完整回归并提交 Ready PR #103，包含实际命令、退出码、测试结果、清理证据和未解决风险；等待集成人最终确认合并。
 
 未经集成人确认，不直接合并公共分支。任何阶段发现需要扩大清理范围、删除业务数据或修改业务规则的情况，立即停止并反馈。

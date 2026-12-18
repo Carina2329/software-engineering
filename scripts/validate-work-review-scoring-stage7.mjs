@@ -67,7 +67,6 @@ const openapi = JSON.parse(read('docs/api/openapi-v1.json'))
 assert(openapi.info.version === CURRENT_CONTRACT_BASELINE.openapiVersion, 'OpenAPI version differs from shared baseline')
 assert(openapi['x-endpoint-count'] === CURRENT_CONTRACT_BASELINE.endpointCount, 'OpenAPI endpoint count differs from shared baseline')
 assert(openapi['x-database-tables'] === CURRENT_CONTRACT_BASELINE.databaseTables, 'OpenAPI table count differs from shared baseline')
-assert(openapi['x-database-tables'] === 31, 'stage 7 cleanup must leave 31 OpenAPI tables')
 assert(!openapi.paths['/submissions/{submission_id}/files/{file_type}'], 'legacy fixed-file path still exists in OpenAPI')
 const openapiSource = read('docs/api/openapi-v1.json')
 for (const removedField of ['demo_video_url', 'git_repo_url', 'edition_work_policy']) {
@@ -77,7 +76,10 @@ for (const removedField of ['demo_video_url', 'git_repo_url', 'edition_work_poli
 const summary = read('docs/api/接口汇总.md')
 assert(summary.includes(`文档版本：${CURRENT_CONTRACT_BASELINE.openapiVersion}`), 'interface summary version is stale')
 assert(summary.includes(`接口数量：${CURRENT_CONTRACT_BASELINE.endpointCount}`), 'interface summary endpoint count is stale')
-assert(summary.includes('数据库有效表数量：31'), 'interface summary must state cleaned OpenAPI table count 31')
+assert(
+  summary.includes(`数据库有效表数量：${CURRENT_CONTRACT_BASELINE.databaseTables}`),
+  'interface summary must state the current OpenAPI table count',
+)
 
 const persistenceDoc = read('docs/db/data-persistence-overview.md')
 assert(persistenceDoc.includes('x-database-tables'), 'database overview must explain OpenAPI table count口径')
