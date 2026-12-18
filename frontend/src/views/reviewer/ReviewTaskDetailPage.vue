@@ -206,12 +206,30 @@ const readOnlyReason = computed(() => {
   }
   return ''
 })
-const deadlineStatus = computed(() => {
+const hasSavedReviewContent = computed(() => Boolean(
+  detail.value
+  && (
+    detail.value.scores.length > 0
+    || Boolean(detail.value.comment?.trim())
+  )
+))
+const statusSummaryLabel = computed(() => {
+  if (!detail.value) return ''
+  return REVIEW_ASSIGNMENT_STATUS_LABELS[detail.value.status]
+})
+const readOnlyNoticeTitle = computed(() => {
   if (!detail.value) return ''
   if (isSubmitted.value) return '评分已确认'
   if (afterPublishStart.value) return '评分已截止'
-  if (beforeReviewStart.value) return '尚未开始评分'
-  return '评分进行中'
+  if (beforeReviewStart.value) return '评分尚未开始'
+  return '只读查看'
+})
+const footerStateTitle = computed(() => {
+  if (dirty.value) return '有未保存修改'
+  if (isSubmitted.value) return '评分已确认'
+  if (!hasSavedReviewContent.value) return '尚未填写评分'
+  if (!writable.value) return '当前仅可查看'
+  return '当前修改已保存'
 })
 const shouldWarnUnsavedDeadline = computed(() => (
   dirty.value && !isSubmitted.value && afterPublishStart.value
@@ -688,10 +706,7 @@ function backToTasks(): void {
       eyebrow="盲评任务"
       :title="detailTitle"
       :subtitle="detailSubtitle"
-      back-label="返回评审任务"
-      show-back
       sticky
-      @back="backToTasks"
     >
       <div v-if="detail" class="header-tags">
         <StatusTag
@@ -700,6 +715,9 @@ function backToTasks(): void {
         />
         <StatusTag :label="`第 ${detail.version_no} 版`" tone="info" effect="plain" />
       </div>
+      <template #actions>
+        <el-button type="primary" @click="backToTasks">返回任务列表</el-button>
+      </template>
     </PageHeader>
 
     <PageState
@@ -715,7 +733,7 @@ function backToTasks(): void {
       :description="loadError || '评审任务可能已取消，或当前账号无权查看。'"
     >
       <template #actions>
-        <el-button type="primary" @click="backToTasks">返回评审任务</el-button>
+        <el-button type="primary" @click="backToTasks">返回任务列表</el-button>
       </template>
     </PageState>
 
@@ -752,7 +770,7 @@ function backToTasks(): void {
           <strong>评审任务已不可用</strong>
           <p>{{ actionError }}</p>
         </div>
-        <el-button @click="backToTasks">返回评审任务</el-button>
+        <el-button @click="backToTasks">返回任务列表</el-button>
       </div>
 
       <div
@@ -788,7 +806,7 @@ function backToTasks(): void {
         :type="shouldWarnUnsavedDeadline ? 'warning' : 'info'"
         :closable="false"
         show-icon
-        :title="deadlineStatus"
+        :title="readOnlyNoticeTitle"
         :description="readOnlyReason"
       />
 
@@ -808,7 +826,7 @@ function backToTasks(): void {
           </div>
           <div>
             <span>当前状态</span>
-            <strong>{{ deadlineStatus }}</strong>
+            <strong>{{ statusSummaryLabel }}</strong>
           </div>
         </header>
 
@@ -1035,11 +1053,12 @@ function backToTasks(): void {
 
             <footer class="score-footer">
               <div class="score-state" aria-live="polite">
-                <strong>
-                  {{ dirty ? '有未保存修改' : isSubmitted ? '评分已确认' : '当前修改已保存' }}
-                </strong>
+                <strong>{{ footerStateTitle }}</strong>
                 <p v-if="hasInvalidScores">
                   有评分格式不正确，请按提示修正后再保存。
+                </p>
+                <p v-else-if="writable && !allDimensionsScored && !hasSavedReviewContent && !hasAnyLocalContent">
+                  尚未填写评分；可先完成一个或多个维度并保存进度。
                 </p>
                 <p v-else-if="writable && !allDimensionsScored">
                   还差 {{ Math.max(dimensions.length - completedDimensionCount, 0) }} 个维度；可先保存已填写内容。
@@ -1083,9 +1102,6 @@ function backToTasks(): void {
                   @click="handleConfirm"
                 >
                   确认评分
-                </el-button>
-                <el-button v-else type="primary" @click="backToTasks">
-                  返回评审任务
                 </el-button>
               </div>
             </footer>

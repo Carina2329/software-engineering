@@ -257,7 +257,13 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 .filter(r -> statusValue == null || r.getStatus().equals(statusValue))
                 .filter(r -> admin || r.getReviewerId().equals(userId))
                 .toList());
-        applyAssignmentSort(filtered, sort);
+        if (admin || trim(sort) != null) {
+            applyAssignmentSort(filtered, sort);
+        } else {
+            filtered.sort(Comparator.comparingInt(ReviewAssignmentDO::getStatus)
+                    .thenComparing(ReviewAssignmentDO::getCreatedAt,
+                            Comparator.nullsLast(Comparator.reverseOrder())));
+        }
         int from = Math.min((page - 1) * size, filtered.size());
         int to = Math.min(from + size, filtered.size());
         List<ReviewVos.AssignmentItemVO> items = filtered.subList(from, to).stream()

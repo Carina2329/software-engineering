@@ -39,12 +39,13 @@ public class FileAccessGuardImpl implements FileAccessGuard {
     private static final String SCOPE_TEAM = "TEAM";
     private static final String SCOPE_GUIDED = "GUIDED";
     private static final String SCOPE_ASSIGNED = "ASSIGNED";
+    private static final String ANONYMOUS_PREFIX = "盲评附件-";
 
     private final FileAccessScopeMapper fileAccessScopeMapper;
     private final ContestAuthorizationService contestAuthorizationService;
 
     @Override
-    public void requireDownloadable(FileDO file) {
+    public String requireDownloadable(FileDO file) {
         if (file == null || Integer.valueOf(1).equals(file.getDeleted())) {
             throw notFound();
         }
@@ -57,39 +58,67 @@ public class FileAccessGuardImpl implements FileAccessGuard {
         long formalReferences = fileAccessScopeMapper.countFormalReferences(file.getId());
         if (draftReferences > 0 && formalReferences == 0) {
             if (Objects.equals(userId, file.getUploaderId())) {
-                return;
+                return originalName(file);
             }
             log.debug("草稿文件仅上传队长可下载：fileId={}, userId={}", file.getId(), userId);
             throw notFound();
         }
         if (Objects.equals(userId, file.getUploaderId())) {
-            return;
+            return originalName(file);
         }
         if (formalReferences == 0) {
             if (isAdminOrAll(current)) {
-                return;
+                return originalName(file);
             }
             throw notFound();
         }
         if (isAdminOrAll(current)) {
-            return;
+            return originalName(file);
         }
         if (canManageFormalWork(file.getId())) {
-            return;
+            return originalName(file);
         }
         if (hasScope(current, SCOPE_TEAM) && fileAccessScopeMapper.countTeamAccess(file.getId(), userId) > 0) {
-            return;
+            return originalName(file);
         }
         if (hasScope(current, SCOPE_GUIDED) && fileAccessScopeMapper.countGuidedAccess(file.getId(), userId) > 0) {
-            return;
+            return originalName(file);
         }
         if (hasScope(current, SCOPE_ASSIGNED)
                 && fileAccessScopeMapper.countAssignedAccess(file.getId(), userId) > 0) {
-            return;
+            return anonymousName(file);
         }
         log.debug("文件数据范围校验未通过：fileId={}, userId={}, scopes={}",
                 file.getId(), userId, current.dataScopes());
         throw notFound();
+    }
+
+    private String originalName(FileDO file) {
+        String original = file.getOriginalName();
+        return original == null || original.isBlank() ? "download" : original;
+    }
+
+    private String anonymousName(FileDO file) {
+        String id = file.getId() == null ? "unknown" : String.valueOf(file.getId());
+        return ANONYMOUS_PREFIX + id + extension(file.getMimeType());
+    }
+
+    private String extension(String mimeType) {
+        if (mimeType == null) return ".bin";
+        return switch (mimeType.toLowerCase()) {
+            case "application/pdf" -> ".pdf";
+            case "application/msword" -> ".doc";
+            case "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> ".docx";
+            case "application/vnd.ms-excel" -> ".xls";
+            case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> ".xlsx";
+            case "application/vnd.ms-powerpoint" -> ".ppt";
+            case "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> ".pptx";
+            case "application/zip" -> ".zip";
+            case "image/png" -> ".png";
+            case "image/jpeg" -> ".jpg";
+            case "text/plain" -> ".txt";
+            default -> ".bin";
+        };
     }
 
     private boolean isAdminOrAll(AuthenticatedUser current) {

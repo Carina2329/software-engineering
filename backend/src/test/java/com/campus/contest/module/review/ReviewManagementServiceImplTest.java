@@ -22,6 +22,7 @@ import com.campus.contest.module.review.mapper.ReviewAssignmentMapper;
 import com.campus.contest.module.review.mapper.ReviewRubricMapper;
 import com.campus.contest.module.review.mapper.ReviewScoreMapper;
 import com.campus.contest.module.review.service.impl.ReviewManagementServiceImpl;
+import com.campus.contest.module.review.vo.ReviewVos;
 import com.campus.contest.module.system.dto.AuthorizationSnapshot;
 import com.campus.contest.module.system.service.AuthorizationSnapshotService;
 import com.campus.contest.module.work.entity.EditionWorkConfigDO;
@@ -440,6 +441,25 @@ class ReviewManagementServiceImplTest {
                     assertThat(item.publishStart()).isEqualTo(
                             NOW.plusDays(1).atOffset(java.time.ZoneOffset.ofHours(8)));
                 });
+    }
+
+    @Test
+    @DisplayName("EP-055 评委默认待办优先，已取消任务排最后")
+    void reviewerDefaultOrderPutsActionableTasksBeforeCancelled() {
+        when(snapshotService.loadRequired(USER)).thenReturn(snapshot("REVIEWER"));
+        List<ReviewAssignmentDO> rows = new ArrayList<>();
+        for (int status : List.of(CANCELLED, PENDING, SUBMITTED, IN_PROGRESS)) {
+            ReviewAssignmentDO row = assignment(100L + status, USER, status);
+            row.setEditionId(EDITION);
+            rows.add(row);
+        }
+        when(assignmentMapper.selectByReviewer(USER)).thenReturn(rows);
+
+        var result = service.listAssignments(null, null, null, 1, 20, null);
+
+        assertThat(result.items())
+                .extracting(ReviewVos.AssignmentItemVO::status)
+                .containsExactly("PENDING", "IN_PROGRESS", "SUBMITTED", "CANCELLED");
     }
 
     @Test

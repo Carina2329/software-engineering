@@ -153,17 +153,13 @@ function openTask(task: ReviewAssignmentItem): void {
       eyebrow="评委工作台"
       title="评审任务"
       subtitle="查看分配给当前账号的匿名评审任务，在截止前完成评分并最终确认。"
-      back-label="返回首页"
-      show-back
       sticky
-      @back="router.push('/')"
     >
       <StatusTag v-if="loaded && !loadError" :label="`共 ${total} 项`" tone="info" effect="plain" />
     </PageHeader>
 
     <FilterPanel
       title="筛选任务"
-      description="筛选条件会保留在地址栏，刷新或前进、后退后仍可恢复。"
       :loading="loading"
     >
       <div class="status-field">
@@ -520,23 +516,44 @@ function openTask(task: ReviewAssignmentItem): void {
 
   .task-list-card__header,
   .task-list-card__footer {
-    padding: var(--space-4);
+    padding: var(--space-3) var(--space-4);
   }
 
   .task-row {
     grid-template-columns: 1fr;
-    gap: var(--space-4);
-    padding: var(--space-5) var(--space-4);
+    gap: var(--space-3);
+    padding: var(--space-4);
   }
 
   .task-row__meta {
     grid-column: auto;
     grid-row: auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
   }
 
   .task-row__meta div:first-child {
+    grid-column: auto;
+  }
+
+  .task-row__meta div:nth-child(3):last-child {
     grid-column: 1 / -1;
+  }
+
+  .task-row__meta div {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .task-row__context {
+    margin-bottom: var(--space-1);
+  }
+
+  .task-row__main h3 {
+    font-size: var(--font-size-base);
+  }
+
+  .task-row__status {
+    margin-top: var(--space-2);
   }
 
   .task-row__action,
@@ -556,16 +573,6 @@ function openTask(task: ReviewAssignmentItem): void {
 
   .pager :deep(.el-button) {
     width: 100%;
-  }
-}
-
-@media (max-width: 420px) {
-  .task-row__meta {
-    grid-template-columns: 1fr;
-  }
-
-  .task-row__meta div:first-child {
-    grid-column: auto;
   }
 }
 </style>
