@@ -113,10 +113,20 @@ BEGIN
     'unsupported_work_file_type',
     'work_file',
     CAST(wf.id AS CHAR),
-    CONCAT('submission_id=', wf.submission_id, ', file_type=', COALESCE(CAST(wf.file_type AS CHAR), 'NULL'))
+    CONCAT(
+      'submission_id=', COALESCE(CAST(wf.submission_id AS CHAR), 'NULL'),
+      ', file_type=', COALESCE(CAST(wf.file_type AS CHAR), 'NULL')
+    )
   FROM work_file wf
-  WHERE wf.file_type IS NULL
-     OR wf.file_type NOT IN (1, 2);
+  WHERE (
+      wf.submission_id IS NOT NULL
+      OR wf.file_type IS NOT NULL
+    )
+    AND (
+      wf.submission_id IS NULL
+      OR wf.file_type IS NULL
+      OR wf.file_type NOT IN (1, 2)
+    );
 
   INSERT INTO work_review_scoring_preflight_violations
   SELECT
@@ -125,6 +135,8 @@ BEGIN
     CONCAT(wf.submission_id, ':', wf.file_type),
     CONCAT('mapping_count=', COUNT(*))
   FROM work_file wf
+  WHERE wf.submission_id IS NOT NULL
+    AND wf.file_type IS NOT NULL
   GROUP BY wf.submission_id, wf.file_type
   HAVING COUNT(*) > 1;
 
@@ -135,6 +147,7 @@ BEGIN
     CONCAT(wf.submission_id, ':', wf.file_id),
     CONCAT('mapping_count=', COUNT(*))
   FROM work_file wf
+  WHERE wf.submission_id IS NOT NULL
   GROUP BY wf.submission_id, wf.file_id
   HAVING COUNT(*) > 1;
 
@@ -146,7 +159,8 @@ BEGIN
     CONCAT('submission_id=', wf.submission_id)
   FROM work_file wf
   LEFT JOIN work_submission ws ON ws.id = wf.submission_id
-  WHERE ws.id IS NULL;
+  WHERE wf.submission_id IS NOT NULL
+    AND ws.id IS NULL;
 
   INSERT INTO work_review_scoring_preflight_violations
   SELECT

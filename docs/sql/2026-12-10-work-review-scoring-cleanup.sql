@@ -2,11 +2,14 @@
 -- 版本：1.0.0（2026-12-10）
 -- 执行时机：阶段 7，确认后端和前端已完全停止读写旧模型后执行。
 -- 安全规则：
---   1. 清理前重新验证全部 work_file 均映射到动态材料快照。
+--   1. 清理前依次执行 preflight、最后一次幂等 backfill，以及独立的
+--      2026-12-19-work-review-scoring-legacy-url-integrity.sql 校验。
+--      cleanup 自身的检查只验证动态材料映射，不代替历史 URL 内容完整性校验。
 --   2. 不删除 work_submission、work_submission_material、work_file、
 --      file、review_rubric、review_assignment 或 review_score 业务行。
 --   3. 只移除已停用的旧字段、旧约束和 edition_work_policy 表。
 --   4. DDL 会隐式提交，执行前必须完成数据库备份。
+--   5. cleanup 是旧模型兼容窗口的终点；执行后不能再运行依赖旧列或旧表的 backfill。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';

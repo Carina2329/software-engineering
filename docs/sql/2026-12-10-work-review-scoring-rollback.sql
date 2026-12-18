@@ -4,7 +4,9 @@
 -- 安全规则：
 --   1. 新动态模型已经产生新业务数据时中止，不自动丢弃数据。
 --   2. 旧 work_file.submission_id/file_type 保留至最终清理，可无损恢复旧唯一约束。
---   3. 回滚不删除 work_submission、work_file 或 file 业务行。
+--   3. 本脚本只适用于阶段 7 cleanup 之前的兼容窗口；cleanup 后旧列已移除，
+--      应通过数据库备份恢复或前向修复处理，不得再依赖本回滚脚本。
+--   4. 回滚不删除 work_submission、work_file 或 file 业务行。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
