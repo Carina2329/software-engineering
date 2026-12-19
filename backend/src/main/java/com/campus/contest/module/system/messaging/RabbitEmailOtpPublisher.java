@@ -4,6 +4,7 @@ import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.system.service.EmailOtpChallengeStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -17,7 +18,8 @@ import java.util.regex.Pattern;
 /**
  * C 负责的 OTP 异步发布器。
  *
- * <p>只有 RabbitMQ publisher confirm 成功后才返回；失败时调用 B 提供的原子回滚能力。</p>
+ * <p>只有 RabbitMQ publisher confirm 成功且消息未被退回后才返回；
+ * 失败时调用 B 提供的原子回滚能力。</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -61,15 +63,16 @@ public class RabbitEmailOtpPublisher implements EmailOtpPublisher {
         );
         CorrelationData correlationData = new CorrelationData(command.challengeId());
         try {
-            MessagePostProcessor expiration = rabbitMessage -> {
+            MessagePostProcessor messageProperties = rabbitMessage -> {
                 rabbitMessage.getMessageProperties().setExpiration(String.valueOf(messageTtlMs));
+                rabbitMessage.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
                 return rabbitMessage;
             };
-            rabbitTemplate.convertAndSend(exchange, routingKey, message, expiration, correlationData);
+            rabbitTemplate.convertAndSend(exchange, routingKey, message, messageProperties, correlationData);
             CorrelationData.Confirm confirm = correlationData.getFuture()
                     .get(confirmTimeoutMs, TimeUnit.MILLISECONDS);
-            if (!confirm.isAck()) {
-                throw new IllegalStateException("publisher confirm rejected");
+            if (!confirm.isAck() || correlationData.getReturned() != null) {
+                throw new IllegalStateException("publisher confirm rejected or message returned");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
