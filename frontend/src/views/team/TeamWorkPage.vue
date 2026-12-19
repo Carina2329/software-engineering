@@ -452,7 +452,23 @@ async function viewVersion(id: string): Promise<void> {
 }
 
 function back(): void {
-  void router.push(`/teams/${encodeURIComponent(teamId.value)}`)
+  const from = routeText(route.query.from)
+  const editionId = routeText(route.query.edition_id)
+  const query = from === 'edition' && editionId
+    ? { from: 'edition', edition_id: editionId }
+    : from === 'teams'
+      ? { from: 'teams' }
+      : undefined
+  void router.push({
+    name: 'team-detail',
+    params: { teamId: teamId.value },
+    query,
+  })
+}
+
+function routeText(value: unknown): string {
+  if (Array.isArray(value)) return String(value[0] ?? '')
+  return typeof value === 'string' ? value : ''
 }
 
 function handleFileOperationBusy(value: boolean): void {

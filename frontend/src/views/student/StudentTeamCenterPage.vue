@@ -45,6 +45,9 @@ let requestSequence = 0
 
 const editionId = computed(() => routeText(route.query.edition_id))
 const canCreate = computed(() => hasPermission('team:create'))
+const pageTitle = computed(() => (
+  editionId.value ? '我在本届的队伍' : '我的参赛队伍'
+))
 const pageEyebrow = computed(() => {
   if (!editionId.value || !edition.value) return ''
   const contestName = contest.value?.contest_name
@@ -76,10 +79,21 @@ function teamActionLabel(status: TeamStatus): string {
 }
 
 function openTeam(teamId: string): void {
-  void router.push({
-    name: 'team-detail',
-    params: { teamId },
-  })
+  void router.push(teamDetailRoute(teamId))
+}
+
+function teamDetailRoute(teamId: string) {
+  return editionId.value
+    ? {
+        name: 'team-detail' as const,
+        params: { teamId },
+        query: { from: 'edition', edition_id: editionId.value },
+      }
+    : {
+        name: 'team-detail' as const,
+        params: { teamId },
+        query: { from: 'teams' },
+      }
 }
 
 function backToEdition(): void {
@@ -110,10 +124,7 @@ async function submitCreate(): Promise<void> {
       idempotencyKey.value,
     )
     dialogVisible.value = false
-    await router.push({
-      name: 'team-detail',
-      params: { teamId: result.id },
-    })
+    await router.push(teamDetailRoute(result.id))
   } catch (error) {
     teamNameError.value = safeError(error, '创建队伍失败，请稍后重试。')
   } finally {
@@ -184,7 +195,7 @@ onMounted(async () => {
   <div class="student-team-page">
     <PageHeader
       :eyebrow="pageEyebrow"
-      title="我的参赛队伍"
+      :title="pageTitle"
       :subtitle="pageSubtitle"
     >
       <template #actions>

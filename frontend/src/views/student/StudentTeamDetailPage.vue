@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MemberEditor from '../../components/team/MemberEditor.vue'
 import RegistrationSubmitPanel from '../../components/team/RegistrationSubmitPanel.vue'
@@ -39,6 +39,7 @@ const props = defineProps<{
   teamId: string
 }>()
 
+const route = useRoute()
 const router = useRouter()
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
 
@@ -98,6 +99,13 @@ const pageSubtitle = computed(() => (
     ? `${detail.value.team_code} · ${detail.value.member_count} 名成员`
     : ''
 ))
+const returnToEdition = computed(() => (
+  routeText(route.query.from) === 'edition'
+  && Boolean(routeText(route.query.edition_id) || detail.value?.edition_id)
+))
+const backLabel = computed(() => (
+  returnToEdition.value ? '返回本届队伍' : '返回我的队伍'
+))
 const originalMemberSnapshot = computed(() => JSON.stringify(
   members.value
     .filter((member) => !member.is_leader)
@@ -123,6 +131,11 @@ const dirty = computed(() => Boolean(
 function safeError(error: unknown, fallback: string): string {
   const message = getTeamErrorMessage(error, fallback)
   return /系统内部错误|50000|系统异常/.test(message) ? fallback : message
+}
+
+function routeText(value: unknown): string {
+  if (Array.isArray(value)) return String(value[0] ?? '')
+  return typeof value === 'string' ? value : ''
 }
 
 function normalizeMember(member: TeamMemberInput): TeamMemberInput {
@@ -354,16 +367,27 @@ function openWork(): void {
   void router.push({
     name: 'team-work',
     params: { teamId: detail.value.id },
+    query: returnToEdition.value
+      ? {
+          from: 'edition',
+          edition_id: routeText(route.query.edition_id) || detail.value.edition_id,
+        }
+      : { from: 'teams' },
   })
 }
 
 function backToTeams(): void {
-  void router.push({
-    name: 'teams',
-    query: detail.value
-      ? { edition_id: detail.value.edition_id }
-      : undefined,
-  })
+  if (returnToEdition.value) {
+    const editionId = routeText(route.query.edition_id) || detail.value?.edition_id
+    if (editionId) {
+      void router.push({
+        name: 'teams',
+        query: { edition_id: editionId },
+      })
+      return
+    }
+  }
+  void router.push({ name: 'teams' })
 }
 
 function handleBeforeUnload(event: BeforeUnloadEvent): void {
@@ -443,7 +467,7 @@ onBeforeUnmount(() => {
         >
           撤回报名
         </el-button>
-        <el-button plain @click="backToTeams">返回队伍列表</el-button>
+        <el-button plain @click="backToTeams">{{ backLabel }}</el-button>
       </template>
     </PageHeader>
 
@@ -469,7 +493,7 @@ onBeforeUnmount(() => {
       description="队伍可能已不存在，或当前账号无权查看。"
     >
       <template #actions>
-        <el-button @click="backToTeams">返回队伍列表</el-button>
+        <el-button @click="backToTeams">{{ backLabel }}</el-button>
       </template>
     </PageState>
 
