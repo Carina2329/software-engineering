@@ -50,6 +50,26 @@ export interface TeacherWorkEditionList {
   total: number
 }
 
+export interface StudentTeamItem {
+  team_id: string
+  team_name: string
+  team_code: string
+  status: TeamStatus
+  member_count: number
+  edition_id: string
+  edition_name: string
+  year: number
+  edition_status: EditionStatus
+  contest_id: string
+  contest_name: string
+  track_name: string | null
+}
+
+export interface StudentTeamList {
+  items: StudentTeamItem[]
+  total: number
+}
+
 export interface TeamCreateRequest { team_name: string; version?: number }
 export interface TeamCreateResult { id: string; team_code: string; status: TeamStatus; leader_member_id: string }
 export interface EncryptedPayload { iv: string; ciphertext: string }

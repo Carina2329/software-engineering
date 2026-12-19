@@ -534,7 +534,6 @@ function ensureMaterialUrlFields(): void {
     <section class="editor-section">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">作品内容</p>
           <h2>作品内容</h2>
           <p>{{ submission.track_name_snapshot }} · {{ modeLabel }}</p>
         </div>
@@ -654,7 +653,6 @@ function ensureMaterialUrlFields(): void {
     <section class="editor-section">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">提交材料</p>
           <h2>作品材料</h2>
           <p>{{ WORK_MATERIAL_COPY.saveHint }}</p>
         </div>
@@ -825,14 +823,6 @@ function ensureMaterialUrlFields(): void {
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
-}
-
-.section-heading .eyebrow {
-  margin: 0 0 var(--space-1);
-  color: var(--color-primary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: .14em;
 }
 
 .two-column,

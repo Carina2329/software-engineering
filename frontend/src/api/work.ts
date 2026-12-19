@@ -43,22 +43,27 @@ export const SMALL_FILE_UPLOAD_THRESHOLD = 20 * 1024 * 1024
 export const createWorkIdempotencyKey = (): string => crypto.randomUUID()
 
 export const getWorkErrorMessage = (error: unknown, fallback = '作品操作失败'): string => {
+  const sanitize = (message: string): string => (
+    /系统内部错误|50000|系统异常|internal server error|request failed|network error/i.test(message)
+      ? fallback
+      : message
+  )
   if (error instanceof ApiError) {
     if (error.status === 401) return '登录状态已失效，请重新登录'
-    if (error.status === 403) return error.message || '当前账号无权执行该操作'
-    if (error.status === 404) return error.message || '作品或附件不存在，或不在可见范围内'
+    if (error.status === 403) return sanitize(error.message || '当前账号无权执行该操作')
+    if (error.status === 404) return sanitize(error.message || '作品或附件不存在，或不在可见范围内')
     if (error.status === 429) return '操作过于频繁，请稍后再试'
     if (error.status === 503) return '服务暂时不可用，请稍后重试'
     if (error.status === 409) {
       if (error.code === 40002) return '请求正在处理中，请勿重复提交'
-      return error.message || '作品状态或数据版本已变化，请刷新后重试'
+      return sanitize(error.message || '作品状态或数据版本已变化，请刷新后重试')
     }
-    if (error.status === 400) return error.message || '请检查作品填写内容'
+    if (error.status === 400) return sanitize(error.message || '请检查作品填写内容')
   }
   if (error instanceof UploadAbortedError || error instanceof UploadStillMergingError) {
     return error.message
   }
-  return getApiErrorMessage(error, fallback)
+  return sanitize(getApiErrorMessage(error, fallback))
 }
 
 export const getStudentWorkPolicy = (editionId: string): Promise<StudentWorkPolicy> =>

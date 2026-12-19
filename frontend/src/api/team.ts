@@ -19,6 +19,7 @@ import type {
   TeamRegistrationSubmitRequest,
   TeamRegistrationSubmitResult,
   TeamRegistrationWithdrawResult,
+  StudentTeamList,
   TeacherWorkEditionList,
   TeamUpdateRequest,
   TeamVersionResult,
@@ -58,6 +59,8 @@ export const listTeams = (editionId: string, params: TeamPageQuery): Promise<Tea
   get(`/editions/${encodeURIComponent(editionId)}/teams`, { params })
 export const listTeacherWorkEditions = (): Promise<TeacherWorkEditionList> =>
   get('/teachers/me/work-editions')
+export const listStudentTeams = (): Promise<StudentTeamList> =>
+  get('/students/me/teams')
 export const listAvailableTeachers = (editionId: string, params: AvailableTeacherQuery): Promise<AvailableTeacherPage> =>
   get(`/editions/${encodeURIComponent(editionId)}/available-teachers`, { params })
 export const listApprovalTeachers = (editionId: string, params: AvailableTeacherQuery): Promise<AvailableTeacherPage> =>
