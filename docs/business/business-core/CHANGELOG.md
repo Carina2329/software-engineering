@@ -1,5 +1,14 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-19 - 清理未使用占位表与未实现接口
+
+- 逐项核对后端实体、Mapper、Service、Controller、前端调用、测试和接口契约，确认 `ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal` 4 张初始领域占位表没有被当前项目使用；本机 `contest_db` 中这 4 张表也均为 0 行。
+- 从 `docs/sql/2026-11-08-contest-db-base.sql` 删除上述 4 张表，新增 `docs/sql/2026-12-19-remove-unused-placeholder-tables.sql`：仅当 4 张表全部为空时删除，任一张非空即以 SQLSTATE `45000` 中止并保留全部数据，脚本可重复执行。
+- 历史兼容表 `team_registration_attachment` 不纳入清理；`docs/api/openapi-v1.json` 与接口汇总继续保留其历史兼容边界说明。
+- 从当前 OpenAPI 与接口汇总删除没有 Controller 和调用方的 EP-006 `POST /users`、EP-042 `GET /submissions/{submission_id}/prechecks`、EP-043 `POST /submissions/{submission_id}/prechecks`、EP-044 `GET /prechecks/{precheck_id}`；历史归档不改。
+- OpenAPI 与接口汇总升级到 `1.14.0`，当前接口数由 107 调整为 103；有效表口径仍为 31，因为本次清理的 4 张表原本不属于有效表计数。
+- 增加契约静态校验，确保基础 SQL 不再创建 4 张占位表、旧库清理脚本包含空表保护、当前 OpenAPI 和接口汇总不再列出 4 个未实现接口。
+
 ## 2026-12-19 - 学生端队伍、报名与作品工作区体验整改
 
 - 新增只读 EP-124 查询当前学生本人的全部参赛队伍，返回队伍、成员数、竞赛、届次、赛道与状态；仅允许具备 `team:list` 的当前账号访问，数据范围固定为 `SELF`，只查询本人作为队长的未删除队伍，不改变既有队伍与报名规则。

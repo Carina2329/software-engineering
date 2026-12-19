@@ -450,7 +450,7 @@ EP-060～EP-066
 
 - 历史 OpenAPI 和接口汇总归档保持原样。
 - 不重编号、不复用 `EP-060～EP-066`。
-- 不删除 `result_publication`、`appeal` 数据库表。
+- 本任务不删除 `result_publication`、`appeal` 数据库表；2026-12-19 经单独复核确认当前项目无代码和业务调用后，已由清理任务从新库建表脚本移除，旧库仅在表为空时由 `2026-12-19-remove-unused-placeholder-tables.sql` 删除。
 - 不创建这两张表的 Entity、Mapper、Service 或 Controller。
 - 后续数据库清理必须另立任务并由人工确认。
 
