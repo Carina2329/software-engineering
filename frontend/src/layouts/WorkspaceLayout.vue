@@ -15,9 +15,6 @@ const route = useRoute()
 const { auth, role, roleLabel } = useWorkspaceRole()
 const loggingOut = ref(false)
 
-// 公共导航对所有角色使用同一宽度基准；管理员角色首页保留宽版内容宽度。
-const isAdminArea = computed(() => role.value === 'ADMIN')
-
 const navItems = computed(() => buildWorkspaceNavItems(
   role.value,
   auth.can,
@@ -53,7 +50,7 @@ async function handleUserCommand(command: string): Promise<void> {
 </script>
 
 <template>
-  <div class="workspace-shell" :class="{ 'is-admin-area': isAdminArea }">
+  <div class="workspace-shell">
     <header class="workspace-header">
       <div class="workspace-header__inner">
         <button class="workspace-brand" type="button" aria-label="返回首页" @click="router.push('/')">
@@ -127,10 +124,6 @@ async function handleUserCommand(command: string): Promise<void> {
   min-height: 68px;
   margin: 0 auto;
   padding: 0 var(--space-6);
-}
-
-.workspace-shell.is-admin-area :deep(.role-home) {
-  width: min(1680px, 100%);
 }
 
 .workspace-brand {
