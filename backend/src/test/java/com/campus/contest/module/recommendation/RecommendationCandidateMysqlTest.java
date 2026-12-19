@@ -1,6 +1,7 @@
 package com.campus.contest.module.recommendation;
 
 import com.campus.contest.config.MybatisPlusConfig;
+import com.campus.contest.support.EmailFieldTestSupport;
 import com.campus.contest.module.recommendation.dto.RecommendationCandidateRow;
 import com.campus.contest.module.recommendation.mapper.RecommendationCandidateMapper;
 import org.junit.jupiter.api.Test;
@@ -288,19 +289,21 @@ class RecommendationCandidateMysqlTest {
     private long insertUser(long schoolId) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         String username = "rec_" + suffix();
+        String email = username + "@example.edu";
         jdbcTemplate.update(connection -> {
             PreparedStatement statement = connection.prepareStatement(
                     """
                     INSERT INTO sys_user
-                        (username, real_name, password_hash, email, student_no, school_id,
+                        (username, real_name, password_hash, email, email_hash, student_no, school_id,
                          school_verification_status, status, created_by, deleted, version)
-                    VALUES (?, '推荐测试学生', 'x', ?, 'S001', ?, 'VERIFIED', 1, 0, 0, 0)
+                    VALUES (?, '推荐测试学生', 'x', ?, ?, 'S001', ?, 'VERIFIED', 1, 0, 0, 0)
                     """,
                     Statement.RETURN_GENERATED_KEYS
             );
             statement.setString(1, username);
-            statement.setString(2, username + "@example.edu");
-            statement.setLong(3, schoolId);
+            statement.setString(2, EmailFieldTestSupport.encryptedEmail(email));
+            statement.setString(3, EmailFieldTestSupport.emailHash(email));
+            statement.setLong(4, schoolId);
             return statement;
         }, keyHolder);
         return keyHolder.getKey().longValue();

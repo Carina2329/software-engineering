@@ -26,13 +26,14 @@ INSERT INTO sys_role
 SELECT 'REVIEWER', '评审专家', 'ASSIGNED', NOW(), 0, 0, 0
 WHERE NOT EXISTS (SELECT 1 FROM sys_role WHERE role_code = 'REVIEWER');
 
+-- 开发种子不写入明文 email；需要邮箱登录时请通过注册流程或本地加密写入流程配置。
 -- 本地演示账号：只保存 BCrypt 哈希。
 INSERT INTO sys_user
     (username, real_name, password_hash, email, status,
      created_at, created_by, deleted, version)
 SELECT 'admin_demo', '演示管理员',
        '$2b$12$25dgA4gYN2jCJ8iYZcSMQ.PYSAgMZGOZVD7rz9Z6nRtRcJQw0FSzO',
-       'admin_demo@example.edu', 1, NOW(), 0, 0, 0
+       NULL, 1, NOW(), 0, 0, 0
 WHERE NOT EXISTS (SELECT 1 FROM sys_user WHERE username = 'admin_demo');
 
 INSERT INTO sys_user
@@ -40,7 +41,7 @@ INSERT INTO sys_user
      created_at, created_by, deleted, version)
 SELECT 'student_a', '演示学生 A',
        '$2b$12$2G8oriBS/utH63P1c9zm4.iIDotvNxfd0LEx2SQdBjCwXUmr6BKcO',
-       'student_a@example.edu', 1, NOW(), 0, 0, 0
+       NULL, 1, NOW(), 0, 0, 0
 WHERE NOT EXISTS (SELECT 1 FROM sys_user WHERE username = 'student_a');
 
 INSERT INTO sys_user
@@ -48,7 +49,7 @@ INSERT INTO sys_user
      created_at, created_by, deleted, version)
 SELECT 'student_b', '演示学生 B',
        '$2b$12$yU94JeairkpRPfQqPb.l3.UWWT33lAoTUICpsEwDTEle4.IrQK1g6',
-       'student_b@example.edu', 1, NOW(), 0, 0, 0
+       NULL, 1, NOW(), 0, 0, 0
 WHERE NOT EXISTS (SELECT 1 FROM sys_user WHERE username = 'student_b');
 
 INSERT IGNORE INTO sys_user_role (user_id, role_id)
