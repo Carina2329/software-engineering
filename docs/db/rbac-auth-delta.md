@@ -29,11 +29,13 @@
 
 现有字段继续保留。增加：
 
-- `email VARCHAR(128) NULL`
+- `email VARCHAR(1024) NULL`：保存 AES-256-GCM 密文，格式为 `v1:<iv>:<ciphertext+tag>`；
+- `email_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`：保存规范化邮箱的 HMAC-SHA256 盲索引；
 - `uk_sys_user_username (username)`
-- `uk_sys_user_email (email)`
+- `uk_sys_user_email_hash (email_hash)`：替换旧唯一索引 `uk_sys_user_email`。
 
 MySQL 唯一索引允许多个 `NULL`，因此历史账号可以不绑定邮箱；新注册账号必须有经过验证的邮箱。
+`DB_FIELD_EMAIL_ENCRYPT_KEY` 和 `DB_FIELD_EMAIL_INDEX_KEY` 只从环境变量读取，不写入仓库；Redis 会话中的 email 不在该字段加密范围内。
 
 ### `sys_role`
 

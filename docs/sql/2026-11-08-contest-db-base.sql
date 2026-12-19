@@ -39,7 +39,8 @@ CREATE TABLE `sys_user` (
   `username` VARCHAR(32) NOT NULL COMMENT '登录账号',
   `real_name` VARCHAR(32) NOT NULL COMMENT '真实姓名',
   `password_hash` VARCHAR(100) NOT NULL COMMENT '密码散列值',
-  `email` VARCHAR(128) COMMENT '登录邮箱',
+  `email` VARCHAR(1024) NULL COMMENT '登录邮箱密文，格式 v1:<iv>:<ciphertext+tag>',
+  `email_hash` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '邮箱 HMAC-SHA256 盲索引',
   `student_no` VARCHAR(20) COMMENT '学号',
   `school_id` BIGINT DEFAULT NULL COMMENT '所属学校 organization.id',
   `school_verification_status` VARCHAR(16) NOT NULL DEFAULT 'PENDING'
@@ -63,7 +64,7 @@ CREATE TABLE `sys_user` (
   `deleted_at` DATETIME COMMENT '删除时间',
   `version` INT NOT NULL DEFAULT 0 COMMENT '版本号（乐观锁）',
   UNIQUE KEY `uk_sys_user_username` (username),
-  UNIQUE KEY `uk_sys_user_email` (email),
+  UNIQUE KEY `uk_sys_user_email_hash` (`email_hash`),
   UNIQUE KEY `uk_sys_user_school_student` (`school_id`, `student_no`),
   KEY `idx_user_school` (`school_id`, `status`, `deleted`),
   KEY `idx_user_school_verification` (`school_id`, `school_verification_status`, `deleted`),

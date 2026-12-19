@@ -78,11 +78,12 @@ SET school_id = @school_a,
     school_review_reason = '开发种子数据'
 WHERE username IN ('it_teacher', 'it_reviewer') AND deleted = 0;
 
+-- 开发种子不写入明文 email；需要邮箱登录时请通过注册流程或本地加密写入流程配置。
 INSERT INTO sys_user
   (username, real_name, password_hash, email, student_no, school_id,
    school_verification_status, school_reviewed_by, school_reviewed_at, school_review_reason,
    college, major, grade, status, created_by, version)
-SELECT 'student_hunan', '湖南测试学生', u.password_hash, 'student_hunan@example.edu',
+SELECT 'student_hunan', '湖南测试学生', u.password_hash, NULL,
        '20240001', @school_d, 'VERIFIED', 0, NOW(), '开发种子数据',
        '计算机学院', '软件工程', '2024', 1, 0, 0
 FROM sys_user u
@@ -93,7 +94,7 @@ INSERT INTO sys_user
   (username, real_name, password_hash, email, school_id,
    school_verification_status, school_reviewed_by, school_reviewed_at, school_review_reason,
    college, title, status, created_by, version)
-SELECT 'school_admin_a', 'A大学管理员', u.password_hash, 'school_admin_a@example.edu',
+SELECT 'school_admin_a', 'A大学管理员', u.password_hash, NULL,
        @school_a, 'VERIFIED', 0, NOW(), '开发种子数据',
        '教务处', '管理员', 1, 0, 0
 FROM sys_user u
@@ -104,7 +105,7 @@ INSERT INTO sys_user
   (username, real_name, password_hash, email, school_id,
    school_verification_status, school_reviewed_by, school_reviewed_at, school_review_reason,
    college, title, status, created_by, version)
-SELECT 'province_admin_sc', '四川省赛事管理员', u.password_hash, 'province_admin_sc@example.edu',
+SELECT 'province_admin_sc', '四川省赛事管理员', u.password_hash, NULL,
        NULL, 'VERIFIED', 0, NOW(), '开发种子数据',
        '竞赛管理处', '管理员', 1, 0, 0
 FROM sys_user u
@@ -115,7 +116,7 @@ INSERT INTO sys_user
   (username, real_name, password_hash, email, school_id,
    school_verification_status, school_reviewed_by, school_reviewed_at, school_review_reason,
    college, title, status, created_by, version)
-SELECT 'national_admin', '全国赛事管理员', u.password_hash, 'national_admin@example.edu',
+SELECT 'national_admin', '全国赛事管理员', u.password_hash, NULL,
        NULL, 'VERIFIED', 0, NOW(), '开发种子数据',
        '竞赛组委会', '管理员', 1, 0, 0
 FROM sys_user u

@@ -4,6 +4,7 @@ import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.system.dto.PasswordResetConfirm;
 import com.campus.contest.module.system.dto.RegisterRequest;
+import com.campus.contest.module.system.crypto.EmailFieldCryptoService;
 import com.campus.contest.module.system.entity.SysRoleDO;
 import com.campus.contest.module.system.entity.SysUserDO;
 import com.campus.contest.module.system.mapper.SysRoleMapper;
@@ -17,6 +18,7 @@ import com.campus.contest.module.system.vo.RegisterResultVO;
 import com.campus.contest.security.SessionRevocationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.stubbing.Answer;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,9 +26,12 @@ import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -37,6 +42,7 @@ class AccountServiceImplTest {
 
     private EmailOtpService emailOtpService;
     private AuthUserLookupService userLookupService;
+    private EmailFieldCryptoService emailFieldCryptoService;
     private SysUserMapper userMapper;
     private SysRoleMapper roleMapper;
     private SessionRevocationService sessionRevocationService;
@@ -48,6 +54,7 @@ class AccountServiceImplTest {
     void setUp() {
         emailOtpService = mock(EmailOtpService.class);
         userLookupService = mock(AuthUserLookupService.class);
+        emailFieldCryptoService = EmailFieldCryptoService.forKeys(randomKey(), randomKey());
         userMapper = mock(SysUserMapper.class);
         roleMapper = mock(SysRoleMapper.class);
         sessionRevocationService = mock(SessionRevocationService.class);
@@ -56,6 +63,7 @@ class AccountServiceImplTest {
         accountService = new AccountServiceImpl(
                 emailOtpService,
                 userLookupService,
+                emailFieldCryptoService,
                 passwordEncoder,
                 userMapper,
                 roleMapper,
@@ -90,6 +98,17 @@ class AccountServiceImplTest {
 
         assertEquals("99", result.id());
         assertEquals("new_user", result.username());
+
+        ArgumentCaptor<SysUserDO> userCaptor = ArgumentCaptor.forClass(SysUserDO.class);
+        verify(userMapper).insert(userCaptor.capture());
+        SysUserDO inserted = userCaptor.getValue();
+        assertEquals("new_user@example.edu", inserted.getEmail());
+        assertNotNull(inserted.getEmailHash());
+        assertEquals(64, inserted.getEmailHash().length());
+        assertEquals(
+                emailFieldCryptoService.blindIndex("new_user@example.edu"),
+                inserted.getEmailHash()
+        );
     }
 
     @Test
@@ -137,6 +156,12 @@ class AccountServiceImplTest {
         request.setEmailCode("123456");
         request.setNewPassword("NewPassword#2026");
         return request;
+    }
+
+    private static String randomKey() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getEncoder().encodeToString(bytes);
     }
 
     private SysUserDO activeUser() {

@@ -380,11 +380,11 @@ Redis 不可用时停止执行原始业务，返回 `50003`，HTTP 503。
 
 | 用户名 | 邮箱 | 角色 | 本地演示密码 |
 |---|---|---|---|
-| `admin_demo` | `admin_demo@example.edu` | `ADMIN` | `Admin#2026Demo` |
-| `student_a` | `student_a@example.edu` | `STUDENT` | `StudentA#2026` |
-| `student_b` | `student_b@example.edu` | `STUDENT` | `StudentB#2026` |
+| `admin_demo` | 未预置 | `ADMIN` | `Admin#2026Demo` |
+| `student_a` | 未预置 | `STUDENT` | `StudentA#2026` |
+| `student_b` | 未预置 | `STUDENT` | `StudentB#2026` |
 
-种子 SQL 只保存 BCrypt 哈希，不保存明文密码。
+种子 SQL 只保存 BCrypt 哈希，不保存明文密码。按照 `sys_user.email` 字段加密约定，开发种子也不再写入明文邮箱；需要邮箱登录时请通过注册流程或本地加密写入流程配置。
 
 ## 十三、公共依赖边界
 
