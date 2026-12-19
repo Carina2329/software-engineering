@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import WorkVersionDetail from '../../components/work/WorkVersionDetail.vue'
 import WorkMaterialSnapshot from '../../components/work/WorkMaterialSnapshot.vue'
 import WorkSubmissionEditor from '../../components/work/WorkSubmissionEditor.vue'
 import { WORK_MATERIAL_COPY } from '../../components/work/workMaterialCopy'
@@ -29,7 +38,6 @@ import {
   withdrawWorkSubmission,
 } from '../../api/work'
 import type { ContestTopicItem, EditionDetail } from '../../types/contest'
-import { CONTEST_TRACK_TOPIC_MODE_LABELS } from '../../types/contest'
 import type { TeamDetail } from '../../types/team'
 import type {
   StudentWorkPolicy,
@@ -113,9 +121,6 @@ const canWithdraw = computed(() =>
     && hasPermission('submission:submit'),
   ),
 )
-const showStartAction = computed(() =>
-  canCreateDraft.value && versions.value.length === 0,
-)
 const showNewVersionAction = computed(() =>
   canCreateDraft.value && Boolean(latestWithdrawn.value),
 )
@@ -126,6 +131,14 @@ const historicalOnly = computed(() =>
     && !activeSubmitted.value,
   ),
 )
+const otherVersions = computed(() =>
+  versions.value.filter((item) => item.id !== submission.value?.id),
+)
+const versionDrawerTitle = computed(() => (
+  viewedVersion.value
+    ? `版本 V${viewedVersion.value.version_no}`
+    : '作品版本'
+))
 
 onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload)
@@ -228,7 +241,10 @@ async function saveDraft(showSuccess = true): Promise<number | null> {
     ElMessage.warning('请等待文件上传完成后再保存')
     return null
   }
-  if (!editorRef.value?.validateForSave()) return null
+  if (!editorRef.value?.validateForSave()) {
+    revealFirstEditorError()
+    return null
+  }
   saving.value = true
   actionError.value = ''
   try {
@@ -244,7 +260,9 @@ async function saveDraft(showSuccess = true): Promise<number | null> {
     if (showSuccess) ElMessage.success('草稿已保存')
     return refreshed.version
   } catch (error) {
-    actionError.value = getWorkErrorMessage(error, '保存草稿失败')
+    const message = getWorkErrorMessage(error, '保存草稿失败，请稍后重试')
+    actionError.value = message
+    ElMessage.error(message)
     return null
   } finally {
     saving.value = false
@@ -257,7 +275,10 @@ async function submit(): Promise<void> {
     ElMessage.warning('请等待文件操作完成后再提交')
     return
   }
-  if (!editorRef.value?.validateForSubmit()) return
+  if (!editorRef.value?.validateForSubmit()) {
+    revealFirstEditorError()
+    return
+  }
   try {
     await ElMessageBox.confirm(
       dirty.value
@@ -284,10 +305,13 @@ async function submit(): Promise<void> {
       version,
       createWorkIdempotencyKey(),
     )
+    ElMessage.closeAll()
     ElMessage.success('作品已正式提交')
     await loadAll()
   } catch (error) {
-    actionError.value = getWorkErrorMessage(error, '正式提交失败')
+    const message = getWorkErrorMessage(error, '正式提交失败，请稍后重试')
+    actionError.value = message
+    ElMessage.error(message)
   } finally {
     submitting.value = false
   }
@@ -312,10 +336,13 @@ async function withdraw(): Promise<void> {
       submission.value.version,
       createWorkIdempotencyKey(),
     )
+    ElMessage.closeAll()
     ElMessage.success('作品已撤回')
     await loadAll()
   } catch (error) {
-    actionError.value = getWorkErrorMessage(error, '撤回作品失败')
+    const message = getWorkErrorMessage(error, '撤回作品失败，请稍后重试')
+    actionError.value = message
+    ElMessage.error(message)
   } finally {
     withdrawing.value = false
   }
@@ -333,6 +360,7 @@ async function startDraft(): Promise<void> {
       ? createWorkSubmissionPayload(detailToForm(seed))
       : createWorkSubmissionPayload(emptyForm())
     await createWorkSubmission(teamId.value, payload, createWorkIdempotencyKey())
+    ElMessage.closeAll()
     ElMessage.success('作品草稿已创建')
     await loadAll()
   } catch (error) {
@@ -431,6 +459,15 @@ function handleFileOperationBusy(value: boolean): void {
   fileOperationBusy.value = value
 }
 
+function revealFirstEditorError(): void {
+  void nextTick(() => {
+    const target = document.querySelector(
+      '.submission-editor .el-alert--error, .submission-editor .el-form-item__error',
+    )
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  })
+}
+
 function updateForm(value: WorkSubmissionForm): void {
   Object.assign(form, value)
 }
@@ -495,9 +532,6 @@ function formatTime(value: string | null | undefined): string {
   }).format(date)
 }
 
-function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): string {
-  return CONTEST_TRACK_TOPIC_MODE_LABELS[value] ?? value
-}
 </script>
 
 <template>
@@ -531,22 +565,6 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
           @click="submit"
         >
           正式提交
-        </el-button>
-        <el-button
-          v-if="showStartAction"
-          type="primary"
-          :loading="creating"
-          @click="startDraft"
-        >
-          开始填写作品
-        </el-button>
-        <el-button
-          v-if="showNewVersionAction"
-          type="primary"
-          :loading="creating"
-          @click="startDraft"
-        >
-          创建新版本草稿
         </el-button>
         <el-button plain @click="back">返回队伍详情</el-button>
       </template>
@@ -598,12 +616,11 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
 
       <div v-else-if="!submission && canCreateDraft" class="start-card">
         <div>
-          <p class="start-eyebrow">开始填写</p>
-          <h2>开始准备参赛作品</h2>
-          <p>创建草稿后，可以分多次保存内容和材料。正式提交前不会向教师或管理员公开。</p>
+          <h2>创建第一版作品草稿</h2>
+          <p>创建后可以分多次保存内容和材料，正式提交前不会向教师或管理员公开。</p>
         </div>
         <el-button type="primary" :loading="creating" @click="startDraft">
-          创建第一版草稿
+          创建草稿
         </el-button>
       </div>
 
@@ -650,14 +667,9 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         <section v-else class="readonly-card">
           <div class="readonly-heading">
             <div>
-              <p class="start-eyebrow">{{ historicalOnly ? '历史版本' : '已提交版本' }}</p>
               <h2>{{ submission.work_title || '未填写作品标题' }}</h2>
-              <p>{{ submission.track_name_snapshot }} · V{{ submission.version_no }}</p>
+              <p>{{ submission.track_name_snapshot || '未记录赛道' }}</p>
             </div>
-            <StatusTag
-              :label="WORK_SUBMISSION_STATUS_LABELS[submission.status]"
-              :tone="WORK_SUBMISSION_STATUS_TONES[submission.status]"
-            />
           </div>
           <dl class="readonly-facts">
             <div>
@@ -668,7 +680,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
               <dt>提交时间</dt>
               <dd>{{ formatTime(submission.submit_time) }}</dd>
             </div>
-            <div>
+            <div v-if="submission.withdrawn_at">
               <dt>撤回时间</dt>
               <dd>{{ formatTime(submission.withdrawn_at) }}</dd>
             </div>
@@ -677,6 +689,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
               <dd>
                 <WorkMaterialSnapshot
                   :materials="submission.materials"
+                  :show-mode="false"
                   @download="downloadFile"
                 />
               </dd>
@@ -697,15 +710,19 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
       </template>
 
       <WorkVersionHistory
-        :items="versions"
-        :current-id="submission?.id ?? null"
+        v-if="otherVersions.length > 0"
+        :items="otherVersions"
+        :current-id="null"
+        eyebrow=""
+        title="历史版本"
+        description="可查看此前正式提交或撤回的版本。"
         @view="viewVersion"
       />
     </template>
 
     <el-drawer
       v-model="viewedVisible"
-      title="作品版本详情"
+      :title="versionDrawerTitle"
       size="min(720px, 100vw)"
       destroy-on-close
     >
@@ -721,50 +738,11 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         :description="viewedError"
         @retry="viewedId && viewVersion(viewedId)"
       />
-      <div v-else-if="viewedVersion" class="version-detail">
-        <StatusTag
-          :label="WORK_SUBMISSION_STATUS_LABELS[viewedVersion.status]"
-          :tone="WORK_SUBMISSION_STATUS_TONES[viewedVersion.status]"
-        />
-        <h2>{{ viewedVersion.work_title || '未填写标题' }} · V{{ viewedVersion.version_no }}</h2>
-        <p>{{ viewedVersion.track_name_snapshot }} · {{ topicModeLabel(viewedVersion.topic_mode_snapshot) }}</p>
-        <el-descriptions :column="1" border>
-          <el-descriptions-item label="作品说明">{{ viewedVersion.summary || '未填写' }}</el-descriptions-item>
-          <el-descriptions-item v-if="viewedVersion.single_topic_title_snapshot" label="统一主题">
-            {{ viewedVersion.single_topic_title_snapshot }}
-          </el-descriptions-item>
-          <el-descriptions-item
-            v-if="viewedVersion.single_topic_description_snapshot"
-            label="统一主题说明"
-          >
-            {{ viewedVersion.single_topic_description_snapshot }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="viewedVersion.topic_name_snapshot" label="固定赛题">
-            {{ viewedVersion.topic_code_snapshot }} · {{ viewedVersion.topic_name_snapshot }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="viewedVersion.topic_description_snapshot" label="固定赛题说明">
-            {{ viewedVersion.topic_description_snapshot }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="viewedVersion.project_name" label="自拟项目">
-            {{ viewedVersion.project_name }} · {{ viewedVersion.project_direction }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="viewedVersion.project_description" label="项目简介">
-            {{ viewedVersion.project_description }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="viewedVersion.tech_keywords" label="技术关键字">
-            {{ viewedVersion.tech_keywords }}
-          </el-descriptions-item>
-          <el-descriptions-item v-if="viewedVersion.innovation_summary" label="创新点简述">
-            {{ viewedVersion.innovation_summary }}
-          </el-descriptions-item>
-          <el-descriptions-item label="作品材料">
-            <WorkMaterialSnapshot
-              :materials="viewedVersion.materials"
-              @download="downloadFile"
-            />
-          </el-descriptions-item>
-        </el-descriptions>
-      </div>
+      <WorkVersionDetail
+        v-else-if="viewedVersion"
+        :detail="viewedVersion"
+        @download="downloadFile"
+      />
     </el-drawer>
   </div>
 </template>
@@ -773,9 +751,11 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
 .team-work-page {
   display: grid;
   gap: var(--space-6);
-  max-width: 1180px;
+  width: min(1240px, 100%);
+  min-width: 0;
   margin: 0 auto;
-  padding: var(--space-6);
+  padding: var(--space-6) var(--space-6) 64px;
+  box-sizing: border-box;
 }
 
 .header-status {
@@ -811,14 +791,6 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
   margin: var(--space-2) 0 0;
   color: var(--color-text-secondary);
   line-height: var(--line-height-relaxed);
-}
-
-.start-eyebrow {
-  margin: 0 0 var(--space-1) !important;
-  color: var(--color-primary) !important;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: .14em;
 }
 
 .readonly-heading {

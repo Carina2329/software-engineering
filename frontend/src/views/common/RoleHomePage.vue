@@ -451,7 +451,7 @@ const quickLinks = computed<HomeLink[]>(() => {
     return [
       {
         title: '我的队伍',
-        description: '查看当前届次的队伍、报名状态和作品入口。',
+        description: '查看全部参赛队伍、报名状态和作品入口。',
         label: '查看队伍',
         to: '/teams',
       },

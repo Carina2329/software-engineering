@@ -6,7 +6,7 @@
  * databaseTables 为 31。
  */
 export const CURRENT_CONTRACT_BASELINE = Object.freeze({
-  openapiVersion: '1.12.0',
-  endpointCount: 106,
+  openapiVersion: '1.13.0',
+  endpointCount: 107,
   databaseTables: 31,
 })

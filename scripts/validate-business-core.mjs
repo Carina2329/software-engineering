@@ -104,6 +104,7 @@ for (const [endpointPath, method, endpointId] of [
   ['/submissions/{submission_id}/available-reviewers', 'get', 'EP-115'],
   ['/review-assignments/{assignment_id}/cancel', 'post', 'EP-116'],
   ['/editions/{edition_id}/review-progress', 'get', 'EP-117'],
+  ['/students/me/teams', 'get', 'EP-124'],
   ['/teachers/me/work-editions', 'get', 'EP-123'],
 ]) {
   assert(
