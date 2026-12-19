@@ -6,6 +6,7 @@ import com.campus.contest.module.system.service.EmailOtpChallengeStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessagePostProcessor;
+import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
@@ -68,11 +69,20 @@ public class RabbitEmailOtpPublisher implements EmailOtpPublisher {
                 rabbitMessage.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
                 return rabbitMessage;
             };
-            rabbitTemplate.convertAndSend(exchange, routingKey, message, messageProperties, correlationData);
+            rabbitTemplate.convertAndSend(
+                    exchange,
+                    routingKey,
+                    message,
+                    messageProperties,
+                    correlationData
+            );
             CorrelationData.Confirm confirm = correlationData.getFuture()
                     .get(confirmTimeoutMs, TimeUnit.MILLISECONDS);
-            if (!confirm.isAck() || correlationData.getReturned() != null) {
-                throw new IllegalStateException("publisher confirm rejected or message returned");
+            ReturnedMessage returned = correlationData.getReturned();
+            if (!confirm.isAck() || returned != null) {
+                throw new IllegalStateException(
+                        "publisher confirm rejected or message returned"
+                );
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
