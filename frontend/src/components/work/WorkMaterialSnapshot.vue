@@ -6,10 +6,14 @@ import {
   workMaterialModeLabel,
 } from './workMaterialCopy'
 
-defineProps<{
+withDefaults(defineProps<{
   materials: SubmittedWorkMaterial[]
   downloadingFileId?: string | null
-}>()
+  showMode?: boolean
+}>(), {
+  downloadingFileId: null,
+  showMode: true,
+})
 
 const emit = defineEmits<{
   download: [fileId: string, fileName: string]
@@ -46,6 +50,7 @@ function formatSize(size: number): string {
       <div class="snapshot-heading">
         <strong>{{ material.material_name }}</strong>
         <StatusTag
+          v-if="showMode"
           :label="workMaterialModeLabel(material.material_mode)"
           :tone="material.material_mode === 'REQUIRED' ? 'warning' : 'info'"
         />

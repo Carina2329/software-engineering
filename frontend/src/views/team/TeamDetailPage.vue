@@ -12,10 +12,14 @@ import type { TeamDetail, TeamMember, TeamMemberInput } from '../../types/team'
 import type { SchoolItem } from '../../types/organization'
 import { TEAM_STATUS_LABELS, TEAM_STATUS_TAG_TYPES, editableTeamStatuses } from '../../types/team'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import { useWorkspaceRole } from '../../composables/useWorkspaceRole'
 import { useAuthStore } from '../../stores/auth'
+import TeacherTeamDetailPage from '../teacher/TeacherTeamDetailPage.vue'
 const route = useRoute(); const router = useRouter(); const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+const { role } = useWorkspaceRole()
 const auth = useAuthStore()
 const readonlyAdminRoles = ['ADMIN', 'SCHOOL_ADMIN', 'PROVINCE_ADMIN', 'NATIONAL_ADMIN', 'EVENT_MANAGER']
+const isTeacher = computed(() => role.value === 'TEACHER')
 const teamId = computed(() => String(route.params.teamId ?? ''))
 const detail = ref<TeamDetail | null>(null); const members = ref<TeamMember[]>([]); const memberDraft = ref<TeamMemberInput[]>([])
 const schools = ref<SchoolItem[]>([])
@@ -85,11 +89,13 @@ function back(): void {
 }
 onMounted(async () => {
   await ensureCurrentMenus()
+  if (isTeacher.value) return
   await Promise.all([loadAll(), loadSchools()])
 })
 </script>
 <template>
-  <div v-loading="loading" class="team-detail-page">
+  <TeacherTeamDetailPage v-if="isTeacher" :team-id="teamId" />
+  <div v-else v-loading="loading" class="team-detail-page">
     <PageHeader
       :title="detail?.team_name || '队伍详情'"
       :subtitle="detail ? `${detail.team_code} · ${detail.member_count} 人` : ''"

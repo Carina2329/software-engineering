@@ -18,6 +18,7 @@ import type {
   TeamRegistrationSubmitRequest,
   TeamRegistrationSubmitResult,
   TeamRegistrationWithdrawResult,
+  TeacherWorkEditionList,
   TeamUpdateRequest,
   TeamVersionResult,
 } from '../types/team'
@@ -54,6 +55,8 @@ export const getTeamErrorMessage = (error: unknown, fallback = '报名操作失�
 
 export const listTeams = (editionId: string, params: TeamPageQuery): Promise<TeamPage> =>
   get(`/editions/${encodeURIComponent(editionId)}/teams`, { params })
+export const listTeacherWorkEditions = (): Promise<TeacherWorkEditionList> =>
+  get('/teachers/me/work-editions')
 export const listAvailableTeachers = (editionId: string, params: AvailableTeacherQuery): Promise<AvailableTeacherPage> =>
   get(`/editions/${encodeURIComponent(editionId)}/available-teachers`, { params })
 export const listApprovalTeachers = (editionId: string, params: AvailableTeacherQuery): Promise<AvailableTeacherPage> =>
