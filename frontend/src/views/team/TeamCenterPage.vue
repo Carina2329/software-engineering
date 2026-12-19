@@ -62,12 +62,10 @@ onMounted(async () => {
     <PageHeader
       :title="pageTitle"
       :subtitle="pageSubtitle"
-      back-label="返回届次详情"
-      :show-back="Boolean(editionId)"
-      @back="backToEdition"
     >
       <template #actions>
         <el-button v-if="canCreate && editionId" type="primary" @click="openCreate">创建队伍</el-button>
+        <el-button v-if="editionId" plain @click="backToEdition">返回届次详情</el-button>
       </template>
     </PageHeader>
     <EditionContextPicker

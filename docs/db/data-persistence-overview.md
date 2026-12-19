@@ -1,10 +1,12 @@
 # 数据持久化与数据库设计说明（指标 11 / 指标 9 核查）
 
-> 依据：`docs/sql/` 下 41 个迁移脚本、`backend/src/main/java/com/campus/contest` 下的实体与 Mapper 接口。
-> 实际表清单已用全新初始化库（`2026-11-08` 基础脚本 + 后续增量）核对：`information_schema.tables` 共 37 张业务表。
+> 依据：`docs/sql/` 下 42 个迁移脚本、`backend/src/main/java/com/campus/contest` 下的实体与 Mapper 接口。
+> 本文区分两种表数量口径：
+> - **OpenAPI 有效表数量**：`openapi-v1.json` 的 `x-database-tables`。阶段 7 cleanup 前为 32，删除旧 `edition_work_policy` 及其实体后为 **31**。
+> - **MySQL 物理表数量**：必须查询目标库的 `information_schema.tables`。2026-12-19 在独立 MySQL 8 测试库 `contest_stage7_cleanup_it_20261219` 实测：cleanup 前 38 张，cleanup 成功后 **37 张**；该结果只代表此次核对的隔离库，不按旧文档或脚本数量推算其他环境。
 > 适用对象：答辩/验收时解释“项目搭建与数据持久化”指标 9、11、12 的数据库设计；本文只做设计与核查说明，不替代迁移脚本。
 
-## 1. 整体表清单（37 张，按业务域分组）
+## 1. 整体表清单（cleanup 后隔离库实测 37 张物理表，按业务域分组）
 
 > 说明：`deleted` 列表示表是否带逻辑删除字段；“快照/冗余/索引/外键”只列代表性设计，完整定义以 `docs/sql/` 为准。
 
@@ -48,11 +50,11 @@
 | 表 | 职责 | 代表性设计 |
 | --- | --- | --- |
 | `work_submission` | 作品提交主表（版本化） | 逻辑删除；`version_no` 版本号，`uk_submission_version(team_id, version_no)` 防止重复版本；`idx_submission_edition_status` 支撑届次+状态查询 |
-| `work_file` | 作品与文件关联（物理维护关系） | 无 `deleted` 列；`uk_work_file_type(submission_id, file_type)`；删除采用物理删除或重建关联；查询时联表 `file.deleted = 0` |
+| `work_file` | 作品动态材料与文件关联（物理维护关系） | 无 `deleted` 列；阶段 7 cleanup 后 `submission_material_id BIGINT NOT NULL`，旧 `submission_id/file_type`、`uk_work_file_type` 与 `chk_work_file_type` 已移除；唯一键 `uk_work_file_material_file(submission_material_id, file_id)`，普通索引 `idx_work_file_submission_material`；删除采用物理删除或重建关联，查询时联表 `file.deleted = 0` 并经过 `work_submission_material` |
 | `edition_work_config` | 届次评审配置（每届一份） | 无 `deleted` 列；`edition_id` 查询 `LIMIT 1`，更新走 `FOR UPDATE` |
 | `work_content_lock` | 作品内容编辑锁（每报名一份） | 无 `deleted` 列；`registration_id` 唯一并 `FOR UPDATE` 锁行，避免同一报名并发编辑作品 |
-| `edition_work_material` | 届次作品材料项配置 | 逻辑删除；`idx` 按 `edition_id` + 排序；关闭材料项用 `deleted = 1` 保留历史 |
-| `work_submission_material` | 作品提交中各材料项的版本/内容 | 逻辑删除；按 `submission_id`、`material_id` 查询；与 `edition_work_material` 做配置快照 |
+| `edition_work_material` | 届次作品材料项配置 | 逻辑删除；按 `config_id` 关联届次配置并保留排序、类型、模式、可见性和限制；关闭材料项用 `deleted = 1` 保留历史 |
+| `work_submission_material` | 作品提交中各材料项的版本/内容 | 逻辑删除；按 `submission_id`、`edition_material_id` 查询；保存材料名称、类型、模式、可见性、顺序及 URL 内容快照 |
 | `review_rubric` | 评审评分维度/细则 | 逻辑删除；按 `edition_id` 查询 |
 | `review_assignment` | 评审任务分配 | 逻辑删除；状态机字段；`FOR UPDATE` 行锁；`idx` 按评审人/届次/作品查询 |
 | `review_score` | 评审评分明细 | 逻辑删除；评分维度调整时允许恢复已删行（`selectAllByAssignmentId` 故意包含已删行，见第 3 节） |
@@ -106,16 +108,29 @@
 4. **cleanup（先断言后删旧列）**：确认所有数据已映射后，删除旧权限点、`contest_topic` 旧字段、`contest_edition` 旧模式字段与 `team.topic_id`，避免长期双写。
 5. **rollback**：可回滚脚本，但检测到已有新赛道/报名数据时中止，避免回滚覆盖线上数据。
 
+### 2.5 作品材料旧模型清理口径
+
+`docs/sql/2026-12-10-work-review-scoring-*.sql` 与 `docs/sql/2026-12-19-work-review-scoring-legacy-url-integrity.sql` 的阶段 7 顺序固定为：
+
+1. 先完成旧代码、旧实体字段和旧前端固定材料组件清理，并确认旧后端实例全部下线。
+2. 备份数据库后，在隔离 MySQL 8 测试库执行 `2026-12-09-work-review-scoring-preflight.sql`。
+3. 执行最后一次幂等 `backfill`，确认重复执行不新增配置/快照、不重置版本。
+4. 执行独立的旧 URL 完整性校验：非空 `work_submission.demo_video_url` 必须对应同作品版本的动态 URL 材料快照（`sort_no=3`），非空 `git_repo_url` 必须对应 `sort_no=4`，类型与内容按 TRIM 后区分大小写一致；不一致时 SQLSTATE `45000` 中止。
+5. 执行 cleanup：将 `work_file.submission_material_id` 收紧为 `NOT NULL`，删除 `work_file.submission_id/file_type`、旧索引和旧检查约束、`work_submission.demo_video_url/git_repo_url` 及 `edition_work_policy`；不删除作品、动态材料快照、文件或评审业务行。
+6. 启动清理后的新后端，验证动态材料、学生作品、教师只读、管理员查看、文件下载和评审回归。
+
+cleanup 是旧模型兼容窗口的终点。`backfill`、旧 URL 校验和阶段 1 `rollback` 只适用于 cleanup 前；cleanup 后旧列和旧表已移除，不得再执行旧 backfill，回退需依赖备份恢复或前向修复。
+
 ## 3. MyBatis 逻辑删除核查（指标 9）
 
-核查范围：46 个 `@Mapper` 接口（全部注解 SQL，无 Mapper XML）+ Service 中的 `LambdaQueryWrapper`/`LambdaUpdateWrapper` 实体查询。
+核查范围：45 个 `@Mapper` 接口（全部注解 SQL，无 Mapper XML）+ Service 中的 `LambdaQueryWrapper`/`LambdaUpdateWrapper` 实体查询。
 
 ### 3.1 `@TableLogic` 覆盖情况
 
 - 业务表共 32 张含 `deleted` 列；对应实体中 25 个标记 `@TableLogic`（如 `ContestTrackDO`、`ContestTopicDO`、`SysUserDO`、`SysRoleDO`、`TeamRegistrationDO`、`WorkSubmissionDO` 等；4 张预留表暂无实体）。
 - 3 个实体有 `deleted` 字段但**故意不加 `@TableLogic`**：`FileDO`、`UploadTaskDO`、`FileChunkDO`。原因：上传/文件生命周期需要显式把 `deleted` 置 1、筛选时显式判断 `deleted == 0`（`FileServiceImpl`、`UploadServiceImpl`、`FileAccessGuardImpl` 均已显式处理），且 `file` 的秒传查询需要按 `deleted = 0` 精确控制；不加 `@TableLogic` 保持现有显式语义，不批量修改。
 - `ScopeGrantDO` 是 `sys_user_role` 的只读查询投影（不是独立表实体），无 `@TableLogic` 属预期。
-- `sys_role_menu`、`work_file`、`team_registration_attachment`、`edition_work_config`、`edition_work_policy`、`work_content_lock` 表本身无 `deleted` 列，物理维护。
+- `sys_role_menu`、`work_file`、`team_registration_attachment`、`edition_work_config`、`work_content_lock` 表本身无 `deleted` 列，物理维护；旧 `edition_work_policy` 已在阶段 7 cleanup 删除。
 
 ### 3.2 自定义 SQL 逐条核查结果
 
@@ -138,15 +153,15 @@
 
 - `sys_role.role_code` 的唯一索引 `uk_sys_role_role_code(role_code)` 不含 `deleted`，而 `RoleServiceImpl.existsRoleCode` 走 `@TableLogic` 自动过滤 `deleted = 0`。当前 RBAC 没有“删除角色”接口，正常流程不会产生逻辑删除角色，因此不冲突；若后续新增删除角色接口，需要与学号同理处理（原生 SQL 统计全部行，或把唯一索引改为只约束活跃行）。
 - `team` 的 `uk_team_edition_name`/`uk_team_code` 也是全局唯一（不含 `deleted`），当前队伍无删除接口/逻辑删除由状态字段表达，暂不冲突；新增删除能力时需同步评估。
-- `EditionWorkPolicyDO` / `EditionWorkPolicyMapper` 是历史遗留代码，仍写着 `edition_work_policy` 表（该表已被 `2026-12-10-work-review-scoring-cleanup.sql` 删除）；当前 `EditionWorkPolicyServiceImpl` 已改用 `edition_work_config` 与 `edition_work_material`，没有任何 Bean 注入该 Mapper，因此不影响运行，但属于可清理的死代码，建议后续任务移除。
+- 阶段 7 已删除旧 `EditionWorkPolicyDO`、`EditionWorkPolicyMapper` 和固定文件类型枚举 `WorkFileType`，并移除 `WorkFileDO` / `WorkSubmissionDO` 的旧字段映射；当前 `EditionWorkPolicyServiceImpl` 只读写 `edition_work_config`、`edition_work_material` 与 `work_submission_material`，保留 `Policy` 命名仅因既有接口契约。
 
 ## 4. 表与代码引用关系的核对方法（含已知未接入表）
 
 思路：以数据库实际元数据为基准，与后端代码/SQL 中的表名引用交叉比对，而不是只看建表脚本。
 
-> **口径说明（答辩注意）**：本项目**不能表述为“所有表当前都有代码引用”或“项目完全没有无用表”**。截至本次核对，37 张表中有 5 张在当前后端代码中没有实体/Mapper 引用，其中 4 张是初始设计预留表、1 张是已建但业务流程尚未接入的关系表，详见下方第 3 点。本次只记录差异，**不修改建表 SQL、不删除任何表**。
+> **口径说明（答辩注意）**：本项目**不能表述为“所有表当前都有代码引用”或“项目完全没有无用表”**。阶段 7 cleanup 后隔离库实测的 37 张物理表中，仍有 5 张在当前后端代码中没有实体/Mapper 引用：4 张初始设计预留表、1 张已建但业务流程尚未接入的关系表。OpenAPI 有效表为 31 张，这是契约元数据口径；与物理表 37 张、`@TableName` 命中的表数不可混用。
 
-1. **从数据库导出表清单**（或从 `docs/sql` 汇总，当前全新初始化后为 37 张）：
+1. **从数据库导出表清单**（阶段 7 cleanup 后隔离库实测 37 张；其他环境以该库实时查询为准）：
 
    ```sql
    SELECT table_name
@@ -156,7 +171,7 @@
     ORDER BY table_name;
    ```
 
-2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，当前命中 32 张表；再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表（如 `sys_user_role` 的投影）。
+2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，阶段 7 清理后命中 32 个表名（含 `sys_user_role` 的只读投影）；OpenAPI `x-database-tables` 为 31。再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表。
 3. **反向核对未命中表**：对“有建表、当前无实体/Mapper 引用”的表逐个人工分类，当前共 5 张，分为两类：
    - **初始设计的后续预留表（4 张）**：`ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal`。它们来自 `2026-11-08-contest-db-base.sql` 的初始领域设计，分别对应 AI 预检、预检报告、结果发布、申诉等后续迭代功能；当前迭代未实现对应后端模块（评审排名导出的发布动作只使用 `contest_edition.publish_start` 与 `sys_oper_log`，不经过 `result_publication`）。答辩时应表述为“按初始领域模型预留、后续迭代接入”，而不是“当前已使用”。
    - **已建但当前业务流程未接入的关系表（1 张）**：`team_registration_attachment` 是报名记录与附件文件的关联表，已随初始脚本创建，但当前报名材料实际通过作品文件链路（`work_file`/`file`）维护，报名流程未写入该表。它属于“表结构先行、代码尚未接入”的关系表，与上面 4 张功能预留表性质不同；本次不删表、不改 SQL，仅记录为已知差异，后续要么在报名附件功能中接入，要么在确认无数据依赖后再评估清理。

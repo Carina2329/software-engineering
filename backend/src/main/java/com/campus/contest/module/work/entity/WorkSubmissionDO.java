@@ -36,8 +36,6 @@ public class WorkSubmissionDO {
     private String projectDescription;
     private String techKeywords;
     private String innovationSummary;
-    private String demoVideoUrl;
-    private String gitRepoUrl;
     private LocalDateTime submitTime;
     private LocalDateTime lockTime;
     private LocalDateTime withdrawnAt;

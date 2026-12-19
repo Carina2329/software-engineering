@@ -505,10 +505,6 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
     <PageHeader
       title="作品提交"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '加载队伍作品信息'"
-      back-label="返回队伍详情"
-      show-back
-      sticky
-      @back="back"
     >
       <div v-if="submission" class="header-status">
         <StatusTag
@@ -552,6 +548,7 @@ function topicModeLabel(value: keyof typeof CONTEST_TRACK_TOPIC_MODE_LABELS): st
         >
           创建新版本草稿
         </el-button>
+        <el-button plain @click="back">返回队伍详情</el-button>
       </template>
     </PageHeader>
 

@@ -47,8 +47,10 @@ import SchoolQuotaEditor from '../../components/team/SchoolQuotaEditor.vue'
 import TrackEditor from '../../components/contest/TrackEditor.vue'
 import EditionWorkspaceHeader from '../../components/contest/EditionWorkspaceHeader.vue'
 import EditionWorkspaceTabs from '../../components/contest/EditionWorkspaceTabs.vue'
+import AdminWorkspaceHeader from '../../components/common/AdminWorkspaceHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import WorkspaceSurface from '../../components/common/WorkspaceSurface.vue'
 import EditionMaterialsPanel from './EditionMaterialsPanel.vue'
 import EditionRubricsPanel from './EditionRubricsPanel.vue'
 import type { SchoolQuotaItem } from '../../types/team'
@@ -814,15 +816,16 @@ function editionToForm(detail: EditionDetail): EditionForm {
 <template>
   <div class="edition-admin-page">
     <template v-if="!editorVisible">
-      <header class="page-heading">
-        <div>
-          <h1>{{ contest?.contest_name || '竞赛届次' }}</h1>
-          <el-tag effect="plain" type="success">{{ contestCategoryLabel }}</el-tag>
-          <p>每届比赛单独设置时间、队伍人数、教师指导人数和赛道；草稿仅管理员可见。</p>
-        </div>
-        <div class="page-actions">
+      <AdminWorkspaceHeader
+        rounded
+        :title="contest?.contest_name || '竞赛届次'"
+        description="管理该竞赛的历届配置；每一届可单独设置时间、人数、赛道和赛程。"
+      >
+        <template #meta>
+          <StatusTag :label="contestCategoryLabel" tone="info" effect="plain" />
+        </template>
+        <template #actions>
           <el-button
-            class="page-nav-button"
             plain
             @click="router.push('/admin/contests')"
           >
@@ -831,10 +834,10 @@ function editionToForm(detail: EditionDetail): EditionForm {
           <el-button v-if="canCreate" type="primary" @click="openCreate">
             创建草稿届次
           </el-button>
-        </div>
-      </header>
+        </template>
+      </AdminWorkspaceHeader>
 
-      <el-card shadow="never">
+      <WorkspaceSurface padded aria-label="届次列表">
       <div class="filter-row">
         <el-select v-model="statusFilter" clearable placeholder="全部状态" class="status-select">
           <el-option
@@ -859,7 +862,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
       </div>
 
       <div class="desktop-edition-table">
-        <el-table v-loading="loading" :data="editions" border row-key="id">
+        <el-table v-loading="loading" :data="editions" row-key="id" class="edition-table">
         <el-table-column prop="edition_name" label="届次名称" min-width="140" />
         <el-table-column prop="year" label="年份" width="80" />
         <el-table-column label="级别/范围" min-width="130">
@@ -959,7 +962,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
           @size-change="loadEditions"
         />
       </div>
-      </el-card>
+      </WorkspaceSurface>
     </template>
 
     <section v-else class="edition-workspace">
@@ -1502,16 +1505,20 @@ function editionToForm(detail: EditionDetail): EditionForm {
 
 <style scoped>
 .edition-admin-page {
+  display: grid;
+  gap: var(--space-4);
+  width: min(1320px, 100%);
   min-width: 0;
-  padding: 18px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  box-sizing: border-box;
 }
 
 .edition-workspace {
   display: grid;
-  width: min(1320px, 100%);
+  width: 100%;
   min-width: 0;
   gap: var(--space-4);
-  margin: 0 auto;
 }
 
 .edition-workspace-masthead {
@@ -1564,50 +1571,20 @@ function editionToForm(detail: EditionDetail): EditionForm {
   border-top: 1px solid var(--color-border);
 }
 
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 16px;
-  padding: 24px 26px;
-  border-radius: 18px 18px 18px 5px;
-  color: #eff5f1;
-  background:
-    radial-gradient(circle at 92% 15%, rgba(216, 186, 112, 0.3), transparent 15rem),
-    linear-gradient(135deg, #173f35, #2e6352);
-}
-
-.page-heading :deep(.el-button.is-link) {
-  color: #d8ba70;
-}
-
-.page-heading h1 {
-  margin: 7px 0;
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-  font-size: 31px;
-  font-weight: 600;
-}
-
-.page-heading p {
-  margin: 0;
-  color: rgba(239, 245, 241, 0.72);
-}
-
-.eyebrow {
-  margin-top: 14px !important;
-  color: #d8ba70 !important;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
 .filter-row {
   display: flex;
+  align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+}
+
+.filter-row :deep(.el-input__wrapper),
+.filter-row :deep(.el-select__wrapper) {
+  min-height: 44px;
+}
+
+.filter-row :deep(.el-button) {
+  min-height: 44px;
 }
 
 .status-select {
@@ -1623,6 +1600,29 @@ function editionToForm(detail: EditionDetail): EditionForm {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 16px;
+}
+
+.edition-table {
+  width: 100%;
+  --el-table-border-color: var(--color-border-light);
+  --el-table-header-bg-color: var(--color-bg-subtle);
+  --el-table-row-hover-bg-color: var(--color-bg-subtle);
+  --el-table-header-text-color: var(--color-text-secondary);
+  --el-table-text-color: var(--color-text-primary);
+}
+
+.edition-table :deep(.el-table__inner-wrapper::before) {
+  display: none;
+}
+
+.edition-table :deep(th.el-table__cell) {
+  height: 48px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.edition-table :deep(td.el-table__cell) {
+  height: 64px;
+  vertical-align: middle;
 }
 
 .edition-basic-panel {
@@ -1920,6 +1920,16 @@ function editionToForm(detail: EditionDetail): EditionForm {
   }
 }
 
+@media (max-width: 820px) {
+  .desktop-edition-table {
+    display: none;
+  }
+
+  .mobile-edition-list {
+    display: grid;
+  }
+}
+
 @media (max-width: 760px) {
   :global(.config-form-drawer .el-drawer__header),
   :global(.config-form-drawer .el-drawer__body),
@@ -1928,6 +1938,7 @@ function editionToForm(detail: EditionDetail): EditionForm {
   }
 
   .edition-admin-page {
+    gap: var(--space-3);
     padding: var(--space-3);
   }
 
@@ -1936,7 +1947,6 @@ function editionToForm(detail: EditionDetail): EditionForm {
     border-left: 0;
   }
 
-  .page-heading,
   .filter-row {
     align-items: stretch;
     flex-direction: column;
@@ -1963,12 +1973,5 @@ function editionToForm(detail: EditionDetail): EditionForm {
     flex: 1 1 0;
   }
 
-  .desktop-edition-table {
-    display: none;
-  }
-
-  .mobile-edition-list {
-    display: grid;
-  }
 }
 </style>

@@ -29,6 +29,7 @@ export interface AdminLocalSection {
 
 type CanFn = (permission: string) => boolean
 type HasRouteFn = (routeName: string) => boolean
+type HasRoleFn = (role: string) => boolean
 
 const CONTEST_MANAGE_PERMISSIONS = [
   'contest:create',
@@ -80,6 +81,7 @@ export function buildWorkspaceNavItems(
   role: WorkspaceRole,
   can: CanFn,
   hasRoute: HasRouteFn,
+  hasRole: HasRoleFn = () => false,
 ): WorkspaceNavItem[] {
   const items: WorkspaceNavItem[] = [
     { label: '首页', to: '/', routeName: 'home' },
@@ -155,7 +157,8 @@ export function buildWorkspaceNavItems(
   }
 
   if (
-    role === 'REVIEWER'
+    role !== 'ADMIN'
+    && (role === 'REVIEWER' || hasRole('REVIEWER'))
     && can('review:assignment:list')
     && hasRoute('reviewer-tasks')
   ) {
@@ -206,7 +209,7 @@ const ADMIN_LOCAL_SECTIONS: AdminLocalSection[] = [
     ],
     items: [
       {
-        label: '报名组织',
+        label: '报名与队伍',
         to: '/admin/team-registration',
         routeName: 'admin-team-registration',
         anyPermissions: TEAM_REVIEW_PERMISSIONS,

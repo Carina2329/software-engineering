@@ -5,7 +5,10 @@ import com.campus.contest.common.ErrorCode;
 import com.campus.contest.module.system.service.EmailOtpChallengeStore;
 import com.rabbitmq.client.Channel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.amqp.core.MessageDeliveryMode;
+import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.AmqpHeaders;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,13 +19,17 @@ import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 认证邮件 OTP 消费者。
  *
  * <p>手动 ACK；失败时通过固定 TTL 的重试队列延迟重试，超过次数后进入 DLQ。
- * 发送前检查 challenge 当前版本、有效期、suppress 和 Redis 投递状态。</p>
+ * 发送前检查 challenge 当前版本、有效期、suppress 和 Redis 投递状态。
+ * 进入重试或 BUSY 复查前统一计算剩余 TTL，剩余时间不足下一次重试时直接 ACK。</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -32,6 +39,7 @@ public class EmailOtpConsumer {
     private final MailDeliveryStateService deliveryStateService;
     private final RabbitTemplate rabbitTemplate;
     private final JavaMailSender mailSender;
+    private final Clock clock;
 
     @Value("${app.mail.from:}")
     private String mailFrom;
@@ -47,6 +55,15 @@ public class EmailOtpConsumer {
 
     @Value("${app.mail.queue.max-busy-rechecks:3}")
     private int maxBusyRechecks;
+
+    @Value("${app.mail.queue.retry-delay-ms:30000}")
+    private long retryDelayMs;
+
+    @Value("${app.mail.queue.message-ttl-ms:300000}")
+    private long messageTtlMs;
+
+    @Value("${app.mail.queue.confirm-timeout-ms:5000}")
+    private long confirmTimeoutMs;
 
     @RabbitListener(queues = "${app.mail.queue.send-queue:auth.otp.send.queue}")
     public void onMessage(
@@ -65,9 +82,10 @@ public class EmailOtpConsumer {
             return;
         }
 
+        Instant now = clock.instant();
         MailDeliveryStateService.LeaseAcquireResult lease = null;
         try {
-            if (message.suppress() || !message.expiresAt().isAfter(Instant.now())) {
+            if (message.suppress() || !message.expiresAt().isAfter(now)) {
                 channel.basicAck(deliveryTag, false);
                 return;
             }
@@ -75,7 +93,7 @@ public class EmailOtpConsumer {
                     message.challengeId(),
                     message.email(),
                     message.scene(),
-                    Instant.now()
+                    now
             )) {
                 channel.basicAck(deliveryTag, false);
                 return;
@@ -158,11 +176,41 @@ public class EmailOtpConsumer {
             Channel channel,
             long deliveryTag
     ) throws IOException {
-        try {
-            rabbitTemplate.convertAndSend(exchange, retryRoutingKey, retryMessage);
+        long remainingMs = Duration.between(clock.instant(), retryMessage.expiresAt()).toMillis();
+        if (remainingMs <= 0 || remainingMs <= retryDelayMs) {
             channel.basicAck(deliveryTag, false);
-        } catch (RuntimeException e) {
-            // 无法写入重试队列时不再 requeue=true，交给主队列 DLX。
+            return;
+        }
+
+        long expirationMs = Math.min(remainingMs, messageTtlMs);
+        MessagePostProcessor retryMessageProperties = rabbitMessage -> {
+            rabbitMessage.getMessageProperties().setExpiration(String.valueOf(expirationMs));
+            rabbitMessage.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+            return rabbitMessage;
+        };
+        CorrelationData correlationData = new CorrelationData(retryMessage.challengeId());
+        boolean confirmed = false;
+        try {
+            rabbitTemplate.convertAndSend(
+                    exchange,
+                    retryRoutingKey,
+                    retryMessage,
+                    retryMessageProperties,
+                    correlationData
+            );
+            CorrelationData.Confirm confirm = correlationData.getFuture()
+                    .get(confirmTimeoutMs, TimeUnit.MILLISECONDS);
+            confirmed = confirm.isAck() && correlationData.getReturned() == null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            // 同步异常、confirm 异常或超时统一按失败处理，不输出敏感消息内容。
+        }
+
+        if (confirmed) {
+            channel.basicAck(deliveryTag, false);
+        } else {
+            // nack、returned、超时或同步异常均不再 requeue=true，交给主队列 DLX。
             channel.basicNack(deliveryTag, false, false);
         }
     }

@@ -163,8 +163,10 @@ function back(): void {
   if (fromAdminApproval.value) {
     const editionId = String(route.query.edition_id ?? '')
     void router.push({
-      name: 'admin-team-approvals',
-      query: editionId ? { edition_id: editionId } : undefined,
+      name: 'admin-team-registration',
+      query: editionId
+        ? { edition_id: editionId, tab: 'approval' }
+        : { list: '1' },
     })
     return
   }
@@ -178,7 +180,6 @@ function back(): void {
       class="readonly-work-header"
       title="作品版本"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '查看正式提交和撤回的作品版本'"
-      sticky
     >
       <StatusTag v-if="canViewReadonly" :label="reviewerLabel" tone="info" />
       <template #actions>
