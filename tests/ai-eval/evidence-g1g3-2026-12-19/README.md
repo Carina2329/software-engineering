@@ -10,7 +10,7 @@
 | --- | --- |
 | G1 | 本机后端接**托管** `Qwen/Qwen3-8B` 的真实链路已跑通（2 段 SSE + trace + 越权对照）；**不是**自托管 `Qwen3-8B-AWQ` 最终验收 |
 | G2 | 修复前 56/60 → 修复后 **59/60**；唯一残留 C02（DB 段缺语义蕴含校验）；三次报告与日志全部保留 |
-| G3 | 20 条答案快照 + 40 行**空白** rubric + κ 脚本就绪；待作者本人作为第二标注者填表后计算 κ |
+| G3 | 20 条答案快照 + 40 行**空白** rubric + κ 脚本就绪；B 份已交**段欣懿**作独立 Rater-B（`g3-handoff/`），作者填 A 份，两份回齐后计算 κ |
 
 完整叙述、失败归因与降级路径见同目录 `G1-G3证据汇总-2026-12-19.md`（本目录即证据唯一存放位置，随代码一起提交）。
 
@@ -40,7 +40,7 @@
 | `evidence-1219/g1-drawer.sse`、`g1-edition.sse`、`g1-citation.sse`、`g1-*-trace.json` | 早期 `Qwen/Qwen3.8-27B`（ModelScope）时期同类证据，保留备查 |
 | `evidence-1219/README.md` | 早期 G1 证据说明（模型名以当时为准） |
 
-可验证点：① 模型首轮 `tool_calls` → 后端回填 `role=tool` → 二次请求 → `segments` 过守卫；② trace 中 `getEditionBrief` 为 `MODEL_TOOL_CALL` 且带 `tool_call_id`；③ 同一 `trace_id` 学生查 EP-126 返回 403 + `30003`，管理员 200。
+可验证点：① 模型首轮 `tool_calls` → 后端回填 `role=tool` → 二次请求 → `segments` 过守卫；② trace 中 `getEditionBrief` 为 `MODEL_TOOL_CALL` 且带 `tool_call_id`；③ 同一 `trace_id` 学生查 EP-128 返回 403 + `30003`，管理员 200。
 
 **边界**：这不是校内自托管 `Qwen3-8B-AWQ` 的最终验收；自托管只在模型侧跑通（vLLM 0.27.1 + A10），未接入后端链路。
 
@@ -66,12 +66,13 @@
 | `g3-answers-qwen3-8b.md` | 20 条答案快照（14 OK / 5 REFUSED / 1 DEGRADED），只含问题、回答、`finish_reason`、`guard`，**不含评分** |
 | `g3-rubric-sheet.csv` | 20 case × 2 rater = 40 行空白评分表 |
 | `cohen-kappa.ps1` | κ 计算脚本，输出 `<csv>-kappa.csv`，按四维度与总体统计 |
+| `g3-handoff/` | 标注交接：`标注说明.md`、`g3-rubric-A-作者.csv`、`g3-rubric-B-段欣懿.csv`、`cohen-kappa.ps1`；`v2-标注包/` 为正式发给 Rater-B 的 10 个文件（README、评分口径、B 份 20 行空白表、答案快照、cases、每案例事实与引用、KB 原文 3 份） |
 | `collect-g3.ps1` | 快照复现脚本（`-SessionsPath` 传本机私有登录态） |
 | `run-g2.ps1` | 60 条评测复现脚本（同上） |
 | `kb/01-报名规则.md`、`kb/02-赛道与资格.md`、`kb/03-评审与材料.md` | 与 MySQL fixture（edition 12、赛道 42/43/93、team 7）对齐的知识库文本 |
 
 标注流程：两位标注者各自独立填写 `fact_ok / cite_ok / refusal_ok / scope_ok`（1/0），填完运行
-`pwsh -File cohen-kappa.ps1 -Csv g3-rubric-sheet.csv`，把 κ 与争议项一并贴进 PR。**禁止用 AI 生成第二份标注。**
+`pwsh -File cohen-kappa.ps1 -Csv g3-rubric-sheet.csv`，把 κ 与争议项一并贴进 PR。**两位标注者各自独立填写、禁止用 AI 生成第二份标注**：A 份由作者填，B 份由段欣懿填（`g3-handoff/g3-rubric-B-段欣懿.csv`），B 份不含 A 的任何分数。
 
 ## 3. 复现步骤
 

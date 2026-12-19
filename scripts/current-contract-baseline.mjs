@@ -6,13 +6,7 @@
  * 加上 AI 助手 5 张表后当前为 36。
  */
 export const CURRENT_CONTRACT_BASELINE = Object.freeze({
-<<<<<<< HEAD
-  openapiVersion: '1.12.0',
-  endpointCount: 109,
+  openapiVersion: '1.14.0',
+  endpointCount: 111,
   databaseTables: 36,
-=======
-  openapiVersion: '1.13.0',
-  endpointCount: 107,
-  databaseTables: 31,
->>>>>>> origin/develop
 })

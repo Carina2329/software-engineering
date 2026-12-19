@@ -1,5 +1,12 @@
 # 业务核心公共契约变更记录
 
+## 2026-12-19 - AI 助手接口编号顺延与合并整改
+
+- 与 develop 合并后 EP-125、EP-126 已分别用于教师工作届次和学生个人队伍汇总，AI 规则与报名助手四个接口顺延为 EP-127～EP-128（SSE 问答、回答反馈、可用性检查、调用明细只读），路径、权限与数据范围不变。
+- OpenAPI 与接口汇总升级至 `1.14.0`，接口数量 `111`（107 + 4），数据库有效表 `36`（31 + AI 5 张）；清理 `openapi-v1.json`、`接口汇总.md`、`scripts/current-contract-baseline.mjs` 的合并冲突标记，JSON 可解析、契约基线脚本可运行。
+- 复审两点：清理任务 `@Scheduled` 固定 `Asia/Shanghai`；并发许可预算 `<=0` 直接失败，不再抢占刚释放的许可。
+- G2 60 条真实模型评测修复后 `59/60`，残留 C02（DB 段缺名词级语义校验）；G3 20 条快照与空白 rubric 就绪，待第二标注者独立标注后计算 κ；`AI_ENABLED` 保持默认 `false`。
+
 ## 2026-12-19 - 学生端队伍、报名与作品工作区体验整改
 
 - 新增只读 EP-124 查询当前学生本人的全部参赛队伍，返回队伍、成员数、竞赛、届次、赛道与状态；仅允许具备 `team:list` 的当前账号访问，数据范围固定为 `SELF`，只查询本人作为队长的未删除队伍，不改变既有队伍与报名规则。
@@ -79,21 +86,21 @@
 
 ## 2026-12-17 - AI 规则与报名助手 v1 登记
 
-- 新增 EP-123 AI 规则与报名助手 SSE 问答、EP-124 回答反馈、EP-125 可用性检查和 EP-126 调用明细只读查询；OpenAPI 与接口汇总升级至 `1.12.0`，接口数调整为 `109`。EP-122 继续保留给 develop 已合并的操作日志详情。
-- EP-123 请求字段统一为 `conversation_id`、`edition_id`、`team_id`；verdict 字段统一为 `can_register`、`register_state`、`blocking_reasons`、`as_of`，与外部 JSON 的 snake_case 约定一致。
-- EP-123 事件顺序固定为 `meta → facts → verdict? → citation* → delta* → done`，异常发送 `error`；回答先经过引用与资格覆盖校验，资格结论只由后端 `checkCanRegister` 生成。
+- 新增 EP-125 AI 规则与报名助手 SSE 问答、EP-126 回答反馈、EP-127 可用性检查和 EP-128 调用明细只读查询；原始条目 OpenAPI 与接口汇总升级至 `1.12.0`、接口数 `109`；合并 develop 后编号顺延为 EP-125～EP-128，版本与数量已更新为 `1.14.0` / `111`（见 2026-12-19 条目）。EP-122 继续保留给 develop 已合并的操作日志详情。
+- EP-125 请求字段统一为 `conversation_id`、`edition_id`、`team_id`；verdict 字段统一为 `can_register`、`register_state`、`blocking_reasons`、`as_of`，与外部 JSON 的 snake_case 约定一致。
+- EP-125 事件顺序固定为 `meta → facts → verdict? → citation* → delta* → done`，异常发送 `error`；回答先经过引用与资格覆盖校验，资格结论只由后端 `checkCanRegister` 生成。
 - `getEditionBrief` 仅在模型 `tool_calls` 阶段由模型真实调用一次并写入 trace（`source=MODEL_TOOL_CALL`），后端不再预先调用；降级路径才补充后端确定性调用。
 - 知识库发布新版本时先切换别名再删除旧版本 chunk；进入删除旧阶段后失败不清理新 chunk，避免新旧版本同时缺失。
 - `ai_call_log.first_byte_ms` 在首个 delta 发出时测量，随后再落库；`ai_call_log`、`ai_message`、`ai_feedback`、`knowledge_doc`、`knowledge_chunk` 由 `docs/sql/2026-12-16-ai-assistant-foundation.sql` 创建。
 - 部署模型默认 `Qwen3-8B-AWQ`（vLLM 0.27.1，`--enable-auto-tool-choice --tool-call-parser hermes`、`enable_thinking:false`），Embedding 固定 `bge-m3`、1024 维；代码默认模型名同步为 `qwen3-8b-awq`。
-- 权限 `ai:trace:read` 在同一 SQL 中登记为隐藏按钮，v1 仅授予 `ADMIN`（EP-126 当前为 ALL 范围、无组织或届次过滤；后续扩展其他管理员前需先为 `ai_call_log` 增加数据范围并做过滤），回滚脚本为 `docs/sql/2026-12-16-ai-assistant-rollback.sql`。
+- 权限 `ai:trace:read` 在同一 SQL 中登记为隐藏按钮，v1 仅授予 `ADMIN`（EP-128 当前为 ALL 范围、无组织或届次过滤；后续扩展其他管理员前需先为 `ai_call_log` 增加数据范围并做过滤），回滚脚本为 `docs/sql/2026-12-16-ai-assistant-rollback.sql`。
 - 不新增或修改既有业务表，不新增公共错误码；`50001` 继续专指 AI 服务暂不可用。
 
 ### 2026-12-18 评审整改补充
 
 - 降级与引用校验兜底回答统一改为用户视角文案（平台核验、已核验的信息、页面提示），不再出现“后端确定性结论、阻断原因、数据库速查、引用校验”等开发词。
 - 资格覆盖校验由后端注入的 facts 改为检查模型实际输出的 `DB` segment：必须同时引用 `can_register` 与 `register_state`；同一句同时出现肯定与否定结论一律判为冲突并剔除。
-- EP-123 的 SSE 使用有界线程池与有界队列；并发许可在模型调用前按入队后的剩余排队预算（默认 15 秒）获取，超时或队列满立即降级为 `CONCURRENCY_QUEUE_TIMEOUT`；`SseEmitter` 超时、错误、完成时取消后台任务与模型请求。
+- EP-125 的 SSE 使用有界线程池与有界队列；并发许可在模型调用前按入队后的剩余排队预算（默认 15 秒）获取，超时或队列满立即降级为 `CONCURRENCY_QUEUE_TIMEOUT`；`SseEmitter` 超时、错误、完成时取消后台任务与模型请求。
 - 知识库检索按 GLOBAL/PROVINCE/CONTEST/EDITION/SCHOOL 五种 scope 做范围过滤，并与届次上下文做 AND 组合；普通用户按本人学校/省份/当前届次命中，管理员按组织/省份/赛事授权命中。
 - 模型单轮 `getEditionBrief` 调用上限为 1；超出上限的 tool call 按对应 `tool_call_id` 回填 `TOOL_CALL_LIMIT_EXCEEDED` 拒绝结果。
 - 面向用户的日期统一按 `Asia/Shanghai` 格式化为“YYYY年M月D日 HH:mm”，不使用 ISO T 格式，也不跟随浏览器本地时区；无时区偏移的时间字符串先按 `Asia/Shanghai` 解析。
@@ -110,7 +117,7 @@
 - 引用守卫新增 DOC 数字校验（回答中的数字必须在被引用 chunk 原文中出现）与“禁止纯过渡句通过”；资格不通过时覆盖校验还必须包含 `blocking_reasons`。
 - 前端在关闭抽屉、切换入口/届次/队伍、组件卸载与新提问时使用 `AbortController` 中止 SSE；v1 明确为单轮问答，新提问替换上一轮。
 - `AiRateLimiter` 在 Redis 不可用时 fail-closed（HTTP 503 + 50001）；用户消息与助手消息改为同一事务写入，消息失败发送 `error` 事件，调用日志失败记录 error 级别日志。
-- EP-126 同时要求 `ai:trace:read` 与 ADMIN 角色；`getEditionBrief` 的全量学校名额必须通过届次管理范围校验；反馈写入改为唯一键冲突后更新。
+- EP-128 同时要求 `ai:trace:read` 与 ADMIN 角色；`getEditionBrief` 的全量学校名额必须通过届次管理范围校验；反馈写入改为唯一键冲突后更新。
 
 #### V2 复审整改（2026-12-19）
 
@@ -121,7 +128,7 @@
 - 真实模型系统端到端、60 条真实模型评测与人工引用 rubric 为合并前硬门槛；完成前 `AI_ENABLED=false`，PR 不合并。
 - 新增/修改测试覆盖并发不同文档发布、staging 可检索性、切别名失败恢复、发布幂等重试、归档回滚、旧索引删除失败、消息脱敏与 30/90 天清理；后端全量 `mvn -B test`（JDK 17）998 项通过（0 失败、0 错误、107 项按外部依赖跳过）；另有真实 ES 8.13.4 + IK 的 `KnowledgeIndexGatewayLiveTest` 2/2 通过（需 `RUN_KNOWLEDGE_ES_TESTS=true`）。
 - 保留清理任务显式指定 `Asia/Shanghai` 时区；并发许可在剩余排队预算 `<=0` 时直接失败，不再抢占刚释放的许可，避免绕过入队 15 秒降级。
-- 与 develop 阶段 7 cleanup 合并后，OpenAPI 有效表数量为 36（cleanup 后 31 + AI 助手 5 张）；接口总数 109、版本 1.12.0，统一基线同步更新。
+- 与 develop 阶段 7 cleanup 合并后，OpenAPI 有效表数量为 36（cleanup 后 31 + AI 助手 5 张）；接口总数 111、版本 1.14.0（develop 107 + AI 4），统一基线同步更新。
 
 ## 2026-12-16 - 评审成绩排名导出后端实现
 

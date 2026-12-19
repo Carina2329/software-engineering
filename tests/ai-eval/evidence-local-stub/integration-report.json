@@ -133,7 +133,7 @@
           "detail": "报名截止时间为：2027-01-14T23:59+08:00。具体规则以知识库引用片段为准。[1]"
         },
         {
-          "name": "EP-126 HTTP 200",
+          "name": "EP-128 HTTP 200",
           "ok": true,
           "detail": null
         },
@@ -436,7 +436,7 @@
           "detail": "1007/1007"
         },
         {
-          "name": "EP-126 guard.eligibility_covered=true",
+          "name": "EP-128 guard.eligibility_covered=true",
           "ok": true,
           "detail": {
             "doc": 1,
@@ -567,7 +567,7 @@
       "passed": true,
       "checks": [
         {
-          "name": "EP-124 HTTP 200",
+          "name": "EP-126 HTTP 200",
           "ok": true,
           "detail": 200
         },
@@ -1666,7 +1666,7 @@
       "passed": true,
       "checks": [
         {
-          "name": "EP-125 HTTP 200",
+          "name": "EP-127 HTTP 200",
           "ok": true,
           "detail": 200
         },
@@ -1684,7 +1684,7 @@
           }
         },
         {
-          "name": "学生访问 EP-126 返回 403",
+          "name": "学生访问 EP-128 返回 403",
           "ok": true,
           "detail": 403
         }

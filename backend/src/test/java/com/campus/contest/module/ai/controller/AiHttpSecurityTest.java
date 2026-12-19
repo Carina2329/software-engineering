@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * AI 模块 HTTP 安全集成测试：未登录、普通用户、无权限用户对 SSE 与 EP-126 的行为。
+ * AI 模块 HTTP 安全集成测试：未登录、普通用户、无权限用户对 SSE 与 EP-128 的行为。
  */
 @SpringBootTest(classes = AiHttpSecurityTest.TestApplication.class)
 @AutoConfigureMockMvc
@@ -85,7 +85,7 @@ class AiHttpSecurityTest {
     }
 
     @Test
-    @DisplayName("未登录访问 EP-126 返回 401 + 30001")
+    @DisplayName("未登录访问 EP-128 返回 401 + 30001")
     void anonymousCannotReadTrace() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/ai/traces/trace-1")).andReturn();
 
@@ -96,7 +96,7 @@ class AiHttpSecurityTest {
     }
 
     @Test
-    @DisplayName("普通学生可以使用 SSE，但访问 EP-126 返回 403 + 30003")
+    @DisplayName("普通学生可以使用 SSE，但访问 EP-128 返回 403 + 30003")
     void studentCanChatButCannotReadTrace() throws Exception {
         doAnswer(invocation -> {
             SseEmitter emitter = invocation.getArgument(1);
@@ -123,7 +123,7 @@ class AiHttpSecurityTest {
     }
 
     @Test
-    @DisplayName("有 ai:trace:read 的管理员可以查询 EP-126")
+    @DisplayName("有 ai:trace:read 的管理员可以查询 EP-128")
     void adminWithTracePermissionCanReadTrace() throws Exception {
         when(callLogMapper.selectOne(any())).thenReturn(null);
 
@@ -139,7 +139,7 @@ class AiHttpSecurityTest {
     }
 
     @Test
-    @DisplayName("无 ai:trace:read 的教师访问 EP-126 返回 403 + 30003")
+    @DisplayName("无 ai:trace:read 的教师访问 EP-128 返回 403 + 30003")
     void teacherWithoutTracePermissionCannotReadTrace() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/ai/traces/trace-1")
                         .with(authentication(teacherAuth())))

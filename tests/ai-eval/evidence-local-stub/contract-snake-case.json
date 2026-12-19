@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-18T08:11:11.088Z",
   "mode": "local-protocol-stub + real backend/MySQL/Redis/Elasticsearch",
-  "purpose": "验证 EP-123 当前 snake_case 请求与 verdict 字段在真实后端运行态生效",
+  "purpose": "验证 EP-125 当前 snake_case 请求与 verdict 字段在真实后端运行态生效",
   "contract_version": "1.12.0",
   "checks": [
     {

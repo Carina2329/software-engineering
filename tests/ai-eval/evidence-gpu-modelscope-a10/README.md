@@ -200,8 +200,8 @@ nohup python emb_server.py > logs/emb.log 2>&1 &
 - 后端真实工具 `getEditionBrief` 的执行与 `source=MODEL_TOOL_CALL` trace 记录（模型侧已用真实工具 schema 验证发起与消费，见 §5.7；后端执行链路仍未验证）；
 - `PromptRegistry` 的 `{"segments":[...]}` 输出约束、`OutputCitationGuard` 的 DOC/DB/TRANSITION 校验；
 - `EligibilityCoverageValidator` 与 `verdict` 覆盖；
-- 后端 EP-123 SSE 事件序列（`meta → facts → verdict? → citation* → delta* → done`）；
-- `ai_call_log` / EP-126 中 `first_byte_ms` 的落库一致性。
+- 后端 EP-125 SSE 事件序列（`meta → facts → verdict? → citation* → delta* → done`）；
+- `ai_call_log` / EP-128 中 `first_byte_ms` 的落库一致性。
 
 因此本记录只证明“该模型在这套 GPU 环境具备被后端使用的基础能力”，不能替代系统端到端验收。
 
@@ -310,7 +310,7 @@ finish: tool_calls | calls: 1 | name: getEditionBrief | args: {"editionId": 12} 
 
 补 `role=tool` 的工具结果后，模型输出队人数 3/5、教师上限 2、学校名额 15/13/2，自动核对全部为 True。
 
-结论：模型能按后端真实工具 schema 主动调用并消费结构化事实。但这仍是模型侧验证——没有经过后端 `AiModelClient`、工具执行、`PromptRegistry`、`OutputCitationGuard`、`EligibilityCoverageValidator`、EP-123 SSE 与 trace 落库。完整原始记录见 `evidence-toolcall-getEditionBrief.txt`。
+结论：模型能按后端真实工具 schema 主动调用并消费结构化事实。但这仍是模型侧验证——没有经过后端 `AiModelClient`、工具执行、`PromptRegistry`、`OutputCitationGuard`、`EligibilityCoverageValidator`、EP-125 SSE 与 trace 落库。完整原始记录见 `evidence-toolcall-getEditionBrief.txt`。
 
 ---
 
@@ -343,7 +343,7 @@ finish: tool_calls | calls: 1 | name: getEditionBrief | args: {"editionId": 12} 
 ## 真实 GPU 模型侧验证（ModelScope A10 24G）
 
 > 口径：本节仅为**模型侧验证**（直接调用模型服务），不等于系统端到端验证。
-> 后端 `AiModelClient` 解析、引用校验、资格覆盖、EP-123 SSE 与
+> 后端 `AiModelClient` 解析、引用校验、资格覆盖、EP-125 SSE 与
 > `first_byte_ms` 落库均未在本环境执行。
 
 环境：ModelScope 免费 DSW 实例，NVIDIA A10 24G / Driver 580.178.04 / CUDA 13.0，
