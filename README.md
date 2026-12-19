@@ -51,6 +51,14 @@ mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-16-operation-log-permiss
 # 4. 启动前端
 cd frontend && pnpm install && pnpm dev
 ```
+### 配置加密与数据库密码
+
+默认启用的 profile 为 `dev,secure`。`application-secure.yml` 中的 `spring.datasource.password` 使用 Jasypt `ENC(...)` 加密，因此默认启动后端前必须配置 `JASYPT_ENCRYPTOR_PASSWORD`，并且必须与仓库中固定 `ENC(...)` 对应的主密钥一致。不得将真实密钥写入仓库、日志或提交到 Git，部署脚本也不能随机生成该密钥。
+
+在 `dev,secure` 下，`MYSQL_PASSWORD` 不再覆盖 `application-secure.yml` 中的加密密码：
+
+- 临时覆盖本地数据库密码：设置 `SPRING_DATASOURCE_PASSWORD`；
+- 长期更换数据库密码：重新加密后更新 `application-secure.yml`。
 
 ### 旧数据库升级
 
