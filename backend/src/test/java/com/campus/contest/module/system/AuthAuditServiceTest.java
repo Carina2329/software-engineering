@@ -18,6 +18,26 @@ import static org.mockito.Mockito.verify;
 class AuthAuditServiceTest {
 
     @Test
+    void emailLoginAuditMasksEmailAndDoesNotLeakRawAddress() {
+        AuditLogService auditLogService = mock(AuditLogService.class);
+        AuthAuditService auditService = new AuthAuditService(auditLogService, new ObjectMapper());
+        LoginRequest request = new LoginRequest();
+        request.setLoginType(LoginType.EMAIL_OTP);
+        request.setEmail("Student@Example.com");
+        request.setEmailCode("123456");
+
+        auditService.recordLogin(request, null, "127.0.0.1", 1, 2_000_000, "/api/v1/auth/login");
+
+        ArgumentCaptor<AuditLogCommand> captor = ArgumentCaptor.forClass(AuditLogCommand.class);
+        verify(auditLogService).record(captor.capture());
+        String params = captor.getValue().params();
+        assertTrue(params.contains("s***@example.com"));
+        assertFalse(params.contains("Student@Example.com"));
+        assertFalse(params.contains("student@example.com"));
+        assertFalse(params.contains("123456"));
+    }
+
+    @Test
     void loginAuditNeverContainsPasswordOrOtpSecrets() throws Exception {
         AuditLogService auditLogService = mock(AuditLogService.class);
         AuthAuditService auditService = new AuthAuditService(auditLogService, new ObjectMapper());

@@ -1,16 +1,18 @@
 package com.campus.contest.module.system.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.campus.contest.module.system.crypto.EncryptedEmailTypeHandler;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
 @Data
-@TableName("sys_user")
+@TableName(value = "sys_user", autoResultMap = true)
 public class SysUserDO {
 
     @TableId(type = IdType.AUTO)
@@ -18,7 +20,9 @@ public class SysUserDO {
     private String username;
     private String realName;
     private String passwordHash;
+    @TableField(typeHandler = EncryptedEmailTypeHandler.class)
     private String email;
+    private String emailHash;
     private String studentNo;
     private Long schoolId;
     private String schoolVerificationStatus;

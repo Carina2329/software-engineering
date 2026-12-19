@@ -1,6 +1,7 @@
 package com.campus.contest.module.team;
 
 import com.campus.contest.config.MybatisPlusConfig;
+import com.campus.contest.support.EmailFieldTestSupport;
 import com.campus.contest.module.team.entity.TeamDO;
 import com.campus.contest.module.team.entity.TeamRegistrationDO;
 import com.campus.contest.module.team.mapper.TeamMapper;
@@ -223,15 +224,17 @@ class TeacherCapacityConcurrencyMysqlTest {
 
     private Long insertTeacherUser(String suffix) {
         String username = "cap-user-" + suffix;
+        String email = username + "@example.test";
         jdbcTemplate.update(
                 """
                 INSERT INTO sys_user
-                    (username, real_name, password_hash, email, student_no, school_id,
+                    (username, real_name, password_hash, email, email_hash, student_no, school_id,
                      school_verification_status, status, created_at, created_by, updated_at, updated_by, deleted, version)
-                VALUES (?, 'Capacity Teacher', 'x', ?, ?, 2, 'VERIFIED', 1, NOW(), 1, NOW(), 1, 0, 0)
+                VALUES (?, 'Capacity Teacher', 'x', ?, ?, ?, 2, 'VERIFIED', 1, NOW(), 1, NOW(), 1, 0, 0)
                 """,
                 username,
-                username + "@example.test",
+                EmailFieldTestSupport.encryptedEmail(email),
+                EmailFieldTestSupport.emailHash(email),
                 "T" + suffix
         );
         return jdbcTemplate.queryForObject(

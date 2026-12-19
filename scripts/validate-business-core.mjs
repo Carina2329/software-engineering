@@ -196,7 +196,9 @@ assert(provinceSeed.includes("'430000'"), 'Hunan province code is missing')
 
 const baseSql = read('docs/sql/2026-11-08-contest-db-base.sql')
 for (const token of [
-  '`email` VARCHAR(128)',
+  '`email` VARCHAR(1024)',
+  '`email_hash` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin',
+  'UNIQUE KEY `uk_sys_user_email_hash` (`email_hash`)',
   '`trace_id` VARCHAR(64)',
   '`expected_sha256` CHAR(64)',
   'UNIQUE KEY `uk_file_sha256_storage` (`sha256`, `storage_type`)',
@@ -204,11 +206,43 @@ for (const token of [
 ]) {
   assert(baseSql.includes(token), `consolidated base schema is missing ${token}`)
 }
+assert(
+  !baseSql.includes('UNIQUE KEY `uk_sys_user_email`'),
+  'consolidated base schema must not keep the legacy uk_sys_user_email index'
+)
+
+const emailMigrationSql = read('docs/sql/2026-12-19-sys-user-email-encryption.sql')
+for (const token of [
+  'MODIFY COLUMN email VARCHAR(1024)',
+  'ADD COLUMN email_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin',
+  'ADD UNIQUE KEY uk_sys_user_email_hash (email_hash)',
+  'DROP INDEX uk_sys_user_email'
+]) {
+  assert(emailMigrationSql.includes(token), `sys_user.email migration SQL is missing ${token}`)
+}
 
 const authSeed = read('docs/sql/2026-11-20-auth-dev-seed.sql')
 for (const token of ["'ADMIN'", "'student_a'", "'system:user:list'", "'file:upload'"]) {
   assert(authSeed.includes(token), `auth development seed is missing ${token}`)
 }
+assert(!authSeed.includes('@example.'), 'auth development seed must not write plaintext email')
+
+const multitenantDevSeed = read('docs/sql/2026-11-18-multitenant-dev-seed.sql')
+assert(
+  !multitenantDevSeed.includes('@example.'),
+  'multitenant development seed must not write plaintext email'
+)
+
+for (const envFile of ['.env.example', 'docker/.env.example']) {
+  const envContent = read(envFile)
+  for (const key of ['DB_FIELD_EMAIL_ENCRYPT_KEY=', 'DB_FIELD_EMAIL_INDEX_KEY=']) {
+    assert(envContent.includes(key), `${envFile} is missing ${key}`)
+  }
+}
+
+const emailAcceptance = read('docs/security/sys-user-email-field-encryption-acceptance.md')
+const emailBoundary = '本分支只处理 `sys_user.email`；Redis 会话中的 email 不在本次范围内，因此不能宣称“所有数据库和缓存中的邮箱均已加密”。'
+assert(emailAcceptance.includes(emailBoundary), 'email acceptance boundary statement is missing')
 
 const rbacIncrement = read('docs/sql/2026-11-03-rbac-auth-foundation.sql')
 assert(!rbacIncrement.includes('USE contest_db;'), 'RBAC increment must not hardcode contest_db')
@@ -226,6 +260,9 @@ assert(
   readme.includes('不要再叠加历史增量'),
   'README must distinguish fresh setup from legacy upgrades'
 )
+assert(readme.includes('SysUserEmailMigrationCommand'), 'README is missing email migration command')
+assert(readme.includes('DB_FIELD_EMAIL_ENCRYPT_KEY'), 'README is missing email encryption key documentation')
+assert(readme.includes(emailBoundary), 'README is missing email encryption boundary statement')
 
 for (const path of [
   '/schools',

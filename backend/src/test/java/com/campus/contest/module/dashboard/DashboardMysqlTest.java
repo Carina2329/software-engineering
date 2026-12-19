@@ -1,6 +1,7 @@
 package com.campus.contest.module.dashboard;
 
 import com.campus.contest.config.MybatisPlusConfig;
+import com.campus.contest.support.EmailFieldTestSupport;
 import com.campus.contest.module.dashboard.dto.DashboardDeadlineRow;
 import com.campus.contest.module.dashboard.dto.DashboardLevelCountRow;
 import com.campus.contest.module.dashboard.mapper.DashboardMapper;
@@ -223,16 +224,18 @@ class DashboardMysqlTest {
     }
 
     private void insertUser(String username, int status, int deleted, Long schoolId) {
+        String email = username + "@example.edu";
         jdbcTemplate.update(
                 """
                 INSERT INTO sys_user
-                    (username, real_name, password_hash, email, school_id, school_verification_status,
+                    (username, real_name, password_hash, email, email_hash, school_id, school_verification_status,
                      status, created_by, deleted, version)
-                VALUES (?, '大屏测试用户', ?, ?, ?, 'PENDING', ?, 0, ?, 0)
+                VALUES (?, '大屏测试用户', ?, ?, ?, ?, 'PENDING', ?, 0, ?, 0)
                 """,
                 username,
                 TEST_PASSWORD_HASH,
-                username + "@example.edu",
+                EmailFieldTestSupport.encryptedEmail(email),
+                EmailFieldTestSupport.emailHash(email),
                 schoolId,
                 status,
                 deleted

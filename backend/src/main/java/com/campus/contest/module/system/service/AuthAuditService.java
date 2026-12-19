@@ -1,5 +1,6 @@
 package com.campus.contest.module.system.service;
 
+import com.campus.contest.common.log.EmailMasker;
 import com.campus.contest.module.system.dto.AuditLogCommand;
 import com.campus.contest.module.system.dto.LoginRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,7 +40,7 @@ public class AuthAuditService {
             params.put("username", request.getUsername());
         }
         if (request != null && request.getEmail() != null) {
-            params.put("email", request.getEmail());
+            params.put("email", EmailMasker.mask(request.getEmail()));
         }
         record(userId, "LOGIN", clientIp, result, durationNanos, requestUri, params);
     }
