@@ -6,7 +6,8 @@
 
 > 本分支只处理 `sys_user.email`；Redis 会话中的 email 不在本次范围内，因此不能宣称“所有数据库和缓存中的邮箱均已加密”。
 
-登录会话、邮箱 OTP 挑战、邮件发送消息等仍会按既有业务流程携带明文邮箱；本分支不改变这些缓存/消息链路。
+- 开发种子账号的 `sys_user.email` 为 `NULL`，不写入明文邮箱；开发环境使用邮箱 OTP 登录或找回密码时，需要使用注册流程创建的账号，或使用已经完成迁移的旧库账号。
+- Redis 会话和邮箱 OTP 缓存中的 email 仍为明文邮箱，不属于本次数据库字段加密范围；邮件发送消息等既有链路也不在本次范围内。
 
 ## 2. 数据库目标与结构迁移
 
@@ -26,7 +27,7 @@ email_hash  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL
 
 - 新库初始化：`docs/sql/2026-11-08-contest-db-base.sql` 直接创建目标结构；
 - 旧库结构迁移：`docs/sql/2026-12-19-sys-user-email-encryption.sql`，可重复执行；
-- 开发种子：`2026-11-20-auth-dev-seed.sql`、`2026-11-18-multitenant-dev-seed.sql` 不再写入明文邮箱。
+- 开发种子：`2026-11-20-auth-dev-seed.sql`、`2026-11-18-multitenant-dev-seed.sql` 中的邮箱初始化为 `NULL`，不再写入明文邮箱。
 
 旧库结构迁移脚本只改结构，不写明文、不生成密文。执行顺序为：补齐 `email_hash` 并建立 `uk_sys_user_email_hash` → 删除旧 `uk_sys_user_email` → 将 `email` 扩展为 `VARCHAR(1024)`。这样既避免旧索引超过 MySQL utf8mb4 索引键长度上限，也避免结构中缺少唯一约束。执行前必须备份并停止应用写入；结构迁移后必须运行 Java 迁移命令完成数据加密与校验。
 
@@ -163,7 +164,7 @@ mvn -B -Dmaven.test.skip=true spring-boot:run \
 - MySQL 迁移/校验/回滚回归：`SysUserEmailMigrationMysqlTest` 3/3 通过，覆盖结构 SQL 重复执行、`encrypt` 重复执行、`verify`、`rollback` 重复执行、尾部明文/密文/盲索引/索引校验、错误密钥、篡改密文、重复规范化邮箱恢复以及日志不含邮箱/密文/密钥；
 - 真实 MyBatis-Plus Mapper/TypeHandler 回归：`SysUserEmailMybatisMysqlTest` 1/1 通过，覆盖插入自动加密、`selectById`/`selectList`/`selectPage` 自动解密、按 `email_hash` 查询、部分更新不破坏密文、历史明文读取失败以及唯一索引拦截重复邮箱；
 - Java 迁移命令进程冒烟：在隔离临时库上以真实环境变量执行 `encrypt`、`verify`、`rollback`，退出码均为 0，密文/盲索引写入与回滚明文/索引恢复均符合预期，迁移日志未输出邮箱、密文或密钥；
-- 后端全量回归（Surefire，启用 `RUN_EMAIL_FIELD_MYSQL_TESTS=true`）：`Tests run: 991, Failures: 0, Errors: 0, Skipped: 105`，`BUILD SUCCESS`；其中邮箱专项单元测试 31/31、MySQL 迁移/校验/回滚 3/3、MyBatis 集成 1/1 均通过；
+- 后端全量回归（Surefire，启用 `RUN_EMAIL_FIELD_MYSQL_TESTS=true`）：`Tests run: 995, Failures: 0, Errors: 0, Skipped: 105`，`BUILD SUCCESS`；其中邮箱专项单元测试 31/31、MySQL 迁移/校验/回滚 3/3、MyBatis 集成 1/1 均通过；
 - 业务契约校验：`node scripts/validate-business-core.mjs` 通过；
 - `git diff --check` 通过。
 
