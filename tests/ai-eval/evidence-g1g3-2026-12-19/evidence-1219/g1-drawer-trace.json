@@ -1,0 +1,46 @@
+{
+  "trace_id": "8320c6bc6dd444c5a1413ba28cc7cefc",
+  "message_id": "2134231252499509250",
+  "intent": "GENERAL",
+  "prompt_version": "v1",
+  "model": "Qwen/Qwen3.8-27B",
+  "status": "OK",
+  "error_code": null,
+  "tokens_in": 1832,
+  "tokens_out": 3751,
+  "model_first_token_ms": 64595,
+  "first_byte_ms": 65298,
+  "total_ms": 65304,
+  "tool": [
+    {
+      "tool": "getMyContext",
+      "source": "BACKEND_FORCED",
+      "ok": true,
+      "fact_count": 8,
+      "cost_ms": 4,
+      "error": null
+    },
+    {
+      "tool": "getEditionBrief",
+      "source": "MODEL_TOOL_CALL",
+      "tool_call_id": "call_7a49a63d1adb4e4f859ab311",
+      "ok": true,
+      "fact_count": 25,
+      "cost_ms": 35,
+      "error": null
+    }
+  ],
+  "retrieval": [],
+  "guard": {
+    "doc": 0,
+    "db": 3,
+    "transition": 3,
+    "dropped": 1,
+    "total_fact_segments": 4,
+    "refused": false,
+    "eligibility_covered": true,
+    "missing_fact_keys": [],
+    "conflict_dropped": 0
+  },
+  "created_at": "2026-12-19T18:17:03+08:00"
+}

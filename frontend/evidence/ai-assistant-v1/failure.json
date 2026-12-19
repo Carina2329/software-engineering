@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-12-18T06:33:20.613Z",
+  "message": "Degraded render failed on 375: {\"notice\":\"AI 暂时无法解释，以下为你展示已核验的信息。\",\"answer\":\"本年度报名截止时间为 2027 年 1 月 14 日 23:59。\\n每支队伍 2 至 5 人，指导教师最多指导 5 支队伍。\",\"alert\":\"\"}",
+  "stack": "Error: Degraded render failed on 375: {\"notice\":\"AI 暂时无法解释，以下为你展示已核验的信息。\",\"answer\":\"本年度报名截止时间为 2027 年 1 月 14 日 23:59。\\n每支队伍 2 至 5 人，指导教师最多指导 5 支队伍。\",\"alert\":\"\"}\n    at main (file:///C:/project/contest-agent-platform/frontend/scripts/verify-ai-assistant.mjs:1000:15)",
+  "api_request_log": [
+    "POST /api/v1/auth/refresh",
+    "GET /api/v1/users/me",
+    "GET /api/v1/menus/current",
+    "GET /api/v1/editions/12",
+    "GET /api/v1/contests/501",
+    "GET /api/v1/editions/12/milestones",
+    "POST /api/v1/behavior/contest-detail-viewed",
+    "GET /api/v1/ai/health",
+    "POST /api/v1/ai/chat",
+    "GET /api/v1/teams/7",
+    "GET /api/v1/teams/7/members",
+    "GET /api/v1/schools",
+    "GET /api/v1/editions/12/available-teachers",
+    "GET /api/v1/editions/12/tracks"
+  ]
+}

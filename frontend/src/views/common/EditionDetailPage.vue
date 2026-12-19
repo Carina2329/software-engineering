@@ -5,6 +5,7 @@ import AdminWorkspaceHeader from '../../components/common/AdminWorkspaceHeader.v
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
 import WorkspaceSurface from '../../components/common/WorkspaceSurface.vue'
+import AiAssistantDrawer from './components/ai/AiAssistantDrawer.vue'
 import {
   getContest,
   getContestEdition,
@@ -43,6 +44,7 @@ const { returnLabel, handleReturn } = useContextualReturn({
   matchesPrevious: (path) => path.startsWith('/contests'),
 })
 const loading = ref(false)
+const aiOpen = ref(false)
 const loadError = ref('')
 const edition = ref<EditionDetail | null>(null)
 const contest = ref<ContestDetail | null>(null)
@@ -280,6 +282,7 @@ onBeforeUnmount(() => {
         <StatusTag :label="contestCategoryLabel" tone="info" effect="plain" />
       </template>
       <template v-if="edition" #actions>
+        <el-button plain @click="aiOpen = true">问规则</el-button>
         <el-button
           v-if="canOpenTeamCenter"
           type="primary"
@@ -440,6 +443,13 @@ onBeforeUnmount(() => {
         </div>
       </WorkspaceSurface>
     </template>
+
+    <AiAssistantDrawer
+      v-model="aiOpen"
+      :edition-id="edition?.id ?? editionId"
+      :edition-name="edition?.edition_name ?? null"
+      entry="EDITION_DETAIL"
+    />
   </div>
 </template>
 
