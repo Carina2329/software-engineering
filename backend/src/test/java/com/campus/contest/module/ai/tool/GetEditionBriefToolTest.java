@@ -18,6 +18,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -103,5 +105,24 @@ class GetEditionBriefToolTest {
         Map<String, Object> facts = result.facts();
         assertThat(facts).containsKey("school_quotas");
         assertThat(((Map<?, ?>) facts.get("my_school_quota")).get("scope")).isEqualTo("MANAGER");
+    }
+
+    @Test
+    void deadlines_are_exposed_in_user_readable_text_instead_of_iso() {
+        EditionDetailVO detail = mock(EditionDetailVO.class);
+        lenient().when(detail.id()).thenReturn("12");
+        lenient().when(detail.schoolQuotas()).thenReturn(List.of());
+        lenient().when(editionService.get(12L)).thenReturn(detail);
+        lenient().when(detail.registerDeadline()).thenReturn(OffsetDateTime.of(
+                2027, 1, 15, 23, 59, 0, 0, ZoneOffset.ofHours(8)));
+        lenient().when(detail.workDeadline()).thenReturn(OffsetDateTime.of(
+                2027, 3, 1, 23, 59, 0, 0, ZoneOffset.ofHours(8)));
+
+        Map<String, Object> facts = tool.execute(new ToolRequest(12L, null, "报名什么时候截止")).facts();
+
+        assertThat(facts.get("register_deadline")).isEqualTo("2027年1月15日 23:59");
+        assertThat(facts.get("work_deadline")).isEqualTo("2027年3月1日 23:59");
+        assertThat(String.valueOf(facts.get("register_deadline"))).doesNotContain("T").doesNotContain("+08:00");
+        assertThat(facts.get("time_note")).asString().contains("北京时间");
     }
 }

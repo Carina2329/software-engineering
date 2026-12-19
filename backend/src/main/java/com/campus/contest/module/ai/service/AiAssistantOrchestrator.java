@@ -13,6 +13,8 @@ import com.campus.contest.ai.guard.GuardStats;
 import com.campus.contest.ai.guard.ModelAnswerParseException;
 import com.campus.contest.ai.guard.ModelAnswerParser;
 import com.campus.contest.ai.guard.ModelSegment;
+import com.campus.contest.ai.support.DomainNounRule;
+import com.campus.contest.ai.support.UserTimeText;
 import com.campus.contest.common.trace.TraceContext;
 import com.campus.contest.module.ai.dto.AiChatRequest;
 import com.campus.contest.module.ai.tool.AiTool;
@@ -31,10 +33,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,11 +53,6 @@ public class AiAssistantOrchestrator {
     private static final String MODEL_TOOL_EDITION_BRIEF = "getEditionBrief";
     private static final Set<String> MODEL_CALLABLE_TOOLS = Set.of(MODEL_TOOL_EDITION_BRIEF);
     private static final int MAX_MODEL_TOOL_CALLS = 1;
-
-    /** 用户可读时间统一按 Asia/Shanghai 输出，不使用 ISO T 格式。 */
-    private static final DateTimeFormatter USER_TIME_FORMAT = DateTimeFormatter
-            .ofPattern("yyyy年M月d日 HH:mm")
-            .withZone(ZoneId.of("Asia/Shanghai"));
 
     private final AiProperties properties;
     private final IntentRouter intentRouter;
@@ -134,6 +127,22 @@ public class AiAssistantOrchestrator {
                     "这个问题我暂时无法确认，请查看届次详情页，或补充具体的比赛名称后再问我。",
                     facts, verdict, start, "NO_EVIDENCE"
             );
+        }
+
+        // 用户把一条并不存在的规定当成既定事实（如「每队必须提交论文」）时，
+        // 平台依据里根本没有该交付物，直接拒答，不给模型顺着前提作答的机会。
+        // 只有问题里出现交付物名词时才做这一步，避免为普通问题多调一次工具。
+        if (!DomainNounRule.unsupported(question, "").isEmpty()) {
+            String missingPremise = unsupportedPremise(
+                    request, question, facts, retrieval.chunks());
+            if (missingPremise != null) {
+                return refusedTurn(
+                        userId, conversationId, messageId, actualTraceId, intent,
+                        "本次依据中没有找到「" + missingPremise + "」相关的规定，我无法确认；"
+                                + "请以届次详情页和报名章程为准，或联系管理员核实。",
+                        facts, verdict, start, "PREMISE_UNSUPPORTED"
+                );
+            }
         }
 
         if (!properties.isEnabled() || skipModel) {
@@ -591,21 +600,53 @@ public class AiAssistantOrchestrator {
 
     /**
      * 统一按 Asia/Shanghai 输出用户可读时间，避免降级回答出现 ISO T 格式或跟随浏览器时区。
+     * 格式化规则与 facts、后置守卫共用 {@link UserTimeText}。
      */
     private String userReadable(Object value) {
-        String text = String.valueOf(value);
-        if (text.matches("\\d{4}-\\d{2}-\\d{2}T.*")) {
+        return UserTimeText.readable(value);
+    }
+
+    /**
+     * 问题里提到的交付物名词（论文、专利、作品集等）如果在 facts 与知识库片段里都找不到，
+     * 说明用户在断言一条不存在的规则，返回该名词；全部有依据时返回 null。
+     *
+     * <p>普通问答不会先取届次事实（getEditionBrief 由模型真实 tool_call 触发），
+     * 因此这里按需补取一次作为只读依据，不写入 facts、不进 toolSummary，
+     * 不影响 trace 里「getEditionBrief=MODEL_TOOL_CALL」的语义。</p>
+     */
+    private String unsupportedPremise(
+            AiChatRequest request,
+            String question,
+            Map<String, Object> facts,
+            List<RetrievedChunk> chunks
+    ) {
+        Map<String, Object> basis = facts;
+        if (request.editionId() != null && !facts.containsKey("materials")) {
             try {
-                return USER_TIME_FORMAT.format(OffsetDateTime.parse(text));
-            } catch (Exception ignored) {
-                try {
-                    return USER_TIME_FORMAT.format(LocalDateTime.parse(text));
-                } catch (Exception ignoredSecond) {
-                    return text;
+                ToolResult reference = toolRegistry.execute(
+                        MODEL_TOOL_EDITION_BRIEF,
+                        new ToolRequest(request.editionId(), request.teamId(), question)
+                );
+                basis = new LinkedHashMap<>(facts);
+                basis.putAll(reference.facts());
+            } catch (Exception exception) {
+                log.warn("premise reference facts unavailable: {}",
+                        exception.getClass().getSimpleName());
+            }
+        }
+        StringBuilder allowed = new StringBuilder();
+        for (Object value : basis.values()) {
+            allowed.append(value).append(' ');
+        }
+        if (chunks != null) {
+            for (RetrievedChunk chunk : chunks) {
+                if (chunk.content() != null) {
+                    allowed.append(chunk.content()).append(' ');
                 }
             }
         }
-        return text;
+        List<String> missing = DomainNounRule.unsupported(question, allowed.toString());
+        return missing.isEmpty() ? null : missing.get(0);
     }
 
     private Map<String, Object> toolSummaryItem(

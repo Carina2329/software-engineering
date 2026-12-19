@@ -1,5 +1,5 @@
-$ErrorActionPreference = 'Continue'
 param([Parameter(Mandatory = $true)][string]$SessionsPath, [string]$OutPath = './g3-answers.md')
+$ErrorActionPreference = 'Continue'
 $dir = Split-Path -Parent $OutPath
 $acc = Get-Content $SessionsPath -Raw | ConvertFrom-Json
 $cases = Get-Content "$PSScriptRoot\..\cases.jsonl" | ForEach-Object { $_ | ConvertFrom-Json }

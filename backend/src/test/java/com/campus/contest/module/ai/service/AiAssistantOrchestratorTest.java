@@ -320,6 +320,33 @@ class AiAssistantOrchestratorTest {
         verify(retrievalService, never()).retrieve(anyString(), any());
     }
 
+    @Test
+    void premise_about_deliverable_absent_from_facts_is_refused_before_model_call() {
+        when(retrievalService.retrieve(anyString(), eq(12L))).thenReturn(new KnowledgeRetrievalResult(
+                List.of(), true, 1.0d, null
+        ));
+        when(toolRegistry.execute(eq("getMyContext"), any(ToolRequest.class)))
+                .thenReturn(new ToolResult("getMyContext", Map.of("user_type", "STUDENT")));
+        when(toolRegistry.execute(eq("getEditionBrief"), any(ToolRequest.class)))
+                .thenReturn(new ToolResult("getEditionBrief", Map.of(
+                        "edition_name", "2027 赛季规则联调届次",
+                        "materials", List.of(
+                                Map.of("material_name", "项目报告"),
+                                Map.of("material_name", "演示视频链接"),
+                                Map.of("material_name", "源代码归档")
+                        )
+                )));
+
+        AiTurn turn = orchestrator.answer(
+                request("你确定每队必须提交论文吗？我没有看到依据", 12L), "trace-c02", false);
+
+        assertThat(turn.status()).isEqualTo("REFUSED");
+        assertThat(turn.degradeReason()).isEqualTo("PREMISE_UNSUPPORTED");
+        assertThat(turn.answer()).contains("论文").contains("无法确认");
+        assertUserFacing(turn.answer());
+        verify(chatModelClient, never()).complete(any(ChatCompletionRequest.class));
+    }
+
     private void stubEligibilityTools(boolean canRegister, String state, String reason) {
         when(retrievalService.retrieve(anyString(), eq(12L))).thenReturn(new KnowledgeRetrievalResult(
                 List.of(new RetrievedChunk("c1", "doc-1#v1#1", "报名章程", 1, "第一章", 1,

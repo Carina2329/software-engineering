@@ -12,6 +12,7 @@ import com.campus.contest.module.contest.service.EditionService;
 import com.campus.contest.module.contest.vo.EditionDetailVO;
 import com.campus.contest.module.contest.vo.EditionSchoolQuotaVO;
 import com.campus.contest.module.ai.service.EligibilityVerdictBuilder;
+import com.campus.contest.ai.support.UserTimeText;
 import com.campus.contest.module.system.entity.SysUserDO;
 import com.campus.contest.module.system.mapper.SysUserMapper;
 import com.campus.contest.module.work.service.EditionWorkPolicyService;
@@ -90,11 +91,13 @@ public class GetEditionBriefTool implements AiTool {
         facts.put("visibility", detail.visibility());
         facts.put("entry_mode", detail.entryMode());
         facts.put("cross_school_team_allowed", detail.crossSchoolTeamAllowed());
-        facts.put("register_deadline", detail.registerDeadline() == null ? null : detail.registerDeadline().toString());
-        facts.put("work_deadline", detail.workDeadline() == null ? null : detail.workDeadline().toString());
-        facts.put("review_start", detail.reviewStart() == null ? null : detail.reviewStart().toString());
-        facts.put("publish_start", detail.publishStart() == null ? null : detail.publishStart().toString());
-        facts.put("publish_end", detail.publishEnd() == null ? null : detail.publishEnd().toString());
+        facts.put("register_deadline", UserTimeText.readable(detail.registerDeadline()));
+        facts.put("work_deadline", UserTimeText.readable(detail.workDeadline()));
+        facts.put("review_start", UserTimeText.readable(detail.reviewStart()));
+        facts.put("publish_start", UserTimeText.readable(detail.publishStart()));
+        facts.put("publish_end", UserTimeText.readable(detail.publishEnd()));
+        // 时间统一按北京时间展示，模型直接引用即可，不需要自行换算或补时区。
+        facts.put("time_note", "以上时间均为北京时间（UTC+8），格式为 年/月/日 时:分。");
         facts.put("registration_open", detail.registrationOpen());
         facts.put("submission_open", detail.submissionOpen());
         facts.put("read_only", detail.readOnly());
@@ -147,8 +150,8 @@ public class GetEditionBriefTool implements AiTool {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("node_type", row.getNodeType());
             item.put("node_name", row.getNodeName());
-            item.put("start_time", row.getStartTime() == null ? null : row.getStartTime().toString());
-            item.put("end_time", row.getEndTime() == null ? null : row.getEndTime().toString());
+            item.put("start_time", UserTimeText.readable(row.getStartTime()));
+            item.put("end_time", UserTimeText.readable(row.getEndTime()));
             result.add(item);
         }
         return result;

@@ -76,6 +76,36 @@ class OutputCitationGuardTest {
     }
 
     @Test
+    void drops_db_segment_claiming_deliverable_absent_from_facts() {
+        Map<String, Object> facts = Map.of("materials", List.of(
+                Map.of("material_name", "项目报告"),
+                Map.of("material_name", "演示视频链接"),
+                Map.of("material_name", "源代码归档")
+        ));
+        List<ModelSegment> segments = List.of(
+                new ModelSegment("DB", "每队必须提交论文。", List.of(), List.of("materials")),
+                new ModelSegment("DB", "本届要求提交项目报告和源代码归档。", List.of(), List.of("materials"))
+        );
+        GuardResult result = guard.guard(segments, chunks, facts, null, false);
+        assertThat(result.answer()).doesNotContain("论文");
+        assertThat(result.answer()).contains("项目报告").contains("源代码归档");
+        assertThat(result.stats().dropped()).isEqualTo(1);
+    }
+
+    @Test
+    void db_segment_time_is_rewritten_to_user_readable_text() {
+        Map<String, Object> facts = Map.of("register_deadline", "2027-01-15T23:59+08:00");
+        List<ModelSegment> segments = List.of(
+                new ModelSegment("DB", "报名截止时间是2027-01-15T23:59+08:00。", List.of(),
+                        List.of("register_deadline"))
+        );
+        GuardResult result = guard.guard(segments, chunks, facts, null, false);
+        assertThat(result.answer()).contains("2027年1月15日 23:59");
+        assertThat(result.answer()).doesNotContain("T23:59").doesNotContain("+08:00");
+        assertThat(result.stats().db()).isEqualTo(1);
+    }
+
+    @Test
     void eligibility_conflict_is_dropped_and_refuses_when_all_dropped() {
         EligibilityVerdictBuilder builder = new EligibilityVerdictBuilder();
         EligibilityVerdict verdict = builder.build(

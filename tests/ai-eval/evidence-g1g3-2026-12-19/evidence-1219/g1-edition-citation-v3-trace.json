@@ -1,0 +1,72 @@
+{
+  "trace_id": "e1fa4b9ca74d4bd9a74527fc956526d6",
+  "message_id": "2134315259270656002",
+  "intent": "GENERAL",
+  "prompt_version": "v3",
+  "model": "Qwen/Qwen3-8B",
+  "status": "OK",
+  "error_code": null,
+  "tokens_in": 3482,
+  "tokens_out": 103,
+  "model_first_token_ms": 3816,
+  "first_byte_ms": 4434,
+  "total_ms": 4435,
+  "tool": [
+    {
+      "tool": "getMyContext",
+      "source": "BACKEND_FORCED",
+      "ok": true,
+      "fact_count": 8,
+      "cost_ms": 4,
+      "error": null
+    },
+    {
+      "tool": "getEditionBrief",
+      "source": "MODEL_TOOL_CALL",
+      "tool_call_id": "01a28efeb7f9a48f56262cd7ab8b5cac",
+      "ok": true,
+      "fact_count": 26,
+      "cost_ms": 24,
+      "error": null
+    }
+  ],
+  "retrieval": [
+    {
+      "citation_id": "c1",
+      "chunk_id": "5#1#5",
+      "score": 0.03278688524590164
+    },
+    {
+      "citation_id": "c2",
+      "chunk_id": "5#1#10",
+      "score": 0.03225806451612903
+    },
+    {
+      "citation_id": "c3",
+      "chunk_id": "7#1#8",
+      "score": 0.031024531024531024
+    },
+    {
+      "citation_id": "c4",
+      "chunk_id": "5#1#4",
+      "score": 0.031024531024531024
+    },
+    {
+      "citation_id": "c5",
+      "chunk_id": "5#1#9",
+      "score": 0.030309988518943745
+    }
+  ],
+  "guard": {
+    "doc": 2,
+    "db": 0,
+    "transition": 0,
+    "dropped": 0,
+    "total_fact_segments": 2,
+    "refused": false,
+    "eligibility_covered": true,
+    "missing_fact_keys": [],
+    "conflict_dropped": 0
+  },
+  "created_at": "2026-12-19T23:49:51+08:00"
+}

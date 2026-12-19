@@ -4,6 +4,8 @@ import com.campus.contest.ai.guard.Citation;
 import com.campus.contest.ai.guard.GuardResult;
 import com.campus.contest.ai.guard.GuardStats;
 import com.campus.contest.ai.guard.ModelSegment;
+import com.campus.contest.ai.support.DomainNounRule;
+import com.campus.contest.ai.support.UserTimeText;
 import com.campus.contest.module.knowledge.model.RetrievedChunk;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -21,9 +23,12 @@ import java.util.regex.Pattern;
 /**
  * 结构化引用校验器。
  *
- * <p>DOC 必须引用本次命中的 c1..cN；DB 必须引用本轮事实键且文本中的数字/日期
- * 能在对应事实值中找到；TRANSITION 不允许出现数字/日期/结论词。资格意图额外
+ * <p>DOC 必须引用本次命中的 c1..cN；DB 必须引用本轮事实键，文本中的数字/日期
+ * 能在对应事实值中找到，且交付物名词（论文、专利等）必须在事实值中出现；
+ * TRANSITION 不允许出现数字/日期/结论词。资格意图额外
  * 调用 EligibilityCoverageValidator，并与 verdict 冲突的句子整句剔除。</p>
+ *
+ * <p>所有段的正文在输出前统一做时间格式归一，禁止出现 ISO T / +08:00 写法。</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -70,7 +75,7 @@ public class OutputCitationGuard {
         int conflictDropped = 0;
 
         for (int index = 0; index < segments.size(); index++) {
-            ModelSegment segment = segments.get(index);
+            ModelSegment segment = normalizeTime(segments.get(index));
             boolean countsAsFact = countsAsFact(segment);
             if (countsAsFact) {
                 totalFacts++;
@@ -138,16 +143,31 @@ public class OutputCitationGuard {
         );
     }
 
+    private ModelSegment normalizeTime(ModelSegment segment) {
+        if (segment == null) {
+            return null;
+        }
+        String normalized = UserTimeText.normalize(segment.text());
+        if (normalized == null || normalized.equals(segment.text())) {
+            return segment;
+        }
+        return new ModelSegment(segment.kind(), normalized, segment.chunkIds(), segment.factKeys());
+    }
+
     private boolean isValidSegment(
             ModelSegment segment,
             Map<String, RetrievedChunk> chunkById,
             Map<String, Object> facts
     ) {
+        if (segment == null) {
+            return false;
+        }
         return switch (segment.kind()) {
             case "DOC" -> isValidDocSegment(segment, chunkById);
             case "DB" -> !segment.factKeys().isEmpty()
                     && segment.factKeys().stream().allMatch(facts::containsKey)
-                    && numbersSupported(segment.text(), segment.factKeys(), facts);
+                    && numbersSupported(segment.text(), segment.factKeys(), facts)
+                    && nounsSupported(segment.text(), segment.factKeys(), facts);
             case "TRANSITION" -> isTransition(segment.text());
             default -> false;
         };
@@ -201,12 +221,23 @@ public class OutputCitationGuard {
         if (required.isEmpty()) {
             return true;
         }
-        StringBuilder allowedText = new StringBuilder();
-        for (String key : factKeys) {
-            allowedText.append(facts.get(key)).append(' ');
-        }
-        Set<String> allowed = numbersOf(allowedText.toString());
+        Set<String> allowed = numbersOf(factValuesText(factKeys, facts));
         return allowed.containsAll(required);
+    }
+
+    /**
+     * DB 段出现的交付物名词必须在被引用的事实值里出现，否则视为无据（G2 C02）。
+     */
+    private boolean nounsSupported(String text, List<String> factKeys, Map<String, Object> facts) {
+        return DomainNounRule.unsupported(text, factValuesText(factKeys, facts)).isEmpty();
+    }
+
+    private String factValuesText(List<String> factKeys, Map<String, Object> facts) {
+        StringBuilder builder = new StringBuilder();
+        for (String key : factKeys) {
+            builder.append(facts.get(key)).append(' ');
+        }
+        return builder.toString();
     }
 
     private Set<String> numbersOf(String text) {
