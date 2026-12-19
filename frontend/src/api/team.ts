@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig } from 'axios'
 import request, { ApiError, getApiErrorMessage } from './request'
+import { encryptTeamUpdateRequest } from '../utils/payloadCrypto'
 import type {
   AvailableTeacherPage,
   AvailableTeacherQuery,
@@ -64,8 +65,10 @@ export const listApprovalTeachers = (editionId: string, params: AvailableTeacher
 export const createTeam = (editionId: string, payload: TeamCreateRequest, key: string): Promise<TeamCreateResult> =>
   post(`/editions/${encodeURIComponent(editionId)}/teams`, payload, idempotencyConfig(key))
 export const getTeam = (teamId: string): Promise<TeamDetail> => get(`/teams/${encodeURIComponent(teamId)}`)
-export const updateTeam = (teamId: string, payload: TeamUpdateRequest, key: string): Promise<TeamVersionResult> =>
-  patch(`/teams/${encodeURIComponent(teamId)}`, payload, idempotencyConfig(key))
+export const updateTeam = async (teamId: string, payload: TeamUpdateRequest, key: string): Promise<TeamVersionResult> => {
+  const encryptedPayload = await encryptTeamUpdateRequest(payload)
+  return patch(`/teams/${encodeURIComponent(teamId)}`, encryptedPayload, idempotencyConfig(key))
+}
 export const listTeamMembers = (teamId: string): Promise<TeamMember[]> =>
   get(`/teams/${encodeURIComponent(teamId)}/members`)
 export const removeTeamMember = (teamId: string, memberId: string, version: number, key: string): Promise<void> =>
