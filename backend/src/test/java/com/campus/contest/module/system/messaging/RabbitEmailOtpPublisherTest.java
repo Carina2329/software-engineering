@@ -7,11 +7,15 @@ import com.campus.contest.module.system.service.EmailOtpChallengeStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.AmqpException;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessagePostProcessor;
+import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -23,10 +27,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class RabbitEmailOtpPublisherTest {
@@ -47,7 +54,7 @@ class RabbitEmailOtpPublisherTest {
     }
 
     @Test
-    void publishFailureRollsBackChallengeAndReturns50003() {
+    void publishFailureRollsBackChallengeOnceAndReturns50003() {
         doThrow(new AmqpException("broker down"))
                 .when(rabbitTemplate)
                 .convertAndSend(anyString(), anyString(), any(Object.class), any(MessagePostProcessor.class), any(CorrelationData.class));
@@ -56,15 +63,17 @@ class RabbitEmailOtpPublisherTest {
         BizException exception = assertThrows(BizException.class, () -> publisher.publish(command));
 
         assertEquals(ErrorCode.AUTH_IDEMPOTENCY_UNAVAILABLE.getCode(), exception.getCode());
-        verify(challengeStore).rollbackFailedDispatch(
+        assertEquals(50003, exception.getCode());
+        verify(challengeStore, times(1)).rollbackFailedDispatch(
                 "challenge-1",
                 "student@example.edu",
                 EmailOtpScene.LOGIN
         );
+        verifyNoMoreInteractions(challengeStore);
     }
 
     @Test
-    void publisherNackRollsBackChallengeAndReturns50003() {
+    void publisherNackRollsBackChallengeOnceAndReturns50003() {
         doAnswer(invocation -> {
             CorrelationData correlation = invocation.getArgument(4);
             correlation.getFuture().complete(new CorrelationData.Confirm(false, "nack"));
@@ -75,16 +84,46 @@ class RabbitEmailOtpPublisherTest {
 
         BizException exception = assertThrows(BizException.class, () -> publisher.publish(command));
 
-        assertEquals(ErrorCode.AUTH_IDEMPOTENCY_UNAVAILABLE.getCode(), exception.getCode());
-        verify(challengeStore).rollbackFailedDispatch(
+        assertEquals(50003, exception.getCode());
+        verify(challengeStore, times(1)).rollbackFailedDispatch(
                 "challenge-nack",
                 "student@example.edu",
                 EmailOtpScene.LOGIN
         );
+        verifyNoMoreInteractions(challengeStore);
     }
 
     @Test
-    void publisherConfirmTimeoutRollsBackChallengeAndReturns50003() {
+    void publisherReturnedMessageRollsBackChallengeOnceEvenWhenAckArrives() {
+        doAnswer(invocation -> {
+            CorrelationData correlation = invocation.getArgument(4);
+            correlation.setReturned(new ReturnedMessage(
+                    new Message(new byte[0]),
+                    312,
+                    "NO_ROUTE",
+                    "auth.otp.exchange",
+                    "auth.otp.send"
+            ));
+            correlation.getFuture().complete(new CorrelationData.Confirm(true, "ack"));
+            return null;
+        }).when(rabbitTemplate)
+                .convertAndSend(anyString(), anyString(), any(Object.class), any(MessagePostProcessor.class), any(CorrelationData.class));
+        EmailOtpDispatchCommand command = command("challenge-returned");
+
+        BizException exception = assertThrows(BizException.class, () -> publisher.publish(command));
+
+        assertEquals(ErrorCode.AUTH_IDEMPOTENCY_UNAVAILABLE.getCode(), exception.getCode());
+        assertEquals(50003, exception.getCode());
+        verify(challengeStore, times(1)).rollbackFailedDispatch(
+                "challenge-returned",
+                "student@example.edu",
+                EmailOtpScene.LOGIN
+        );
+        verifyNoMoreInteractions(challengeStore);
+    }
+
+    @Test
+    void publisherConfirmTimeoutRollsBackChallengeOnceAndReturns50003() {
         ReflectionTestUtils.setField(publisher, "confirmTimeoutMs", 10L);
         doAnswer(invocation -> null).when(rabbitTemplate)
                 .convertAndSend(anyString(), anyString(), any(Object.class), any(MessagePostProcessor.class), any(CorrelationData.class));
@@ -92,12 +131,41 @@ class RabbitEmailOtpPublisherTest {
 
         BizException exception = assertThrows(BizException.class, () -> publisher.publish(command));
 
-        assertEquals(ErrorCode.AUTH_IDEMPOTENCY_UNAVAILABLE.getCode(), exception.getCode());
-        verify(challengeStore).rollbackFailedDispatch(
+        assertEquals(50003, exception.getCode());
+        verify(challengeStore, times(1)).rollbackFailedDispatch(
                 "challenge-timeout",
                 "student@example.edu",
                 EmailOtpScene.LOGIN
         );
+        verifyNoMoreInteractions(challengeStore);
+    }
+
+    @Test
+    void successfulPublishUsesPersistentDeliveryModeAndFiveMinuteExpiration() {
+        doAnswer(invocation -> {
+            CorrelationData correlation = invocation.getArgument(4);
+            correlation.getFuture().complete(new CorrelationData.Confirm(true, "ack"));
+            return null;
+        }).when(rabbitTemplate)
+                .convertAndSend(anyString(), anyString(), any(Object.class), any(MessagePostProcessor.class), any(CorrelationData.class));
+
+        publisher.publish(command("challenge-ok"));
+
+        ArgumentCaptor<MessagePostProcessor> processor = ArgumentCaptor.forClass(MessagePostProcessor.class);
+        ArgumentCaptor<CorrelationData> correlation = ArgumentCaptor.forClass(CorrelationData.class);
+        verify(rabbitTemplate).convertAndSend(
+                eq("auth.otp.exchange"),
+                eq("auth.otp.send"),
+                any(EmailOtpMessage.class),
+                processor.capture(),
+                correlation.capture()
+        );
+        Message processed = processor.getValue().postProcessMessage(new Message(new byte[0]));
+
+        assertEquals("challenge-ok", correlation.getValue().getId());
+        assertEquals("300000", processed.getMessageProperties().getExpiration());
+        assertEquals(MessageDeliveryMode.PERSISTENT, processed.getMessageProperties().getDeliveryMode());
+        verifyNoInteractions(challengeStore);
     }
 
     @Test

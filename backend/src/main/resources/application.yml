@@ -42,8 +42,10 @@ spring:
     publisher-returns: true
     listener:
       simple:
+        concurrency: 1
+        max-concurrency: 1
+        prefetch: 3
         acknowledge-mode: manual
-        prefetch: ${RABBITMQ_PREFETCH:3}
         default-requeue-rejected: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
