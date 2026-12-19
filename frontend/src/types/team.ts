@@ -1,3 +1,5 @@
+import type { EditionStatus } from './contest'
+
 export type TeamStatus = 'DRAFT' | 'PENDING_TEACHER' | 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 export type TeamRegistrationStatus = 'PENDING_TEACHER' | 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 export type TeacherApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
@@ -30,6 +32,22 @@ export interface TeamPage {
   page: number
   size: number
   has_more: boolean
+}
+
+export interface TeacherWorkEditionItem {
+  contest_id: string
+  contest_name: string
+  edition_id: string
+  edition_name: string
+  year: number
+  edition_status: EditionStatus
+  pending_approval_count: number
+  guided_team_count: number
+}
+
+export interface TeacherWorkEditionList {
+  items: TeacherWorkEditionItem[]
+  total: number
 }
 
 export interface TeamCreateRequest { team_name: string; version?: number }

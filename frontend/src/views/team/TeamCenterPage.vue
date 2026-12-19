@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { createTeam, createTeamIdempotencyKey, getTeamErrorMessage, listTeams } from '../../api/team'
 import PageHeader from '../../components/common/PageHeader.vue'
 import EditionContextPicker from '../../components/common/EditionContextPicker.vue'
+import TeacherGuidedTeamsPage from '../teacher/TeacherGuidedTeamsPage.vue'
 import { TEAM_STATUS_LABELS, TEAM_STATUS_TAG_TYPES } from '../../types/team'
 import type { TeamPageItem, TeamStatus } from '../../types/team'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
@@ -12,10 +13,8 @@ import { useWorkspaceRole } from '../../composables/useWorkspaceRole'
 const route = useRoute(); const router = useRouter(); const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
 const { role } = useWorkspaceRole()
 const editionId = computed(() => String(route.query.edition_id ?? ''))
-const pageTitle = computed(() => role.value === 'TEACHER' ? '指导队伍' : '我的参赛队伍')
-const pageSubtitle = computed(() => role.value === 'TEACHER'
-  ? '查看自己指导的队伍、报名进度和作品入口。'
-  : '管理成员、报名状态和指导教师确认流程。')
+const pageTitle = '我的参赛队伍'
+const pageSubtitle = '管理成员、报名状态和指导教师确认流程。'
 const loading = ref(false); const creating = ref(false); const teams = ref<TeamPageItem[]>([]); const total = ref(0); const page = ref(1); const size = ref(10)
 const filter = reactive<{ keyword: string; status: TeamStatus | '' }>({ keyword: '', status: '' })
 const dialogVisible = ref(false); const teamName = ref(''); const idempotencyKey = ref('')
@@ -44,6 +43,7 @@ function backToEdition(): void {
   if (editionId.value) void router.push(`/contests/${editionId.value}`)
 }
 watch(editionId, (id) => {
+  if (role.value === 'TEACHER') return
   if (id) {
     page.value = 1
     void load()
@@ -54,11 +54,13 @@ watch(editionId, (id) => {
 })
 onMounted(async () => {
   await ensureCurrentMenus()
+  if (role.value === 'TEACHER') return
   if (editionId.value) await load()
 })
 </script>
 <template>
-  <div class="team-center-page">
+  <TeacherGuidedTeamsPage v-if="role === 'TEACHER'" />
+  <div v-else class="team-center-page">
     <PageHeader
       :title="pageTitle"
       :subtitle="pageSubtitle"
@@ -70,10 +72,8 @@ onMounted(async () => {
     </PageHeader>
     <EditionContextPicker
       v-if="!editionId"
-      :title="role === 'TEACHER' ? '选择要查看的指导届次' : '选择要查看的参赛届次'"
-      :description="role === 'TEACHER'
-        ? '指导队伍属于具体届次，请选择后再继续。'
-        : '队伍与报名状态属于具体届次，请选择后再继续。'"
+      title="选择要查看的参赛届次"
+      description="队伍与报名状态属于具体届次，请选择后再继续。"
       @select="enterEdition"
     />
     <el-card v-else>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CONTEST_TRACK_TOPIC_MODE_LABELS } from '../../types/contest'
 import type { WorkSubmissionDetail } from '../../types/work'
 import {
   WORK_SUBMISSION_STATUS_LABELS,
@@ -45,27 +44,20 @@ function formatTime(value: string | null | undefined): string {
 function downloadFile(fileId: string, fileName: string): void {
   emit('download', fileId, fileName)
 }
-
-function topicModeLabel(): string {
-  const mode = props.detail.topic_mode_snapshot
-  return mode ? CONTEST_TRACK_TOPIC_MODE_LABELS[mode] ?? mode : '未记录'
-}
 </script>
 
 <template>
   <article class="teacher-version-detail">
     <header class="version-detail__heading">
       <div>
-        <p class="eyebrow">版本快照</p>
         <h2>{{ detail.work_title || '未填写作品标题' }}</h2>
-        <p>{{ detail.track_name_snapshot || '未记录赛道' }} · V{{ detail.version_no }}</p>
+        <p>{{ detail.track_name_snapshot || '未记录赛道' }}</p>
       </div>
       <div class="version-detail__tags">
         <StatusTag
           :label="WORK_SUBMISSION_STATUS_LABELS[detail.status]"
           :tone="WORK_SUBMISSION_STATUS_TONES[detail.status]"
         />
-        <StatusTag :label="`V${detail.version_no}`" tone="info" />
       </div>
     </header>
 
@@ -74,17 +66,9 @@ function topicModeLabel(): string {
         <dt>提交时间</dt>
         <dd>{{ formatTime(detail.submit_time) }}</dd>
       </div>
-      <div>
-        <dt>内容锁定时间</dt>
-        <dd>{{ formatTime(detail.lock_time) }}</dd>
-      </div>
       <div v-if="detail.status === 'WITHDRAWN'">
         <dt>撤回时间</dt>
         <dd>{{ formatTime(detail.withdrawn_at) }}</dd>
-      </div>
-      <div>
-        <dt>内容模式</dt>
-        <dd>{{ topicModeLabel() }}</dd>
       </div>
     </dl>
 
@@ -130,8 +114,7 @@ function topicModeLabel(): string {
     <section class="detail-section" aria-labelledby="teacher-materials-title">
       <div class="section-heading">
         <div>
-          <h3 id="teacher-materials-title">教师可见材料</h3>
-          <p>仅展示允许教师查看的材料，内容保持只读。</p>
+          <h3 id="teacher-materials-title">材料清单</h3>
         </div>
         <span class="material-count">{{ visibleMaterials.length }} 项</span>
       </div>
@@ -139,6 +122,7 @@ function topicModeLabel(): string {
       <WorkMaterialSnapshot
         :materials="visibleMaterials"
         :downloading-file-id="downloadingFileId"
+        :show-mode="false"
         @download="downloadFile"
       />
     </section>
@@ -194,7 +178,7 @@ function topicModeLabel(): string {
 
 .version-meta {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 240px));
   gap: var(--space-3);
   margin: 0;
 }
