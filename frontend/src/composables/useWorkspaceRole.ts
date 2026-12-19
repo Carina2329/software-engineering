@@ -36,10 +36,36 @@ export function resolveWorkspaceRole(
   return 'OTHER'
 }
 
+export function resolveWorkspaceRoleLabels(
+  userType: UserProfile['user_type'],
+  roles: string[],
+): string[] {
+  const currentRoles = new Set([
+    ...(userType ? [userType] : []),
+    ...roles,
+  ])
+
+  if (ADMIN_ROLES.some((role) => currentRoles.has(role))) {
+    return ['管理员']
+  }
+
+  const labels: string[] = []
+  if (currentRoles.has('TEACHER')) labels.push('教师')
+  if (currentRoles.has('REVIEWER')) labels.push('评委')
+  if (labels.length > 0) return labels
+  if (currentRoles.has('STUDENT')) return ['学生']
+  return ['用户']
+}
+
 export function useWorkspaceRole() {
   const auth = useAuthStore()
   const role = computed(() => resolveWorkspaceRole(auth.user?.user_type, auth.roles))
-  const roleLabel = computed(() => ROLE_LABELS[role.value])
+  const roleLabel = computed(() => {
+    if (auth.roles.length === 0 && !auth.user?.user_type) {
+      return ROLE_LABELS[role.value]
+    }
+    return resolveWorkspaceRoleLabels(auth.user?.user_type, auth.roles).join(' · ')
+  })
 
   return {
     auth,

@@ -252,6 +252,7 @@ public class ReviewManagementServiceImpl implements ReviewManagementService {
                 : assignmentMapper.selectByReviewer(userId);
         List<ReviewAssignmentDO> filtered = new ArrayList<>(rows.stream()
                 .filter(r -> !admin || canManage(r.getEditionId()))
+                .filter(r -> admin || r.getStatus() != CANCELLED)
                 .filter(r -> editionId == null || r.getEditionId().equals(editionId))
                 .filter(r -> reviewerId == null || r.getReviewerId().equals(reviewerId))
                 .filter(r -> statusValue == null || r.getStatus().equals(statusValue))

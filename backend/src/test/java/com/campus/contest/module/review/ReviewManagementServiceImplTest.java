@@ -444,8 +444,8 @@ class ReviewManagementServiceImplTest {
     }
 
     @Test
-    @DisplayName("EP-055 评委默认待办优先，已取消任务排最后")
-    void reviewerDefaultOrderPutsActionableTasksBeforeCancelled() {
+    @DisplayName("EP-055 评委任务列表不展示管理员取消的任务")
+    void reviewerTaskListExcludesCancelledAssignments() {
         when(snapshotService.loadRequired(USER)).thenReturn(snapshot("REVIEWER"));
         List<ReviewAssignmentDO> rows = new ArrayList<>();
         for (int status : List.of(CANCELLED, PENDING, SUBMITTED, IN_PROGRESS)) {
@@ -457,9 +457,25 @@ class ReviewManagementServiceImplTest {
 
         var result = service.listAssignments(null, null, null, 1, 20, null);
 
+        assertThat(result.total()).isEqualTo(3);
         assertThat(result.items())
                 .extracting(ReviewVos.AssignmentItemVO::status)
-                .containsExactly("PENDING", "IN_PROGRESS", "SUBMITTED", "CANCELLED");
+                .containsExactly("PENDING", "IN_PROGRESS", "SUBMITTED");
+    }
+
+    @Test
+    @DisplayName("EP-055 管理员仍可查看已取消任务作为调度历史")
+    void adminTaskListKeepsCancelledAssignments() {
+        when(snapshotService.loadRequired(USER)).thenReturn(snapshot("ADMIN"));
+        ReviewAssignmentDO cancelled = assignment(1L, 101L, CANCELLED);
+        cancelled.setEditionId(EDITION);
+        when(assignmentMapper.selectAll()).thenReturn(List.of(cancelled));
+
+        var result = service.listAssignments(null, null, "CANCELLED", 1, 20, null);
+
+        assertThat(result.total()).isEqualTo(1);
+        assertThat(result.items()).singleElement()
+                .satisfies(item -> assertThat(item.status()).isEqualTo("CANCELLED"));
     }
 
     @Test
