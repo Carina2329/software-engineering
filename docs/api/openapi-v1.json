@@ -5502,8 +5502,25 @@
                           "type": "string"
                         },
                         "student_no": {
-                          "type": "string",
-                          "maxLength": 20
+                          "type": "object",
+                          "description": "学号密文对象；AES-256-GCM 加密，每次随机 12 字节 IV，解密后继续执行非空和长度校验",
+                          "additionalProperties": false,
+                          "required": [
+                            "iv",
+                            "ciphertext"
+                          ],
+                          "properties": {
+                            "iv": {
+                              "type": "string",
+                              "format": "byte",
+                              "description": "Base64 编码的 12 字节随机 IV"
+                            },
+                            "ciphertext": {
+                              "type": "string",
+                              "format": "byte",
+                              "description": "Base64 编码的 AES-256-GCM 密文，包含 16 字节认证标签"
+                            }
+                          }
                         }
                       }
                     }
