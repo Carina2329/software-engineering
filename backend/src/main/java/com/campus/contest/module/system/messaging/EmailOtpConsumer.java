@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.AmqpHeaders;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 认证邮件 OTP 消费者。
@@ -59,6 +61,9 @@ public class EmailOtpConsumer {
 
     @Value("${app.mail.queue.message-ttl-ms:300000}")
     private long messageTtlMs;
+
+    @Value("${app.mail.queue.confirm-timeout-ms:5000}")
+    private long confirmTimeoutMs;
 
     @RabbitListener(queues = "${app.mail.queue.send-queue:auth.otp.send.queue}")
     public void onMessage(
@@ -183,16 +188,29 @@ public class EmailOtpConsumer {
             rabbitMessage.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
             return rabbitMessage;
         };
+        CorrelationData correlationData = new CorrelationData(retryMessage.challengeId());
+        boolean confirmed = false;
         try {
             rabbitTemplate.convertAndSend(
                     exchange,
                     retryRoutingKey,
                     retryMessage,
-                    retryMessageProperties
+                    retryMessageProperties,
+                    correlationData
             );
+            CorrelationData.Confirm confirm = correlationData.getFuture()
+                    .get(confirmTimeoutMs, TimeUnit.MILLISECONDS);
+            confirmed = confirm.isAck() && correlationData.getReturned() == null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            // 同步异常、confirm 异常或超时统一按失败处理，不输出敏感消息内容。
+        }
+
+        if (confirmed) {
             channel.basicAck(deliveryTag, false);
-        } catch (RuntimeException e) {
-            // 无法写入重试队列时不再 requeue=true，交给主队列 DLX。
+        } else {
+            // nack、returned、超时或同步异常均不再 requeue=true，交给主队列 DLX。
             channel.basicNack(deliveryTag, false, false);
         }
     }

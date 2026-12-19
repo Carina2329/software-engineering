@@ -60,7 +60,8 @@ remainingMs = challenge.expiresAt - now
 
 - `remainingMs <= 0` 或 `remainingMs <= retryDelayMs`（默认 30000 毫秒）：直接 ACK，原消息不再进入重试队列；
 - 否则设置单条消息 expiration 为 `min(remainingMs, messageTtlMs)`（默认 300000 毫秒），并设置 `delivery_mode=2`，发布到重试路由键；
-- 发布成功 ACK 原消息；发布失败 `basicNack(requeue=false)`，由主队列 DLX 转入 DLQ；
+- 重试发布同样携带 `CorrelationData`，等待 publisher confirm 并检查 `getReturned()`；仅 confirm ACK 且未 returned 时 ACK 原消息；
+- confirm nack、returned、confirm 超时或同步发布异常均不 ACK 原消息，统一 `basicNack(requeue=false)`，由主队列 DLX 转入 DLQ；
 - 重试消息在 30 秒重试队列到期后回到主队列；超过最大重试次数或 BUSY 复查次数时 NACK 进入 DLQ。
 
 ## 4. 只读队列检查脚本
@@ -123,7 +124,7 @@ docker run --rm -d --name contest-rabbitmq-otp-isolated `
 
 验收项：
 
-1. **Publisher confirm**：正常发布返回 202；停止临时 Broker 后新 OTP 返回 `503 + 50003`，challenge 回滚一次。
+1. **Publisher confirm**：首次发布和重试发布均等待 confirm 并检查 returned；正常发布返回 202；停止临时 Broker 后新 OTP 返回 `503 + 50003`，challenge 回滚一次。
 2. **消息属性 `delivery_mode=2`**：在隔离 vhost 通过测试消费者或隔离 management API 检查待消费消息属性，确认 persistent；不要在生产/共享队列上管理性消费。
 3. **手动 ACK**：通过测试消费者暂停/恢复或检查未确认数，确认消费后 ACK 使 `Unacked` 回落，拒绝消息不重新入主队列热循环。
 4. **30 秒重试链路**：隔离 SMTP 故障，确认主队列消息进入重试队列、30 秒后返回主队列、最多 3 次后进入 DLQ；同时验证快过期消息直接 ACK、不进入重试队列。

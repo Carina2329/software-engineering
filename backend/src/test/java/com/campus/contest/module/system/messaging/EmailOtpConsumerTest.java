@@ -16,6 +16,8 @@ import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessagePostProcessor;
+import org.springframework.amqp.core.ReturnedMessage;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
@@ -27,8 +29,10 @@ import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -65,6 +69,7 @@ class EmailOtpConsumerTest {
         ReflectionTestUtils.setField(consumer, "maxBusyRechecks", 3);
         ReflectionTestUtils.setField(consumer, "retryDelayMs", 30_000L);
         ReflectionTestUtils.setField(consumer, "messageTtlMs", 300_000L);
+        ReflectionTestUtils.setField(consumer, "confirmTimeoutMs", 5000L);
     }
 
     @Test
@@ -105,10 +110,12 @@ class EmailOtpConsumerTest {
                 .thenReturn(new MailDeliveryStateService.LeaseAcquireResult(
                         MailDeliveryStateService.AcquireResult.BUSY, null));
 
+        stubRetryPublishAck();
+
         consumer.onMessage(message, channel, 12L);
 
         verify(mailSender, never()).send(any(SimpleMailMessage.class));
-        verifyRetryPublished(0, 1, 300_000L);
+        verifyRetryPublished("challenge-1", 0, 1, 300_000L);
         verify(channel).basicAck(12L, false);
     }
 
@@ -127,7 +134,8 @@ class EmailOtpConsumerTest {
                 any(String.class),
                 any(String.class),
                 any(EmailOtpMessage.class),
-                any(MessagePostProcessor.class)
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
         );
     }
 
@@ -144,10 +152,12 @@ class EmailOtpConsumerTest {
                 .when(mailSender)
                 .send(any(SimpleMailMessage.class));
 
+        stubRetryPublishAck();
+
         consumer.onMessage(message, channel, 14L);
 
         verify(deliveryStateService).releaseLease("challenge-1", "owner-1");
-        verifyRetryPublished(1, 0, 250_000L);
+        verifyRetryPublished("challenge-1", 1, 0, 250_000L);
         verify(channel).basicAck(14L, false);
     }
 
@@ -166,9 +176,11 @@ class EmailOtpConsumerTest {
                 "redis down"
         ));
 
+        stubRetryPublishAck();
+
         consumer.onMessage(message, channel, 15L);
 
-        verifyRetryPublished(1, 0, 240_000L);
+        verifyRetryPublished("challenge-1", 1, 0, 240_000L);
         verify(channel).basicAck(15L, false);
     }
 
@@ -192,7 +204,8 @@ class EmailOtpConsumerTest {
                 any(String.class),
                 any(String.class),
                 any(EmailOtpMessage.class),
-                any(MessagePostProcessor.class)
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
         );
         verify(channel).basicAck(16L, false);
     }
@@ -213,7 +226,8 @@ class EmailOtpConsumerTest {
                 any(String.class),
                 any(String.class),
                 any(EmailOtpMessage.class),
-                any(MessagePostProcessor.class)
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
         );
         verify(channel).basicAck(17L, false);
     }
@@ -232,9 +246,11 @@ class EmailOtpConsumerTest {
                 .when(mailSender)
                 .send(any(SimpleMailMessage.class));
 
+        stubRetryPublishAck();
+
         consumer.onMessage(message, channel, 18L);
 
-        verifyRetryPublished(1, 0, 120_000L);
+        verifyRetryPublished("challenge-1", 1, 0, 120_000L);
         verify(channel).basicAck(18L, false);
     }
 
@@ -254,7 +270,8 @@ class EmailOtpConsumerTest {
                         any(String.class),
                         any(String.class),
                         any(EmailOtpMessage.class),
-                        any(MessagePostProcessor.class)
+                        any(MessagePostProcessor.class),
+                        any(CorrelationData.class)
                 );
 
         consumer.onMessage(message, channel, 19L);
@@ -262,6 +279,97 @@ class EmailOtpConsumerTest {
         verify(deliveryStateService).releaseLease("challenge-1", "owner-1");
         verify(channel).basicNack(19L, false, false);
         verify(channel, never()).basicAck(19L, false);
+    }
+
+    @Test
+    void retryPublishReturnedNacksOriginalWithoutRequeue() throws Exception {
+        EmailOtpMessage message = message("challenge-1", 0, 0);
+        mockCurrentChallenge("challenge-1", true);
+        when(deliveryStateService.acquireLease("challenge-1"))
+                .thenReturn(new MailDeliveryStateService.LeaseAcquireResult(
+                        MailDeliveryStateService.AcquireResult.ACQUIRED, "owner-1"));
+        doThrow(new MailSendException("mail down"))
+                .when(mailSender)
+                .send(any(SimpleMailMessage.class));
+        doAnswer(invocation -> {
+            CorrelationData correlation = invocation.getArgument(4);
+            correlation.setReturned(new ReturnedMessage(
+                    new Message(new byte[0]),
+                    312,
+                    "NO_ROUTE",
+                    "auth.otp.exchange",
+                    "auth.otp.retry"
+            ));
+            correlation.getFuture().complete(new CorrelationData.Confirm(true, "ack"));
+            return null;
+        }).when(rabbitTemplate).convertAndSend(
+                anyString(),
+                anyString(),
+                any(EmailOtpMessage.class),
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
+        );
+
+        consumer.onMessage(message, channel, 27L);
+
+        verify(deliveryStateService).releaseLease("challenge-1", "owner-1");
+        verify(channel).basicNack(27L, false, false);
+        verify(channel, never()).basicAck(27L, false);
+    }
+
+    @Test
+    void retryPublishNackNacksOriginalWithoutRequeue() throws Exception {
+        EmailOtpMessage message = message("challenge-1", 0, 0);
+        mockCurrentChallenge("challenge-1", true);
+        when(deliveryStateService.acquireLease("challenge-1"))
+                .thenReturn(new MailDeliveryStateService.LeaseAcquireResult(
+                        MailDeliveryStateService.AcquireResult.ACQUIRED, "owner-1"));
+        doThrow(new MailSendException("mail down"))
+                .when(mailSender)
+                .send(any(SimpleMailMessage.class));
+        doAnswer(invocation -> {
+            CorrelationData correlation = invocation.getArgument(4);
+            correlation.getFuture().complete(new CorrelationData.Confirm(false, "nack"));
+            return null;
+        }).when(rabbitTemplate).convertAndSend(
+                anyString(),
+                anyString(),
+                any(EmailOtpMessage.class),
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
+        );
+
+        consumer.onMessage(message, channel, 28L);
+
+        verify(deliveryStateService).releaseLease("challenge-1", "owner-1");
+        verify(channel).basicNack(28L, false, false);
+        verify(channel, never()).basicAck(28L, false);
+    }
+
+    @Test
+    void retryPublishConfirmTimeoutNacksOriginalWithoutRequeue() throws Exception {
+        ReflectionTestUtils.setField(consumer, "confirmTimeoutMs", 20L);
+        EmailOtpMessage message = message("challenge-1", 0, 0);
+        mockCurrentChallenge("challenge-1", true);
+        when(deliveryStateService.acquireLease("challenge-1"))
+                .thenReturn(new MailDeliveryStateService.LeaseAcquireResult(
+                        MailDeliveryStateService.AcquireResult.ACQUIRED, "owner-1"));
+        doThrow(new MailSendException("mail down"))
+                .when(mailSender)
+                .send(any(SimpleMailMessage.class));
+
+        consumer.onMessage(message, channel, 29L);
+
+        verify(rabbitTemplate).convertAndSend(
+                eq("auth.otp.exchange"),
+                eq("auth.otp.retry"),
+                any(EmailOtpMessage.class),
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
+        );
+        verify(deliveryStateService).releaseLease("challenge-1", "owner-1");
+        verify(channel).basicNack(29L, false, false);
+        verify(channel, never()).basicAck(29L, false);
     }
 
     @Test
@@ -361,7 +469,8 @@ class EmailOtpConsumerTest {
                 any(String.class),
                 any(String.class),
                 any(EmailOtpMessage.class),
-                any(MessagePostProcessor.class)
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
         );
     }
 
@@ -374,21 +483,40 @@ class EmailOtpConsumerTest {
         )).thenReturn(current);
     }
 
+    private void stubRetryPublishAck() {
+        doAnswer(invocation -> {
+            CorrelationData correlation = invocation.getArgument(4);
+            correlation.getFuture().complete(new CorrelationData.Confirm(true, "ack"));
+            return null;
+        }).when(rabbitTemplate).convertAndSend(
+                anyString(),
+                anyString(),
+                any(EmailOtpMessage.class),
+                any(MessagePostProcessor.class),
+                any(CorrelationData.class)
+        );
+    }
+
     private void verifyRetryPublished(
+            String expectedChallengeId,
             int expectedRetryCount,
             int expectedBusyCheckCount,
             long expectedExpirationMs
     ) {
         ArgumentCaptor<MessagePostProcessor> processor =
                 ArgumentCaptor.forClass(MessagePostProcessor.class);
+        ArgumentCaptor<CorrelationData> correlation =
+                ArgumentCaptor.forClass(CorrelationData.class);
         verify(rabbitTemplate).convertAndSend(
                 eq("auth.otp.exchange"),
                 eq("auth.otp.retry"),
                 argThat((EmailOtpMessage value) ->
                         value.retryCount() == expectedRetryCount
                                 && value.busyCheckCount() == expectedBusyCheckCount),
-                processor.capture()
+                processor.capture(),
+                correlation.capture()
         );
+        assertEquals(expectedChallengeId, correlation.getValue().getId());
         Message processed = processor.getValue().postProcessMessage(new Message(new byte[0]));
         assertEquals(
                 String.valueOf(expectedExpirationMs),
