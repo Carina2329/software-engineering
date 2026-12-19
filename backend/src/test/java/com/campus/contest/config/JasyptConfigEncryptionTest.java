@@ -20,6 +20,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
@@ -224,6 +225,132 @@ class JasyptConfigEncryptionTest {
         assertNotEquals(first, second);
         assertTrue(first.startsWith("ENC("));
         assertTrue(second.startsWith("ENC("));
+    }
+
+    @Test
+    void mysqlPasswordDoesNotOverrideEncryptedDatasourcePassword(@TempDir Path tempDir)
+            throws IOException {
+        String masterKey = randomBase64(32);
+        String encryptedPlaintext = "test-db-" + randomBase64(12);
+        String mysqlPassword = "docker-mysql-" + randomBase64(12);
+        writeProfileConfig(tempDir, encrypt(encryptedPlaintext, masterKey));
+
+        Map<String, Object> environment = new HashMap<>();
+        environment.put("MYSQL_PASSWORD", mysqlPassword);
+        environment.put("JASYPT_ENCRYPTOR_PASSWORD", masterKey);
+
+        try (ConfigurableApplicationContext context =
+                     startWithEnvironment(tempDir, environment)) {
+            assertEquals(
+                    encryptedPlaintext,
+                    context.getBean(PasswordProbe.class).password()
+            );
+        }
+    }
+
+    @Test
+    void mysqlPasswordDoesNotBypassMissingJasyptKey(@TempDir Path tempDir)
+            throws IOException {
+        String masterKey = randomBase64(32);
+        String plaintext = "test-db-" + randomBase64(12);
+        String mysqlPassword = "docker-mysql-" + randomBase64(12);
+        writeProfileConfig(tempDir, encrypt(plaintext, masterKey));
+
+        Map<String, Object> environment = new HashMap<>();
+        environment.put("MYSQL_PASSWORD", mysqlPassword);
+
+        Exception exception = assertThrows(Exception.class, () -> {
+            try (ConfigurableApplicationContext ignored =
+                         startWithEnvironment(tempDir, environment)) {
+                // 缺少主密钥时不应进入这里
+            }
+        });
+
+        String messages = messagesOf(exception);
+        assertTrue(messages.contains("jasypt.encryptor.password"), messages);
+        assertFalse(messages.contains(masterKey));
+        assertFalse(messages.contains(plaintext));
+        assertFalse(messages.contains(mysqlPassword));
+    }
+
+    @Test
+    void springDatasourcePasswordCanTemporarilyOverrideEncryptedPassword(
+            @TempDir Path tempDir
+    ) throws IOException {
+        String masterKey = randomBase64(32);
+        String encryptedPlaintext = "test-db-" + randomBase64(12);
+        String overridePassword = "temp-db-" + randomBase64(12);
+        writeProfileConfig(tempDir, encrypt(encryptedPlaintext, masterKey));
+
+        Map<String, Object> environment = new HashMap<>();
+        environment.put("JASYPT_ENCRYPTOR_PASSWORD", masterKey);
+        environment.put("SPRING_DATASOURCE_PASSWORD", overridePassword);
+
+        try (ConfigurableApplicationContext context =
+                     startWithEnvironment(tempDir, environment)) {
+            assertEquals(
+                    overridePassword,
+                    context.getBean(PasswordProbe.class).password()
+            );
+        }
+    }
+
+    private static void writeProfileConfig(Path tempDir, String encryptedPassword)
+            throws IOException {
+        Files.writeString(
+                tempDir.resolve("application.yml"),
+                "spring:\n  profiles:\n    active: dev,secure\n",
+                StandardCharsets.UTF_8
+        );
+        Files.writeString(
+                tempDir.resolve("application-dev.yml"),
+                "spring:\n  datasource:\n    password: ${MYSQL_PASSWORD:}\n",
+                StandardCharsets.UTF_8
+        );
+        Files.writeString(
+                tempDir.resolve("application-secure.yml"),
+                "jasypt:\n"
+                        + "  encryptor:\n"
+                        + "    algorithm: " + ALGORITHM + "\n"
+                        + "    key-obtention-iterations: " + ITERATIONS + "\n"
+                        + "    iv-generator-classname: " + IV_GENERATOR + "\n"
+                        + "spring:\n"
+                        + "  datasource:\n"
+                        + "    password: " + encryptedPassword + "\n",
+                StandardCharsets.UTF_8
+        );
+    }
+
+    private static ConfigurableApplicationContext startWithEnvironment(
+            Path configDir,
+            Map<String, Object> environmentVariables
+    ) {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().remove(
+                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME
+        );
+        environment.getPropertySources().remove(
+                StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME
+        );
+        environment.getPropertySources().addFirst(
+                new SystemEnvironmentPropertySource(
+                        "test-environment",
+                        environmentVariables
+                )
+        );
+
+        String location = configDir.toUri().toString();
+        if (!location.endsWith("/")) {
+            location += "/";
+        }
+
+        return new SpringApplicationBuilder(TestBootConfiguration.class)
+                .environment(environment)
+                .web(WebApplicationType.NONE)
+                .run(
+                        "--spring.config.location=" + location,
+                        "--spring.profiles.active=dev,secure"
+                );
     }
 
     private static AnnotationConfigApplicationContext startContext(
