@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig } from 'axios'
-import request, { getApiErrorMessage } from './request'
+import request from './request'
+import { getUserFacingError } from '../utils/userFacingError'
 import type {
   ContestCreateRequest,
   ContestCreateResult,
@@ -43,7 +44,7 @@ const idempotencyConfig = (idempotencyKey: string): AxiosRequestConfig => ({
 })
 
 export const createContestIdempotencyKey = (): string => crypto.randomUUID()
-export const getContestErrorMessage = getApiErrorMessage
+export const getContestErrorMessage = getUserFacingError
 
 export const listContests = (params: ContestListQuery): Promise<PageData<ContestItem>> =>
   get('/contests', { params })

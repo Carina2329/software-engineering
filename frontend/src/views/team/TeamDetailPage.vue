@@ -13,10 +13,16 @@ import type { TeamDetail, TeamMember, TeamMemberInput } from '../../types/team'
 import type { SchoolItem } from '../../types/organization'
 import { TEAM_STATUS_LABELS, TEAM_STATUS_TAG_TYPES, editableTeamStatuses } from '../../types/team'
 import { useCurrentMenus } from '../../layouts/useCurrentMenus'
+import { useWorkspaceRole } from '../../composables/useWorkspaceRole'
 import { useAuthStore } from '../../stores/auth'
+import TeacherTeamDetailPage from '../teacher/TeacherTeamDetailPage.vue'
+import StudentTeamDetailPage from '../student/StudentTeamDetailPage.vue'
 const route = useRoute(); const router = useRouter(); const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+const { role } = useWorkspaceRole()
 const auth = useAuthStore()
 const readonlyAdminRoles = ['ADMIN', 'SCHOOL_ADMIN', 'PROVINCE_ADMIN', 'NATIONAL_ADMIN', 'EVENT_MANAGER']
+const isTeacher = computed(() => role.value === 'TEACHER')
+const isStudent = computed(() => role.value === 'STUDENT')
 const teamId = computed(() => String(route.params.teamId ?? ''))
 const detail = ref<TeamDetail | null>(null); const members = ref<TeamMember[]>([]); const memberDraft = ref<TeamMemberInput[]>([])
 const schools = ref<SchoolItem[]>([])
@@ -87,11 +93,14 @@ function back(): void {
 }
 onMounted(async () => {
   await ensureCurrentMenus()
+  if (isTeacher.value || isStudent.value) return
   await Promise.all([loadAll(), loadSchools()])
 })
 </script>
 <template>
-  <div v-loading="loading" class="team-detail-page">
+  <TeacherTeamDetailPage v-if="isTeacher" :team-id="teamId" />
+  <StudentTeamDetailPage v-else-if="isStudent" :team-id="teamId" />
+  <div v-else v-loading="loading" class="team-detail-page">
     <PageHeader
       :title="detail?.team_name || '队伍详情'"
       :subtitle="detail ? `${detail.team_code} · ${detail.member_count} 人` : ''"
@@ -112,7 +121,7 @@ onMounted(async () => {
       <el-alert v-if="detail.current_track_name" type="info" :closable="false" show-icon
         title="当前报名赛道" :description="detail.current_track_name" />
       <el-card class="section-card"><div class="card-heading"><h2>队伍资料</h2><el-button v-if="canEdit" type="primary" :loading="saving" @click="saveTeam">保存资料</el-button></div><el-form label-position="top"><el-form-item label="队伍名称"><el-input v-model="teamName" maxlength="64" :disabled="!canEdit" /></el-form-item></el-form><MemberEditor ref="memberEditorRef" :members="members" :schools="schools" :disabled="!canEdit" @update:members="memberDraft = $event" @remove="removeMember" /></el-card>
-      <RegistrationSubmitPanel v-if="detail.status !== 'APPROVED'" :edition-id="detail.edition_id" :initial-teacher-id="detail.current_teacher_id" :initial-track-id="detail.current_track_id" :disabled="!canEdit" :can-submit="canSubmit" :can-register="detail.can_register" :register-state="detail.register_state" :register-reason="detail.register_reason" :submitting="submitting" @submit="submitRegistration" />
+      <RegistrationSubmitPanel v-if="canEdit" :edition-id="detail.edition_id" :initial-teacher-id="detail.current_teacher_id" :initial-track-id="detail.current_track_id" :disabled="!canEdit" :can-submit="canSubmit" :can-register="detail.can_register" :register-state="detail.register_state" :register-reason="detail.register_reason" :submitting="submitting" @submit="submitRegistration" />
     </template>
     <el-empty v-else-if="!loading" description="未找到队伍或当前账号无权查看" />
     <AiAssistantDrawer

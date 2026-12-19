@@ -51,6 +51,32 @@ mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-16-operation-log-permiss
 # 4. 启动前端
 cd frontend && pnpm install && pnpm dev
 ```
+### 配置加密与数据库密码
+
+默认启用的 profile 为 `dev,secure`。`application-secure.yml` 中的 `spring.datasource.password` 使用 Jasypt `ENC(...)` 加密，因此默认启动后端前必须配置 `JASYPT_ENCRYPTOR_PASSWORD`，并且必须与仓库中固定 `ENC(...)` 对应的主密钥一致。不得将真实密钥写入仓库、日志或提交到 Git，部署脚本也不能随机生成该密钥。
+
+在 `dev,secure` 下，`MYSQL_PASSWORD` 不再覆盖 `application-secure.yml` 中的加密密码：
+
+- 临时覆盖本地数据库密码：设置 `SPRING_DATASOURCE_PASSWORD`；
+- 长期更换数据库密码：重新加密后更新 `application-secure.yml`。
+
+### 团队学号字段级加密
+
+`PATCH /api/v1/teams/{team_id}` 的 `members[].student_no` 请求字段使用字段级 AES-256-GCM 密文对象：
+
+```json
+{
+  "iv": "base64",
+  "ciphertext": "base64"
+}
+```
+
+- 后端只从环境变量 `PAYLOAD_CRYPTO_KEY` 读取 Base64 编码的 32 字节密钥；缺失或非法时启动失败，没有默认值；
+- 前端表单仍保存明文 `studentNo`，只在提交队伍更新请求前加密；构建期密钥通过 `VITE_PAYLOAD_CRYPTO_KEY` 提供（示例见 `frontend/.env.example`），换密钥后必须重新构建前端；
+- 前端构建期共享密钥会进入前端包并可被提取，不是保密密钥；本方案只避免请求体中该字段明文直接展示，不抗恶意客户端，也不替代 HTTPS；
+- 本方案只作用于 `TeamMemberInput.studentNo`，不修改全局 Jackson、不加密整个请求体、不扩展到其他 DTO，也不改变数据库存储；成员响应中的 `student_no` 仍为普通字符串。
+
+详见 `docs/security/团队学号字段加密验收说明.md`。
 
 ### 旧数据库升级
 

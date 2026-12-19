@@ -221,7 +221,7 @@ const registrationStateText = computed(() => {
 const submissionStateText = computed(() => {
   const value = edition.value
   if (!value) return ''
-  if (value.submission_open) return '可以提交作品'
+  if (value.submission_open) return '已开放'
   if (value.status === 'DRAFT') return '尚未发布'
   const deadline = value.work_deadline
     ? new Date(value.work_deadline).getTime()
@@ -229,9 +229,7 @@ const submissionStateText = computed(() => {
   if (Number.isFinite(deadline) && deadline > Date.now()) return '提交尚未开放'
   return '作品提交已截止'
 })
-const studentActionLabel = computed(
-  () => edition.value?.registration_open ? '报名组队' : '进入我的队伍',
-)
+const studentActionLabel = '进入我的队伍'
 const editionLevelLabel = computed(
   () => edition.value ? CONTEST_LEVEL_LABELS[edition.value.level] : '',
 )
@@ -458,11 +456,11 @@ onBeforeUnmount(() => {
 <style scoped>
 .edition-detail-page {
   display: grid;
-  gap: var(--space-4);
-  width: min(1320px, 100%);
+  gap: var(--space-6);
+  width: min(1240px, 100%);
   min-width: 0;
   margin: 0 auto;
-  padding: var(--space-4) var(--space-5) var(--space-6);
+  padding: var(--space-6) var(--space-6) 64px;
   box-sizing: border-box;
 }
 

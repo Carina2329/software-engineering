@@ -1,3 +1,5 @@
+import type { EditionStatus } from './contest'
+
 export type TeamStatus = 'DRAFT' | 'PENDING_TEACHER' | 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 export type TeamRegistrationStatus = 'PENDING_TEACHER' | 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 export type TeacherApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
@@ -32,9 +34,47 @@ export interface TeamPage {
   has_more: boolean
 }
 
+export interface TeacherWorkEditionItem {
+  contest_id: string
+  contest_name: string
+  edition_id: string
+  edition_name: string
+  year: number
+  edition_status: EditionStatus
+  pending_approval_count: number
+  guided_team_count: number
+}
+
+export interface TeacherWorkEditionList {
+  items: TeacherWorkEditionItem[]
+  total: number
+}
+
+export interface StudentTeamItem {
+  team_id: string
+  team_name: string
+  team_code: string
+  status: TeamStatus
+  member_count: number
+  edition_id: string
+  edition_name: string
+  year: number
+  edition_status: EditionStatus
+  contest_id: string
+  contest_name: string
+  track_name: string | null
+}
+
+export interface StudentTeamList {
+  items: StudentTeamItem[]
+  total: number
+}
+
 export interface TeamCreateRequest { team_name: string; version?: number }
 export interface TeamCreateResult { id: string; team_code: string; status: TeamStatus; leader_member_id: string }
+export interface EncryptedPayload { iv: string; ciphertext: string }
 export interface TeamMemberInput { member_id?: string; member_name: string; school_id: string; student_no: string }
+export interface TeamMemberEncryptedInput { member_id?: string; member_name: string; school_id: string; student_no: EncryptedPayload }
 export interface TeamMember {
   member_id: string
   user_id: string | null
@@ -46,6 +86,7 @@ export interface TeamMember {
   status: string
 }
 export interface TeamUpdateRequest { team_name?: string; version: number; members?: TeamMemberInput[] }
+export interface TeamUpdateWireRequest { team_name?: string; version: number; members?: TeamMemberEncryptedInput[] }
 export interface TeamVersionResult { id: string; version: number }
 
 export interface TeamDetail {

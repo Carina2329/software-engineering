@@ -7,8 +7,14 @@ import {
   getReviewerTaskErrorMessage,
   listReviewAssignments,
 } from '../../api/review'
-import { formatContestDateTime } from '../../types/contest'
+import { listTeacherWorkEditions } from '../../api/team'
+import {
+  EDITION_STATUS_LABELS,
+  formatContestDateTime,
+} from '../../types/contest'
 import type { ReviewAssignmentItem } from '../../types/review'
+import type { TeacherWorkEditionItem } from '../../types/team'
+import { getTeacherErrorMessage } from '../teacher/teacherUi'
 import {
   anonymousWorkTitle,
   reviewTaskActionLabel,
@@ -38,6 +44,12 @@ const reviewerLoading = ref(false)
 const reviewerLoaded = ref(false)
 const reviewerError = ref('')
 const reviewerOpenTasks = ref<ReviewAssignmentItem[]>([])
+
+const teacherLoading = ref(false)
+const teacherLoaded = ref(false)
+const teacherError = ref('')
+const teacherWorkEditions = ref<TeacherWorkEditionItem[]>([])
+let teacherRequestSequence = 0
 
 const contestManagePermissions = [
   'contest:create',
@@ -122,9 +134,94 @@ const reviewerFocusAction = computed(() => {
   return label
 })
 
+const teacherPendingTotal = computed(() => (
+  teacherWorkEditions.value.reduce(
+    (total, item) => total + item.pending_approval_count,
+    0,
+  )
+))
+
+const teacherGuidedTotal = computed(() => (
+  teacherWorkEditions.value.reduce(
+    (total, item) => total + item.guided_team_count,
+    0,
+  )
+))
+
+const teacherFocusEdition = computed<TeacherWorkEditionItem | null>(() => {
+  const pending = auth.can('team:approve')
+    ? teacherWorkEditions.value.find((item) => item.pending_approval_count > 0)
+    : null
+  if (pending) return pending
+  if (auth.can('team:list')) {
+    return teacherWorkEditions.value.find((item) => item.guided_team_count > 0)
+      ?? null
+  }
+  return teacherWorkEditions.value[0] ?? null
+})
+
+const teacherFocusHasPending = computed(() => Boolean(
+  teacherFocusEdition.value
+  && teacherFocusEdition.value.pending_approval_count > 0
+  && auth.can('team:approve'),
+))
+
+const teacherSecondaryEdition = computed(() => {
+  const focusId = teacherFocusEdition.value?.edition_id
+  return teacherWorkEditions.value.find((item) => (
+    item.edition_id !== focusId
+    && item.guided_team_count > 0
+    && auth.can('team:list')
+  )) ?? null
+})
+
+const teacherSecondaryText = computed(() => {
+  const item = teacherSecondaryEdition.value
+  if (!item) return '暂无其他指导届次'
+  return `${item.edition_name} · 指导 ${item.guided_team_count} 支`
+})
+
+const teacherFocusTitle = computed(() => {
+  const item = teacherFocusEdition.value
+  if (!item) return '当前没有教师待办'
+  return teacherFocusHasPending.value ? '处理报名确认' : '查看指导队伍'
+})
+
+const teacherFocusDescription = computed(() => {
+  const item = teacherFocusEdition.value
+  if (!item) return '当前没有需要确认的报名或正在指导的队伍。'
+  if (teacherFocusHasPending.value) {
+    return `${item.edition_name} · 当前有 ${item.pending_approval_count} 支队伍等待确认。`
+  }
+  return `${item.edition_name} · 正在指导 ${item.guided_team_count} 支队伍。`
+})
+
+const teacherFocusActionLabel = computed(() => {
+  const item = teacherFocusEdition.value
+  if (!item) return ''
+  if (teacherFocusHasPending.value) return '开始报名确认'
+  if (item.guided_team_count > 0 && auth.can('team:list')) return '查看指导队伍'
+  return ''
+})
+
+const teacherHomeSummary = computed(() => {
+  if (teacherLoading.value && !teacherLoaded.value) return '正在整理你的教师工作。'
+  if (teacherError.value) return '教师工作暂时无法加载。'
+  if (teacherPendingTotal.value > 0) {
+    return `当前有 ${teacherPendingTotal.value} 支队伍等待确认，优先处理报名确认。`
+  }
+  if (teacherGuidedTotal.value > 0) {
+    return `当前没有待确认报名，可以查看正在指导的 ${teacherGuidedTotal.value} 支队伍。`
+  }
+  return '当前没有待确认报名或正在指导的队伍。'
+})
+
 onMounted(() => {
   if (role.value === 'REVIEWER' || showTeacherReviewerSection.value) {
     void loadReviewerHome()
+  }
+  if (role.value === 'TEACHER') {
+    void loadTeacherHome()
   }
 })
 
@@ -162,6 +259,85 @@ async function loadAllReviewerTasks(
   return items
 }
 
+async function loadTeacherHome(): Promise<void> {
+  const sequence = ++teacherRequestSequence
+  teacherLoading.value = true
+  teacherError.value = ''
+  try {
+    const result = await listTeacherWorkEditions()
+    if (sequence !== teacherRequestSequence) return
+    teacherWorkEditions.value = result.items
+    teacherLoaded.value = true
+  } catch (error) {
+    if (sequence !== teacherRequestSequence) return
+    teacherWorkEditions.value = []
+    teacherError.value = getTeacherErrorMessage(
+      error,
+      '教师工作暂时加载失败，请稍后重试。',
+    )
+    teacherLoaded.value = true
+  } finally {
+    if (sequence === teacherRequestSequence) {
+      teacherLoading.value = false
+    }
+  }
+}
+
+function openTeacherFocus(): void {
+  const item = teacherFocusEdition.value
+  if (!item) return
+  if (teacherFocusHasPending.value) {
+    void router.push({
+      name: 'team-approvals',
+      query: { edition_id: item.edition_id },
+    })
+    return
+  }
+  if (auth.can('team:list')) {
+    void router.push({
+      name: 'teams',
+      query: { edition_id: item.edition_id },
+    })
+  }
+}
+
+function teacherEditionSummary(item: TeacherWorkEditionItem): string {
+  const parts: string[] = []
+  if (auth.can('team:approve') && item.pending_approval_count > 0) {
+    parts.push(`待确认 ${item.pending_approval_count} 支`)
+  }
+  if (auth.can('team:list') && item.guided_team_count > 0) {
+    parts.push(`指导 ${item.guided_team_count} 支`)
+  }
+  return parts.join(' · ') || '暂无可处理工作'
+}
+
+function teacherEditionActionLabel(item: TeacherWorkEditionItem): string {
+  if (auth.can('team:approve') && item.pending_approval_count > 0) {
+    return '处理报名确认'
+  }
+  if (auth.can('team:list') && item.guided_team_count > 0) {
+    return '查看指导队伍'
+  }
+  return ''
+}
+
+function openTeacherEdition(item: TeacherWorkEditionItem): void {
+  if (auth.can('team:approve') && item.pending_approval_count > 0) {
+    void router.push({
+      name: 'team-approvals',
+      query: { edition_id: item.edition_id },
+    })
+    return
+  }
+  if (auth.can('team:list') && item.guided_team_count > 0) {
+    void router.push({
+      name: 'teams',
+      query: { edition_id: item.edition_id },
+    })
+  }
+}
+
 function openReviewerTask(task: ReviewAssignmentItem): void {
   void router.push({
     name: 'reviewer-task-detail',
@@ -191,29 +367,6 @@ const homeContent = computed<RoleHomeContent>(() => {
       actionLabel: '浏览竞赛',
       actionTo: '/contests',
       steps: ['选择竞赛届次', '组队并完成报名', '从队伍进入作品提交'],
-    }
-  }
-
-  if (role.value === 'TEACHER') {
-    if (showTeacherReviewerSection.value) {
-      return {
-        tag: '教师与评委工作',
-        title: '处理教学与评审工作',
-        summary: '查看指导队伍和报名确认，并处理分配给你的评审任务。',
-        description: '教师工作和评审任务共用当前账号；评审待办会单独列在下方。',
-        actionLabel: '开始报名确认',
-        actionTo: '/team-approvals',
-        steps: ['处理报名确认', '查看指导队伍', '完成待评任务'],
-      }
-    }
-    return {
-      tag: '教师工作',
-      title: '选择需要处理的竞赛届次',
-      summary: '按届次处理报名确认，并查看自己指导的队伍。',
-      description: '不同届次的报名确认相互独立，进入具体届次后继续处理。',
-      actionLabel: '开始报名确认',
-      actionTo: '/team-approvals',
-      steps: ['选择竞赛届次', '处理待确认报名', '查看指导队伍与作品'],
     }
   }
 
@@ -288,46 +441,21 @@ const homeContent = computed<RoleHomeContent>(() => {
   }
 })
 
+const pageSummary = computed(() => (
+  role.value === 'TEACHER' ? teacherHomeSummary.value : homeContent.value.summary
+))
+
 const quickLinks = computed<HomeLink[]>(() => {
   if (role.value === 'STUDENT') {
     if (!auth.can('team:list')) return []
     return [
       {
         title: '我的队伍',
-        description: '查看当前届次的队伍、报名状态和作品入口。',
+        description: '查看全部参赛队伍、报名状态和作品入口。',
         label: '查看队伍',
         to: '/teams',
       },
     ]
-  }
-
-  if (role.value === 'TEACHER') {
-    const links: HomeLink[] = []
-    if (auth.can('team:approve')) {
-      links.push({
-        title: '报名确认',
-        description: '处理学生提交的报名确认请求。',
-        label: '进入报名确认',
-        to: '/team-approvals',
-      })
-    }
-    if (auth.can('team:list')) {
-      links.push({
-        title: '指导队伍',
-        description: '查看自己指导的队伍和报名进度。',
-        label: '查看指导队伍',
-        to: '/teams',
-      })
-    }
-    if (canOpenReviewerTasks.value) {
-      links.push({
-        title: '评审任务',
-        description: '处理分配给你的匿名评审任务和评分。',
-        label: '查看评审任务',
-        to: '/reviews',
-      })
-    }
-    return links
   }
 
   if (role.value === 'ADMIN') {
@@ -385,7 +513,7 @@ const quickLinks = computed<HomeLink[]>(() => {
       <div>
         <p class="role-home__eyebrow">{{ roleLabel }}</p>
         <h1>{{ auth.displayName }}，{{ greeting }}</h1>
-        <p>{{ homeContent.summary }}</p>
+        <p>{{ pageSummary }}</p>
       </div>
     </header>
 
@@ -480,6 +608,93 @@ const quickLinks = computed<HomeLink[]>(() => {
       </template>
     </template>
 
+    <template v-else-if="role === 'TEACHER'">
+      <PageState
+        v-if="teacherLoading && !teacherLoaded"
+        state="loading"
+        loading-text="正在整理教师工作"
+      />
+      <PageState
+        v-else-if="teacherError"
+        state="error"
+        title="教师工作暂时加载失败"
+        :description="teacherError"
+        retry-text="重新加载"
+        @retry="loadTeacherHome"
+      />
+
+      <template v-else>
+        <section
+          class="focus-panel reviewer-focus"
+          aria-labelledby="teacher-focus-title"
+        >
+          <div class="focus-panel__copy">
+            <span class="focus-panel__tag">教师工作</span>
+            <h2 id="teacher-focus-title">{{ teacherFocusTitle }}</h2>
+            <p>{{ teacherFocusDescription }}</p>
+            <el-button
+              v-if="teacherFocusActionLabel"
+              type="primary"
+              @click="openTeacherFocus"
+            >
+              {{ teacherFocusActionLabel }}
+            </el-button>
+          </div>
+
+          <dl class="reviewer-metrics" aria-label="教师待办摘要">
+            <div>
+              <dt>待确认</dt>
+              <dd>{{ teacherPendingTotal }}</dd>
+            </div>
+            <div>
+              <dt>指导队伍</dt>
+              <dd>{{ teacherGuidedTotal }}</dd>
+            </div>
+            <div class="reviewer-metrics__deadline">
+              <dt>其他指导届次</dt>
+              <dd>{{ teacherSecondaryText }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section
+          v-if="teacherWorkEditions.length > 0"
+          class="quick-section"
+          aria-labelledby="teacher-editions-title"
+        >
+          <div class="section-heading">
+            <div>
+              <h2 id="teacher-editions-title">我的届次</h2>
+            </div>
+            <el-button link type="primary" @click="router.push('/contests')">
+              浏览全部竞赛
+            </el-button>
+          </div>
+          <div class="quick-list">
+            <article
+              v-for="item in teacherWorkEditions"
+              :key="item.edition_id"
+              class="quick-row teacher-edition-row"
+            >
+              <div>
+                <p class="teacher-edition-row__context">
+                  {{ item.contest_name }} · {{ EDITION_STATUS_LABELS[item.edition_status] }}
+                </p>
+                <h3>{{ item.edition_name }}</h3>
+                <p>{{ teacherEditionSummary(item) }}</p>
+              </div>
+              <el-button
+                v-if="teacherEditionActionLabel(item)"
+                @click="openTeacherEdition(item)"
+              >
+                {{ teacherEditionActionLabel(item) }}
+              </el-button>
+            </article>
+          </div>
+        </section>
+      </template>
+    </template>
+
     <template v-else>
       <section class="focus-panel" aria-labelledby="focus-title">
         <div class="focus-panel__copy">
@@ -519,64 +734,64 @@ const quickLinks = computed<HomeLink[]>(() => {
         </article>
       </div>
       </section>
-
-      <section
-        v-if="showTeacherReviewerSection"
-        class="quick-section"
-        aria-labelledby="teacher-reviewer-title"
-      >
-        <div class="section-heading">
-          <div>
-            <h2 id="teacher-reviewer-title">评审待办</h2>
-          </div>
-          <el-button link type="primary" @click="router.push('/reviews')">
-            查看全部评审任务
-          </el-button>
-        </div>
-
-        <PageState
-          v-if="reviewerLoading && !reviewerLoaded"
-          state="loading"
-          loading-text="正在整理评审任务"
-        />
-        <PageState
-          v-else-if="reviewerError"
-          state="error"
-          title="评审任务暂时加载失败"
-          :description="reviewerError"
-          retry-text="重新加载"
-          @retry="loadReviewerHome"
-        />
-        <div
-          v-else-if="reviewerActionableTasks.length > 0"
-          class="quick-list"
-        >
-          <article
-            v-for="task in reviewerActionableTasks.slice(0, 3)"
-            :key="task.id"
-            class="quick-row reviewer-task-row"
-          >
-            <div>
-              <p class="reviewer-task-row__context">
-                {{ task.contest_name || '未记录竞赛' }} / {{ task.edition_name || '未记录届次' }}
-              </p>
-              <h3>{{ anonymousWorkTitle(task.work_title, task.submission_id) }}</h3>
-              <p>
-                已评 {{ task.completed_dimensions }} / {{ task.total_dimensions }} 项
-                · 截止 {{ task.publish_start ? formatContestDateTime(task.publish_start) : '暂无截止时间' }}
-              </p>
-            </div>
-            <el-button @click="openReviewerTask(task)">
-              {{ reviewTaskActionLabel(task) }}
-            </el-button>
-          </article>
-        </div>
-        <div v-else class="quick-list teacher-reviewer-empty">
-          <span>当前没有待处理评审任务。</span>
-          <el-button @click="router.push('/reviews')">进入评审任务</el-button>
-        </div>
-      </section>
     </template>
+
+    <section
+      v-if="showTeacherReviewerSection"
+      class="quick-section"
+      aria-labelledby="teacher-reviewer-title"
+    >
+      <div class="section-heading">
+        <div>
+          <h2 id="teacher-reviewer-title">评审待办</h2>
+        </div>
+        <el-button link type="primary" @click="router.push('/reviews')">
+          查看全部评审任务
+        </el-button>
+      </div>
+
+      <PageState
+        v-if="reviewerLoading && !reviewerLoaded"
+        state="loading"
+        loading-text="正在整理评审任务"
+      />
+      <PageState
+        v-else-if="reviewerError"
+        state="error"
+        title="评审任务暂时加载失败"
+        :description="reviewerError"
+        retry-text="重新加载"
+        @retry="loadReviewerHome"
+      />
+      <div
+        v-else-if="reviewerActionableTasks.length > 0"
+        class="quick-list"
+      >
+        <article
+          v-for="task in reviewerActionableTasks.slice(0, 3)"
+          :key="task.id"
+          class="quick-row reviewer-task-row"
+        >
+          <div>
+            <p class="reviewer-task-row__context">
+              {{ task.contest_name || '未记录竞赛' }} / {{ task.edition_name || '未记录届次' }}
+            </p>
+            <h3>{{ anonymousWorkTitle(task.work_title, task.submission_id) }}</h3>
+            <p>
+              已评 {{ task.completed_dimensions }} / {{ task.total_dimensions }} 项
+              · 截止 {{ task.publish_start ? formatContestDateTime(task.publish_start) : '暂无截止时间' }}
+            </p>
+          </div>
+          <el-button @click="openReviewerTask(task)">
+            {{ reviewTaskActionLabel(task) }}
+          </el-button>
+        </article>
+      </div>
+      <div v-else class="quick-list teacher-reviewer-empty">
+        <span>当前没有待处理评审任务。</span>
+        <el-button @click="router.push('/reviews')">进入评审任务</el-button>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -772,6 +987,14 @@ const quickLinks = computed<HomeLink[]>(() => {
   color: var(--color-primary);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
+}
+
+.teacher-edition-row__context {
+  margin: 0 0 var(--space-1);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
 }
 
 .reviewer-task-row h3 {
