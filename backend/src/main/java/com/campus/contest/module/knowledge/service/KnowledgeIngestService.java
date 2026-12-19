@@ -39,6 +39,8 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -57,6 +59,13 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class KnowledgeIngestService {
+
+    private static final long PUBLISH_LOCK_WAIT_SECONDS = 30L;
+    /**
+     * 单实例发布锁：保证“复制 live 快照 → 切别名”串行执行，避免并发发布互相覆盖。
+     * 多实例部署需要换成分布式锁（如 Redis 租约），已写入部署说明。
+     */
+    private final ReentrantLock publishLock = new ReentrantLock(true);
 
     private static final long MAX_FILE_BYTES = 5L * 1024L * 1024L;
     private static final int EMBED_BATCH_SIZE = 32;
@@ -95,6 +104,19 @@ public class KnowledgeIngestService {
                     .eq(KnowledgeDocDO::getScopeId, scopeId)
                     .last("LIMIT 1"));
             if (existing != null && !KnowledgeDocStatus.FAILED.name().equals(existing.getStatus())) {
+                if (command.publish() && KnowledgeDocStatus.READY.name().equals(existing.getStatus())) {
+                    // 上次在“切别名之后、DB 标记 PUBLISHED 之前”失败：staging 已完整写入，
+                    // 直接重试发布即可，不去重写 chunk，也不产生新版本。
+                    List<KnowledgeDocDO> retryPreviousDocs = previousVersions(
+                            existing.getTitle(), existing.getScopeType(), existing.getScopeId(),
+                            existing.getVersion(), existing.getId());
+                    List<String> retryPreviousIds = retryPreviousDocs.stream()
+                            .map(previous -> String.valueOf(previous.getId()))
+                            .toList();
+                    KnowledgeDocDO published = publish(existing, retryPreviousIds);
+                    archiveDocs(retryPreviousDocs);
+                    return published;
+                }
                 return existing;
             }
 
@@ -160,11 +182,12 @@ public class KnowledgeIngestService {
 
             // 每次入库写入独立 staging 索引，未发布前不会进入线上别名。
             stagingIndex = indexGateway.createStagingIndex(String.valueOf(doc.getId()));
-            indexGateway.copyFromAlias(stagingIndex, String.valueOf(doc.getId()));
             writeAndVerify(stagingIndex, documents);
             updateStatus(doc, KnowledgeDocStatus.READY);
             if (command.publish()) {
-                publishInternal(doc, previousDocIds, stagingIndex, () -> cleanupOnFailure[0] = false);
+                // 进入发布阶段后失败保留 staging 与已写 chunk，便于直接重试发布。
+                cleanupOnFailure[0] = false;
+                publishInternal(doc, previousDocIds, stagingIndex);
                 archiveDocs(previousDocs);
             }
             return doc;
@@ -194,42 +217,110 @@ public class KnowledgeIngestService {
     }
 
     /**
-     * 发布新版本：先切别名（非破坏、失败可完整清理新 chunk），再删除旧版本文档的 chunk。
-     * 删除旧 chunk 前通过回调标记破坏性阶段开始，之后的失败不再清理新 chunk，
-     * 避免出现旧版本与新版本同时不存在的情况。
+     * 发布新版本（单实例发布协调器）：
+     * 1. 全局公平锁串行化“复制 live 快照 → 切别名”，避免两个文档各自从旧快照复制后相互覆盖；
+     * 2. 快照在锁内、切换前从当前 live 别名实时复制，不使用入库开始时的旧快照；
+     * 3. 先标记 staging chunk 为 PUBLISHED，再原子切别名，最后写 DB PUBLISHED；
+     * 4. 旧版本先 ARCHIVED 再删除 chunk；归档失败立即把别名回滚到旧索引并报错；
+     * 5. 删除旧 chunk/旧索引失败只记录 error，已归档的旧版本不可检索，残留待补偿；
+     * 6. 别名已指向同一 staging 时幂等补齐 DB 状态，便于失败后重试。
      */
     public KnowledgeDocDO publish(KnowledgeDocDO doc, Collection<String> previousDocIds) {
         String stagingIndex = indexGateway.stagingIndexName(String.valueOf(doc.getId()));
-        return publishInternal(doc, previousDocIds, stagingIndex, () -> {
-        });
+        return publishInternal(doc, previousDocIds, stagingIndex);
     }
 
     private KnowledgeDocDO publishInternal(
             KnowledgeDocDO doc,
             Collection<String> previousDocIds,
-            String stagingIndex,
-            Runnable beforeDeletePrevious
+            String stagingIndex
     ) {
-        if (!KnowledgeDocStatus.READY.name().equals(doc.getStatus())
-                && !KnowledgeDocStatus.PUBLISHED.name().equals(doc.getStatus())) {
-            throw new IllegalStateException("文档状态不允许发布");
+        boolean locked;
+        try {
+            locked = publishLock.tryLock(PUBLISH_LOCK_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("发布等待被中断");
         }
-        String previousIndex = indexGateway.currentAliasIndex();
-        // 先把 staging 文档标记为 PUBLISHED，再原子切别名，保证检索只命中一个版本。
-        indexGateway.markPublished(stagingIndex, List.of(String.valueOf(doc.getId())));
-        indexGateway.switchAliasTo(stagingIndex);
-        if (previousDocIds != null && !previousDocIds.isEmpty()) {
-            beforeDeletePrevious.run();
-            indexGateway.deleteByDocIds(stagingIndex, previousDocIds);
+        if (!locked) {
+            throw new IllegalStateException("发布繁忙，请稍后重试");
         }
-        if (previousIndex != null && !previousIndex.equals(stagingIndex)) {
-            indexGateway.deleteIndex(previousIndex);
+        try {
+            if (!KnowledgeDocStatus.READY.name().equals(doc.getStatus())
+                    && !KnowledgeDocStatus.PUBLISHED.name().equals(doc.getStatus())) {
+                throw new IllegalStateException("文档状态不允许发布");
+            }
+            String currentIndex = indexGateway.currentAliasIndex();
+            if (stagingIndex.equals(currentIndex)) {
+                // 上次已切换成功但 DB 状态未提交：幂等补齐，不重复切换与删除物理索引。
+                archivePreviousChunks(stagingIndex, previousDocIds);
+                markPublished(doc);
+                return doc;
+            }
+            // 关键：从切换瞬间的 live 版本复制，确保持续发布时不会丢失先发布的文档。
+            indexGateway.copyFromAlias(stagingIndex, String.valueOf(doc.getId()));
+            indexGateway.markPublished(stagingIndex, List.of(String.valueOf(doc.getId())));
+            indexGateway.switchAliasTo(stagingIndex);
+            try {
+                archivePreviousChunks(stagingIndex, previousDocIds);
+            } catch (Exception exception) {
+                // 旧版本未归档会导致新旧规则同时可检索：回滚别名到旧索引，保持旧版本可用。
+                rollbackAlias(currentIndex);
+                throw new IllegalStateException("旧版本归档失败，已回滚别名", exception);
+            }
+            deletePreviousIndex(currentIndex, stagingIndex);
+            markPublished(doc);
+            return doc;
+        } finally {
+            publishLock.unlock();
         }
+    }
+
+    /**
+     * 旧版本先归档再删除：归档成功后旧版本立即不可检索，删除失败也不会与新版本混用。
+     */
+    private void archivePreviousChunks(String index, Collection<String> previousDocIds) {
+        if (previousDocIds == null || previousDocIds.isEmpty()) {
+            return;
+        }
+        indexGateway.markArchived(index, previousDocIds);
+        try {
+            indexGateway.deleteByDocIds(index, previousDocIds);
+        } catch (Exception exception) {
+            // 已归档，旧版本不可检索；残留 chunk 记 error 供人工或巡检补偿。
+            log.error("delete archived chunks failed, docIds={} (archived, waiting for compensation)",
+                    previousDocIds, exception);
+        }
+    }
+
+    private void rollbackAlias(String currentIndex) {
+        if (currentIndex == null) {
+            return;
+        }
+        try {
+            indexGateway.switchAliasTo(currentIndex);
+        } catch (Exception exception) {
+            log.error("rollback alias failed, previous index={}", currentIndex, exception);
+        }
+    }
+
+    private void deletePreviousIndex(String currentIndex, String stagingIndex) {
+        if (currentIndex == null || currentIndex.equals(stagingIndex)) {
+            return;
+        }
+        try {
+            indexGateway.deleteIndex(currentIndex);
+        } catch (Exception exception) {
+            // 补偿：确认新别名可检索后，按日志中的 orphan index 名手工删除。
+            log.error("delete previous index failed, orphan index={}", currentIndex, exception);
+        }
+    }
+
+    private void markPublished(KnowledgeDocDO doc) {
         doc.setStatus(KnowledgeDocStatus.PUBLISHED.name());
         doc.setPublishedAt(LocalDateTime.now(clock));
         doc.setUpdatedAt(LocalDateTime.now(clock));
         docMapper.updateById(doc);
-        return doc;
     }
 
     private void archiveDocs(List<KnowledgeDocDO> previousDocs) {

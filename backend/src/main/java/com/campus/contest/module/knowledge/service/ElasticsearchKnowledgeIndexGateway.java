@@ -241,6 +241,15 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
 
     @Override
     public void markPublished(String index, Collection<String> docIds) {
+        updateStatus(index, docIds, "PUBLISHED");
+    }
+
+    @Override
+    public void markArchived(String index, Collection<String> docIds) {
+        updateStatus(index, docIds, "ARCHIVED");
+    }
+
+    private void updateStatus(String index, Collection<String> docIds, String status) {
         if (docIds == null || docIds.isEmpty()) {
             return;
         }
@@ -253,9 +262,9 @@ public class ElasticsearchKnowledgeIndexGateway implements KnowledgeIndexGateway
                             .terms(terms -> terms.value(
                                     docIds.stream().map(FieldValue::of).toList()))))
                     .script(script -> script.inline(inline -> inline
-                            .source("ctx._source.status = 'PUBLISHED'"))));
+                            .source("ctx._source.status = '" + status + "'"))));
             if (response.failures() != null && !response.failures().isEmpty()) {
-                throw new IllegalStateException("ES 发布状态更新失败");
+                throw new IllegalStateException("ES 文档状态更新失败: " + status);
             }
         } catch (IOException exception) {
             throw unavailable(exception);

@@ -73,6 +73,15 @@
 - `AiRateLimiter` 在 Redis 不可用时 fail-closed（HTTP 503 + 50001）；用户消息与助手消息改为同一事务写入，消息失败发送 `error` 事件，调用日志失败记录 error 级别日志。
 - EP-126 同时要求 `ai:trace:read` 与 ADMIN 角色；`getEditionBrief` 的全量学校名额必须通过届次管理范围校验；反馈写入改为唯一键冲突后更新。
 
+#### V2 复审整改（2026-12-19）
+
+- 知识库发布改为单实例公平发布锁：锁内从当前 live 别名实时复制快照，`markPublished → 切换别名 → 归档旧版本 → 删除旧 chunk → 删除旧索引 → DB PUBLISHED`；归档失败回滚别名，旧 chunk/旧索引删除失败记录 error 并保留 orphan 补偿线索；已切换别名与同内容重试均幂等。
+- 检索继续只走别名并叠加 `status=PUBLISHED` 与生效窗口过滤；未发布 staging 内容不可检索。
+- 隐私保留：`ai_message` 用户原文落库前脱敏手机号、邮箱和 8-20 位长数字（学号、证件号），用户与助手消息保留 30 天；`ai_call_log` 只保存元数据并保留 90 天；每日 03:30 清理。v1 不提供删除会话与撤回反馈，原因写入 OpenAPI 与 SQL 注释。
+- 引用守卫仍为格式与一致性校验，不作为语义证明；资格结论只由后端卡片承载，模型冲突句整句剔除并回退固定模板。
+- 真实模型系统端到端、60 条真实模型评测与人工引用 rubric 为合并前硬门槛；完成前 `AI_ENABLED=false`，PR 不合并。
+- 新增/修改测试覆盖并发不同文档发布、staging 可检索性、切别名失败恢复、发布幂等重试、归档回滚、旧索引删除失败、消息脱敏与 30/90 天清理；后端全量 `mvn -B test`（JDK 17）998 项通过（0 失败、0 错误、107 项按外部依赖跳过）；另有真实 ES 8.13.4 + IK 的 `KnowledgeIndexGatewayLiveTest` 2/2 通过（需 `RUN_KNOWLEDGE_ES_TESTS=true`）。
+
 ## 2026-12-16 - 评审成绩排名导出后端实现
 
 - 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出；仅授权 `review:result:view` 且具备届次管理范围的用户访问，并要求 `publish_start` 非空且当前时间不早于 `publish_start`。

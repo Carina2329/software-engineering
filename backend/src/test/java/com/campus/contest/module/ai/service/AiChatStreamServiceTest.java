@@ -4,6 +4,7 @@ import com.campus.contest.ai.config.AiProperties;
 import com.campus.contest.ai.guard.GuardStats;
 import com.campus.contest.module.ai.dto.AiChatRequest;
 import com.campus.contest.module.ai.entity.AiCallLogDO;
+import com.campus.contest.module.ai.entity.AiMessageDO;
 import com.campus.contest.module.ai.mapper.AiCallLogMapper;
 import com.campus.contest.module.ai.mapper.AiMessageMapper;
 import com.campus.contest.module.ai.tool.AiTeamResolver;
@@ -132,6 +133,27 @@ class AiChatStreamServiceTest {
         assertThat(persisted.getTraceId()).isEqualTo("trace-1");
         assertThat(persisted.getFirstByteMs()).isNotNull().isGreaterThanOrEqualTo(0L);
         assertThat(persisted.getTotalMs()).isNotNull().isGreaterThanOrEqualTo(persisted.getFirstByteMs());
+    }
+
+    @Test
+    void user_message_is_masked_before_persist() throws Exception {
+        when(orchestrator.answer(any(AiChatRequest.class), any(), eq(false)))
+                .thenReturn(turn("trace-mask", "OK", null));
+
+        SseEmitter emitter = mock(SseEmitter.class);
+        service.stream(new AiChatRequest(
+                "手机号 13800138000，邮箱 student@example.com，学号 20231234", null, null, null,
+                "EDITION_DETAIL"), emitter);
+
+        ArgumentCaptor<AiMessageDO> captor = ArgumentCaptor.forClass(AiMessageDO.class);
+        verify(messageMapper, org.mockito.Mockito.times(2)).insert(captor.capture());
+        String userContent = captor.getAllValues().stream()
+                .filter(item -> "USER".equals(item.getRole()))
+                .map(AiMessageDO::getContent)
+                .findFirst()
+                .orElseThrow();
+        assertThat(userContent).doesNotContain("13800138000", "student@example.com", "20231234");
+        assertThat(userContent).contains("1**********", "***@***", "********");
     }
 
     @Test

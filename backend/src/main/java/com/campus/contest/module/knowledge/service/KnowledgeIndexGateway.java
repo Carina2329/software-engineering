@@ -52,6 +52,11 @@ public interface KnowledgeIndexGateway {
     void markPublished(String index, Collection<String> docIds);
 
     /**
+     * 删除旧 chunk 前先归档，使旧版本立即不可检索，删除失败也不会与新版本混用。
+     */
+    void markArchived(String index, Collection<String> docIds);
+
+    /**
      * 原子切换别名到新索引，并移除旧索引上的同名别名。
      */
     void switchAliasTo(String index);

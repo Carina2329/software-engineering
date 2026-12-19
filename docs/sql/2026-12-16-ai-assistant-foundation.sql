@@ -6,6 +6,10 @@
 --   1. 知识库原件只复用公共 StorageService（SeaweedFS/local），不产生 file 记录。
 --   2. 会话元信息由 ai_message 聚合，不建 ai_conversation。
 --   3. 本脚本可重复执行；不删除、不覆盖现有业务数据。
+--   4. 隐私保留：ai_message 的用户原文落库前脱敏（手机号/邮箱/8-20 位长数字），
+--      用户与助手消息只保留 30 天；ai_call_log 只存调用元数据，保留 90 天；
+--      两者均由 AiMessageRetentionService 每日 03:30 清理，不保存 prompt、回答原文、
+--      姓名、学号或邮箱。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -61,7 +65,7 @@ CREATE TABLE IF NOT EXISTS ai_message (
   user_id BIGINT NOT NULL COMMENT '所属用户',
   conversation_id VARCHAR(64) NOT NULL COMMENT '会话 ID（Redis TTL 30 分钟）',
   role VARCHAR(16) NOT NULL COMMENT 'USER/ASSISTANT/SYSTEM',
-  content TEXT NOT NULL COMMENT '消息正文，ASSISTANT 为校验后的回答',
+  content TEXT NOT NULL COMMENT '消息正文；USER 原文落库前脱敏，消息保留 30 天',
   citations_json LONGTEXT DEFAULT NULL COMMENT '引用列表 JSON',
   facts_json LONGTEXT DEFAULT NULL COMMENT '事实与 verdict JSON',
   trace_id VARCHAR(64) DEFAULT NULL COMMENT '调用 trace',
@@ -71,7 +75,7 @@ CREATE TABLE IF NOT EXISTS ai_message (
   KEY idx_ai_message_user_conversation (user_id, conversation_id),
   KEY idx_ai_message_trace (trace_id),
   KEY idx_ai_message_created (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 会话消息归属与回查';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 会话消息；USER 原文脱敏，保留 30 天';
 
 CREATE TABLE IF NOT EXISTS ai_call_log (
   id BIGINT NOT NULL COMMENT '主键，由应用生成雪花 ID',
@@ -97,7 +101,7 @@ CREATE TABLE IF NOT EXISTS ai_call_log (
   KEY idx_ai_call_log_trace (trace_id),
   KEY idx_ai_call_log_user_time (user_id, created_at),
   KEY idx_ai_call_log_created (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用可观测日志';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 调用可观测日志；只存元数据，保留 90 天';
 
 CREATE TABLE IF NOT EXISTS ai_feedback (
   id BIGINT NOT NULL COMMENT '主键，由应用生成雪花 ID',

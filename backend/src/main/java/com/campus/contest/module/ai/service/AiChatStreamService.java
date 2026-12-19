@@ -410,6 +410,19 @@ public class AiChatStreamService {
         return result;
     }
 
+    /**
+     * 用户原文落库前脱敏：手机号、邮箱与 8-20 位长数字（学号、证件号）只保留可识别片段。
+     */
+    static String maskSensitive(String text) {
+        if (!StringUtils.hasText(text)) {
+            return text;
+        }
+        return text
+                .replaceAll("1[3-9]\\d{9}", "1**********")
+                .replaceAll("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "***@***")
+                .replaceAll("\\b\\d{8,20}\\b", "********");
+    }
+
     private void persistMessages(AiChatRequest request, AiTurn turn) {
         LocalDateTime now = LocalDateTime.now(clock);
         try {
@@ -419,7 +432,7 @@ public class AiChatStreamService {
                 userMessage.setUserId(turn.userId());
                 userMessage.setConversationId(turn.conversationId());
                 userMessage.setRole(ROLE_USER);
-                userMessage.setContent(request.message().trim());
+                userMessage.setContent(maskSensitive(request.message().trim()));
                 userMessage.setTraceId(turn.traceId());
                 userMessage.setCreatedAt(now);
                 messageMapper.insert(userMessage);

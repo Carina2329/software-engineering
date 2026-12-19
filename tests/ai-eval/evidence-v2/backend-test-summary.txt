@@ -1,0 +1,88 @@
+AI 模块 V2 复审 - 后端本地测试记录摘要
+========================================
+
+命令：mvn -B test
+JDK：17（JAVA_HOME=D:\JDK17）
+工作目录：backend
+运行时间：结束 2026-12-19 15:00:33（Asia/Shanghai），Total time 02:11 min
+结果：Tests run: 998, Failures: 0, Errors: 0, Skipped: 107
+构建：BUILD SUCCESS
+完整原始日志：tests/ai-eval/evidence-v2/backend-test-final3.log（221,526 字节；backend/target 下同名文件为构建产物，不入库）
+
+说明：项目未配置 GitHub Actions，PR 页面 Checks 为 0 不代表 CI 通过；
+本文件与完整日志是当前唯一可复核的本地执行证据。
+
+AI / 知识库相关测试类（全部实际执行，0 skipped）
+------------------------------------------------
+com.campus.contest.module.ai.AiControllerTest                                   tests=4  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.controller.AiHttpSecurityTest                      tests=6  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.AiAssistantOrchestratorTest                tests=9  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.AiChatStreamServiceTest                    tests=5  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.AiFeedbackServiceTest                      tests=3  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.AiMessageRetentionServiceTest              tests=3  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.EligibilityVerdictTest                     tests=7  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.IntentRouterTest                           tests=3  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.LocalConcurrencyLimiterTest                tests=2  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.service.OutputCitationGuardTest                    tests=6  failures=0 errors=0 skipped=0
+com.campus.contest.module.ai.tool.GetEditionBriefToolTest                       tests=2  failures=0 errors=0 skipped=0
+com.campus.contest.module.knowledge.service.ElasticsearchKnowledgeIndexGatewayTest tests=11 failures=0 errors=0 skipped=0
+com.campus.contest.module.knowledge.service.KnowledgeChunkerTest                tests=3  failures=0 errors=0 skipped=0
+com.campus.contest.module.knowledge.service.KnowledgeIngestServiceTest          tests=14 failures=0 errors=0 skipped=0
+com.campus.contest.module.knowledge.service.KnowledgeRetrievalServiceTest       tests=3  failures=0 errors=0 skipped=0
+
+Skipped 组成（105，均为外部依赖或环境条件用例；不含上述 AI/知识库测试）
+------------------------------------------------------------------------
+Redis 集成（需真实 Redis）：
+  4  RedisIdempotencyStoreIntegrationTest
+  4  DictionarySnapshotCacheRedisTest
+  7  VerificationAtomicConsumptionRedisTest
+  3  LoginRateLimiterRedisTest
+  4  VerificationRateLimiterRedisTest
+  3  AuthSessionServiceRedisTest
+MySQL 集成（需真实 MySQL 与迁移数据）：
+  5  ContestTrackMigrationMysqlTest
+  6  ContestTrackMysqlConstraintTest
+  1  EditionSchoolQuotaMysqlTest
+  3  DashboardMysqlTest
+  2  BehaviorVisibilityMysqlTest
+  5  RecommendationCandidateMysqlTest
+  4  ReviewResultExportMysqlTest
+  2  ReviewStage3MysqlTest
+  4  ReviewStage4MysqlTest
+  1  EditionEntryGrantMysqlTest
+  1  RegistrationSupportMysqlTest
+  1  TeacherCapacityConcurrencyMysqlTest
+  1  TeamFrontendContractMysqlTest
+  1  TrackQuotaConcurrencyMysqlTest
+  3  TrackQuotaMysqlTest
+  1  FileAccessScopeMapperMysqlTest
+  5  UploadServiceMysqlTest
+  6  WorkSubmissionMysqlConstraintTest
+Elasticsearch 实机（需真实 ES）：
+  2  KnowledgeIndexGatewayLiveTest（默认跳过，需 RUN_KNOWLEDGE_ES_TESTS=true；单独执行 2/2 通过）
+  2  SearchElasticsearchLiveTest
+  5  SearchRealIntegrationTest
+对象存储（需 SeaweedFS）：
+  1  SeaweedStorageIntegrationTest
+  2  FoundationStorageSwitchTest
+HTTP 端到端（需完整运行环境）：
+  3  AuthHttpEndToEndTest
+  14 RbacHttpAccessTest
+  1  DashboardLiveTest
+配置条件：
+  1  FoundationHikariConfigTest
+
+其他核验
+--------
+真实 Elasticsearch 集成（单独执行，需显式开关）：
+  命令：$env:RUN_KNOWLEDGE_ES_TESTS='true'; mvn -B test -Dtest=KnowledgeIndexGatewayLiveTest
+  环境：本机 Elasticsearch 8.13.4（含 IK 插件），独立索引前缀 contest_kb_chunks_livetest / kb_chunk_live_livetest
+  结果：Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, BUILD SUCCESS
+  用例：stagingIsInvisibleUntilSwitchAndOldVersionIsSearchableBeforeIt
+        concurrentPublishesOfDifferentDocumentsBothRemainSearchableInRealElasticsearch
+  说明：默认全量测试中该测试类按环境变量跳过（2 个 skipped），不产生误报
+
+冲突标记扫描：Git 冲突标记（HEAD 分隔线、等号分隔线、分支分隔线）在仓库源码与文档中 0 处
+OpenAPI：JSON 解析通过，version=1.12.0，endpoints=109，x-endpoint-count=109，x-database-tables=37
+前端构建：npm run build 通过（含 vue-tsc -b），仅 chunk 体积提示
+浏览器验收：AI_ASSISTANT_ACCEPTANCE_PASS screenshots=28 checks=28
