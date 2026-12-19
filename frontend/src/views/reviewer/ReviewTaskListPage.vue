@@ -5,6 +5,7 @@ import FilterPanel from '../../components/common/FilterPanel.vue'
 import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import WorkspaceSurface from '../../components/common/WorkspaceSurface.vue'
 import {
   getReviewerTaskErrorMessage,
   listReviewAssignments,
@@ -28,7 +29,6 @@ const STATUS_VALUES: ReviewAssignmentStatus[] = [
   'PENDING',
   'IN_PROGRESS',
   'SUBMITTED',
-  'CANCELLED',
 ]
 
 const route = useRoute()
@@ -152,12 +152,11 @@ function openTask(task: ReviewAssignmentItem): void {
     <PageHeader
       title="评审任务"
       subtitle="查看分配给当前账号的匿名评审任务，在截止前完成评分并最终确认。"
-      sticky
     >
       <StatusTag v-if="loaded && !loadError" :label="`共 ${total} 项`" tone="info" effect="plain" />
     </PageHeader>
 
-    <section class="task-list-card" aria-labelledby="task-list-title">
+    <WorkspaceSurface class="task-list-card" aria-label="评审任务列表">
       <header class="task-list-card__header">
         <div class="task-list-card__heading">
           <h2 id="task-list-title">任务列表</h2>
@@ -215,7 +214,7 @@ function openTask(task: ReviewAssignmentItem): void {
         :title="currentStatus ? '当前状态下没有评审任务' : '暂无评审任务'"
         :description="currentStatus
           ? '可以清除筛选条件，查看其他状态的评审任务。'
-          : '任务分配后会出现在这里；现在可以稍后再来查看。'"
+          : '当前没有分配给你的评审任务，分配后会显示在这里。'"
       >
         <template #actions>
           <el-button
@@ -229,7 +228,12 @@ function openTask(task: ReviewAssignmentItem): void {
       </PageState>
 
       <ul v-else-if="loaded" class="task-list">
-        <li v-for="task in items" :key="task.id" class="task-row">
+        <li
+          v-for="task in items"
+          :key="task.id"
+          class="task-row"
+          :class="{ 'is-cancelled': task.status === 'CANCELLED' }"
+        >
           <div class="task-row__main">
             <p class="task-row__context">
               {{ task.contest_name || '未记录竞赛' }}
@@ -259,7 +263,7 @@ function openTask(task: ReviewAssignmentItem): void {
             </div>
             <div>
               <dt>评分截止</dt>
-              <dd>{{ formatContestDateTime(task.publish_start) }}</dd>
+              <dd>{{ task.publish_start ? formatContestDateTime(task.publish_start) : '暂无截止时间' }}</dd>
             </div>
             <div v-if="task.total_score !== null">
               <dt>当前总分</dt>
@@ -267,11 +271,11 @@ function openTask(task: ReviewAssignmentItem): void {
             </div>
           </dl>
 
-          <div class="task-row__action">
+          <div v-if="task.status !== 'CANCELLED'" class="task-row__action">
             <el-button
               :type="task.status === 'PENDING' || task.status === 'IN_PROGRESS' ? 'primary' : 'default'"
               plain
-              :disabled="loading || task.status === 'CANCELLED'"
+              :disabled="loading"
               @click="openTask(task)"
             >
               {{ reviewTaskActionLabel(task) }}
@@ -291,7 +295,7 @@ function openTask(task: ReviewAssignmentItem): void {
           </el-button>
         </div>
       </footer>
-    </section>
+    </WorkspaceSurface>
   </div>
 </template>
 
@@ -324,11 +328,6 @@ function openTask(task: ReviewAssignmentItem): void {
 
 .task-list-card {
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .task-list-card__header {
@@ -385,7 +384,11 @@ function openTask(task: ReviewAssignmentItem): void {
   grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.9fr) auto;
   align-items: center;
   gap: var(--space-6);
-  padding: var(--space-6);
+  padding: var(--space-5);
+}
+
+.task-row.is-cancelled {
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.9fr);
 }
 
 .task-row + .task-row {
@@ -400,9 +403,9 @@ function openTask(task: ReviewAssignmentItem): void {
 
 .task-row__context {
   margin: 0 0 var(--space-2);
-  color: var(--color-primary);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-normal);
   overflow-wrap: anywhere;
 }
@@ -415,9 +418,9 @@ function openTask(task: ReviewAssignmentItem): void {
 .task-row__main h3 {
   margin: 0;
   color: var(--color-text-primary);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-normal);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
 }
 
@@ -546,6 +549,10 @@ function openTask(task: ReviewAssignmentItem): void {
     grid-template-columns: 1fr;
     gap: var(--space-3);
     padding: var(--space-4);
+  }
+
+  .task-row.is-cancelled {
+    grid-template-columns: 1fr;
   }
 
   .task-row__meta {

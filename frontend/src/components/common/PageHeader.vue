@@ -6,17 +6,15 @@ withDefaults(defineProps<{
   subtitle?: string
   eyebrow?: string
   headingLevel?: HeadingLevel
-  sticky?: boolean
 }>(), {
   subtitle: '',
   eyebrow: '',
   headingLevel: 1,
-  sticky: false,
 })
 </script>
 
 <template>
-  <header class="page-header" :class="{ 'is-sticky': sticky }">
+  <header class="page-header">
     <div class="page-header__main">
       <p v-if="eyebrow" class="page-header__eyebrow">{{ eyebrow }}</p>
       <component :is="'h' + headingLevel" class="page-header__title">{{ title }}</component>
@@ -31,7 +29,6 @@ withDefaults(defineProps<{
 
 <style scoped>
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); padding-bottom: var(--space-6); border-bottom: 1px solid var(--color-border); }
-.page-header.is-sticky { position: sticky; top: var(--workspace-header-offset, 0px); z-index: var(--z-sticky); padding-top: var(--space-3); background: var(--color-bg-page); }
 .page-header__main { min-width: 0; }
 .page-header__eyebrow { margin: 0 0 var(--space-2); color: var(--color-primary); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); letter-spacing: .14em; text-transform: uppercase; }
 .page-header__title { margin: 0; color: var(--color-text-primary); font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); line-height: var(--line-height-tight); }

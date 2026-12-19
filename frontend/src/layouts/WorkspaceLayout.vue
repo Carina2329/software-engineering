@@ -19,6 +19,7 @@ const navItems = computed(() => buildWorkspaceNavItems(
   role.value,
   auth.can,
   (routeName) => router.hasRoute(routeName),
+  auth.hasRole,
 ))
 
 const avatarText = computed(

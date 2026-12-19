@@ -10,6 +10,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '../../components/common/PageHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
+import WorkspaceSurface from '../../components/common/WorkspaceSurface.vue'
 import { ApiError } from '../../api/request'
 import {
   createReviewIdempotencyKey,
@@ -183,7 +184,7 @@ const detailSubtitle = computed(() => {
     detail.value.contest_name || '未记录竞赛',
     detail.value.edition_name || '未记录届次',
   ].join(' / ')
-  return `${context} · 第 ${detail.value.version_no} 版`
+  return context
 })
 const readOnlyReason = computed(() => {
   if (!detail.value) return ''
@@ -213,10 +214,6 @@ const hasSavedReviewContent = computed(() => Boolean(
     || Boolean(detail.value.comment?.trim())
   )
 ))
-const statusSummaryLabel = computed(() => {
-  if (!detail.value) return ''
-  return REVIEW_ASSIGNMENT_STATUS_LABELS[detail.value.status]
-})
 const readOnlyNoticeTitle = computed(() => {
   if (!detail.value) return ''
   if (isSubmitted.value) return '评分已确认'
@@ -229,7 +226,7 @@ const footerStateTitle = computed(() => {
   if (isSubmitted.value) return '评分已确认'
   if (!hasSavedReviewContent.value) return '尚未填写评分'
   if (!writable.value) return '当前仅可查看'
-  return '当前修改已保存'
+  return '已保存'
 })
 const shouldWarnUnsavedDeadline = computed(() => (
   dirty.value && !isSubmitted.value && afterPublishStart.value
@@ -695,6 +692,10 @@ function parseDateTime(value: string | null | undefined): number | null {
   return Number.isNaN(time) ? null : time
 }
 
+function formatReviewTime(value: string | null | undefined): string {
+  return value ? formatContestDateTime(value) : '待定'
+}
+
 function backToTasks(): void {
   void router.push(sanitizeReviewReturnPath(route.query.from))
 }
@@ -707,14 +708,12 @@ function backToTasks(): void {
       eyebrow="盲评任务"
       :title="detailTitle"
       :subtitle="detailSubtitle"
-      sticky
     >
       <div v-if="detail" class="header-tags">
         <StatusTag
           :label="REVIEW_ASSIGNMENT_STATUS_LABELS[detail.status]"
           :tone="REVIEW_ASSIGNMENT_STATUS_TONES[detail.status]"
         />
-        <StatusTag :label="`第 ${detail.version_no} 版`" tone="info" effect="plain" />
       </div>
       <template #actions>
         <el-button plain @click="backToTasks">返回任务列表</el-button>
@@ -811,7 +810,7 @@ function backToTasks(): void {
         :description="readOnlyReason"
       />
 
-      <section class="workspace-surface" aria-label="盲评任务工作区">
+      <WorkspaceSurface class="workspace-surface" aria-label="盲评任务工作区">
         <header class="workspace-summary">
           <div>
             <span>评分进度</span>
@@ -819,15 +818,11 @@ function backToTasks(): void {
           </div>
           <div>
             <span>评分开始</span>
-            <strong>{{ formatContestDateTime(detail.review_start) }}</strong>
+            <strong>{{ formatReviewTime(detail.review_start) }}</strong>
           </div>
           <div>
             <span>评分截止</span>
-            <strong>{{ formatContestDateTime(detail.publish_start) }}</strong>
-          </div>
-          <div>
-            <span>当前状态</span>
-            <strong>{{ statusSummaryLabel }}</strong>
+            <strong>{{ formatReviewTime(detail.publish_start) }}</strong>
           </div>
         </header>
 
@@ -1081,6 +1076,7 @@ function backToTasks(): void {
               <div class="score-actions">
                 <el-button
                   v-if="!isSubmitted"
+                  class="score-clear-button"
                   :disabled="!writable || saving || submitting || !hasAnyLocalContent"
                   @click="clearScores"
                 >
@@ -1088,6 +1084,7 @@ function backToTasks(): void {
                 </el-button>
                 <el-button
                   v-if="!isSubmitted"
+                  class="score-save-button"
                   :type="saveButtonType"
                   :loading="saving"
                   :disabled="!canSave"
@@ -1097,6 +1094,7 @@ function backToTasks(): void {
                 </el-button>
                 <el-button
                   v-if="!isSubmitted"
+                  class="score-confirm-button"
                   :type="confirmButtonType"
                   :loading="submitting"
                   :disabled="!canConfirm"
@@ -1108,7 +1106,7 @@ function backToTasks(): void {
             </footer>
           </aside>
         </div>
-      </section>
+      </WorkspaceSurface>
     </template>
   </div>
 </template>
@@ -1182,16 +1180,11 @@ function backToTasks(): void {
 
 .workspace-surface {
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .workspace-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg-subtle);
 }
@@ -1582,16 +1575,12 @@ function backToTasks(): void {
   }
 
   .workspace-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
 
-  .workspace-summary > div:nth-child(3) {
+  .workspace-summary > div + div {
     border-top: 1px solid var(--color-border);
     border-left: 0;
-  }
-
-  .workspace-summary > div:nth-child(4) {
-    border-top: 1px solid var(--color-border);
   }
 
   .detail-section {
@@ -1645,7 +1634,16 @@ function backToTasks(): void {
     width: 100%;
   }
 
-  .score-actions :deep(.el-button:first-child) {
+  .score-actions :deep(.score-save-button) {
+    order: 1;
+  }
+
+  .score-actions :deep(.score-confirm-button) {
+    order: 2;
+  }
+
+  .score-actions :deep(.score-clear-button) {
+    order: 3;
     grid-column: 1 / -1;
   }
 }
@@ -1669,20 +1667,11 @@ function backToTasks(): void {
 }
 
 @media (max-width: 420px) {
-  .workspace-summary {
-    grid-template-columns: 1fr;
-  }
-
-  .workspace-summary > div + div {
-    border-top: 1px solid var(--color-border);
-    border-left: 0;
-  }
-
   .score-actions {
     grid-template-columns: 1fr;
   }
 
-  .score-actions :deep(.el-button:first-child) {
+  .score-actions :deep(.score-clear-button) {
     grid-column: auto;
   }
 }

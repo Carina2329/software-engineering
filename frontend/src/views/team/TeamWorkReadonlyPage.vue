@@ -180,7 +180,6 @@ function back(): void {
       class="readonly-work-header"
       title="作品版本"
       :subtitle="team ? `${team.team_name} · ${team.team_code}` : '查看正式提交和撤回的作品版本'"
-      sticky
     >
       <StatusTag v-if="canViewReadonly" :label="reviewerLabel" tone="info" />
       <template #actions>
