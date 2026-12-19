@@ -210,6 +210,37 @@ assert(
   !baseSql.includes('UNIQUE KEY `uk_sys_user_email`'),
   'consolidated base schema must not keep the legacy uk_sys_user_email index'
 )
+for (const removedPlaceholderTable of [
+  'ai_precheck',
+  'ai_precheck_report',
+  'result_publication',
+  'appeal'
+]) {
+  assert(
+    !baseSql.includes(`\`${removedPlaceholderTable}\``),
+    `consolidated base schema must not create unused placeholder table ${removedPlaceholderTable}`,
+  )
+}
+const placeholderCleanupSql = read('docs/sql/2026-12-19-remove-unused-placeholder-tables.sql')
+for (const removedPlaceholderTable of [
+  'ai_precheck',
+  'ai_precheck_report',
+  'result_publication',
+  'appeal'
+]) {
+  assert(
+    placeholderCleanupSql.includes(`\`${removedPlaceholderTable}\``),
+    `placeholder cleanup SQL is missing ${removedPlaceholderTable}`,
+  )
+}
+assert(
+  placeholderCleanupSql.includes("SIGNAL SQLSTATE '45000'"),
+  'placeholder cleanup SQL must abort instead of deleting non-empty tables',
+)
+assert(
+  placeholderCleanupSql.includes('placeholder table cleanup did not complete'),
+  'placeholder cleanup SQL must verify that all four tables were removed',
+)
 
 const emailMigrationSql = read('docs/sql/2026-12-19-sys-user-email-encryption.sql')
 for (const token of [
@@ -310,6 +341,21 @@ assert(
 )
 
 const summary = read('docs/api/接口汇总.md')
+assert(!openapi.paths['/users'].post, 'unimplemented EP-006 POST /users must be removed')
+assert(
+  !openapi.paths['/submissions/{submission_id}/prechecks'],
+  'unimplemented EP-042/EP-043 prechecks path must be removed',
+)
+assert(
+  !openapi.paths['/prechecks/{precheck_id}'],
+  'unimplemented EP-044 precheck detail path must be removed',
+)
+for (const removedEndpointId of ['EP-006', 'EP-042', 'EP-043', 'EP-044']) {
+  assert(
+    !summary.includes(`| ${removedEndpointId} |`),
+    `interface summary must not describe removed endpoint ${removedEndpointId}`,
+  )
+}
 assert(
   summary.includes(`文档版本：${CURRENT_CONTRACT_BASELINE.openapiVersion}`),
   `interface summary version is not ${CURRENT_CONTRACT_BASELINE.openapiVersion}`,
