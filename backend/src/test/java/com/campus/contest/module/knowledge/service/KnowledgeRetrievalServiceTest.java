@@ -86,6 +86,19 @@ class KnowledgeRetrievalServiceTest {
         assertThat(result.chunks()).isEmpty();
     }
 
+    @Test
+    void question_words_do_not_lower_keyword_coverage() {
+        when(embeddingClient.embed(any())).thenReturn(List.of(new float[]{0.1f}));
+        KnowledgeSearchHit hit = hit("k1", "登录平台进入“竞赛报名”页面，点击立即报名。报名入口仅在报名开放期间可见。");
+        when(indexGateway.search(any(KnowledgeSearchQuery.class))).thenReturn(
+                new KnowledgeSearchResult(List.of(hit), List.of())
+        );
+
+        KnowledgeRetrievalResult result = service.retrieve("报名入口在哪里？", 1L);
+        assertThat(result.sufficient()).isTrue();
+        assertThat(result.chunks()).hasSize(1);
+    }
+
     private KnowledgeSearchHit hit(String id, String content) {
         return new KnowledgeSearchHit(id, 1L, 1, 1, "报名章程", "第一章", 1, content, 1.0d,
                 "2026-09-01T00:00:00");

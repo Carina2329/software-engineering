@@ -2,7 +2,7 @@
 
 > 依据：`docs/sql/` 下 42 个迁移脚本、`backend/src/main/java/com/campus/contest` 下的实体与 Mapper 接口。
 > 本文区分两种表数量口径：
-> - **OpenAPI 有效表数量**：`openapi-v1.json` 的 `x-database-tables`。阶段 7 cleanup 前为 32，删除旧 `edition_work_policy` 及其实体后为 **31**。
+> - **OpenAPI 有效表数量**：`openapi-v1.json` 的 `x-database-tables`。阶段 7 cleanup 前为 32，删除旧 `edition_work_policy` 及其实体后为 31；AI 规则与报名助手新增 5 张表后当前为 **36**。
 > - **MySQL 物理表数量**：必须查询目标库的 `information_schema.tables`。2026-12-19 在独立 MySQL 8 测试库 `contest_stage7_cleanup_it_20261219` 实测：cleanup 前 38 张，cleanup 成功后 **37 张**；该结果只代表此次核对的隔离库，不按旧文档或脚本数量推算其他环境。
 > 适用对象：答辩/验收时解释“项目搭建与数据持久化”指标 9、11、12 的数据库设计；本文只做设计与核查说明，不替代迁移脚本。
 
@@ -159,7 +159,7 @@ cleanup 是旧模型兼容窗口的终点。`backfill`、旧 URL 校验和阶段
 
 思路：以数据库实际元数据为基准，与后端代码/SQL 中的表名引用交叉比对，而不是只看建表脚本。
 
-> **口径说明（答辩注意）**：本项目**不能表述为“所有表当前都有代码引用”或“项目完全没有无用表”**。阶段 7 cleanup 后隔离库实测的 37 张物理表中，仍有 5 张在当前后端代码中没有实体/Mapper 引用：4 张初始设计预留表、1 张已建但业务流程尚未接入的关系表。OpenAPI 有效表为 31 张，这是契约元数据口径；与物理表 37 张、`@TableName` 命中的表数不可混用。
+> **口径说明（答辩注意）**：本项目**不能表述为“所有表当前都有代码引用”或“项目完全没有无用表”**。阶段 7 cleanup 后隔离库实测的 37 张物理表中，仍有 5 张在当前后端代码中没有实体/Mapper 引用：4 张初始设计预留表、1 张已建但业务流程尚未接入的关系表。AI 助手新增 5 张表后，OpenAPI 有效表为 36 张（cleanup 后 31 + AI 5 张），这是契约元数据口径；与物理表 37 张、`@TableName` 命中的表数不可混用。
 
 1. **从数据库导出表清单**（阶段 7 cleanup 后隔离库实测 37 张；其他环境以该库实时查询为准）：
 
@@ -171,7 +171,7 @@ cleanup 是旧模型兼容窗口的终点。`backfill`、旧 URL 校验和阶段
     ORDER BY table_name;
    ```
 
-2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，阶段 7 清理后命中 32 个表名（含 `sys_user_role` 的只读投影）；OpenAPI `x-database-tables` 为 31。再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表。
+2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，阶段 7 清理后命中 32 个表名（含 `sys_user_role` 的只读投影）；AI 助手新增 5 张表后当前 OpenAPI `x-database-tables` 为 36（cleanup 后 31 + AI 助手 5 张）。再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表。
 3. **反向核对未命中表**：对“有建表、当前无实体/Mapper 引用”的表逐个人工分类，当前共 5 张，分为两类：
    - **初始设计的后续预留表（4 张）**：`ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal`。它们来自 `2026-11-08-contest-db-base.sql` 的初始领域设计，分别对应 AI 预检、预检报告、结果发布、申诉等后续迭代功能；当前迭代未实现对应后端模块（评审排名导出的发布动作只使用 `contest_edition.publish_start` 与 `sys_oper_log`，不经过 `result_publication`）。答辩时应表述为“按初始领域模型预留、后续迭代接入”，而不是“当前已使用”。
    - **已建但当前业务流程未接入的关系表（1 张）**：`team_registration_attachment` 是报名记录与附件文件的关联表，已随初始脚本创建，但当前报名材料实际通过作品文件链路（`work_file`/`file`）维护，报名流程未写入该表。它属于“表结构先行、代码尚未接入”的关系表，与上面 4 张功能预留表性质不同；本次不删表、不改 SQL，仅记录为已知差异，后续要么在报名附件功能中接入，要么在确认无数据依赖后再评估清理。

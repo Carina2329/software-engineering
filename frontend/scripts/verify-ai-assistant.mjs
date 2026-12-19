@@ -424,7 +424,7 @@ function buildChatEvents(body) {
     ])
   }
 
-  if (message.includes('降级')) {
+  if (message.includes('看看报名状态')) {
     return sse([
       ['meta', { ...baseMeta, trace_id: 'trace-ai-degrade-0001', intent: 'TIME_SCHEDULE' }],
       ['facts', { as_of: AS_OF, items: factsCommon }],
@@ -989,7 +989,7 @@ async function main() {
       // 5) 降级态
       await openRoute('/teams/7')
       await openDrawer('team', '我的报名状态')
-      await typeQuestion('降级态：我的报名状态怎么样？')
+      await typeQuestion('帮我看看报名状态')
       await waitAssistantDone()
       const degraded = await evaluate(`(() => ({
         notice: document.querySelector('.ai-notice')?.textContent?.trim() ?? '',

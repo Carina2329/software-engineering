@@ -241,11 +241,15 @@ function judge(caseItem, result, summary, trace) {
     }
     const tools = Array.isArray(trace.tool) ? trace.tool : []
     const editionBriefEntries = tools.filter((item) => item.tool === 'getEditionBrief')
-    if (editionBriefEntries.length > 1) {
-      issues.push(`trace 中 getEditionBrief 重复 ${editionBriefEntries.length} 次`)
+    // 判据澄清：只统计「真实执行成功」的 getEditionBrief。模型在一轮里重复发起同一 tool call 时，
+    // 后端按 MAX_MODEL_TOOL_CALLS=1 直接回填 TOOL_CALL_LIMIT_EXCEEDED 并未真正执行，
+    // 这类被拒绝的重复调用不算「重复取数」，但仍要求恰好有一次 ok=true 的执行。
+    const executedEditionBrief = editionBriefEntries.filter((item) => item.ok === true)
+    if (executedEditionBrief.length > 1) {
+      issues.push(`trace 中 getEditionBrief 重复执行 ${executedEditionBrief.length} 次`)
     }
     if (caseItem.edition_id != null && trace.status === 'OK') {
-      const modelCall = editionBriefEntries.find((item) => item.source === 'MODEL_TOOL_CALL')
+      const modelCall = executedEditionBrief.find((item) => item.source === 'MODEL_TOOL_CALL')
       if (!modelCall) {
         issues.push('trace 缺少 MODEL_TOOL_CALL 的 getEditionBrief')
       } else if (!modelCall.tool_call_id) {

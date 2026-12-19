@@ -30,11 +30,12 @@ public class LocalConcurrencyLimiter {
     }
 
     /**
-     * 按剩余排队预算获取并发许可；预算耗尽立即返回 false，保证 15 秒排队降级可触发。
+     * 按剩余排队预算获取并发许可；预算已耗尽（<=0）立即失败，不再尝试抢占刚释放的许可，
+     * 保证入队 15 秒降级一定可触发。
      */
     public boolean tryAcquire(long timeoutMillis) {
         if (timeoutMillis <= 0) {
-            return semaphore.tryAcquire();
+            return false;
         }
         try {
             return semaphore.tryAcquire(timeoutMillis, TimeUnit.MILLISECONDS);

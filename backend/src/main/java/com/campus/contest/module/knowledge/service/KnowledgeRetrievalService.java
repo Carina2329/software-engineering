@@ -34,6 +34,16 @@ public class KnowledgeRetrievalService {
 
     private static final int RRF_K = 60;
 
+    /**
+     * 疑问/指代类二元词，只承担提问结构、不携带领域信息。
+     * 计入覆盖率会让「报名入口在哪里？」这类问题被误判为证据不足。
+     */
+    private static final Set<String> QUESTION_BIGRAMS = Set.of(
+            "在哪", "哪里", "哪个", "哪些", "什么", "怎么", "怎样", "如何", "是否",
+            "多少", "几个", "请问", "一下", "这个", "那个", "我们", "你们", "他们",
+            "还能", "由谁", "有没", "有吗"
+    );
+
     private final KnowledgeIndexGateway indexGateway;
     private final EmbeddingClient embeddingClient;
     private final ContestAuthorizationService contestAuthorizationService;
@@ -207,6 +217,7 @@ public class KnowledgeRetrievalService {
         if (chinese.length() >= 2) {
             addBigrams(terms, chinese.toString());
         }
+        terms.removeAll(QUESTION_BIGRAMS);
         return terms;
     }
 

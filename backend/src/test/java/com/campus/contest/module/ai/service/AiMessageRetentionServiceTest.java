@@ -7,7 +7,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.scheduling.annotation.Scheduled;
 
+import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -56,5 +58,15 @@ class AiMessageRetentionServiceTest {
     void retention_days_are_30_for_messages_and_90_for_call_logs() {
         assertThat(AiMessageRetentionService.MESSAGE_RETENTION_DAYS).isEqualTo(30);
         assertThat(AiMessageRetentionService.CALL_LOG_RETENTION_DAYS).isEqualTo(90);
+    }
+
+    @Test
+    void scheduled_purge_uses_shanghai_zone() throws Exception {
+        Method method = AiMessageRetentionService.class.getMethod("purgeExpiredData");
+        Scheduled scheduled = method.getAnnotation(Scheduled.class);
+
+        assertThat(scheduled).isNotNull();
+        assertThat(scheduled.cron()).isEqualTo("0 30 3 * * *");
+        assertThat(scheduled.zone()).isEqualTo("Asia/Shanghai");
     }
 }

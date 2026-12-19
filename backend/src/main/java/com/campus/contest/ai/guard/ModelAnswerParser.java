@@ -46,6 +46,14 @@ public class ModelAnswerParser {
             if (text.isBlank()) {
                 throw new ModelAnswerParseException("segment.text 为空");
             }
+            // 依据字段（chunk_ids / fact_keys）必须显式给出：缺字段的段落无法做引用校验，
+            // 若放任通过会静默退化成整段拒答，这里直接判解析失败以触发一次修复重试。
+            if ("DB".equals(kind) && !node.path("fact_keys").isArray()) {
+                throw new ModelAnswerParseException("DB segment 缺 fact_keys 字段");
+            }
+            if ("DOC".equals(kind) && !node.path("chunk_ids").isArray()) {
+                throw new ModelAnswerParseException("DOC segment 缺 chunk_ids 字段");
+            }
             result.add(new ModelSegment(
                     kind,
                     text.trim(),

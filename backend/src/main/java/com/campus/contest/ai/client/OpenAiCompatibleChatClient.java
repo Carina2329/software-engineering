@@ -66,6 +66,11 @@ public class OpenAiCompatibleChatClient implements ChatModelClient {
                 body.put("tools", request.tools());
                 body.put("tool_choice", request.toolChoice() == null ? "auto" : request.toolChoice());
             }
+            // 托管 Qwen3 默认开启思考模式，思考标记会混入 content 并破坏 JSON 输出，故按需显式关闭。
+            if (StringUtils.hasText(properties.getChatEnableThinking())) {
+                body.put("enable_thinking",
+                        Boolean.parseBoolean(properties.getChatEnableThinking().trim()));
+            }
 
             HttpRequest.Builder httpRequestBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(join(properties.getChatBaseUrl(), "/chat/completions")))
@@ -85,6 +90,21 @@ public class OpenAiCompatibleChatClient implements ChatModelClient {
                     httpRequest,
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
             );
+            // 托管通道会按分钟限流（429）或临时不可用（503）。这类错误是瞬时的，
+            // 直接降级会把整轮问答判成 MODEL_UNAVAILABLE，因此做两次指数退避重试。
+            int retries = 0;
+            long backoffMs = 3000;
+            while ((response.statusCode() == 429 || response.statusCode() == 503) && retries < 2) {
+                retries++;
+                log.warn("chat model throttled status={}, retry {}/2 in {}ms",
+                        response.statusCode(), retries, backoffMs);
+                Thread.sleep(backoffMs);
+                backoffMs *= 3;
+                response = httpClient.send(
+                        httpRequest,
+                        HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
+                );
+            }
             long latency = System.currentTimeMillis() - start;
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 log.warn("chat model returned non-2xx status={}", response.statusCode());

@@ -32,7 +32,7 @@ public class AiMessageRetentionService {
     private final AiCallLogMapper callLogMapper;
     private final Clock clock;
 
-    @Scheduled(cron = "0 30 3 * * *")
+    @Scheduled(cron = "0 30 3 * * *", zone = "Asia/Shanghai")
     public void purgeExpiredData() {
         LocalDateTime now = LocalDateTime.now(clock);
         int messages = purgeExpiredMessages(now);

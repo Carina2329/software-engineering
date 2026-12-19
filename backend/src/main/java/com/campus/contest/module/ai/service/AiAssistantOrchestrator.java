@@ -165,9 +165,16 @@ public class AiAssistantOrchestrator {
                     eligibilityIntent
             );
             if (guarded.stats().refused()) {
+                log.info("guard refused, segments={}", describeSegments(callResult.segments()));
+                // 整段事实被剔除（doc/db 均为 0）时，模型留下的说明句本身已通过校验，
+                // 直接用它告诉用户「缺哪条依据」，比固定套话更有信息量；有残留事实段时仍用统一兜底，
+                // 避免把被削掉一半的句子展示出去。
+                boolean noFactSegment = guarded.stats().doc() == 0 && guarded.stats().db() == 0;
                 String fallbackAnswer = eligibilityIntent && verdict != null
                         ? verdict.headline() + "\n这部分解释我暂时无法确认，以上是平台核验的结论。请按页面提示完善未满足的条件后再试。"
-                        : "这个问题我暂时无法确认，请查看届次详情页或联系管理员。";
+                        : (noFactSegment && !guarded.answer().isBlank()
+                        ? guarded.answer()
+                        : "这个问题我暂时无法确认，请查看届次详情页或联系管理员。");
                 boolean degraded = eligibilityIntent && verdict != null;
                 return new AiTurn(
                         actualTraceId, userId, conversationId, messageId, intent,
@@ -245,17 +252,44 @@ public class AiAssistantOrchestrator {
                     null,
                     null,
                     modelTools,
-                    0.1,
+                    0.0,
                     400,
                     toolChoice
             ));
+            if (first.toolCalls() == null || first.toolCalls().isEmpty()) {
+                // 托管模型偶发忽略 tool_choice，直接拿检索片段作答，导致届次事实缺失。
+                // 这里补一条明确指令重试一次；仍然不调用就按原逻辑继续，不伪造工具结果。
+                log.warn("model ignored required tool call, retry once");
+                int retryPromptTokens = first.promptTokens();
+                int retryCompletionTokens = first.completionTokens();
+                long retryLatency = first.latencyMs();
+                List<ChatMessage> retryMessages = new ArrayList<>(baseMessages);
+                retryMessages.add(new ChatMessage("user",
+                        "必须先调用 " + MODEL_TOOL_EDITION_BRIEF + " 读取本届次事实，再输出最终 JSON。"));
+                first = chatModelClient.complete(new ChatCompletionRequest(
+                        retryMessages,
+                        null,
+                        null,
+                        modelTools,
+                        0.0,
+                        400,
+                        toolChoice
+                ));
+                first = new ChatCompletionResult(
+                        first.content(),
+                        first.toolCalls(),
+                        retryPromptTokens + first.promptTokens(),
+                        retryCompletionTokens + first.completionTokens(),
+                        retryLatency + first.latencyMs(),
+                        first.finishReason());
+            }
         } else {
             first = chatModelClient.complete(new ChatCompletionRequest(
                     baseMessages,
                     "assistant_answer",
                     promptRegistry.answerJsonSchema(),
                     List.of(),
-                    0.1,
+                    0.0,
                     800
             ));
         }
@@ -321,7 +355,7 @@ public class AiAssistantOrchestrator {
                     "assistant_answer",
                     promptRegistry.answerJsonSchema(),
                     List.of(),
-                    0.1,
+                    0.0,
                     800
             ));
             promptTokens += answerResult.promptTokens();
@@ -332,6 +366,9 @@ public class AiAssistantOrchestrator {
         }
 
         String raw = answerResult.content();
+        if (log.isDebugEnabled()) {
+            log.debug("model raw answer: {}", abbreviate(raw, 1200));
+        }
         try {
             return new ModelCallResult(
                     answerParser.parse(raw),
@@ -343,24 +380,43 @@ public class AiAssistantOrchestrator {
             if (!StringUtils.hasText(raw)) {
                 throw firstFailure;
             }
+            // 托管小模型偶发输出残缺 JSON，一次修复不一定成功，故最多修复两次；
+            // 两次仍失败才降级为确定性回答。
             List<ChatMessage> repair = new ArrayList<>(answerContext);
             repair.add(new ChatMessage("assistant", raw));
-            repair.add(new ChatMessage("user",
-                    "上一次输出不符合 JSON Schema。请只输出合法 JSON 对象 {\"segments\":[...]}，不要解释，不要代码块。"));
-            ChatCompletionResult repaired = chatModelClient.complete(new ChatCompletionRequest(
-                    repair,
-                    "assistant_answer",
-                    promptRegistry.answerJsonSchema(),
-                    List.of(),
-                    0.0,
-                    800
-            ));
-            return new ModelCallResult(
-                    answerParser.parse(repaired.content()),
-                    promptTokens + repaired.promptTokens(),
-                    completionTokens + repaired.completionTokens(),
-                    latencyMs + repaired.latencyMs()
-            );
+            int repairPromptTokens = 0;
+            int repairCompletionTokens = 0;
+            long repairLatency = 0;
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                repair.add(new ChatMessage("user",
+                        "上一次输出不符合 JSON Schema：每个 segment 必须同时包含 kind、text、chunk_ids、fact_keys 四个字段，"
+                                + "数组不能省略（没有依据就写 []，没有找到依据的句子改用 kind=TRANSITION）。"
+                                + "请只输出合法 JSON 对象 {\"segments\":[...]}，不要解释，不要代码块。"));
+                ChatCompletionResult repaired = chatModelClient.complete(new ChatCompletionRequest(
+                        repair,
+                        "assistant_answer",
+                        promptRegistry.answerJsonSchema(),
+                        List.of(),
+                        0.0,
+                        800
+                ));
+                repairPromptTokens += repaired.promptTokens();
+                repairCompletionTokens += repaired.completionTokens();
+                repairLatency += repaired.latencyMs();
+                try {
+                    return new ModelCallResult(
+                            answerParser.parse(repaired.content()),
+                            promptTokens + repairPromptTokens,
+                            completionTokens + repairCompletionTokens,
+                            latencyMs + repairLatency
+                    );
+                } catch (ModelAnswerParseException retryFailure) {
+                    log.warn("AI answer repair attempt {} failed", attempt);
+                    repair.add(new ChatMessage("assistant",
+                            repaired.content() == null ? "" : repaired.content()));
+                }
+            }
+            throw firstFailure;
         }
     }
 
@@ -609,6 +665,31 @@ public class AiAssistantOrchestrator {
         } catch (Exception exception) {
             return "[]";
         }
+    }
+
+    private static String abbreviate(String value, int max) {
+        if (value == null) {
+            return "null";
+        }
+        String text = value.replace("\n", "\\n");
+        return text.length() <= max ? text : text.substring(0, max) + "...(" + text.length() + " chars)";
+    }
+
+    /** 拒答时把模型原始 segment 打进日志，便于定位「被剔除的具体原因」（校验/引用/数字）。 */
+    private static String describeSegments(List<ModelSegment> segments) {
+        StringBuilder builder = new StringBuilder();
+        for (ModelSegment segment : segments) {
+            String text = segment.text() == null ? "" : segment.text();
+            if (text.length() > 120) {
+                text = text.substring(0, 120) + "...";
+            }
+            builder.append("{kind=").append(segment.kind())
+                    .append(", chunks=").append(segment.chunkIds())
+                    .append(", keys=").append(segment.factKeys())
+                    .append(", text=").append(text)
+                    .append("} ");
+        }
+        return builder.toString().trim();
     }
 
     private record ModelCallResult(

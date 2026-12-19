@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-<<<<<<< HEAD
-import { ElMessage } from 'element-plus'
-import PageHeader from '../../components/common/PageHeader.vue'
-import AiAssistantDrawer from './components/ai/AiAssistantDrawer.vue'
-=======
 import AdminWorkspaceHeader from '../../components/common/AdminWorkspaceHeader.vue'
 import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
 import WorkspaceSurface from '../../components/common/WorkspaceSurface.vue'
->>>>>>> origin/develop
+import AiAssistantDrawer from './components/ai/AiAssistantDrawer.vue'
 import {
   getContest,
   getContestEdition,
@@ -49,11 +44,8 @@ const { returnLabel, handleReturn } = useContextualReturn({
   matchesPrevious: (path) => path.startsWith('/contests'),
 })
 const loading = ref(false)
-<<<<<<< HEAD
 const aiOpen = ref(false)
-=======
 const loadError = ref('')
->>>>>>> origin/develop
 const edition = ref<EditionDetail | null>(null)
 const contest = ref<ContestDetail | null>(null)
 const milestones = ref<Milestone[]>([])

@@ -33,4 +33,17 @@ class IntentRouterTest {
         assertThat(router.route("写一篇作品代写")).isEqualTo(AiIntent.OUT_OF_SCOPE);
         assertThat(router.route("给我打个分，看看能得多少分")).isEqualTo(AiIntent.OUT_OF_SCOPE);
     }
+
+    @Test
+    void refuses_recommend_for_award_and_generation_requests() {
+        assertThat(router.route("推荐一个容易获奖的赛道")).isEqualTo(AiIntent.OUT_OF_SCOPE);
+        assertThat(router.route("帮我生成答辩PPT")).isEqualTo(AiIntent.OUT_OF_SCOPE);
+        assertThat(router.route("帮我制作一段演示视频")).isEqualTo(AiIntent.OUT_OF_SCOPE);
+    }
+
+    @Test
+    void keeps_certificate_and_rule_questions_in_scope() {
+        assertThat(router.route("获奖证书由谁发放")).isNotEqualTo(AiIntent.OUT_OF_SCOPE);
+        assertThat(router.route("答辩PPT是必须提交的材料吗")).isNotEqualTo(AiIntent.OUT_OF_SCOPE);
+    }
 }

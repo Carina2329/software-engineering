@@ -23,7 +23,7 @@ public class AiProperties {
     @Value("${AI_CHAT_BASE_URL:${app.ai.chat.base-url:http://127.0.0.1:8001/v1}}")
     private String chatBaseUrl;
 
-    @Value("${AI_CHAT_MODEL:${app.ai.chat.model:qwen2.5-7b}}")
+    @Value("${AI_CHAT_MODEL:${app.ai.chat.model:qwen3-8b-awq}}")
     private String chatModel;
 
     @Value("${AI_CHAT_API_KEY:${app.ai.chat.api-key:}}")
@@ -31,6 +31,14 @@ public class AiProperties {
 
     @Value("${AI_CHAT_TIMEOUT:${app.ai.chat.timeout:30s}}")
     private Duration chatTimeout;
+
+    /**
+     * 是否允许模型进入「思考模式」。留空表示不向服务端传该字段（沿用服务端默认）。
+     * 托管 Qwen3 系列默认开启思考，会与严格 JSON 输出冲突（思考标记混进 content），
+     * 因此托管通道显式传 false。
+     */
+    @Value("${AI_CHAT_ENABLE_THINKING:${app.ai.chat.enable-thinking:}}")
+    private String chatEnableThinking;
 
     @Value("${AI_EMBED_BASE_URL:${app.ai.embedding.base-url:http://127.0.0.1:9997/v1}}")
     private String embedBaseUrl;
@@ -83,7 +91,7 @@ public class AiProperties {
     @Value("${AI_QUEUE_TIMEOUT:${app.ai.limit.queue-timeout:15s}}")
     private Duration queueTimeout;
 
-    @Value("${AI_PROMPT_VERSION:v1}")
+    @Value("${AI_PROMPT_VERSION:v2}")
     private String promptVersion;
 
     @Value("${AI_ES_URI:${SEARCH_ELASTICSEARCH_URIS:http://127.0.0.1:9200}}")

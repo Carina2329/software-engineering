@@ -48,4 +48,21 @@ class LocalConcurrencyLimiterTest {
         assertThat(System.currentTimeMillis() - start).isLessThan(100);
         limiter.release();
     }
+
+    @Test
+    void zero_or_negative_budget_never_acquires_even_when_permit_is_available() {
+        AiProperties properties = mock(AiProperties.class);
+        when(properties.getGlobalConcurrency()).thenReturn(1);
+        when(properties.getQueueTimeout()).thenReturn(Duration.ofSeconds(15));
+        LocalConcurrencyLimiter limiter = new LocalConcurrencyLimiter(properties);
+
+        assertThat(limiter.tryAcquire()).isTrue();
+        limiter.release();
+        assertThat(limiter.availablePermits()).isEqualTo(1);
+
+        // 预算耗尽时即使许可刚被释放，也不能再抢占，否则入队超时降级会被绕过。
+        assertThat(limiter.tryAcquire(0)).isFalse();
+        assertThat(limiter.tryAcquire(-1)).isFalse();
+        assertThat(limiter.availablePermits()).isEqualTo(1);
+    }
 }

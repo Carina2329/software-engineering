@@ -58,6 +58,7 @@
 - `getEditionBrief` 仅在模型 `tool_calls` 阶段由模型真实调用一次并写入 trace（`source=MODEL_TOOL_CALL`），后端不再预先调用；降级路径才补充后端确定性调用。
 - 知识库发布新版本时先切换别名再删除旧版本 chunk；进入删除旧阶段后失败不清理新 chunk，避免新旧版本同时缺失。
 - `ai_call_log.first_byte_ms` 在首个 delta 发出时测量，随后再落库；`ai_call_log`、`ai_message`、`ai_feedback`、`knowledge_doc`、`knowledge_chunk` 由 `docs/sql/2026-12-16-ai-assistant-foundation.sql` 创建。
+- 部署模型默认 `Qwen3-8B-AWQ`（vLLM 0.27.1，`--enable-auto-tool-choice --tool-call-parser hermes`、`enable_thinking:false`），Embedding 固定 `bge-m3`、1024 维；代码默认模型名同步为 `qwen3-8b-awq`。
 - 权限 `ai:trace:read` 在同一 SQL 中登记为隐藏按钮，v1 仅授予 `ADMIN`（EP-126 当前为 ALL 范围、无组织或届次过滤；后续扩展其他管理员前需先为 `ai_call_log` 增加数据范围并做过滤），回滚脚本为 `docs/sql/2026-12-16-ai-assistant-rollback.sql`。
 - 不新增或修改既有业务表，不新增公共错误码；`50001` 继续专指 AI 服务暂不可用。
 
@@ -92,6 +93,8 @@
 - 引用守卫仍为格式与一致性校验，不作为语义证明；资格结论只由后端卡片承载，模型冲突句整句剔除并回退固定模板。
 - 真实模型系统端到端、60 条真实模型评测与人工引用 rubric 为合并前硬门槛；完成前 `AI_ENABLED=false`，PR 不合并。
 - 新增/修改测试覆盖并发不同文档发布、staging 可检索性、切别名失败恢复、发布幂等重试、归档回滚、旧索引删除失败、消息脱敏与 30/90 天清理；后端全量 `mvn -B test`（JDK 17）998 项通过（0 失败、0 错误、107 项按外部依赖跳过）；另有真实 ES 8.13.4 + IK 的 `KnowledgeIndexGatewayLiveTest` 2/2 通过（需 `RUN_KNOWLEDGE_ES_TESTS=true`）。
+- 保留清理任务显式指定 `Asia/Shanghai` 时区；并发许可在剩余排队预算 `<=0` 时直接失败，不再抢占刚释放的许可，避免绕过入队 15 秒降级。
+- 与 develop 阶段 7 cleanup 合并后，OpenAPI 有效表数量为 36（cleanup 后 31 + AI 助手 5 张）；接口总数 109、版本 1.12.0，统一基线同步更新。
 
 ## 2026-12-16 - 评审成绩排名导出后端实现
 
