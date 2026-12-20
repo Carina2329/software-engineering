@@ -1,0 +1,41 @@
+
+ RUN  v5.1.2 <repo>/frontend
+
+ PASS tests/payloadCrypto.test.ts > team payload field encryption > encrypts with a random 12-byte IV and decrypts with AES-GCM 11ms
+ PASS tests/payloadCrypto.test.ts > team payload field encryption > rejects keys that do not decode to 32 bytes 1ms
+ PASS tests/payloadCrypto.test.ts > team payload field encryption > encrypts every TeamMemberInput.student_no through the team update function 1ms
+ PASS tests/upload/uploadResumeStore.test.ts > UploadResumeStore > isolates checkpoints by user and SHA-256 4ms
+ PASS tests/upload/uploadResumeStore.test.ts > UploadResumeStore > removes malformed records instead of trusting local storage 1ms
+ PASS tests/upload/uploadResumeStore.test.ts > UploadResumeStore > removes checkpoints beyond the backend idempotency retention window 0ms
+ PASS tests/upload/uploadResumeStore.test.ts > UploadResumeStore > shares an in-memory fallback when browser storage rejects writes 0ms
+ PASS tests/upload/incrementalSha256.test.ts > incrementalSha256 > matches the standard SHA-256 vector while reading incrementally 4ms
+ PASS tests/upload/incrementalSha256.test.ts > incrementalSha256 > rejects with an upload abort error before reading an aborted file 1ms
+ PASS tests/upload/incrementalSha256.test.ts > hashFileInWorker > terminates the worker after completion and returns its digest 4ms
+ PASS tests/upload/incrementalSha256.test.ts > hashFileInWorker > terminates the worker when the file selection is replaced or cancelled 0ms
+ PASS tests/workspaceRole.test.ts > multi-role workspace navigation > keeps teacher layout while showing both role labels 2ms
+ PASS tests/workspaceRole.test.ts > multi-role workspace navigation > shows reviewer tasks for a teacher who is also a reviewer 0ms
+ PASS tests/workspaceRole.test.ts > multi-role workspace navigation > does not add a duplicate reviewer inbox for an admin 0ms
+ PASS tests/upload/fileUploadSession.test.ts > FileUploadSession > pauses without losing the digest and resumes without rehashing 3ms
+ PASS tests/upload/fileUploadSession.test.ts > FileUploadSession > aborts active work, calls backend cancellation and clears the session 1ms
+ PASS tests/upload/fileUploadSession.test.ts > FileUploadSession > does not allow cancellation after merge processing has started 0ms
+ PASS tests/upload/fileUploadSession.test.ts > FileUploadSession > keeps a failed cancellation resumable when the backend still rejects it 0ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > preserves user-facing progress state messages through the shared error mapper 2ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > persists INIT_PENDING before initialization and uploads only missing chunks 7ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > reuses the original initialization key after a lost initialization response 2ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > revalidates a locally completed file before trusting its old file id 2ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > does not reuse an INIT_PENDING key when the selected file fingerprint changed 1ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > discards a FAILED task and starts with a new idempotency key 2ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > cancels the persisted backend task and clears the local checkpoint 0ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > does not clear the checkpoint when cancellation races with merging 1ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > rebuilds a task after a 404 without replaying the old initialization key 2ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > keeps the merge key after a lost merge response and polls until completion 2ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > refreshes progress and retries with the same merge key after upload-state-changed 3ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > reuploads only merge retryChunks and keeps the same merge key 2ms
+ PASS tests/upload/fileUploadCoordinator.test.ts > FileUploadCoordinator > keeps the checkpoint when paused and continues the same task on the next attempt 4ms
+
+ Test Files  6 passed (6)
+      Tests  31 passed (31)
+   Start at  20:53:23
+   Duration  657ms (import 71%, transform 21%, tests 6%, worker 2%)
+
+JUNIT report written to <repo>/docs/testing/2026-12-20-full-flow-acceptance/evidence/vitest-junit.xml

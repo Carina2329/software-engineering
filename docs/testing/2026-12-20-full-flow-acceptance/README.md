@@ -7,7 +7,7 @@
 3. 验收记录和脱敏证据保存在 `docs/testing/2026-12-20-full-flow-acceptance/`。
 4. 状态汇总：
    - 全流程功能验收：通过（主链路，无阻断性问题）
-   - 前端 Vitest：测试文件和 `pnpm test` 脚本存在，但最终运行结果归档仍待补
+   - 前端 Vitest：通过（6 个测试文件、31 个测试全部通过，已归档终端输出和 JUnit 报告）
    - JMeter 最终性能：已准备运行入口和机器配置记录，原始 JTL / HTML 报告待实际执行后归档
    - JaCoCo 覆盖率：无最终报告（`backend/pom.xml` 未配置 JaCoCo）
    - Docker 最终部署验收：待完成，等待部署分支修复并重新导出最终离线包后在隔离环境补跑
@@ -83,12 +83,18 @@
 - 未发现 `backend/target/site/jacoco` 报告。
 - 当前结论：**无 JaCoCo 覆盖率报告**。
 
-### 6.3 前端 Vitest（待归档）
+### 6.3 前端 Vitest（已通过并归档）
 
-- `frontend/package.json` 配置了 `vitest run`。
-- 仓库存在 6 个测试文件：`frontend/tests/workspaceRole.test.ts`、`frontend/tests/payloadCrypto.test.ts` 以及 `frontend/tests/upload/` 下 4 个文件。
-- 尚未发现已归档的 Vitest 终端输出、JUnit 或 HTML 报告。
-- 当前状态：**待补一轮运行并归档结果**；归档路径建议为 `evidence/vitest-output.txt` 和 `evidence/vitest-junit.xml`。
+- 执行时间：2026-12-20 20:53:23（Asia/Shanghai）
+- 执行命令：`pnpm exec vitest run --reporter=verbose --reporter=junit --outputFile.junit=...`
+- 测试结果：
+  - `Test Files 6 passed (6)`
+  - `Tests 31 passed (31)`
+  - `failures = 0`、`errors = 0`
+  - 耗时约 `657ms`
+- 已归档：
+  - `evidence/vitest-output.txt`：终端输出（已去除 ANSI 控制字符并脱敏本机仓库路径）
+  - `evidence/vitest-junit.xml`：JUnit 报告（hostname 已脱敏为 `test-host`）
 
 ### 6.4 最终 Docker 部署验收（待完成）
 
@@ -110,5 +116,7 @@
 - `08-review-progress.png`：评审进度 2 / 2 完成
 - `09-review-ranking.png`：最终成绩排名与平均分
 - `10-ranking-average-db.png`：平均分 SQL 核对结果
+- itest-output.txt：前端 Vitest 终端输出（已脱敏）
+- itest-junit.xml：前端 Vitest JUnit 报告（hostname 已脱敏）
 
 关键审计事件摘录见 `evidence/key-events.md`。
