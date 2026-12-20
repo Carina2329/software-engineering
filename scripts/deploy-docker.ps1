@@ -5,6 +5,7 @@ param(
     [string]$PackageRoot = '',
     [string]$EnvFile = '',
     [switch]$Clean,
+    [switch]$ForceClean,
     [switch]$ConfigOnly,
     [switch]$SkipVerify,
     [int]$VerifyTimeoutSeconds = 240
@@ -161,8 +162,50 @@ if ($ConfigOnly) {
     exit 0
 }
 
+$expectedContainers = @(
+    'contest-mysql','contest-elasticsearch','contest-canal','contest-redis',
+    'contest-mailpit','contest-seaweedfs','contest-rabbitmq','contest-kafka',
+    'contest-flink-jobmanager','contest-flink-taskmanager','contest-backend-a',
+    'contest-backend-b','contest-gateway','contest-search-sync'
+)
+$conflicts = New-Object System.Collections.Generic.List[string]
+foreach ($containerName in $expectedContainers) {
+    $existing = & $docker ps -a --filter "name=^/${containerName}$" --format '{{.Names}}'
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($existing -join ''))) {
+        $labelsJson = & $docker inspect $containerName --format '{{json .Config.Labels}}'
+        $labels = ($labelsJson -join '') | ConvertFrom-Json
+        $projectProperty = $labels.PSObject.Properties['com.docker.compose.project']
+        $project = if ($null -eq $projectProperty) { '' } else { [string]$projectProperty.Value }
+        if ([string]::IsNullOrWhiteSpace($project) -or $project.Trim() -ne $env:COMPOSE_PROJECT_NAME) {
+            $conflicts.Add("$containerName (project=$($project.Trim()))")
+        }
+    }
+}
+if ($conflicts.Count -gt 0) {
+    throw "Container name conflicts with project $($env:COMPOSE_PROJECT_NAME): $($conflicts -join ', '). Stop or rename the other project before deployment."
+}
+
+$gatewayPort = [int](Get-EnvFileValue $EnvFile 'GATEWAY_HTTP_PORT')
+if ($gatewayPort -le 0) { $gatewayPort = 8088 }
+$listeners = @(Get-NetTCPConnection -LocalPort $gatewayPort -State Listen -ErrorAction SilentlyContinue)
+if ($listeners.Count -gt 0) {
+    $gatewayRunning = & $docker ps --filter 'name=^/contest-gateway$' --filter 'status=running' --format '{{.Names}}'
+    if ([string]::IsNullOrWhiteSpace(($gatewayRunning -join ''))) {
+        throw "Host port $gatewayPort is already in use by another process. Stop that process or set GATEWAY_HTTP_PORT."
+    }
+}
+
 if ($Clean) {
-    Write-Host '[deploy] -Clean was explicitly requested. Removing this Compose project containers and named volumes.'
+    if (-not $ForceClean) {
+        if ([Console]::IsInputRedirected) {
+            throw 'Clean requires interactive confirmation. Use -ForceClean only for automation after verifying the target project.'
+        }
+        $answer = Read-Host "Type DELETE to remove ALL named volumes of Compose project '$($env:COMPOSE_PROJECT_NAME)'"
+        if ($answer -cne 'DELETE') {
+            throw 'Clean cancelled.'
+        }
+    }
+    Write-Host "[deploy] Confirmed clean of Compose project '$($env:COMPOSE_PROJECT_NAME)'. Removing its containers and named volumes."
     & $docker @composePrefix 'down' '-v' '--remove-orphans'
     if ($LASTEXITCODE -ne 0) {
         throw 'Failed to clean the Compose project.'
@@ -171,9 +214,19 @@ if ($Clean) {
 
 if ($FromImages) {
     $archive = Join-Path $PackageRoot 'images\contest-images.tar'
+    $checksumFile = Join-Path $PackageRoot 'images\contest-images.tar.sha256'
     if (-not (Test-Path -LiteralPath $archive)) {
         throw "Offline image archive is missing: $archive"
     }
+    if (-not (Test-Path -LiteralPath $checksumFile)) {
+        throw "Offline image checksum is missing: $checksumFile"
+    }
+    $expectedHash = ((Get-Content -LiteralPath $checksumFile -TotalCount 1) -split '\s+')[0].ToLowerInvariant()
+    $actualHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualHash -ne $expectedHash) {
+        throw "Offline image SHA-256 mismatch. Expected $expectedHash, got $actualHash."
+    }
+    Write-Host '[deploy] Offline image SHA-256 verified.'
     Write-Host "[deploy] Loading offline images from $archive"
     & $docker 'load' '-i' $archive
     if ($LASTEXITCODE -ne 0) {
@@ -191,6 +244,12 @@ Write-Host '[deploy] Starting the deployment profile.'
 if ($LASTEXITCODE -ne 0) {
     throw 'Docker Compose failed to start the deployment.'
 }
+
+& $docker exec contest-gateway nginx -s reload
+if ($LASTEXITCODE -ne 0) {
+    throw 'Deployment started, but gateway reload failed.'
+}
+Write-Host '[deploy] Gateway reloaded after backend startup/recreation.'
 
 if (-not $SkipVerify) {
     & (Join-Path $PSScriptRoot 'verify-docker-deploy.ps1') -TimeoutSeconds $VerifyTimeoutSeconds

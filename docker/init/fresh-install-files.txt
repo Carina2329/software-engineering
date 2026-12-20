@@ -19,3 +19,4 @@
 2026-12-16-operation-log-permission-seed.sql
 2026-12-16-sys-oper-log-result-int-and-index.sql
 2026-12-19-work-review-scoring-legacy-url-integrity.sql
+2026-12-19-sys-user-email-encryption.sql

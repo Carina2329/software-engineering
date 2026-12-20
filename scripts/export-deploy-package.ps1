@@ -98,5 +98,20 @@ if (Test-Path -LiteralPath (Join-Path $OutputRoot 'app\docker\.env')) {
     throw 'Secret check failed: app\docker\.env must not exist in the exported package.'
 }
 
+$zipPath = "$OutputRoot.zip"
+if (Test-Path -LiteralPath $zipPath) {
+    throw "Zip already exists: $zipPath"
+}
+$outputParent = Split-Path -Parent $OutputRoot
+$outputLeaf = Split-Path -Leaf $OutputRoot
+& tar.exe -a -c -f $zipPath -C $outputParent $outputLeaf
+if ($LASTEXITCODE -ne 0) {
+    throw 'Failed to create the delivery zip archive.'
+}
+$zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath "$zipPath.sha256" -Value "$zipHash  $(Split-Path -Leaf $zipPath)" -Encoding ASCII
+
 Write-Host "[export] Offline package created: $OutputRoot"
-Write-Host "[export] SHA256: $hash"
+Write-Host "[export] Image archive SHA256: $hash"
+Write-Host "[export] Delivery zip: $zipPath"
+Write-Host "[export] Delivery zip SHA256: $zipHash"

@@ -18,11 +18,27 @@ AI 大学生学科竞赛全流程智能服务平台。
 | Maven | 3.8+（IDEA 自带亦可） |
 | Docker Desktop | 最新 |
 
-## 启动步骤
+## 推荐：Docker 一键部署
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.ps1 -Tag local
+```
+
+- 部署 profile：`docker compose -f docker/docker-compose.yml --profile deploy up -d`；
+- 开发 profile（基础设施 + 开发 Nginx）：`docker compose -f docker/docker-compose.yml --profile dev up -d`；
+- 默认 `docker compose up -d` 只启动基础设施；
+- 首次空卷自动执行 `docker/init` 清单，无需再手工拼接历史 SQL；
+- `-FromImages` 会在 `docker load` 前校验离线包 SHA-256；
+- `-Clean` 必须输入 `DELETE` 确认，只清理当前 Compose 项目卷；
+- 正式部署只传 `JASYPT_ENCRYPTOR_PASSWORD`，MySQL 应用密码必须与 `ENC(...)` 明文一致，不传 `SPRING_DATASOURCE_PASSWORD`。
+
+详细说明见 `docs/deploy/DOCKER_DEPLOY.md`。
+
+## 本机开发启动与手工调试
 
 ```bash
 # 1. 启动 MySQL、Redis、Mailpit、认证邮件 RabbitMQ、SeaweedFS、Kafka 和 Flink
-cd docker && docker compose up -d
+cd docker && docker compose --profile dev up -d
 
 # 2. 初始化全新的开发数据库
 #    当前完整建表脚本已包含 RBAC、业务核心和多组织字段，不要再叠加历史增量。
@@ -53,7 +69,7 @@ cd frontend && pnpm install && pnpm dev
 ```
 ### 配置加密与数据库密码
 
-默认启用的 profile 为 `dev,secure`。`application-secure.yml` 中的 `spring.datasource.password` 使用 Jasypt `ENC(...)` 加密，因此默认启动后端前必须配置 `JASYPT_ENCRYPTOR_PASSWORD`，并且必须与仓库中固定 `ENC(...)` 对应的主密钥一致。不得将真实密钥写入仓库、日志或提交到 Git，部署脚本也不能随机生成该密钥。
+默认启用的 profile 为 `dev,secure`。`application-secure.yml` 中的 `spring.datasource.password` 使用 Jasypt `ENC(...)` 加密，因此默认启动后端前必须配置 `JASYPT_ENCRYPTOR_PASSWORD`，并且必须与仓库中固定 `ENC(...)` 对应的主密钥一致。Jasypt starter 直接读取该环境变量，不需要另写 `jasypt.encryptor.password`。不得将真实密钥写入仓库、日志或提交到 Git，部署脚本也不能随机生成该密钥。
 
 在 `dev,secure` 下，`MYSQL_PASSWORD` 不再覆盖 `application-secure.yml` 中的加密密码：
 

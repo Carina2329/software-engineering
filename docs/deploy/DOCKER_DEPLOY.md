@@ -12,6 +12,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.
 
 `docker/.env`、进程环境变量均不得提交 Git。`PAYLOAD_CRYPTO_KEY` 构建 gateway 时会作为同名前端构建变量 `VITE_PAYLOAD_CRYPTO_KEY` 注入。
 
+部署脚本会在启动前检查已有 `contest-*` 容器是否属于其他 Compose 项目，并检查 gateway 主机端口是否被非本项目进程占用。后端重建完成后会自动执行 `nginx -s reload`，确保 gateway 重新解析后端容器地址。
+
 只检查配置：
 
 ```powershell
@@ -37,6 +39,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\scripts\deploy-doc
 
 成功后访问 `http://localhost:8088`。
 
+离线模式会先校验 `images/contest-images.tar.sha256`，校验失败时不会执行 `docker load`。
+
 ## 清理
 
 普通停止不会删除数据。只有明确需要重建演示环境时才执行：
@@ -45,7 +49,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\scripts\deploy-doc
 docker compose -f docker/docker-compose.yml --profile deploy down
 ```
 
-带 `-Clean` 会删除 Compose 命名数据卷，必须先确认不再需要其中的数据。
+带 `-Clean` 会删除 Compose 命名数据卷。交互执行时必须输入 `DELETE` 才会继续；自动化环境需显式使用 `-ForceClean`。
 
 ## 验证
 
