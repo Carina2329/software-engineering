@@ -1,0 +1,11 @@
+target
+acceptance
+integration
+scripts
+.git
+.gitignore
+.idea
+*.md
+*.log
+.env
+.env.*
