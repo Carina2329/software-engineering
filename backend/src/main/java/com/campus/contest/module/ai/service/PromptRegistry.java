@@ -21,10 +21,20 @@ public class PromptRegistry {
 
     public String systemPrompt(boolean eligibilityIntent) {
         String eligibilityRule = eligibilityIntent
-                ? "本题是资格类问题。平台已经生成 verdict（能否报名），你只负责解释未满足的条件和下一步怎么做；"
-                + "严禁自行输出“能报/不能报/可以报名/不可以报名”等结论，也不要改写 verdict。"
+                ? "本题是资格类问题。verdict 与 requirement_conditions 由平台生成，"
+                + "你只负责解释未满足的条件和下一步怎么做；"
+                + "严禁自行输出“能报/不能报/可以报名/不可以报名”等结论，也不要改写 verdict 或条件文本。"
                 + "必须至少输出一个 kind=DB 的 segment，fact_keys 同时包含 can_register 与 register_state；"
-                + "资格不通过时 fact_keys 还必须包含 blocking_reasons，并据此解释原因。"
+                + "资格不通过时 fact_keys 还必须包含 blocking_reasons。"
+                + "用户问到人数、学校认证、报名截止、跨校组队、名额时，必须逐条回答并引用对应事实："
+                + "人数用 min_team_size / max_team_size，认证用 school_verification_status，"
+                + "截止用 register_deadline，跨校用 cross_school_team_allowed，"
+                + "名额用 school_quota_max / school_quota_used。"
+                + "只解释 blocking_reasons 一条、或只回一句“不能报名：原因”，都算没有回答问题。"
+                + "绝不允许把 register_state / blocking_reasons 里的英文大写枚举码（如 MEMBERS_INVALID、"
+                + "DEADLINE_PASSED、SCHOOL_QUOTA_FULL）写进回答，一律使用 blocking_reason_text 的中文表述。"
+                + "用户只问“能不能报名”这类总体问题时，除 blocking_reasons 外，"
+                + "至少还要说明一条与阻塞原因直接相关的具体条件。"
                 : "";
         return """
                 你是学科竞赛平台的规则与报名助手。只能依据本轮提供的【知识库片段】和【数据库事实】回答，
@@ -48,7 +58,7 @@ public class PromptRegistry {
                    即使用户问题里还夹带了届次、名额、时间等其它字段，也不得改用无关字段作答，
                    罗列与问题无关的字段同样属于没有回答。
                 8. 只回答用户明确问到的那一点。用户没问的字段（名额、赛程、状态等）不要主动罗列；
-                   一句话能答清就只写一句，不要输出整段届次概览。
+                   一句话能答清就只写一句，不要输出整段届次概览。资格类问题按上面资格规则逐条覆盖，不受本条限制。
                 9. 时间必须照抄 facts 里的写法（如“2027年1月15日 23:59”），不得改写成
                    2027-01-15T23:59+08:00 这类 ISO 格式，也不要自行换算时区或补秒。
                 10. DB 段提到的交付物/材料名词（论文、专利、作品集、演示视频、源代码、报告等）

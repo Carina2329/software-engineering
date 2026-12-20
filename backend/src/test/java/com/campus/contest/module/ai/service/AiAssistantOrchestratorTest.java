@@ -73,6 +73,7 @@ class AiAssistantOrchestratorTest {
                 retrievalService,
                 toolRegistry,
                 verdictBuilder,
+                new EligibilityAnswerComposer(),
                 new OutputCitationGuard(new EligibilityCoverageValidator()),
                 new ModelAnswerParser(objectMapper),
                 new PromptRegistry(objectMapper),
@@ -121,11 +122,16 @@ class AiAssistantOrchestratorTest {
 
         AiTurn turn = orchestrator.answer(request("我们队能不能报名？", 12L), "trace-2", false);
 
-        assertThat(turn.degraded()).isTrue();
-        assertThat(turn.status()).isEqualTo("DEGRADED");
-        assertThat(turn.answer()).contains("当前不能报名：报名已截止");
+        // 资格意图下模型段落被整段剔除后，改由后端按条件清单组装，按确定性结论返回。
+        assertThat(turn.degraded()).isFalse();
+        assertThat(turn.status()).isEqualTo("OK");
+        assertThat(turn.degradeReason()).isEqualTo("VERDICT_ANSWER");
+        assertThat(turn.answer()).contains("当前不能报名：报名已截止").contains("报名截止：2027年1月15日 23:59");
         assertThat(turn.answer()).doesNotContain("现在可以报名");
-        assertThat(turn.guard().conflictDropped()).isEqualTo(1);
+        // 组装回答本身由后端生成，不再走模型冲突剔除；覆盖校验必须为真，G2 资格轮才判通过。
+        assertThat(turn.guard().eligibilityCovered()).isTrue();
+        assertThat(turn.guard().db()).isGreaterThan(0);
+        assertThat(turn.guard().refused()).isFalse();
     }
 
     @Test
@@ -139,7 +145,7 @@ class AiAssistantOrchestratorTest {
         assertThat(turn.degraded()).isTrue();
         assertThat(turn.status()).isEqualTo("DEGRADED");
         assertThat(turn.degradeReason()).isEqualTo("MODEL_UNAVAILABLE");
-        assertThat(turn.answer()).contains("AI 暂时无法解释").contains("当前不能报名：学校名额已满");
+        assertThat(turn.answer()).contains("【平台核验结论】").contains("当前不能报名：学校名额已满");
         assertThat(turn.verdict()).isNotNull();
     }
 
@@ -287,7 +293,25 @@ class AiAssistantOrchestratorTest {
         AiTurn turn = orchestrator.answer(request("我们队能不能报名？", 12L), "trace-7", false);
 
         assertThat(turn.status()).isEqualTo("DEGRADED");
-        assertThat(turn.answer()).contains("AI 暂时无法解释");
+        assertThat(turn.answer()).contains("【平台核验结论】").contains("当前不能报名：学校名额已满");
+        assertThat(turn.answer()).contains("本校报名名额").contains("上限 3 队");
+        assertUserFacing(turn.answer());
+    }
+
+    @Test
+    void degraded_answer_still_answers_the_condition_actually_asked() {
+        // E05 复核：429 降级时也必须先答「人数」，不能退回整段结论。
+        stubEligibilityTools(false, "MEMBERS_INVALID", "本届比赛不允许跨校组队");
+        when(chatModelClient.complete(any(ChatCompletionRequest.class)))
+                .thenThrow(new RuntimeException("model down"));
+
+        AiTurn turn = orchestrator.answer(request("我们队3个人够不够报名？", 12L), "trace-9", false);
+
+        assertThat(turn.status()).isEqualTo("DEGRADED");
+        assertThat(turn.answer())
+                .startsWith("【平台核验结论】你问的人数条件")
+                .contains("3–5 人")
+                .doesNotContain("MEMBERS_INVALID");
         assertUserFacing(turn.answer());
     }
 
@@ -305,8 +329,14 @@ class AiAssistantOrchestratorTest {
 
         AiTurn turn = orchestrator.answer(request("我们队能不能报名？", 12L), "trace-8", false);
 
-        assertThat(turn.status()).isEqualTo("DEGRADED");
-        assertThat(turn.answer()).contains("当前不能报名：报名已截止");
+        assertThat(turn.status()).isEqualTo("OK");
+        assertThat(turn.degradeReason()).isEqualTo("VERDICT_ANSWER");
+        assertThat(turn.degraded()).isFalse();
+        assertThat(turn.answer()).contains("当前不能报名：报名已截止").contains("报名截止：2027年1月15日 23:59");
+        // 后端组装的资格回答也必须自己过一遍覆盖校验，否则 G2 资格轮会判 eligibility_covered=false。
+        assertThat(turn.guard().eligibilityCovered()).isTrue();
+        assertThat(turn.guard().db()).isGreaterThan(0);
+        assertThat(turn.guard().refused()).isFalse();
         assertUserFacing(turn.answer());
     }
 
@@ -353,8 +383,13 @@ class AiAssistantOrchestratorTest {
                         "报名截止时间为 2027 年 1 月 14 日 23:59。", 0.9, "2026-09-01T00:00:00")),
                 true, 1.0d, null
         ));
+        EditionRuleFacts rule = new EditionRuleFacts(
+                3, 5, false, "2027年1月15日 23:59", 3, "VERIFIED",
+                !"DEADLINE_PASSED".equals(state)
+        );
         EligibilityVerdict verdict = verdictBuilder.build(
-                new RegistrationEligibilityResult(canRegister, state, reason, null, null, null, null, null),
+                new RegistrationEligibilityResult(canRegister, state, reason, null, null, null, 3, 0),
+                rule,
                 "2026-12-16T10:00:00+08:00"
         );
         Map<String, Object> eligibilityFacts = new LinkedHashMap<>(verdictBuilder.facts(verdict));

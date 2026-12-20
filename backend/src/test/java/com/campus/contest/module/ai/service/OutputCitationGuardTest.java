@@ -143,4 +143,24 @@ class OutputCitationGuardTest {
         assertThat(result.stats().refused()).isFalse();
         assertThat(result.answer()).contains("当前不能报名").contains("[1]");
     }
-}
+
+    @Test
+    void condition_phrase_after_approval_is_not_a_conflict() {
+        EligibilityVerdictBuilder builder = new EligibilityVerdictBuilder();
+        EligibilityVerdict verdict = builder.build(
+                new RegistrationEligibilityResult(false, "DEADLINE_PASSED", "报名已截止",
+                        null, null, null, null, null),
+                "2026-12-16T10:00:00+08:00"
+        );
+        Map<String, Object> facts = builder.facts(verdict);
+        // 条件清单里的「审核通过后才能报名」是条件式表述，不能被判成与 verdict 冲突。
+        List<ModelSegment> segments = List.of(
+                new ModelSegment("DB", "当前不能报名：报名已截止。学校认证：审核通过后才能报名。", List.of(),
+                        List.of("can_register", "register_state", "blocking_reasons"))
+        );
+        GuardResult result = guard.guard(segments, chunks, facts, verdict, true);
+        assertThat(result.stats().conflictDropped()).isZero();
+        assertThat(result.stats().db()).isEqualTo(1);
+        assertThat(result.stats().eligibilityCovered()).isTrue();
+        assertThat(result.stats().refused()).isFalse();
+    }}

@@ -23,9 +23,14 @@ public class EligibilityCoverageValidator {
     private static final Pattern POSITIVE_CONCLUSION = Pattern.compile(
             "(可以|能够|能|符合).{0,8}(报名|报)"
     );
-    /** 否定词先剔除，避免把“不能报名”里的“能报名”误判成肯定结论。 */
+    /**
+     * 否定词先剔除，避免把“不能报名”里的“能报名”误判成肯定结论。
+     *
+     * <p>“才能报名”“需审核通过后才能报名”是条件式表述，不是肯定结论；不剔除会让
+     * 资格条件清单里的一句“审核通过后才能报名”被判成与 verdict 冲突并整段丢弃。</p>
+     */
     private static final Pattern NEGATION_WORDS = Pattern.compile(
-            "(不能|不可以|无法|不得|不符合|不可|未能|未通过|未)"
+            "(不能|不可以|无法|不得|不符合|不可|未能|未通过|未|才能|才可以)"
     );
 
     public CoverageResult validate(

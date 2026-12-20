@@ -91,7 +91,7 @@ public class AiProperties {
     @Value("${AI_QUEUE_TIMEOUT:${app.ai.limit.queue-timeout:15s}}")
     private Duration queueTimeout;
 
-    @Value("${AI_PROMPT_VERSION:v3}")
+    @Value("${AI_PROMPT_VERSION:v5}")
     private String promptVersion;
 
     @Value("${AI_ES_URI:${SEARCH_ELASTICSEARCH_URIS:http://127.0.0.1:9200}}")

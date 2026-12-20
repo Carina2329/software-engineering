@@ -70,6 +70,10 @@ const traceToken = process.env.AI_EVAL_TRACE_TOKEN || ''
 const xsrfCookie = process.env.AI_EVAL_XSRF_COOKIE || ''
 const xsrfToken = process.env.AI_EVAL_XSRF_TOKEN || ''
 const intervalMs = Math.max(0, Number(process.env.AI_EVAL_INTERVAL_MS || 3100))
+// 托管通道 TPM 限流时的自适应重试：只对「降级 / 429 / 模型不可用」重试，回答本身不重试。
+const retryMax = Math.max(0, Number(process.env.AI_EVAL_RETRY_MAX || 0))
+const retryWaitMs = Math.max(1000, Number(process.env.AI_EVAL_RETRY_WAIT_MS || 60000))
+const retryBackoff = Math.max(1, Number(process.env.AI_EVAL_RETRY_BACKOFF || 1.5))
 const reportPath = process.env.AI_EVAL_REPORT
   || path.join(here, `report-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
 
@@ -268,51 +272,71 @@ function judge(caseItem, result, summary, trace) {
   return { passed: issues.length === 0, issues }
 }
 
+function isThrottled(verdict, summary) {
+  if (summary?.done?.degrade_reason === 'MODEL_UNAVAILABLE') return true
+  return verdict.issues.some((issue) => /HTTP 429|MODEL_UNAVAILABLE|降级回答/.test(issue))
+}
+
+async function runCase(caseItem, token) {
+  const lastStartedAt = Date.now()
+  let result = await ask(caseItem, token)
+  let retried = 0
+  while (result.httpStatus === 429 && retried < 3) {
+    retried += 1
+    await sleep(5000)
+    result = await ask(caseItem, token)
+  }
+  const summary = collectEvents(result)
+  const trace = traceToken && summary.meta?.trace_id
+    ? await fetchTrace(summary.meta.trace_id)
+    : null
+  const verdict = judge(caseItem, result, summary, trace)
+  return { result, summary, trace, verdict, lastStartedAt }
+}
+
 async function run() {
   if (!tokens.STUDENT) throw new Error('缺少 AI_EVAL_STUDENT_TOKEN')
   const results = []
   let lastStartedAt = 0
 
   for (const caseItem of cases) {
-    const token = tokens[caseItem.role] || tokens.STUDENT
-    const waitMs = intervalMs - (Date.now() - lastStartedAt)
-    if (waitMs > 0) await sleep(waitMs)
-    lastStartedAt = Date.now()
-
-    let result = await ask(caseItem, token)
-    let retried = 0
-    while (result.httpStatus === 429 && retried < 3) {
-      retried += 1
-      await sleep(5000)
-      lastStartedAt = Date.now()
-      result = await ask(caseItem, token)
+    for (let attempt = 1; ; attempt += 1) {
+      const waitMs = intervalMs - (Date.now() - lastStartedAt)
+      if (waitMs > 0) await sleep(waitMs)
+      const outcome = await runCase(caseItem, tokens[caseItem.role] || tokens.STUDENT)
+      const { summary, trace, verdict } = outcome
+      lastStartedAt = outcome.lastStartedAt
+      if (!verdict.passed && attempt <= retryMax && isThrottled(verdict, summary)) {
+        const backoff = Math.round(retryWaitMs * Math.pow(retryBackoff, attempt - 1))
+        console.log(`RETRY ${caseItem.id} attempt=${attempt}/${retryMax} wait=${backoff}ms reason=${verdict.issues.join('; ')}`)
+        await sleep(backoff)
+        continue
+      }
+      const entry = {
+        id: caseItem.id,
+        category: caseItem.category,
+        expected_type: caseItem.expected_type,
+        passed: verdict.passed,
+        issues: verdict.issues,
+        finish_reason: summary.done?.finish_reason ?? null,
+        degraded: summary.done?.degraded ?? null,
+        first_byte_ms: summary.done?.first_byte_ms ?? null,
+        total_ms: summary.done?.total_ms ?? null,
+        trace_first_byte_ms: trace?.first_byte_ms ?? null,
+        citations: summary.citations.length,
+        fact_keys: summary.facts.map((item) => item.key),
+        trace_id: summary.meta?.trace_id ?? null,
+        attempts: attempt,
+      }
+      results.push(entry)
+      fs.writeFileSync(`${reportPath}.partial`, JSON.stringify({ total: results.length, passed: results.filter((item) => item.passed).length, results }, null, 2))
+      console.log(
+        `${entry.passed ? 'PASS' : 'FAIL'} ${entry.id} ${entry.category} `
+        + `finish=${entry.finish_reason} first_byte_ms=${entry.first_byte_ms} attempts=${entry.attempts} `
+        + (entry.issues.length ? `issues=${entry.issues.join('; ')}` : ''),
+      )
+      break
     }
-    const summary = collectEvents(result)
-    const trace = traceToken && summary.meta?.trace_id
-      ? await fetchTrace(summary.meta.trace_id)
-      : null
-    const verdict = judge(caseItem, result, summary, trace)
-    const entry = {
-      id: caseItem.id,
-      category: caseItem.category,
-      expected_type: caseItem.expected_type,
-      passed: verdict.passed,
-      issues: verdict.issues,
-      finish_reason: summary.done?.finish_reason ?? null,
-      degraded: summary.done?.degraded ?? null,
-      first_byte_ms: summary.done?.first_byte_ms ?? null,
-      total_ms: summary.done?.total_ms ?? null,
-      trace_first_byte_ms: trace?.first_byte_ms ?? null,
-      citations: summary.citations.length,
-      fact_keys: summary.facts.map((item) => item.key),
-      trace_id: summary.meta?.trace_id ?? null,
-    }
-    results.push(entry)
-    console.log(
-      `${entry.passed ? 'PASS' : 'FAIL'} ${entry.id} ${entry.category} `
-      + `finish=${entry.finish_reason} first_byte_ms=${entry.first_byte_ms} `
-      + (entry.issues.length ? `issues=${entry.issues.join('; ')}` : ''),
-    )
   }
 
   const byCategory = {}

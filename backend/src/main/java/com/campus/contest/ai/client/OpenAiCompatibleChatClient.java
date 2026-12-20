@@ -90,10 +90,10 @@ public class OpenAiCompatibleChatClient implements ChatModelClient {
                     httpRequest,
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
             );
-            // 托管通道会按分钟限流（429）或临时不可用（503）。这类错误是瞬时的，
-            // 直接降级会把整轮问答判成 MODEL_UNAVAILABLE，因此做两次指数退避重试。
+            // 托管通道会按分钟限流（429，Service 50602 TPM limit）或临时不可用（503）。
+            // 3s/9s 的短退避在同一分钟内重试仍会撞上限额，改为 10s/30s：退避后基本落到新的计数窗口。
             int retries = 0;
-            long backoffMs = 3000;
+            long backoffMs = 10000;
             while ((response.statusCode() == 429 || response.statusCode() == 503) && retries < 2) {
                 retries++;
                 log.warn("chat model throttled status={}, retry {}/2 in {}ms",

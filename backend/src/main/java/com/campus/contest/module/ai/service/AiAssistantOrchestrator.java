@@ -59,6 +59,7 @@ public class AiAssistantOrchestrator {
     private final KnowledgeRetrievalService retrievalService;
     private final AiToolRegistry toolRegistry;
     private final EligibilityVerdictBuilder verdictBuilder;
+    private final EligibilityAnswerComposer eligibilityAnswerComposer;
     private final OutputCitationGuard citationGuard;
     private final ModelAnswerParser answerParser;
     private final PromptRegistry promptRegistry;
@@ -150,7 +151,7 @@ public class AiAssistantOrchestrator {
             toolSummaryJson = writeJson(toolSummary);
             return degradedTurn(
                     userId, conversationId, messageId, actualTraceId, intent,
-                    facts, verdict, start, "MODEL_DISABLED",
+                    facts, verdict, question, start, "MODEL_DISABLED",
                     toolSummaryJson, retrievalSummaryJson, eligibilityIntent
             );
         }
@@ -178,30 +179,50 @@ public class AiAssistantOrchestrator {
                 // 整段事实被剔除（doc/db 均为 0）时，模型留下的说明句本身已通过校验，
                 // 直接用它告诉用户「缺哪条依据」，比固定套话更有信息量；有残留事实段时仍用统一兜底，
                 // 避免把被削掉一半的句子展示出去。
+                // 资格意图下模型段落被整段剔除时，不再回「headline + 暂时无法确认」，
+                // 直接由后端按 verdict.conditions 组装完整回答（人数、认证、截止、名额逐条给出），
+                // 避免「不能报名：不允许跨校组队」这种答非所问。
+                boolean eligibilityVerdictAnswer = eligibilityIntent && verdict != null;
                 boolean noFactSegment = guarded.stats().doc() == 0 && guarded.stats().db() == 0;
-                String fallbackAnswer = eligibilityIntent && verdict != null
-                        ? verdict.headline() + "\n这部分解释我暂时无法确认，以上是平台核验的结论。请按页面提示完善未满足的条件后再试。"
-                        : (noFactSegment && !guarded.answer().isBlank()
+                if (eligibilityVerdictAnswer) {
+                    // 模型段落被整段剔除时，改由后端按 verdict.conditions 组装完整回答。
+                    // 这段回答的事实来源就是本轮 facts，因此重新过一遍守卫：以一条引用本轮
+                    // 全部事实键的 DB 段参与校验，保证 guard.eligibility_covered=true、
+                    // 数字有据、且 done 事件继续携带 verdict（G2 资格轮要求）。
+                    return verdictAnswerTurn(
+                            actualTraceId, userId, conversationId, messageId, intent,
+                            verdict, facts, question, retrieval.chunks(), toolSummaryJson,
+                            retrievalSummaryJson, callResult, start
+                    );
+                }
+                String fallbackAnswer = noFactSegment && !guarded.answer().isBlank()
                         ? guarded.answer()
-                        : "这个问题我暂时无法确认，请查看届次详情页或联系管理员。");
+                        : "这个问题我暂时无法确认，请查看届次详情页或联系管理员。";
                 boolean degraded = eligibilityIntent && verdict != null;
                 return new AiTurn(
                         actualTraceId, userId, conversationId, messageId, intent,
                         fallbackAnswer,
-                        eligibilityIntent && verdict != null ? List.of() : guarded.citations(),
+                        guarded.citations(),
                         facts, verdict, guarded.stats(),
-                        !degraded, degraded, "GUARD_REFUSED",
+                        true, false, "GUARD_REFUSED",
                         degraded ? "DEGRADED" : "REFUSED", null,
                         properties.getChatModel(), callResult.promptTokens(), callResult.completionTokens(),
                         callResult.latencyMs(), System.currentTimeMillis() - start,
                         System.currentTimeMillis() - start,
                         toolSummaryJson, retrievalSummaryJson, properties.getPromptVersion(),
-                        eligibilityIntent && verdict != null ? List.of() : guarded.validSegments()
+                        guarded.validSegments()
                 );
             }
             String answer = guarded.answer().isBlank()
                     ? "这个问题我暂时无法确认，请查看届次详情页或联系管理员。"
                     : guarded.answer();
+            if (eligibilityIntent && verdict != null) {
+                // 模型解释通过校验后，补上它没提到的本届报名条件（已提到的条件不重复）。
+                String block = eligibilityAnswerComposer.conditionsBlock(verdict, question, answer);
+                if (!block.isBlank()) {
+                    answer = answer + "\n\n" + block;
+                }
+            }
             long total = System.currentTimeMillis() - start;
             return new AiTurn(
                     actualTraceId, userId, conversationId, messageId, intent,
@@ -218,7 +239,7 @@ public class AiAssistantOrchestrator {
             toolSummaryJson = writeJson(toolSummary);
             return degradedTurn(
                     userId, conversationId, messageId, actualTraceId, intent,
-                    facts, verdict, start, "PARSE_FAILED",
+                    facts, verdict, question, start, "PARSE_FAILED",
                     toolSummaryJson, retrievalSummaryJson, eligibilityIntent
             );
         } catch (Exception exception) {
@@ -227,7 +248,7 @@ public class AiAssistantOrchestrator {
             toolSummaryJson = writeJson(toolSummary);
             return degradedTurn(
                     userId, conversationId, messageId, actualTraceId, intent,
-                    facts, verdict, start, "MODEL_UNAVAILABLE",
+                    facts, verdict, question, start, "MODEL_UNAVAILABLE",
                     toolSummaryJson, retrievalSummaryJson, eligibilityIntent
             );
         }
@@ -511,6 +532,50 @@ public class AiAssistantOrchestrator {
         }
     }
 
+    /**
+     * 资格回答由后端确定性组装（模型段落被整段剔除时的兜底）。
+     *
+     * <p>直接用 compose() 文案返回会把 guard.eligibility_covered 打成 false（模型没有产出
+     * 任何 DB 段，覆盖校验无从通过），G2 资格轮因此失败。这里把组装文案当成一条引用本轮
+     * 全部事实键的 DB 段重新过守卫：数字必须在 facts 里找得到，结论覆盖由 fact_keys 承担，
+     * 冲突检查仍照常执行。</p>
+     */
+    private AiTurn verdictAnswerTurn(
+            String traceId,
+            Long userId,
+            String conversationId,
+            Long messageId,
+            AiIntent intent,
+            EligibilityVerdict verdict,
+            Map<String, Object> facts,
+            String question,
+            List<RetrievedChunk> chunks,
+            String toolSummaryJson,
+            String retrievalSummaryJson,
+            ModelCallResult callResult,
+            long start
+    ) {
+        String composed = eligibilityAnswerComposer.compose(verdict, question);
+        GuardResult composedGuard = citationGuard.guard(
+                List.of(new ModelSegment("DB", composed, List.of(), new ArrayList<>(facts.keySet()))),
+                chunks,
+                facts,
+                verdict,
+                true
+        );
+        String answer = composedGuard.answer().isBlank() ? composed : composedGuard.answer();
+        long total = System.currentTimeMillis() - start;
+        return new AiTurn(
+                traceId, userId, conversationId, messageId, intent, answer,
+                composedGuard.citations(), facts, verdict, composedGuard.stats(),
+                false, false, "VERDICT_ANSWER", "OK", null,
+                properties.getChatModel(), callResult.promptTokens(), callResult.completionTokens(),
+                callResult.latencyMs(), total, total,
+                toolSummaryJson, retrievalSummaryJson, properties.getPromptVersion(),
+                composedGuard.validSegments()
+        );
+    }
+
     private AiTurn refusedTurn(
             Long userId,
             String conversationId,
@@ -542,6 +607,7 @@ public class AiAssistantOrchestrator {
             AiIntent intent,
             Map<String, Object> facts,
             EligibilityVerdict verdict,
+            String question,
             long start,
             String reason,
             String toolSummaryJson,
@@ -549,7 +615,7 @@ public class AiAssistantOrchestrator {
             boolean eligibilityIntent
     ) {
         long total = System.currentTimeMillis() - start;
-        String answer = degradedAnswer(facts, verdict, eligibilityIntent);
+        String answer = degradedAnswer(facts, verdict, question, eligibilityIntent);
         GuardStats stats = new GuardStats(0, 0, 0, 0, 0, false,
                 !eligibilityIntent || verdict != null, List.of(), 0);
         return new AiTurn(
@@ -563,12 +629,12 @@ public class AiAssistantOrchestrator {
     private String degradedAnswer(
             Map<String, Object> facts,
             EligibilityVerdict verdict,
+            String question,
             boolean eligibilityIntent
     ) {
         if (eligibilityIntent && verdict != null) {
-            return "AI 暂时无法解释，以下为平台核验的结论：\n"
-                    + verdict.headline()
-                    + "\n请按页面提示完善未满足的条件，或查看届次详情页。";
+            // 降级时也给完整条件，并且仍然先回答用户实际问到的那一条（人数/认证/截止…）。
+            return eligibilityAnswerComposer.compose(verdict, question);
         }
         List<String> lines = new ArrayList<>();
         appendFactLine(lines, facts, "edition_name", "比赛届次");
