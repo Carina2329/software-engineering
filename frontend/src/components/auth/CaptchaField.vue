@@ -67,17 +67,17 @@ defineExpose({ refresh })
       v-model="code"
       maxlength="4"
       autocomplete="off"
-      placeholder="输入图中字符"
-      aria-label="图片验证码"
+      placeholder="请输入图中字符"
+      aria-label="图形验证码"
     />
     <button
       type="button"
       class="captcha-image"
       :disabled="loading"
-      title="点击刷新验证码"
+      title="点击刷新图形验证码"
       @click="refresh"
     >
-      <img v-if="imageUrl" :src="imageUrl" alt="图片验证码" />
+      <img v-if="imageUrl" :src="imageUrl" alt="图形验证码" />
       <span v-else>{{ loading ? '加载中' : '刷新' }}</span>
     </button>
   </div>
