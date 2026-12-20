@@ -47,12 +47,12 @@ const rules = computed<FormRules<ResetForm>>(() => ({
     { type: 'email', message: '请输入有效邮箱地址', trigger: 'blur' },
   ],
   captchaCode: [
-    { required: true, message: '请输入图片验证码', trigger: 'blur' },
+    { required: true, message: '请输入验证码', trigger: 'blur' },
   ],
   emailCode: requested.value
     ? [
-        { required: true, message: '请输入邮件验证码', trigger: 'blur' },
-        { pattern: /^\d{6}$/, message: '邮件验证码为 6 位数字', trigger: 'blur' },
+        { required: true, message: '请输入邮箱验证码', trigger: 'blur' },
+        { pattern: /^\d{6}$/, message: '邮箱验证码为 6 位数字', trigger: 'blur' },
       ]
     : [],
   newPassword: requested.value
@@ -87,7 +87,7 @@ async function requestCode(): Promise<void> {
     return
   }
   if (!captchaId.value || !form.captchaCode.trim()) {
-    ElMessage.warning('请先输入图片验证码')
+    ElMessage.warning('请先输入验证码')
     return
   }
 
@@ -101,7 +101,7 @@ async function requestCode(): Promise<void> {
     challengeId.value = challenge.challenge_id
     form.emailCode = ''
     startCountdown()
-    ElMessage.success('请求已受理，请稍后查收；若账号存在，请填写收到的重置验证码')
+    ElMessage.success('如果该邮箱已注册，验证码会发送到邮箱，请查收')
   } catch (error) {
     challengeId.value = ''
     ElMessage.error(getApiErrorMessage(error))
@@ -157,9 +157,9 @@ onBeforeUnmount(() => {
 
 <template>
   <AuthLayout
-    eyebrow="Account recovery"
+    eyebrow="账号帮助"
     title="找回密码"
-    subtitle="通过邮箱验证码确认身份。重置成功后，其他已登录会话会一并失效。"
+    subtitle="通过注册邮箱验证身份，然后设置新密码。"
   >
     <div class="step-line">
       <span class="step active">1</span>
@@ -187,7 +187,7 @@ onBeforeUnmount(() => {
       </el-form-item>
 
       <template v-if="!requested">
-        <el-form-item label="图片验证码" prop="captchaCode">
+        <el-form-item label="验证码" prop="captchaCode">
           <CaptchaField
             ref="captchaRef"
             v-model="form.captchaCode"
@@ -202,13 +202,13 @@ onBeforeUnmount(() => {
           :loading="requesting"
           @click="requestCode"
         >
-          发送重置验证码
+          获取验证码
         </el-button>
       </template>
 
       <template v-else>
         <div class="sent-note">
-          请求已受理，请稍后查收。若该邮箱已注册，请填写收到的 6 位验证码；受理不代表邮件已经送达。
+          如果该邮箱已注册，验证码会发送到邮箱，请查收并填写。
           <button
             v-if="resendSeconds <= 0"
             type="button"
@@ -216,10 +216,10 @@ onBeforeUnmount(() => {
           >
             重新申请
           </button>
-          <span v-else>（{{ resendSeconds }}s 后可重新申请）</span>
+          <span v-else>（{{ resendSeconds }} 秒后可重新申请）</span>
         </div>
 
-        <el-form-item label="邮件验证码" prop="emailCode">
+        <el-form-item label="邮箱验证码" prop="emailCode">
           <el-input
             v-model="form.emailCode"
             maxlength="6"
