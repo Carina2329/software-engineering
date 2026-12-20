@@ -19,10 +19,10 @@
 
 ## 执行命令
 
-在已安装 JMeter 的最终执行机上执行（将 `<JMETER_HOME>` 替换为实际路径）：
+在已安装 JMeter 的最终执行机上，从仓库根目录执行（将 `<JMETER_HOME>` 替换为实际路径）：
 
 ```powershell
-$repo = 'C:\Users\Roy\Documents\Codex\2026-09-15\new-chat\work\group-auth-repo'
+$repo = (Resolve-Path '.').Path
 $out = Join-Path $repo 'docs\testing\2026-12-20-full-flow-acceptance\performance'
 New-Item -ItemType Directory -Path (Join-Path $out 'raw') -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $out 'html') -Force | Out-Null
