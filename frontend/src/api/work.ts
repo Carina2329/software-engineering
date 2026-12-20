@@ -38,10 +38,23 @@ const idempotencyConfig = (key: string): AxiosRequestConfig => ({
   headers: { 'Idempotency-Key': key },
 })
 
+/**
+ * 小文件批量上传与大文件分片上传的分界。
+ *
+ * 小于等于 20 MiB 时使用 EP-045 multipart 一次请求，减少小文件的任务开销；大于该阈值时
+ * 交给 FileUploadCoordinator 走 EP-046～EP-049，从而支持大文件摘要、并发分片、暂停和刷新恢复。
+ */
 export const SMALL_FILE_UPLOAD_THRESHOLD = 20 * 1024 * 1024
 
+/** 创建新幂等键；正常写操作和上传初始化/合并都使用随机 UUID，不在网络重试时重新生成。 */
 export const createWorkIdempotencyKey = (): string => crypto.randomUUID()
 
+/**
+ * 统一把作品/上传错误转换为用户可读文案。
+ *
+ * 优先读取后端统一业务码：401、403、404、429、503 和 409 按场景映射；上传暂停和合并中异常
+ * 保留领域文案；没有响应或底层运行时错误统一回退，避免把系统内部错误展示给学生。
+ */
 export const getWorkErrorMessage = (error: unknown, fallback = '作品操作失败'): string => {
   const sanitize = (message: string): string => (
     /系统内部错误|50000|系统异常|internal server error|request failed|network error/i.test(message)
@@ -178,6 +191,7 @@ export async function uploadWorkFile(
   onProgress?: (percent: number) => void,
   options: { signal?: AbortSignal; userId?: string } = {},
 ): Promise<string> {
+  // 小文件走单请求 multipart；每个文件独立失败，取 results[0] 作为本次单文件结果。
   if (file.size <= SMALL_FILE_UPLOAD_THRESHOLD) {
     const formData = new FormData()
     formData.append('files', file)
@@ -191,10 +205,12 @@ export async function uploadWorkFile(
     return result.file_id
   }
 
+  // 大文件必须知道当前用户才能在 localStorage 中隔离断点；令牌失效时让调用方重新登录。
   const userId = options.userId ?? authTokenData.value?.user.id
   if (!userId) {
     throw new Error('登录状态已失效，请重新登录')
   }
+  // 大文件不在这里拼分片，统一由协调器处理摘要、持久化断点、并发上传、合并轮询和取消。
   const result = await defaultFileUploadCoordinator.upload({
     file,
     userId,
@@ -204,6 +220,12 @@ export async function uploadWorkFile(
   return result.fileId
 }
 
+/**
+ * 下载作品文件。
+ *
+ * 使用原生 fetch 以便接收二进制流并正确利用后端 EP-050 的 Authorization 头；
+ * 若 Access Token 返回 401，按认证契约刷新一次后重试。下载结束后释放 Object URL，避免内存泄漏。
+ */
 export async function downloadWorkFile(fileId: string, fileName: string): Promise<void> {
   let response = await requestFile(fileId)
   if (response.status === 401) {
@@ -224,6 +246,7 @@ export async function downloadWorkFile(fileId: string, fileName: string): Promis
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
+/** 通过 API 基地址拼接下载路径，并对 fileId 做 URI 编码，不把存储路径暴露给前端。 */
 function requestFile(fileId: string): Promise<Response> {
   const token = getAccessToken()
   return fetch(`${API_BASE_URL}/files/${encodeURIComponent(fileId)}/content`, {
