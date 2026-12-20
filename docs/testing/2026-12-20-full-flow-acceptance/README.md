@@ -2,25 +2,25 @@
 
 ## 给测试汇总的四项确认
 
-1. 被测提交为 `dc321fc2ee4acf8457019a46546378cd05406922`。当前 `origin/develop` 为 `a2692185ccebde29a13d10619a812d1f14654934`（PR #119），经剥除注释和空白后的 70 个变更文件对比确认：该提交只增加代码注释，没有业务行为变化。本次全流程功能验收结论对应 `dc321fc`，同样适用于 `a269218` 的业务行为。
-2. 本测试分支没有业务代码改动。本 PR 仅包含 `docs/testing/2026-12-20-full-flow-acceptance/` 下的验收文档和脱敏截图，不涉及业务代码，不需要按代码改动单独复审。
-3. 验收记录和脱敏证据保存在 `docs/testing/2026-12-20-full-flow-acceptance/`。
+1. 全流程功能验收的被测提交为 `dc321fc2ee4acf8457019a46546378cd05406922`。当时 `develop` 为 `a2692185ccebde29a13d10619a812d1f14654934`（PR #119），经剥除注释和空白后的 70 个变更文件对比确认：该提交只增加代码注释，没有业务行为变化。PR #120 已合并，合并提交为 `6429c88`，合入内容仅为本验收目录下的文档、脱敏截图和报告，不包含业务代码。
+2. 本验收分支没有业务代码改动。PR #121 已基于最新 `develop`（`6429c88`）rebase，仅新增 `backend/pom.xml` 中的 JaCoCo 插件和测试证据，不修改业务代码和业务依赖。
+3. 验收记录和脱敏证据保存在 `docs/testing/2026-12-20-full-flow-acceptance/`；PR #120 已完成合并，PR #121 用于补充 JaCoCo 与 JMeter 最终报告。
 4. 状态汇总：
    - 全流程功能验收：通过（主链路，无阻断性问题）
    - 前端 Vitest：通过（6 个测试文件、31 个测试全部通过，已归档终端输出和 JUnit 报告）
-   - JMeter 最终性能：已准备运行入口和机器配置记录，原始 JTL / HTML 报告待实际执行后归档
-   - JaCoCo 覆盖率：无最终报告（`backend/pom.xml` 未配置 JaCoCo）
+   - JMeter：已完成（认证高并发与 Nginx 限流场景；686 samples，错误率 0.00%，吞吐量 456.12/s；不是有效登录态业务接口持续负载）
+   - JaCoCo：已完成（后端 995 项测试，0 失败、0 错误、109 项按门禁跳过；指令覆盖率 74.69%，分支覆盖率 54.92%，行覆盖率 73.73%）
    - Docker 最终部署验收：待完成，等待部署分支修复并重新导出最终离线包后在隔离环境补跑
 
 ## 1. 基线信息
 
 - 验收日期：2026-12-20（Asia/Shanghai）
-- 被测提交：`dc321fc2ee4acf8457019a46546378cd05406922`
+- 全流程功能验收被测提交：`dc321fc2ee4acf8457019a46546378cd05406922`
   - 提交说明：`Merge pull request #118: 收口平台运行总览文案并清理无入口旧页面`
-- 当时 `develop`：`dc321fc2ee4acf8457019a46546378cd05406922`
-- 当前 `origin/develop`：`a2692185ccebde29a13d10619a812d1f14654934`（PR #119，仅注释变更，无业务行为变化）
-- 验收分支：`test/full-flow-acceptance`
-- 业务代码改动：无
+- 当时 `develop`：`a2692185ccebde29a13d10619a812d1f14654934`（PR #119，仅注释变更，无业务行为变化）
+- PR #120 合并提交：`6429c88`（仅合入验收文档、脱敏截图和报告）
+- 补充报告分支：`test/coverage-performance`（PR #121，已 rebase 到最新 `develop`）
+- 业务代码改动：无（PR #121 仅增加 JaCoCo 插件和测试证据）
 - 测试环境：本机 Windows 开发环境，前后端本地运行；使用独立测试库 `contest_full_flow_20261220_001`
 - 数据安全：未操作共享库 `contest_db`；临时测试库已删除；本文档不记录真实 Token、Cookie、密码或密钥
 
@@ -66,22 +66,45 @@
 
 ## 6. 其他测试报告状态
 
-### 6.1 JMeter 最终性能测试（待执行）
+### 6.1 JMeter 认证高并发与 Nginx 限流（已完成）
 
-- 已准备运行说明：`performance/README.md`
-- 机器配置记录：`performance/machine-config.md`
-- 测试脚本：`tests/jmeter/auth-high-concurrency.jmx`（JMeter 5.6.3）
-- 计划输出：
+- 运行时间：2026-12-20 22:16:22（Asia/Shanghai）
+- 被测业务基线：`a2692185ccebde29a13d10619a812d1f14654934`（相对 `dc321fc` 仅 PR #119 注释变更，无业务行为变化）
+- 场景范围：认证限流、静态页面和未登录/不存在路径探测，共 686 samples、约 1.5 秒；**不是有效登录态业务接口的持续负载压测**
+- 入口：`http://localhost:8088`（Nginx），后端 `http://localhost:8080`
+- 最终结果（取自 `html/statistics.json`，与原始 JTL 一致）：
+  - 错误率：`0.00%`
+  - 平均响应时间：`7.68 ms`
+  - P95：`25.65 ms`
+  - P99：`83.13 ms`
+  - 最大响应时间：`636 ms`
+  - 吞吐量：`456.12/s`
+- 限流验证：敏感认证路径共 384 次，其中 338 次 HTTP 429、46 次进入后端返回 400；“至少两次有效 429 且 trace_id 不同”断言通过
+- 已归档：
+  - 脚本快照：`performance/auth-high-concurrency.jmx`
   - 原始 JTL：`performance/raw/auth-high-concurrency.jtl`
-  - HTML 报告：`performance/html/index.html`
-- 当前状态：**待执行**。当前验收环境未安装 JMeter，尚未生成最终 JTL / HTML，不能用历史 `tests/jmeter/evidence/nginx-verification.json` 或 `jmeter-assertions.png` 代替最终性能汇总。
-- `tests/jmeter/evidence/` 中的历史文件只保留为认证高并发/Nginx 限流的早期证据。
+  - HTML Dashboard：`performance/html/index.html`、`performance/html/statistics.json`
+  - 结果摘要：`performance/results.md`
+  - 执行机配置：`performance/machine-config.md`
+- `tests/jmeter/evidence/` 中的历史文件仅保留为认证高并发/Nginx 限流的早期证据，不替代本次最终报告。
 
-### 6.2 JaCoCo 覆盖率
+### 6.2 JaCoCo 覆盖率（已完成）
 
-- `backend/pom.xml` 未配置 JaCoCo 插件。
-- 未发现 `backend/target/site/jacoco` 报告。
-- 当前结论：**无 JaCoCo 覆盖率报告**。
+- 被测业务基线：`a2692185ccebde29a13d10619a812d1f14654934`
+- `backend/pom.xml` 仅新增 `org.jacoco:jacoco-maven-plugin:0.8.12`（`prepare-agent`、`report`），不修改业务代码和业务依赖。
+- 后端测试结果：`Tests run: 995, Failures: 0, Errors: 0, Skipped: 109`，`BUILD SUCCESS`。109 项为默认门禁未启用的 Redis、RBAC HTTP 等外部集成测试。
+- 覆盖率汇总（主代码 `backend/target/classes`）：
+  - 指令：`74.69%`（48,781 / 65,311）
+  - 分支：`54.92%`（3,932 / 7,160）
+  - 行：`73.73%`（10,286 / 13,951）
+  - 方法：`81.65%`（1,789 / 2,191）
+  - 类：`89.89%`（338 / 376）
+- 说明：当前执行环境无法访问 Maven Central，使用本机 JaCoCo 0.8.12 agent 对同一套 Maven 测试采集并生成标准报告；`backend/pom.xml` 已配置标准插件，联网环境可直接执行 `mvn -B test` 复现。
+- 已归档：
+  - `evidence/jacoco/README.md`
+  - `evidence/jacoco/jacoco.xml`
+  - `evidence/jacoco/jacoco.csv`
+  - `evidence/jacoco/jacoco-html.zip`（解压后打开 `index.html`）
 
 ### 6.3 前端 Vitest（已通过并归档）
 
@@ -116,7 +139,13 @@
 - `08-review-progress.png`：评审进度 2 / 2 完成
 - `09-review-ranking.png`：最终成绩排名与平均分
 - `10-ranking-average-db.png`：平均分 SQL 核对结果
-- itest-output.txt：前端 Vitest 终端输出（已脱敏）
-- itest-junit.xml：前端 Vitest JUnit 报告（hostname 已脱敏）
+- `vitest-output.txt`：前端 Vitest 终端输出（已脱敏）
+- `vitest-junit.xml`：前端 Vitest JUnit 报告（hostname 已脱敏）
+
+测试报告索引：
+
+- `evidence/jacoco/README.md`：后端 JaCoCo 覆盖率报告说明
+- `performance/results.md`：JMeter 认证高并发与 Nginx 限流结果摘要
+- `performance/machine-config.md`：JMeter 最终执行机配置
 
 关键审计事件摘录见 `evidence/key-events.md`。
