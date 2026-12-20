@@ -334,27 +334,6 @@ CREATE TABLE `work_file` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='作品版本与文件的关联（FR-07）。文件本体统一存 file 表，这里只记录“哪一次提交用了哪个文件”';
 
-DROP TABLE IF EXISTS `ai_precheck`;
-CREATE TABLE `ai_precheck` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `submission_id` BIGINT NOT NULL COMMENT '被预审的作品版本',
-  `status` TINYINT NOT NULL DEFAULT 1 COMMENT '预审状态',
-  `issue_count` INT DEFAULT 0 COMMENT '问题数量',
-  `severity_summary` VARCHAR(64) COMMENT '严重程度摘要',
-  `engine_version` VARCHAR(32) COMMENT 'AI 引擎版本',
-  `started_at` DATETIME COMMENT '开始时间',
-  `finished_at` DATETIME COMMENT '完成时间',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `created_by` BIGINT NOT NULL COMMENT '创建人',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',
-  `updated_by` BIGINT COMMENT '最后修改人',
-  `deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '逻辑删除标志',
-  `deleted_at` DATETIME COMMENT '删除时间',
-  `version` INT NOT NULL DEFAULT 0 COMMENT '版本号（乐观锁）',
-  KEY `idx_precheck_submission` (submission_id),
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='一次 AI 预审任务与结果（FR-08）';
-
 DROP TABLE IF EXISTS `review_rubric`;
 CREATE TABLE `review_rubric` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -414,50 +393,6 @@ CREATE TABLE `review_score` (
   UNIQUE KEY `uk_score_assignment_rubric` (assignment_id, rubric_id),
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评审任务下的各维度得分（FR-09）';
-
-DROP TABLE IF EXISTS `result_publication`;
-CREATE TABLE `result_publication` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `edition_id` BIGINT NOT NULL COMMENT '所属届次',
-  `team_id` BIGINT NOT NULL COMMENT '队伍',
-  `total_score` DECIMAL(6,2) NOT NULL COMMENT '最终总分',
-  `rank_no` INT NOT NULL COMMENT '排名',
-  `award_level` VARCHAR(16) NOT NULL COMMENT '获奖等级',
-  `publish_start` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '公示开始时间',
-  `publish_end` DATETIME NOT NULL COMMENT '公示结束时间',
-  `status` TINYINT NOT NULL DEFAULT 1 COMMENT '公示状态',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `created_by` BIGINT NOT NULL COMMENT '创建人',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',
-  `updated_by` BIGINT COMMENT '最后修改人',
-  `deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '逻辑删除标志',
-  `deleted_at` DATETIME COMMENT '删除时间',
-  `version` INT NOT NULL DEFAULT 0 COMMENT '版本号（乐观锁）',
-  UNIQUE KEY `uk_publication_team` (edition_id, team_id),
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公示期内公开的成绩与获奖信息（FR-11）';
-
-DROP TABLE IF EXISTS `appeal`;
-CREATE TABLE `appeal` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `edition_id` BIGINT NOT NULL COMMENT '所属届次',
-  `team_id` BIGINT NOT NULL COMMENT '提出队伍',
-  `publication_id` BIGINT NOT NULL COMMENT '被异议的公示记录',
-  `reason` VARCHAR(1000) NOT NULL COMMENT '异议理由',
-  `status` TINYINT NOT NULL DEFAULT 1 COMMENT '处理状态',
-  `handler_id` BIGINT COMMENT '处理人',
-  `handle_result` VARCHAR(500) COMMENT '处理结果说明',
-  `handled_at` DATETIME COMMENT '处理时间',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `created_by` BIGINT NOT NULL COMMENT '创建人',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',
-  `updated_by` BIGINT COMMENT '最后修改人',
-  `deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '逻辑删除标志',
-  `deleted_at` DATETIME COMMENT '删除时间',
-  `version` INT NOT NULL DEFAULT 0 COMMENT '版本号（乐观锁）',
-  UNIQUE KEY `uk_appeal_team` (edition_id, team_id),
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='队伍提出的成绩异议与处理记录（FR-11）';
 
 DROP TABLE IF EXISTS `sys_menu`;
 CREATE TABLE `sys_menu` (
@@ -592,23 +527,6 @@ CREATE TABLE `file_chunk` (
   UNIQUE KEY `uk_chunk_index` (upload_id, chunk_index),
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='每个分片的落盘记录，前端凭它判断“哪些片已经传过”';
-
-DROP TABLE IF EXISTS `ai_precheck_report`;
-CREATE TABLE `ai_precheck_report` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `precheck_id` BIGINT NOT NULL COMMENT '所属预审任务',
-  `report_content` MEDIUMTEXT NOT NULL COMMENT '报告正文',
-  `issue_json` JSON COMMENT '问题清单结构化数据',
-  `word_count` INT DEFAULT 0 COMMENT '字数',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `created_by` BIGINT NOT NULL COMMENT '创建人',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',
-  `updated_by` BIGINT COMMENT '最后修改人',
-  `deleted` TINYINT NOT NULL DEFAULT 0 COMMENT '逻辑删除标志',
-  `deleted_at` DATETIME COMMENT '删除时间',
-  `version` INT NOT NULL DEFAULT 0 COMMENT '版本号（乐观锁）',
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='存放预审报告正文（大文本），与任务表分离，避免主表被大字段拖慢';
 
 DROP TABLE IF EXISTS `sys_oper_log`;
 CREATE TABLE `sys_oper_log` (

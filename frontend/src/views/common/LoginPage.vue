@@ -56,7 +56,7 @@ const rules = computed<FormRules<LoginForm>>(() => {
         { min: 8, max: 64, message: '密码长度应为 8 至 64 位', trigger: 'blur' },
       ],
       captchaCode: [
-        { required: true, message: '请输入图片验证码', trigger: 'blur' },
+        { required: true, message: '请输入验证码', trigger: 'blur' },
       ],
     }
   }
@@ -69,12 +69,12 @@ const rules = computed<FormRules<LoginForm>>(() => {
     captchaCode: challengeId.value
       ? []
       : [
-          { required: true, message: '发送验证码前请输入图片验证码', trigger: 'blur' },
+          { required: true, message: '请先输入验证码', trigger: 'blur' },
         ],
     emailCode: challengeId.value
       ? [
-          { required: true, message: '请输入邮件验证码', trigger: 'blur' },
-          { pattern: /^\d{6}$/, message: '邮件验证码为 6 位数字', trigger: 'blur' },
+          { required: true, message: '请输入邮箱验证码', trigger: 'blur' },
+          { pattern: /^\d{6}$/, message: '邮箱验证码为 6 位数字', trigger: 'blur' },
         ]
       : [],
   }
@@ -114,7 +114,7 @@ async function sendCode(): Promise<void> {
     return
   }
   if (!captchaId.value || !form.captchaCode.trim()) {
-    ElMessage.warning('请先输入图片验证码')
+    ElMessage.warning('请先输入验证码')
     return
   }
 
@@ -129,7 +129,7 @@ async function sendCode(): Promise<void> {
     challengeId.value = challenge.challenge_id
     form.emailCode = ''
     startCountdown()
-    ElMessage.success('请求已受理，请稍后查收；若该邮箱可用于登录，请填写收到的邮件验证码')
+    ElMessage.success('如果该邮箱已注册，验证码会发送到邮箱，请查收')
   } catch (error) {
     challengeId.value = ''
     ElMessage.error(getApiErrorMessage(error))
@@ -170,11 +170,11 @@ async function submit(): Promise<void> {
   }
 
   if (mode.value === 'password' && !captchaId.value) {
-    ElMessage.warning('图片验证码尚未加载，请刷新后重试')
+    ElMessage.warning('验证码尚未加载，请刷新后重试')
     return
   }
   if (mode.value === 'email' && !challengeId.value) {
-    ElMessage.warning('请先获取邮件验证码')
+    ElMessage.warning('请先获取邮箱验证码')
     return
   }
 
@@ -225,7 +225,7 @@ onMounted(() => {
   } else if (route.query.reset === '1') {
     notice.value = '密码已重置，请使用新密码登录。'
   } else if (route.query.reason === 'expired') {
-    notice.value = '当前会话已失效，请重新登录。'
+    notice.value = '登录已过期，请重新登录。'
   }
 })
 
@@ -238,9 +238,9 @@ onBeforeUnmount(() => {
 
 <template>
   <AuthLayout
-    eyebrow="Welcome back"
-    title="登录平台"
-    subtitle="选择账号密码或邮箱验证码，安全进入你的协作空间。"
+    eyebrow="欢迎回来"
+    title="登录"
+    subtitle="使用账号密码或邮箱验证码登录，继续查看你的队伍、作品和赛事安排。"
   >
     <div class="mode-switch" role="tablist" aria-label="登录方式">
       <button
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
           <el-input
             v-model="form.username"
             autocomplete="username"
-            placeholder="请输入学号或管理员账号"
+            placeholder="请输入账号"
           />
         </el-form-item>
         <el-form-item label="密码" prop="password">
@@ -299,12 +299,12 @@ onBeforeUnmount(() => {
             v-model="form.email"
             autocomplete="email"
             :disabled="Boolean(challengeId)"
-            placeholder="name@example.edu"
+            placeholder="请输入注册邮箱"
           />
         </el-form-item>
       </template>
 
-      <el-form-item v-if="mode === 'password' || !challengeId" label="图片验证码" prop="captchaCode">
+      <el-form-item v-if="mode === 'password' || !challengeId" label="验证码" prop="captchaCode">
         <CaptchaField
           ref="captchaRef"
           v-model="form.captchaCode"
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
             maxlength="6"
             inputmode="numeric"
             autocomplete="one-time-code"
-            placeholder="6 位邮件验证码"
+            placeholder="请输入 6 位验证码"
             @keyup.enter="challengeId && submit()"
           />
           <el-button
@@ -329,14 +329,14 @@ onBeforeUnmount(() => {
             :disabled="resendSeconds > 0"
             @click="sendCode"
           >
-            {{ resendSeconds > 0 ? `${resendSeconds}s 后发送` : '发送验证码' }}
+            {{ resendSeconds > 0 ? `${resendSeconds} 秒后重试` : '获取验证码' }}
           </el-button>
           <el-button
             v-else
             :disabled="resendSeconds > 0"
             @click="prepareResend"
           >
-            {{ resendSeconds > 0 ? `${resendSeconds}s 后重发` : '重新获取' }}
+            {{ resendSeconds > 0 ? `${resendSeconds} 秒后重试` : '重新获取' }}
           </el-button>
         </div>
       </template>

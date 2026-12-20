@@ -143,6 +143,7 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-foundati
 mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-permissions-seed.sql
 mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-sys-oper-log-result-int-and-index.sql
 mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-operation-log-permission-seed.sql
+mysql -uroot -proot123 contest_db < docs/sql/2026-12-19-remove-unused-placeholder-tables.sql
 ```
 
 > 若旧库 `sys_user` 仍保存明文 `email` 且存在旧索引 `uk_sys_user_email`，还必须在停止写入后执行 `docs/sql/2026-12-19-sys-user-email-encryption.sql`，并运行上文的 Java 迁移命令 `encrypt`、`verify`；迁移和校验未通过前不要启动新版后端。
@@ -150,6 +151,8 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-operation-log-permission
 > 若旧库已经存在 `team` 数据，`2026-11-24-team-registration-foundation.sql` 会因非空断言失败。此时改用 `docs/sql/2026-11-29-team-registration-existing-data.sql` 完成带老数据的迁移，再执行报名组织权限种子。
 
 > `2026-12-16-sys-oper-log-result-int-and-index.sql` 只用于尚未包含该变更的旧库。新库已经由 `2026-11-08-contest-db-base.sql` 直接创建 `INT` 字段和日志查询索引，不要再次执行旧库迁移。两份 `2026-12-16` SQL 均可重复执行，但旧库升级时仍应先备份并在隔离测试库演练。
+
+> 新库使用的 `2026-11-08-contest-db-base.sql` 已不再创建 `ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal` 4 张未使用占位表。只有由旧版基础脚本创建、仍保留这 4 张表的旧库才需要执行 `2026-12-19-remove-unused-placeholder-tables.sql`；脚本仅在 4 张表全部为空时删除，任一张非空都会中止，并且不会删除历史兼容表 `team_registration_attachment`。
 
 数据库名称由命令中的 `contest_db` 参数选择。不要把整套历史增量重复应用到由当前 `2026-11-08-contest-db-base.sql` 新建的数据库。
 

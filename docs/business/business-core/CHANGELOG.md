@@ -1,11 +1,21 @@
 # 业务核心公共契约变更记录
 
-## 2026-12-19 - AI 助手接口编号顺延与合并整改
+## 2026-12-20 - AI 规则与报名助手契约（1.15.0：接口 103→107，有效表 36）
 
-- 与 develop 合并后 EP-125、EP-126 已分别用于教师工作届次和学生个人队伍汇总，AI 规则与报名助手四个接口顺延为 EP-127～EP-128（SSE 问答、回答反馈、可用性检查、调用明细只读），路径、权限与数据范围不变。
-- OpenAPI 与接口汇总升级至 `1.14.0`，接口数量 `111`（107 + 4），数据库有效表 `36`（31 + AI 5 张）；清理 `openapi-v1.json`、`接口汇总.md`、`scripts/current-contract-baseline.mjs` 的合并冲突标记，JSON 可解析、契约基线脚本可运行。
-- 复审两点：清理任务 `@Scheduled` 固定 `Asia/Shanghai`；并发许可预算 `<=0` 直接失败，不再抢占刚释放的许可。
-- G2 60 条真实模型评测修复后 `59/60`，残留 C02（DB 段缺名词级语义校验）；G3 20 条快照与空白 rubric 就绪，待第二标注者独立标注后计算 κ；`AI_ENABLED` 保持默认 `false`。
+- 新增 EP-125 `POST /ai/chat`（SSE 问答）、EP-126 `POST /ai/messages/{id}/feedback`、EP-127 `GET /ai/health`、EP-128 `GET /ai/traces/{traceId}`；登记 `ai:trace:read` 权限，v1 仅授予 `ADMIN`。
+- 与 develop 的 1.14.0（清理 EP-006、EP-042、EP-043、EP-044，接口 107→103）合并后：接口数量 `107`（103 + AI 4），数据库有效表 `36`（31 + AI 5 张）；`openapi-v1.json`、`接口汇总.md`、`scripts/current-contract-baseline.mjs` 冲突标记清零，JSON 可解析、`validate-business-core` 通过。
+- 资格结论由后端 `checkCanRegister` 生成；`getEditionBrief` 由模型通过真实 `tool_calls` 调用一次并记录 trace；请求与 verdict 字段统一 snake_case。
+- 时间可读化：`UserTimeText` 把 facts 与正文统一为「2027年1月15日 23:59」，`AI_PROMPT_VERSION=v3`；C02 由「DB 段名词守卫 + 问题前提守卫」关闭，G2 终轮 60/60。
+- G3 双人独立标注：首轮 κ=0.72（N=40）→ 补 `06` 判定口径 v2 后终轮 κ=1.00（N=41）；`AI_ENABLED` 保持默认 `false`。
+
+## 2026-12-19 - 清理未使用占位表与未实现接口
+
+- 逐项核对后端实体、Mapper、Service、Controller、前端调用、测试和接口契约，确认 `ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal` 4 张初始领域占位表没有被当前项目使用；本机 `contest_db` 中这 4 张表也均为 0 行。
+- 从 `docs/sql/2026-11-08-contest-db-base.sql` 删除上述 4 张表，新增 `docs/sql/2026-12-19-remove-unused-placeholder-tables.sql`：仅当 4 张表全部为空时删除，任一张非空即以 SQLSTATE `45000` 中止并保留全部数据，脚本可重复执行。
+- 历史兼容表 `team_registration_attachment` 不纳入清理；`docs/api/openapi-v1.json` 与接口汇总继续保留其历史兼容边界说明。
+- 从当前 OpenAPI 与接口汇总删除没有 Controller 和调用方的 EP-006 `POST /users`、EP-042 `GET /submissions/{submission_id}/prechecks`、EP-043 `POST /submissions/{submission_id}/prechecks`、EP-044 `GET /prechecks/{precheck_id}`；历史归档不改。
+- OpenAPI 与接口汇总升级到 `1.14.0`，当前接口数由 107 调整为 103；有效表口径仍为 31，因为本次清理的 4 张表原本不属于有效表计数。
+- 增加契约静态校验，确保基础 SQL 不再创建 4 张占位表、旧库清理脚本包含空表保护、当前 OpenAPI 和接口汇总不再列出 4 个未实现接口。
 
 ## 2026-12-19 - 学生端队伍、报名与作品工作区体验整改
 

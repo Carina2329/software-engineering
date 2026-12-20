@@ -1,12 +1,12 @@
 # 数据持久化与数据库设计说明（指标 11 / 指标 9 核查）
 
-> 依据：`docs/sql/` 下 42 个迁移脚本、`backend/src/main/java/com/campus/contest` 下的实体与 Mapper 接口。
+> 依据：`docs/sql/` 下的迁移与种子脚本、`backend/src/main/java/com/campus/contest` 下的实体与 Mapper 接口。
 > 本文区分两种表数量口径：
-> - **OpenAPI 有效表数量**：`openapi-v1.json` 的 `x-database-tables`。阶段 7 cleanup 前为 32，删除旧 `edition_work_policy` 及其实体后为 31；AI 规则与报名助手新增 5 张表后当前为 **36**。
-> - **MySQL 物理表数量**：必须查询目标库的 `information_schema.tables`。2026-12-19 在独立 MySQL 8 测试库 `contest_stage7_cleanup_it_20261219` 实测：cleanup 前 38 张，cleanup 成功后 **37 张**；该结果只代表此次核对的隔离库，不按旧文档或脚本数量推算其他环境。
+> - **OpenAPI 有效表数量**：`openapi-v1.json` 的 `x-database-tables`。阶段 7 cleanup 前为 32，删除旧 `edition_work_policy` 及其实体后为 **31**；2026-12-19 移除的 4 张未使用占位表原本不计入该口径，因此仍为 31；AI 规则与报名助手新增 5 张表后当前为 **36**。
+> - **MySQL 物理表数量**：必须查询目标库的 `information_schema.tables`。2026-12-19 在独立 MySQL 8 测试库 `contest_stage7_cleanup_it_20261219` 实测：cleanup 前 38 张，cleanup 成功后 **37 张**；随后执行 `2026-12-19-remove-unused-placeholder-tables.sql` 删除 4 张空占位表后为 **33 张**；再执行 `2026-12-16-ai-assistant-foundation.sql` 新增 AI 助手 5 张表后为 **38 张**。该结果只代表此次核对的隔离库，不按旧文档或脚本数量推算其他环境。
 > 适用对象：答辩/验收时解释“项目搭建与数据持久化”指标 9、11、12 的数据库设计；本文只做设计与核查说明，不替代迁移脚本。
 
-## 1. 整体表清单（cleanup 后隔离库实测 37 张物理表，按业务域分组）
+## 1. 整体表清单（2026-12-19 占位表清理后 33 张，加 AI 助手 5 张共 38 张物理表，按业务域分组）
 
 > 说明：`deleted` 列表示表是否带逻辑删除字段；“快照/冗余/索引/外键”只列代表性设计，完整定义以 `docs/sql/` 为准。
 
@@ -66,16 +66,26 @@
 | --- | --- | --- |
 | `sys_oper_log` | 操作审计日志（登录、RBAC、档案修改、赛道变更、评审排名导出、文件访问等） | 逻辑删除；`result` 整型结果码（`2026-12-16-sys-oper-log-result-int-and-index.sql` 调整）；按模块/操作人/时间建立查询索引；导出审计与业务写在同一事务中（失败回滚不留成功日志） |
 
-### 1.6 AI / 知识库与结果发布（4 张，初始设计的后续预留表）
+### 1.6 AI 规则与报名助手（5 张）
 
-这 4 张表来自初始建表脚本的领域模型，当前迭代未实现对应模块、无实体与 Mapper 引用；属于后续功能预留，不应表述为“当前已在用”。
-
-| 表 | 职责 | 代表性设计 / 现状 |
+| 表 | 职责 | 代表性设计 |
 | --- | --- | --- |
-| `ai_precheck` | 作品 AI 预检主记录（预留） | 逻辑删除；当前无实体与代码引用 |
-| `ai_precheck_report` | AI 预检报告（预留） | 逻辑删除；当前无实体与代码引用 |
-| `result_publication` | 结果发布记录（预留） | 逻辑删除；当前评审排名导出走 `publish_start` + 审计，不依赖该表 |
-| `appeal` | 申诉记录（预留） | 逻辑删除；当前无实体与代码引用 |
+| `knowledge_doc` | 知识库文档元数据（标题、版本、状态、生效窗口、scope） | 版本化发布：`DRAFT/READY/PUBLISHED/ARCHIVED`，切别名成功后才置 `PUBLISHED`；逻辑删除 |
+| `knowledge_chunk` | 文档切片（正文、章节路径、向量、归属 doc） | 只检索 `PUBLISHED` 且在生效窗口内的 chunk；staging 索引在切换前不可检索 |
+| `ai_message` | 会话消息（问题与回答、引用、事实快照、`trace_id`） | 用户原文落库前脱敏手机号/邮箱/长数字；30 天保留期，每日 03:30（Asia/Shanghai）清理 |
+| `ai_call_log` | 单次调用观测（模型、token、首字节/总耗时、工具与检索摘要、守卫结果、状态、错误码） | 不存 prompt 与回答原文；90 天保留期；是 EP-128 调用明细的唯一只读来源 |
+| `ai_feedback` | 回答反馈（`UP`/`DOWN` + 原因） | 关联 `ai_message` 的 `ASSISTANT` 消息，重复提交更新原记录 |
+
+### 1.7 已移除的未使用占位表
+
+2026-12-19 对当前后端、前端、测试、接口和权限引用进行复核，确认以下 4 张初始领域占位表没有实体、Mapper、Service、Controller 或实际调用：
+
+- `ai_precheck`
+- `ai_precheck_report`
+- `result_publication`
+- `appeal`
+
+新库建表脚本 `2026-11-08-contest-db-base.sql` 已不再创建这 4 张表；已有旧库使用 `2026-12-19-remove-unused-placeholder-tables.sql` 清理。迁移先确认 4 张表全部为空，再删除表；任一张非空都会以 SQLSTATE `45000` 中止。历史兼容表 `team_registration_attachment` 不在清理范围内。
 
 ## 2. 代表性持久化设计
 
@@ -127,7 +137,7 @@ cleanup 是旧模型兼容窗口的终点。`backfill`、旧 URL 校验和阶段
 
 ### 3.1 `@TableLogic` 覆盖情况
 
-- 业务表共 32 张含 `deleted` 列；对应实体中 25 个标记 `@TableLogic`（如 `ContestTrackDO`、`ContestTopicDO`、`SysUserDO`、`SysRoleDO`、`TeamRegistrationDO`、`WorkSubmissionDO` 等；4 张预留表暂无实体）。
+- 占位表清理后，业务表共 28 张含 `deleted` 列；对应实体中 25 个标记 `@TableLogic`（如 `ContestTrackDO`、`ContestTopicDO`、`SysUserDO`、`SysRoleDO`、`TeamRegistrationDO`、`WorkSubmissionDO` 等）。
 - 3 个实体有 `deleted` 字段但**故意不加 `@TableLogic`**：`FileDO`、`UploadTaskDO`、`FileChunkDO`。原因：上传/文件生命周期需要显式把 `deleted` 置 1、筛选时显式判断 `deleted == 0`（`FileServiceImpl`、`UploadServiceImpl`、`FileAccessGuardImpl` 均已显式处理），且 `file` 的秒传查询需要按 `deleted = 0` 精确控制；不加 `@TableLogic` 保持现有显式语义，不批量修改。
 - `ScopeGrantDO` 是 `sys_user_role` 的只读查询投影（不是独立表实体），无 `@TableLogic` 属预期。
 - `sys_role_menu`、`work_file`、`team_registration_attachment`、`edition_work_config`、`work_content_lock` 表本身无 `deleted` 列，物理维护；旧 `edition_work_policy` 已在阶段 7 cleanup 删除。
@@ -159,9 +169,9 @@ cleanup 是旧模型兼容窗口的终点。`backfill`、旧 URL 校验和阶段
 
 思路：以数据库实际元数据为基准，与后端代码/SQL 中的表名引用交叉比对，而不是只看建表脚本。
 
-> **口径说明（答辩注意）**：本项目**不能表述为“所有表当前都有代码引用”或“项目完全没有无用表”**。阶段 7 cleanup 后隔离库实测的 37 张物理表中，仍有 5 张在当前后端代码中没有实体/Mapper 引用：4 张初始设计预留表、1 张已建但业务流程尚未接入的关系表。AI 助手新增 5 张表后，OpenAPI 有效表为 36 张（cleanup 后 31 + AI 5 张），这是契约元数据口径；与物理表 37 张、`@TableName` 命中的表数不可混用。
+> **口径说明（答辩注意）**：2026-12-19 清理后仍有 1 张历史兼容表 `team_registration_attachment` 当前没有业务流程写入，因此不能表述为“所有物理表都在当前业务中活跃”。清理后的 33 张物理表加 AI 助手 5 张共 **38 张**，其中 37 张能在当前代码中找到实体或 Mapper 引用；4 张未使用占位表已从当前建表和旧库清理脚本中移除。OpenAPI 有效表为 36 张（31 + AI 5），这是契约元数据口径；与物理表 38 张、`@TableName` 命中的表数不可混用。
 
-1. **从数据库导出表清单**（阶段 7 cleanup 后隔离库实测 37 张；其他环境以该库实时查询为准）：
+1. **从数据库导出表清单**（阶段 7 与占位表清理后为 33 张，AI 助手 5 张接入后为 38 张；其他环境以该库实时查询为准）：
 
    ```sql
    SELECT table_name
@@ -171,8 +181,8 @@ cleanup 是旧模型兼容窗口的终点。`backfill`、旧 URL 校验和阶段
     ORDER BY table_name;
    ```
 
-2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，阶段 7 清理后命中 32 个表名（含 `sys_user_role` 的只读投影）；AI 助手新增 5 张表后当前 OpenAPI `x-database-tables` 为 36（cleanup 后 31 + AI 助手 5 张）。再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表。
-3. **反向核对未命中表**：对“有建表、当前无实体/Mapper 引用”的表逐个人工分类，当前共 5 张，分为两类：
-   - **初始设计的后续预留表（4 张）**：`ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal`。它们来自 `2026-11-08-contest-db-base.sql` 的初始领域设计，分别对应 AI 预检、预检报告、结果发布、申诉等后续迭代功能；当前迭代未实现对应后端模块（评审排名导出的发布动作只使用 `contest_edition.publish_start` 与 `sys_oper_log`，不经过 `result_publication`）。答辩时应表述为“按初始领域模型预留、后续迭代接入”，而不是“当前已使用”。
-   - **已建但当前业务流程未接入的关系表（1 张）**：`team_registration_attachment` 是报名记录与附件文件的关联表，已随初始脚本创建，但当前报名材料实际通过作品文件链路（`work_file`/`file`）维护，报名流程未写入该表。它属于“表结构先行、代码尚未接入”的关系表，与上面 4 张功能预留表性质不同；本次不删表、不改 SQL，仅记录为已知差异，后续要么在报名附件功能中接入，要么在确认无数据依赖后再评估清理。
+2. **与实体对照**：扫描 `backend/src/main/java` 中 `@TableName("...")`，阶段 7 清理后命中 32 个表名（含 `sys_user_role` 的只读投影），AI 助手 5 张表接入后为 **37 个**；OpenAPI `x-database-tables` 为 36（31 + AI 5）。再扫描 Mapper 注解 SQL / `LambdaQueryWrapper` 中出现的表名，确认没有实体覆盖的表。
+3. **反向核对未命中表**：对“有建表、当前无实体/Mapper 引用”的表逐个人工分类，清理后仅剩 1 张：
+   - **历史兼容关系表（1 张）**：`team_registration_attachment` 是报名记录与附件文件的关联表，当前报名材料实际通过作品文件链路（`work_file`/`file`）维护，报名流程未写入该表。它仍被当前契约标记为历史兼容保留，不纳入本次占位表清理；后续要么在报名附件功能中接入，要么在单独确认历史兼容边界后再评估删除。
+   - **已清理占位表（4 张）**：`ai_precheck`、`ai_precheck_report`、`result_publication`、`appeal` 已确认无代码和业务调用；新库不再创建，旧库仅在 4 张表全部为空时由 `2026-12-19-remove-unused-placeholder-tables.sql` 删除。
 4. **对表内字段/索引做同样核对**：用 `information_schema.columns` 对比实体字段，用 `SHOW INDEX FROM <table>` 对比建表脚本，确保迁移脚本确实落到库（特别是生成列唯一索引、CHECK 约束、外键）。

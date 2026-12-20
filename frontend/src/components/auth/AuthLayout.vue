@@ -18,37 +18,38 @@ defineProps<{
       </div>
 
       <div class="story-copy">
-        <p class="story-kicker">SECURE ACCESS / 可信入口</p>
-        <h1>让每一次参赛，<br />都从可信身份开始。</h1>
+        <p class="story-kicker">学科竞赛协作平台</p>
+        <h1>从报名到评审，<br />都在这里完成。</h1>
         <p class="story-lead">
-          统一身份认证、细粒度权限与完整的会话保护，为团队协作和竞赛数据建立清晰的信任边界。
+          学生可以查找赛事、组队报名并提交作品；<br />
+          教师和管理员可以处理报名确认、评审与管理事务。
         </p>
       </div>
 
       <div class="trust-points">
         <div>
           <span>01</span>
-          <p><strong>短期凭证</strong>访问令牌仅驻留内存</p>
+          <p><strong>查找赛事</strong>查看开放中的竞赛、届次和报名时间</p>
         </div>
         <div>
           <span>02</span>
-          <p><strong>无感续期</strong>安全 Cookie 自动恢复会话</p>
+          <p><strong>报名与作品</strong>完成组队报名、材料上传与作品提交</p>
         </div>
         <div>
           <span>03</span>
-          <p><strong>权限可见</strong>角色与能力始终有迹可循</p>
+          <p><strong>评审与管理</strong>教师、评委和管理员按职责处理</p>
         </div>
       </div>
     </section>
 
     <section class="auth-panel">
       <div class="panel-card">
-        <p class="eyebrow">{{ eyebrow || '身份认证' }}</p>
+        <p class="eyebrow">{{ eyebrow || '账号服务' }}</p>
         <h2>{{ title }}</h2>
         <p class="subtitle">{{ subtitle }}</p>
         <slot />
       </div>
-      <p class="panel-footnote">Campus Contest · Identity & Access</p>
+      <p class="panel-footnote">Campus Contest · 学科竞赛协作平台</p>
     </section>
   </main>
 </template>

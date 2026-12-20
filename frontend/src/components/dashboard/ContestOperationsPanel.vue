@@ -24,10 +24,10 @@ const levelRows = computed(() =>
   <section class="operation-panel">
     <header class="panel-heading">
       <div>
-        <span class="eyebrow">CONTEST OPERATIONS</span>
+        <span class="eyebrow">赛事概况</span>
         <h2>赛事运行摘要</h2>
       </div>
-      <span class="panel-meta">全部未删除届次（包含草稿）</span>
+      <span class="panel-meta">全部届次（含草稿）</span>
     </header>
 
     <div class="operation-summary">
