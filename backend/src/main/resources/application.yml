@@ -68,10 +68,14 @@ server:
 
 logging:
   file:
+    # Logback 的 springProperty 会读取 logging.file.path，将 application/error/operation 日志写入该目录。
+    # 默认相对路径 logs 由进程工作目录决定；容器部署通过 LOG_PATH 统一指向可持久化日志目录。
     path: ${LOG_PATH:logs}
 
 app:
   trace:
+    # 默认不信任客户端追踪头；只有应用部署在已强制覆盖 X-Request-ID/X-Real-IP 的可信代理后才应设为 true。
+    # 直连后端调试若开启会让客户端伪造 traceId/IP，污染审计与限流观测。
     trust-proxy-headers: ${APP_TRACE_TRUST_PROXY_HEADERS:false}
   mail:
     from: ${MAIL_FROM:no-reply@contest-agent-platform.local}

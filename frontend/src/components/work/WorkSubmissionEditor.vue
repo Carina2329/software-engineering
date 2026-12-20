@@ -30,9 +30,18 @@ import {
   workMaterialTypeLabel,
 } from './workMaterialCopy'
 
+/** 与后端 EP-046 大文件上限一致；前端先做提示，最终仍以后端校验为准。 */
 const MAX_FILE_BYTES = 5 * 1024 * 1024 * 1024
+/** 与 EP-041/后端材料约束一致，单个动态材料最多 20 个文件。 */
 const MAX_FILES_PER_MATERIAL = 20
 
+/**
+ * 作品编辑器的上传状态容器。
+ *
+ * uploadStates 是 Vue 可响应的展示快照，uploadSessions 保存真正的 FileUploadSession 实例，
+ * uploadUnsubscribers 保存每个会话的取消订阅函数。三者按 submission_material_id 隔离，
+ * 因此一个材料正在上传/暂停不会覆盖另一个材料的状态。
+ */
 const props = defineProps<{
   modelValue: WorkSubmissionForm
   submission: WorkSubmissionDetail
@@ -70,7 +79,9 @@ const materialError = ref('')
 const uploadStates = reactive<Record<string, FileUploadSessionSnapshot>>({})
 const uploadSessions = new Map<string, FileUploadSession>()
 const uploadUnsubscribers = new Map<string, () => void>()
+/** 当前正在把已上传 fileId 关联到草稿的材料 ID，用于显示保存中状态和阻止并发修改。 */
 const attachingMaterialId = ref<string | null>(null)
+/** 当前正在移除的文件 ID，仅用于按钮 loading，避免重复点击。 */
 const removingFileId = ref<string | null>(null)
 
 watch(() => props.modelValue, (value) => {
@@ -119,6 +130,7 @@ const operationBusy = computed(() =>
   || attachingMaterialId.value !== null
   || removingFileId.value !== null,
 )
+/** 任一上传或文件关联/移除进行中时锁定材料操作，防止同一草稿被并发修改。 */
 const controlsDisabled = computed(() =>
   props.readOnly || operationBusy.value,
 )
@@ -131,6 +143,7 @@ const fileOperationBusy = computed(() =>
 defineExpose({ validateForSave, validateForSubmit })
 
 onBeforeUnmount(() => {
+  // 离开页面前必须解除快照监听并暂停仍可暂停的会话；断点记录已持久化，下次可恢复。
   for (const unsubscribe of uploadUnsubscribers.values()) {
     unsubscribe()
   }
@@ -230,6 +243,12 @@ function validateMaterialUrl(material: SubmittedWorkMaterial, required: boolean)
   }
 }
 
+/**
+ * 上传前的前端快速校验。
+ *
+ * 只做低成本、立即反馈的检查：只读/忙碌、文件数、允许扩展名、大小；真正的 MIME、魔数和
+ * 跨用户内容冲突仍由后端校验，前端校验不能被当作安全边界。
+ */
 async function beforeUpload(material: SubmittedWorkMaterial, file: File): Promise<boolean> {
   if (props.readOnly || operationBusy.value) return false
   if (material.files.length >= MAX_FILES_PER_MATERIAL) {
@@ -260,6 +279,13 @@ async function beforeUpload(material: SubmittedWorkMaterial, file: File): Promis
   return true
 }
 
+/**
+ * el-upload 的自定义 http-request 入口。
+ *
+ * 小文件立即调用 EP-045；大文件为当前材料创建独立 FileUploadSession 并订阅快照。
+ * 调用 options.onSuccess({}) 只表示“上传流程已交给会话”，真正完成由 session 结果决定，
+ * 因此错误不会让浏览器原生文件列表误显示为成功。
+ */
 async function handleUpload(
   material: SubmittedWorkMaterial,
   options: UploadRequestOptions,
@@ -302,6 +328,7 @@ function uploadHandler(
   return (options) => handleUpload(material, options)
 }
 
+/** 小文件上传：沿用一条 multipart 请求，上传成功后立即把 file_id 绑定到当前材料。 */
 async function runSmallUpload(
   material: SubmittedWorkMaterial,
   file: File,
@@ -322,6 +349,12 @@ async function runSmallUpload(
   }
 }
 
+/**
+ * 运行或恢复一个上传会话。
+ *
+ * 会话成功后才把 fileId 关联到当前材料；PAUSED/CANCELLING/CANCELLED 不显示为错误，
+ * 其他异常保留可重试提示。关联失败时文件已上传，但必须明确提示草稿保存失败而不是重复上传。
+ */
 async function runSessionUpload(
   material: SubmittedWorkMaterial,
   session: FileUploadSession,
@@ -344,6 +377,12 @@ async function runSessionUpload(
   delete uploadStates[material.submission_material_id]
 }
 
+/**
+ * 把已上传 fileId 绑定到当前材料。
+ *
+ * 上传本身与业务关联是两个独立步骤：只有这里的保存请求成功，用户才会在草稿中看到附件；
+ * 失败时保留已生成的 fileId 不重复上传，提示用户稍后重试保存。
+ */
 async function attachUploadedFile(
   materialId: string,
   fileId: string,
@@ -364,10 +403,12 @@ async function attachUploadedFile(
   }
 }
 
+/** 暂停指定材料的上传会话；不会删除本地断点，页面可继续。 */
 function pauseUpload(materialId: string): void {
   uploadSessions.get(materialId)?.pause()
 }
 
+/** 恢复同一个会话并用已算好的 SHA-256 跳过摘要阶段。 */
 function resumeUpload(materialId: string): void {
   const session = uploadSessions.get(materialId)
   const material = materials.value.find(
@@ -378,6 +419,7 @@ function resumeUpload(materialId: string): void {
   void runSessionUpload(material, session)
 }
 
+/** 取消并清理会话；只有服务端取消和本地清理都成功后才移除页面状态。 */
 async function cancelUpload(materialId: string): Promise<void> {
   const session = uploadSessions.get(materialId)
   if (!session) return
@@ -391,12 +433,14 @@ async function cancelUpload(materialId: string): Promise<void> {
   }
 }
 
+/** 移除一个材料的会话订阅和实例；上传完成后调用，避免页面长期持有闭包。 */
 function cleanupUploadSession(materialId: string): void {
   uploadUnsubscribers.get(materialId)?.()
   uploadUnsubscribers.delete(materialId)
   uploadSessions.delete(materialId)
 }
 
+/** 只要材料正在准备、恢复、上传、合并或最终关联，按钮就显示 busy，防止重复选择文件。 */
 function uploadButtonLoading(materialId: string): boolean {
   if (attachingMaterialId.value === materialId) return true
   const status = uploadStates[materialId]?.status
@@ -479,6 +523,7 @@ function formatSize(size: number): string {
   return `${size} B`
 }
 
+/** 获取材料当前上传快照；没有活动会话时返回不可操作的空态对象。 */
 function materialUploadState(materialId: string): FileUploadSessionSnapshot {
   return uploadStates[materialId] ?? idleUploadState()
 }
@@ -734,6 +779,10 @@ function ensureMaterialUrlFields(): void {
               </div>
             </div>
 
+            <!--
+              自定义 http-request 不把文件列表交给 el-upload 维护；上传状态、暂停、恢复和取消
+              全部由当前材料对应的 FileUploadSession 管理。组件卸载时只暂停，不删除断点。
+            -->
             <el-upload
               v-if="!readOnly"
               :show-file-list="false"
@@ -752,6 +801,7 @@ function ensureMaterialUrlFields(): void {
                   : WORK_MATERIAL_COPY.uploadFile }}
               </el-button>
             </el-upload>
+            <!-- 同一快照驱动状态文案、进度条和三个操作按钮，并转发为会话方法调用。 -->
             <MaterialUploadStatus
               :state="materialUploadState(material.submission_material_id)"
               @pause="pauseUpload(material.submission_material_id)"
