@@ -121,14 +121,14 @@ onBeforeUnmount(() => {
   <section class="chart-panel">
     <header class="panel-heading">
       <div>
-        <span class="eyebrow">GEOGRAPHIC COVERAGE</span>
+        <span class="eyebrow">地区分布</span>
         <h2>省份学校分布</h2>
       </div>
-      <span class="panel-meta">按有效学校数排序</span>
+      <span class="panel-meta">按学校数量排序</span>
     </header>
     <div class="chart-body">
       <div ref="chartElement" class="chart-canvas"></div>
-      <div v-if="data.length === 0" class="empty-state">暂无有效学校数据</div>
+      <div v-if="data.length === 0" class="empty-state">暂无学校分布数据</div>
     </div>
   </section>
 </template>

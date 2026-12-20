@@ -16,10 +16,10 @@ defineEmits<{
   <header class="dashboard-header">
     <div class="title-block">
       <div class="brand-line">
-        <span class="brand-mark">AI</span>
-        <span>学科竞赛平台 · 数字大屏</span>
+        <span class="brand-mark">竞</span>
+        <span>学科竞赛平台</span>
       </div>
-      <h1>学科竞赛平台运行总览</h1>
+      <h1>平台运行总览</h1>
     </div>
     <div class="header-side page-actions">
       <el-button class="return-button page-nav-button" plain @click="$emit('return')">

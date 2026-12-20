@@ -17,10 +17,10 @@ const levelLabels: Record<ContestLevel, string> = {
   <section class="deadline-panel">
     <header class="panel-heading">
       <div>
-        <span class="eyebrow">NEXT DEADLINES</span>
+        <span class="eyebrow">近期截止</span>
         <h2>最近 7 天报名截止</h2>
       </div>
-      <span class="panel-meta">最多显示 5 条</span>
+      <span class="panel-meta">展示最近 5 项</span>
     </header>
 
     <div v-if="data.length > 0" class="deadline-list">

@@ -116,14 +116,14 @@ onBeforeUnmount(() => {
   <section class="chart-panel">
     <header class="panel-heading">
       <div>
-        <span class="eyebrow">AUDIENCE MIX</span>
+        <span class="eyebrow">用户构成</span>
         <h2>用户角色构成</h2>
       </div>
-      <span class="panel-meta">按有效角色授权统计</span>
+      <span class="panel-meta">按角色统计</span>
     </header>
     <div class="chart-body">
       <div ref="chartElement" class="chart-canvas"></div>
-      <div v-if="data.length === 0" class="empty-state">暂无有效角色数据</div>
+      <div v-if="data.length === 0" class="empty-state">暂无用户角色数据</div>
     </div>
   </section>
 </template>
