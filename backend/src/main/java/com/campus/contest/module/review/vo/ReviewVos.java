@@ -5,6 +5,25 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+/**
+ * 评审模块（review）的响应 VO 集合。
+ *
+ * <p><b>【结构注释】</b></p>
+ * <ul>
+ *   <li>封装方式：用一个 final 工具类集中存放所有 record 类型的响应对象，无业务逻辑。</li>
+ *   <li>分组：评分维度 Rubric 系列、评审指派 Assignment、AvailableReviewer 与 Cancel 系列、盲评提交 Blind、Score 与 ReviewSubmitVO、
+ *       进度 SubmissionProgress 与 ReviewProgressPageVO、<b>评审成绩排名 ReviewRankingItemVO 与 ReviewRankingVO</b>（EP-120/EP-121，本任务范围）。</li>
+ *   <li>字段命名：Java 侧驼峰，通过 {@code @JsonProperty} 映射为 snake_case，与 OpenAPI 契约一致。</li>
+ * </ul>
+ *
+ * <p><b>【功能实现说明（排名部分）】</b></p>
+ * <ul>
+ *   <li>{@link ReviewRankingItemVO} 对应排名列表的一行：名次、作品 ID、学校名、队伍名、成员姓名列表、平均分（字符串，固定 2 位小数）；</li>
+ *   <li>{@link ReviewRankingVO} 是接口响应主体：items（按名次排列）、completedCount（全部已完成评审的作品数）、
+ *       exportCount（本次返回/导出的条数，受 top_n 限制）；</li>
+ *   <li>由 ReviewRankingServiceImpl 组装，ReviewRankingExcelService 把 items 写成 Excel 行。</li>
+ * </ul>
+ */
 public final class ReviewVos {
     private ReviewVos() {}
 
@@ -172,6 +191,7 @@ public final class ReviewVos {
             @JsonProperty("has_more") boolean hasMore
     ) {}
 
+    /** 排名条目：名次、作品 ID、学校名、队伍名、成员姓名列表、最终平均分（2 位小数字符串）。 */
     public record ReviewRankingItemVO(
             @JsonProperty("rank_no") int rankNo,
             @JsonProperty("submission_id") String submissionId,
@@ -181,6 +201,7 @@ public final class ReviewVos {
             @JsonProperty("average_score") String averageScore
     ) {}
 
+    /** 评审成绩排名响应：按名次排列的条目、已完成评审作品总数、本次返回/导出条数（受 top_n 限制）。 */
     public record ReviewRankingVO(
             List<ReviewRankingItemVO> items,
             @JsonProperty("completed_count") long completedCount,
