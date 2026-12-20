@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="31" failures="0" errors="0" time="0.0729495">
+    <testsuite name="tests/payloadCrypto.test.ts" timestamp="2026-12-20T12:53:24.153Z" hostname="test-host" tests="3" failures="0" errors="0" skipped="0" time="0.0142269">
+        <testcase classname="tests/payloadCrypto.test.ts" name="team payload field encryption &gt; encrypts with a random 12-byte IV and decrypts with AES-GCM" time="0.0111333">
+        </testcase>
+        <testcase classname="tests/payloadCrypto.test.ts" name="team payload field encryption &gt; rejects keys that do not decode to 32 bytes" time="0.0008487">
+        </testcase>
+        <testcase classname="tests/payloadCrypto.test.ts" name="team payload field encryption &gt; encrypts every TeamMemberInput.student_no through the team update function" time="0.0010316">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/upload/fileUploadCoordinator.test.ts" timestamp="2026-12-20T12:53:24.155Z" hostname="test-host" tests="13" failures="0" errors="0" skipped="0" time="0.0328842">
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; preserves user-facing progress state messages through the shared error mapper" time="0.0016846">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; persists INIT_PENDING before initialization and uploads only missing chunks" time="0.0072204">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; reuses the original initialization key after a lost initialization response" time="0.0019308">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; revalidates a locally completed file before trusting its old file id" time="0.0023053">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; does not reuse an INIT_PENDING key when the selected file fingerprint changed" time="0.0014748">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; discards a FAILED task and starts with a new idempotency key" time="0.0023059">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; cancels the persisted backend task and clears the local checkpoint" time="0.0004119">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; does not clear the checkpoint when cancellation races with merging" time="0.0008588">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; rebuilds a task after a 404 without replaying the old initialization key" time="0.0024295">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; keeps the merge key after a lost merge response and polls until completion" time="0.002309">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; refreshes progress and retries with the same merge key after upload-state-changed" time="0.0026597">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; reuploads only merge retryChunks and keeps the same merge key" time="0.0020418">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadCoordinator.test.ts" name="FileUploadCoordinator &gt; keeps the checkpoint when paused and continues the same task on the next attempt" time="0.003704">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/upload/fileUploadSession.test.ts" timestamp="2026-12-20T12:53:24.159Z" hostname="test-host" tests="4" failures="0" errors="0" skipped="0" time="0.0059359">
+        <testcase classname="tests/upload/fileUploadSession.test.ts" name="FileUploadSession &gt; pauses without losing the digest and resumes without rehashing" time="0.0028746">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadSession.test.ts" name="FileUploadSession &gt; aborts active work, calls backend cancellation and clears the session" time="0.0008471">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadSession.test.ts" name="FileUploadSession &gt; does not allow cancellation after merge processing has started" time="0.0003307">
+        </testcase>
+        <testcase classname="tests/upload/fileUploadSession.test.ts" name="FileUploadSession &gt; keeps a failed cancellation resumable when the backend still rejects it" time="0.0003424">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/upload/incrementalSha256.test.ts" timestamp="2026-12-20T12:53:24.160Z" hostname="test-host" tests="4" failures="0" errors="0" skipped="0" time="0.0102287">
+        <testcase classname="tests/upload/incrementalSha256.test.ts" name="incrementalSha256 &gt; matches the standard SHA-256 vector while reading incrementally" time="0.0041851">
+        </testcase>
+        <testcase classname="tests/upload/incrementalSha256.test.ts" name="incrementalSha256 &gt; rejects with an upload abort error before reading an aborted file" time="0.0008938">
+        </testcase>
+        <testcase classname="tests/upload/incrementalSha256.test.ts" name="hashFileInWorker &gt; terminates the worker after completion and returns its digest" time="0.0036817">
+        </testcase>
+        <testcase classname="tests/upload/incrementalSha256.test.ts" name="hashFileInWorker &gt; terminates the worker when the file selection is replaced or cancelled" time="0.0003394">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/upload/uploadResumeStore.test.ts" timestamp="2026-12-20T12:53:24.162Z" hostname="test-host" tests="4" failures="0" errors="0" skipped="0" time="0.0062611">
+        <testcase classname="tests/upload/uploadResumeStore.test.ts" name="UploadResumeStore &gt; isolates checkpoints by user and SHA-256" time="0.0036786">
+        </testcase>
+        <testcase classname="tests/upload/uploadResumeStore.test.ts" name="UploadResumeStore &gt; removes malformed records instead of trusting local storage" time="0.0007305">
+        </testcase>
+        <testcase classname="tests/upload/uploadResumeStore.test.ts" name="UploadResumeStore &gt; removes checkpoints beyond the backend idempotency retention window" time="0.0003884">
+        </testcase>
+        <testcase classname="tests/upload/uploadResumeStore.test.ts" name="UploadResumeStore &gt; shares an in-memory fallback when browser storage rejects writes" time="0.0002019">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/workspaceRole.test.ts" timestamp="2026-12-20T12:53:24.163Z" hostname="test-host" tests="3" failures="0" errors="0" skipped="0" time="0.0034127">
+        <testcase classname="tests/workspaceRole.test.ts" name="multi-role workspace navigation &gt; keeps teacher layout while showing both role labels" time="0.0017293">
+        </testcase>
+        <testcase classname="tests/workspaceRole.test.ts" name="multi-role workspace navigation &gt; shows reviewer tasks for a teacher who is also a reviewer" time="0.0003751">
+        </testcase>
+        <testcase classname="tests/workspaceRole.test.ts" name="multi-role workspace navigation &gt; does not add a duplicate reviewer inbox for an admin" time="0.0001988">
+        </testcase>
+    </testsuite>
+</testsuites>
