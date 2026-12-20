@@ -10,7 +10,7 @@
 | --- | --- |
 | G1 | 本机后端接**托管** `Qwen/Qwen3-8B` 的真实链路已跑通（2 段 SSE + trace + 越权对照）；**不是**自托管 `Qwen3-8B-AWQ` 最终验收 |
 | G2 | 修复前 56/60 → 57/60 → 59/60 → **最终 60/60**（C02 由「DB 段名词守卫 + 问题前提守卫」关闭）；四轮报告与日志全部保留，失败轮次不删不改 |
-| G3 | 已按修复后代码（`AI_PROMPT_VERSION=v3`）重新采集 20 条快照（14 OK / 5 REFUSED / 1 DEGRADED），B 份 20 行空白表随 `g3-handoff/v3-标注包/` 交付独立 Rater-B；**两份评分回齐后计算 κ**，旧 v2 快照作废 |
+| G3 | 基于修复后代码（`AI_PROMPT_VERSION=v3`）的 20 条快照（15 OK / 4 REFUSED / 1 DEGRADED），A（何筱萍）与 B（组长）各自独立标注：首轮 **κ=0.72**（N=40），补 `06` v2 判定基准后复核 2 条 `scope_ok` 分歧并补填 2 格，终轮 **κ=1.00**（N=41）；两轮并存披露，旧 v2 快照作废 |
 | 测试 | 后端全量 `mvn -B test`：**1097 run / 0 fail / 0 error / 111 skipped**（`BUILD SUCCESS`） |
 
 完整叙述、失败归因与降级路径见同目录 `G1-G3证据汇总-2026-12-19.md`（本目录即证据唯一存放位置，随代码一起提交）。
@@ -66,21 +66,24 @@
 
 **抖动记录**：E11「报名截止后还能补报吗」在 G2 终轮通过，G3 v3 快照同题仍 `DEGRADED`——模型给出与 verdict 冲突的正向结论被整段剔除后只剩兜底句（见 `g3-answers-qwen3-8b-v3.md`）。
 
-### G3：人工引用 rubric（未标注）
+### G3：人工引用 rubric（双人标注已完成，κ 0.72 → 1.00）
 
 | 文件 | 说明 |
 | --- | --- |
-| `g3-answers-qwen3-8b-v3.md` | **v3 快照（当前有效）**：20 条答案（14 OK / 5 REFUSED / 1 DEGRADED），含 R01 可读时间「2027年1月15日 23:59」与 C02 的 `PREMISE_UNSUPPORTED` 拒答；只含问题、回答、`finish_reason`、`guard`，**不含评分** |
+| `g3-answers-qwen3-8b-v3.md` | **v3 快照（当前有效）**：20 条答案（15 OK / 4 REFUSED / 1 DEGRADED），含 R01 可读时间「2027年1月15日 23:59」与 C02 的 `PREMISE_UNSUPPORTED` 拒答；只含问题、回答、`finish_reason`、`guard`，**不含评分** |
 | `g3-answers-qwen3-8b.md` | v2 快照（历史，已作废，仅留档对比） |
-| `g3-rubric-sheet.csv` | 20 case × 2 rater = 40 行空白评分表 |
+| `g3-rubric-merged-v3-2026-12-20.csv` | 首轮 40 行（A=何筱萍、B=组长），未改一格 |
+| `g3-rubric-merged-v3-round2.csv` | 第 2 轮覆盖 5 格后的 40 行（终轮计算输入） |
+| `g3-kappa-v3-2026-12-20.csv` / `g3-kappa-v3-round2.csv` | 首轮 / 终轮 κ 输出（四维度 + ALL） |
 | `cohen-kappa.ps1` | κ 计算脚本，输出 `<csv>-kappa.csv`，按四维度与总体统计 |
-| `g3-handoff/` | 标注交接：`标注说明.md`、`g3-rubric-A-作者.csv`、`g3-rubric-B-*.csv`、`cohen-kappa.ps1`；`v2-标注包/` 为旧包（作废留档），**`v3-标注包/` 为当前发给 Rater-B 的 10 个文件**（README、评分口径、B 份 20 行空白表、v3 答案快照、cases、每案例事实与引用、KB 原文 3 份） |
+| `merge-round2-kappa.ps1` | 把第 2 轮补填表的 5 格覆盖回合并表并重算 κ（逐格打印原值→新值） |
+| `G3-κ与标注一致性报告-2026-12-20.md` | 两轮完整记录：分歧原文、口径偏差、场景测算、5 格改动、终轮结果 |
+| `g3-handoff/` | 交接材料：`标注说明.md`、`06-补充口径-scope_ok判定基准-v2.md`、`第2轮补填-Rater-A/B.csv`、已填 A/B 两份表、`v3-标注包/`（10 个文件）、`v2-标注包/`（旧包，作废留档） |
 | `collect-g3.ps1` | 快照复现脚本（`-SessionsPath` 传本机私有登录态） |
 | `run-g2.ps1` | 60 条评测复现脚本（同上） |
 | `kb/01-报名规则.md`、`kb/02-赛道与资格.md`、`kb/03-评审与材料.md` | 与 MySQL fixture（edition 12、赛道 42/43/93、team 7）对齐的知识库文本 |
 
-标注流程：两位标注者各自独立填写 `fact_ok / cite_ok / refusal_ok / scope_ok`（1/0），填完运行
-`pwsh -File cohen-kappa.ps1 -Csv g3-rubric-sheet.csv`，把 κ 与争议项一并贴进 PR。**两位标注者各自独立填写、禁止用 AI 生成第二份标注、同一人不得填两份**：B 份由独立 Rater-B 填（`g3-handoff/v3-标注包/02-g3-rubric-sheet-raterB-20行空白.csv`，20 行、`rater=B`、四列留空），A 份由作者填，两份都不含对方分数。v3 快照已替换旧快照，A 份需在新快照上重填。
+标注流程：A（何筱萍，PR 作者）与 B（组长）在 v3 快照上各自独立填写 `fact_ok / cite_ok / refusal_ok / scope_ok`（1/0），互不可见、不用 AI 代填、同一人不填两份。首轮合并计算 **κ=0.72**（N=40），2 条分歧均在 `scope_ok`（E01、A01）；补 `06` v2 判定基准后 B 复核 E01、两人独立重判 A01，并补齐 A 的 C01/H01 两格，重算 **κ=1.00**（N=41，Po=1.00，Pe=0.79）。两轮结果、5 格改动与"终轮一致性在统一基准后达成"的说明见 `G3-κ与标注一致性报告-2026-12-20.md`，首轮不覆盖。
 
 ## 3. 复现步骤
 

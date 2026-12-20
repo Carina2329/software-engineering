@@ -6,7 +6,7 @@
 | --- | --- |
 | `01-评分口径-四维度与N-A规则.md` | 四列 0/1 怎么判、什么时候留空、按题型的推荐填法 |
 | `02-g3-rubric-sheet-raterB-20行空白.csv` | **你要填的唯一文件**：20 行，`rater=B`，四列留空 |
-| `03-g3-answers-20条快照.md` | 20 条问题与模型回答（14 OK / 5 REFUSED / 1 DEGRADED），不含任何评分 |
+| `03-g3-answers-20条快照.md` | 20 条问题与模型回答（15 OK / 4 REFUSED / 1 DEGRADED），不含任何评分 |
 | `04-cases-20.jsonl` | 这 20 条的用例定义（含 `expected_fact_keys`，可对照"本题期望哪些事实"） |
 | `04-cases-全部60条.jsonl` | 完整 60 条用例，仅作上下文，标注只用上面 20 条 |
 | `05-每案例依据-事实与引用.md` | 每条的平台核验事实（含 `verdict`）、引用 chunk 原文片段、guard 统计 |
