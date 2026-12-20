@@ -1,4 +1,6 @@
-# JMeter 最终性能测试结果
+# 认证高并发与 Nginx 限流结果
+
+> 本报告仅覆盖认证限流、静态页面和未登录/不存在路径探测（共 686 samples，约 1.5 秒），不是有效登录态业务接口的持续负载压测；如需登录后业务接口持续负载，应另行补充场景。
 
 ## 基本信息
 
@@ -15,24 +17,18 @@
 
 ## 运行结果
 
-JMeter 运行摘要：
+以下数值统一取自 JMeter HTML Dashboard 的 `statistics.json`，并与原始 JTL 一致：
 
 ```text
 samples: 686
 error rate: 0.00%
-average: 7 ms
-min: 0 ms
+average: 7.68 ms
+P50: 3 ms
+P90: 11 ms
+P95: 25.65 ms
+P99: 83.13 ms
 max: 636 ms
-throughput: 451.3/s
-```
-
-基于原始 JTL 计算的延迟分位：
-
-```text
-p50: 3 ms
-p90: 11 ms
-p95: 25 ms
-p99: 83 ms
+throughput: 456.12/s
 ```
 
 ## 分接口结果
