@@ -5,6 +5,7 @@ import HighlightedText from './HighlightedText.vue'
 import {
   CONTEST_LEVEL_LABELS,
   EDITION_STATUS_LABELS,
+  formatContestOrganizer,
 } from '../../types/contest'
 import type { EditionStatus } from '../../types/contest'
 import type { HighlightSegment, SearchResultItem } from '../../types/search'
@@ -50,7 +51,9 @@ function statusTone(status: EditionStatus): 'success' | 'warning' | 'info' | 'pr
           :tone="statusTone(item.status)"
         />
       </div>
-      <span class="organizer">{{ item.organizer || '主办方待补充' }}</span>
+      <span v-if="formatContestOrganizer(item.organizer)" class="organizer">
+        主办：{{ formatContestOrganizer(item.organizer) }}
+      </span>
     </header>
 
     <h2 class="result-title">

@@ -321,6 +321,21 @@ export const CONTEST_LEVEL_LABELS: Record<ContestLevel, string> = {
   NATIONAL: '国家级',
 }
 
+/**
+ * 主办方属于补充信息。历史测试数据里的纯数字 ID 和占位词不应直接展示给用户。
+ */
+export const formatContestOrganizer = (
+  value: string | null | undefined,
+): string => {
+  const organizer = value?.trim() ?? ''
+  if (!organizer) return ''
+  if (/^\d+$/.test(organizer)) return ''
+  if (/^(?:e2e|test|demo|sample|placeholder|null|undefined|n\/a|none|-+)$/i.test(organizer)) {
+    return ''
+  }
+  return organizer
+}
+
 export const EDITION_STATUS_LABELS: Record<EditionStatus, string> = {
   DRAFT: '草稿',
   REGISTERING: '报名中',

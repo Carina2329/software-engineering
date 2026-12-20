@@ -1,6 +1,7 @@
 package com.campus.contest.module.team;
 
 import com.campus.contest.config.MybatisPlusConfig;
+import com.campus.contest.support.EmailFieldTestSupport;
 import com.campus.contest.module.team.mapper.AvailableTeacherMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -50,18 +51,20 @@ class TeamFrontendContractMysqlTest {
         String username = "front-contract-" + suffix;
         String realName = "契约教师" + suffix;
 
+        String email = username + "@example.test";
         jdbcTemplate.update(
                 """
                 INSERT INTO sys_user
-                    (username, real_name, password_hash, email, school_id,
+                    (username, real_name, password_hash, email, email_hash, school_id,
                      school_verification_status, college, title, status,
                      created_at, created_by, updated_at, updated_by, deleted, version)
-                VALUES (?, ?, 'x', ?, ?, 'VERIFIED', '计算机学院', '副教授', 1,
+                VALUES (?, ?, 'x', ?, ?, ?, 'VERIFIED', '计算机学院', '副教授', 1,
                         NOW(), 1, NOW(), 1, 0, 0)
                 """,
                 username,
                 realName,
-                username + "@example.test",
+                EmailFieldTestSupport.encryptedEmail(email),
+                EmailFieldTestSupport.emailHash(email),
                 schoolId
         );
         Long teacherId = jdbcTemplate.queryForObject(

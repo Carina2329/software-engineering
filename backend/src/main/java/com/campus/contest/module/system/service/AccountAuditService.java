@@ -1,5 +1,6 @@
 package com.campus.contest.module.system.service;
 
+import com.campus.contest.common.log.EmailMasker;
 import com.campus.contest.module.system.dto.AuditLogCommand;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +37,7 @@ public class AccountAuditService {
             params.put("username", username);
         }
         if (email != null) {
-            params.put("email", email);
+            params.put("email", EmailMasker.mask(email));
         }
         record(userId, "REGISTER", clientIp, result, durationNanos, requestUri, params);
     }
@@ -50,7 +51,7 @@ public class AccountAuditService {
     ) {
         Map<String, Object> params = new LinkedHashMap<>();
         if (email != null) {
-            params.put("email", email);
+            params.put("email", EmailMasker.mask(email));
         }
         record(null, "PASSWORD_RESET_REQUEST", clientIp, result, durationNanos, requestUri, params);
     }
@@ -65,7 +66,7 @@ public class AccountAuditService {
     ) {
         Map<String, Object> params = new LinkedHashMap<>();
         if (email != null) {
-            params.put("email", email);
+            params.put("email", EmailMasker.mask(email));
         }
         record(userId, "PASSWORD_RESET_CONFIRM", clientIp, result, durationNanos, requestUri, params);
     }

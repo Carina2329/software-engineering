@@ -60,6 +60,61 @@ cd frontend && pnpm install && pnpm dev
 - 临时覆盖本地数据库密码：设置 `SPRING_DATASOURCE_PASSWORD`；
 - 长期更换数据库密码：重新加密后更新 `application-secure.yml`。
 
+### 团队学号字段级加密
+
+`PATCH /api/v1/teams/{team_id}` 的 `members[].student_no` 请求字段使用字段级 AES-256-GCM 密文对象：
+
+```json
+{
+  "iv": "base64",
+  "ciphertext": "base64"
+}
+```
+
+- 后端只从环境变量 `PAYLOAD_CRYPTO_KEY` 读取 Base64 编码的 32 字节密钥；缺失或非法时启动失败，没有默认值；
+- 前端表单仍保存明文 `studentNo`，只在提交队伍更新请求前加密；构建期密钥通过 `VITE_PAYLOAD_CRYPTO_KEY` 提供（示例见 `frontend/.env.example`），换密钥后必须重新构建前端；
+- 前端构建期共享密钥会进入前端包并可被提取，不是保密密钥；本方案只避免请求体中该字段明文直接展示，不抗恶意客户端，也不替代 HTTPS；
+- Web Crypto API 需要 `localhost` 或 HTTPS 安全上下文，通过局域网 HTTP 访问时浏览器无法使用前端加密功能；
+- 本方案只作用于 `TeamMemberInput.studentNo`，不修改全局 Jackson、不加密整个请求体、不扩展到其他 DTO，也不改变数据库存储；成员响应中的 `student_no` 仍为普通字符串。
+
+详见 `docs/security/团队学号字段加密验收说明.md`。
+
+### `sys_user.email` 数据库字段加密与迁移
+
+`sys_user.email` 使用 AES-256-GCM 加密，随机 12 字节 IV，密文格式为 `v1:<iv>:<ciphertext+tag>`；`sys_user.email_hash` 保存规范化邮箱的 HMAC-SHA256 盲索引。唯一约束由 `uk_sys_user_email` 切换为 `uk_sys_user_email_hash`。
+
+后端启动和迁移命令只从环境变量读取以下两把独立密钥，二者都必须是 Base64 编码的 32 字节密钥，缺失或非法时启动失败，没有默认值：
+
+- `DB_FIELD_EMAIL_ENCRYPT_KEY`：AES-256-GCM 字段加密密钥；
+- `DB_FIELD_EMAIL_INDEX_KEY`：HMAC-SHA256 盲索引密钥。
+
+真实密钥不得写入仓库、日志或提交到 Git；部署脚本不得随机生成这两把密钥，必须与数据库中的密文和盲索引保持一致。本分支不提供多版本密钥轮换；更换任一密钥都需要单独设计离线重加密/重建盲索引方案。
+
+新库由 `docs/sql/2026-11-08-contest-db-base.sql` 直接创建目标结构，开发种子不再写入明文邮箱。旧库升级必须备份并停止应用写入，在隔离库演练后按以下顺序执行：
+
+```bash
+# 1. 结构迁移：扩展 email、增加 email_hash、切换唯一索引
+mysql -uroot -proot123 contest_db < docs/sql/2026-12-19-sys-user-email-encryption.sql
+
+# 2. 设置迁移进程的数据库连接和两把字段密钥环境变量后，在 backend 目录执行
+#    SPRING_DATASOURCE_URL / SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+#    DB_FIELD_EMAIL_ENCRYPT_KEY / DB_FIELD_EMAIL_INDEX_KEY
+mvn -B -Dmaven.test.skip=true spring-boot:run \
+  -Dspring-boot.run.main-class=com.campus.contest.module.system.migration.SysUserEmailMigrationCommand \
+  -Dspring-boot.run.arguments=encrypt
+
+# 3. 必须校验通过后再启动新版后端
+mvn -B -Dmaven.test.skip=true spring-boot:run \
+  -Dspring-boot.run.main-class=com.campus.contest.module.system.migration.SysUserEmailMigrationCommand \
+  -Dspring-boot.run.arguments=verify
+```
+
+需要回滚时，先停止新版应用写入，再执行 `-Dspring-boot.run.arguments=rollback`；回滚命令会解密回写明文、恢复 `uk_sys_user_email`、删除 `email_hash` 并把 `email` 缩回 `VARCHAR(128)`，回滚后必须恢复旧版本应用。迁移命令日志只记录批次号、数量、用户 ID 和结果，不打印邮箱明文、密文或密钥。
+
+登录、邮箱 OTP、注册、找回密码、个人资料和用户管理读取已适配密文与盲索引；认证、注册和找回密码审计中的邮箱统一脱敏为 `s***@example.com`。完整说明见 `docs/security/sys-user-email-field-encryption-acceptance.md`。
+
+> 本分支只处理 `sys_user.email`；Redis 会话中的 email 不在本次范围内，因此不能宣称“所有数据库和缓存中的邮箱均已加密”。
+
 ### 旧数据库升级
 
 只有数据库仍是旧结构或缺少尚未执行的增量时，才按实际缺失顺序升级。不要对当前完整库重复执行全部历史增量。升级前必须备份，并在独立测试库先演练。
@@ -89,6 +144,8 @@ mysql -uroot -proot123 contest_db < docs/sql/2026-12-06-work-submission-permissi
 mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-sys-oper-log-result-int-and-index.sql
 mysql -uroot -proot123 contest_db < docs/sql/2026-12-16-operation-log-permission-seed.sql
 ```
+
+> 若旧库 `sys_user` 仍保存明文 `email` 且存在旧索引 `uk_sys_user_email`，还必须在停止写入后执行 `docs/sql/2026-12-19-sys-user-email-encryption.sql`，并运行上文的 Java 迁移命令 `encrypt`、`verify`；迁移和校验未通过前不要启动新版后端。
 
 > 若旧库已经存在 `team` 数据，`2026-11-24-team-registration-foundation.sql` 会因非空断言失败。此时改用 `docs/sql/2026-11-29-team-registration-existing-data.sql` 完成带老数据的迁移，再执行报名组织权限种子。
 

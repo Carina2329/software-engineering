@@ -3,6 +3,7 @@ package com.campus.contest.module.system.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
+import com.campus.contest.module.system.crypto.EmailFieldCryptoService;
 import com.campus.contest.module.system.dto.AuditLogCommand;
 import com.campus.contest.module.system.dto.PasswordResetConfirm;
 import com.campus.contest.module.system.dto.RegisterRequest;
@@ -50,6 +51,7 @@ public class AccountServiceImpl implements AccountService {
 
     private final EmailOtpService emailOtpService;
     private final AuthUserLookupService userLookupService;
+    private final EmailFieldCryptoService emailFieldCryptoService;
     private final PasswordEncoder passwordEncoder;
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
@@ -83,6 +85,7 @@ public class AccountServiceImpl implements AccountService {
             user.setRealName(realName);
             user.setPasswordHash(passwordHash);
             user.setEmail(normalizedEmail);
+            user.setEmailHash(emailFieldCryptoService.blindIndex(normalizedEmail));
             user.setStatus(USER_ACTIVE);
             LocalDateTime now = LocalDateTime.now();
             user.setCreatedAt(now);

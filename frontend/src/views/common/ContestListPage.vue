@@ -28,6 +28,7 @@ import {
   CONTEST_LEVEL_OPTIONS,
   EDITION_STATUS_LABELS,
   EDITION_VISIBILITY_LABELS,
+  formatContestOrganizer,
   formatContestDateTime,
 } from '../../types/contest'
 import type {
@@ -569,8 +570,6 @@ onBeforeUnmount(() => {
     />
 
     <FilterPanel
-      title="搜索与筛选"
-      description="按关键词、级别或分类查找赛事。"
       aria-label="竞赛搜索和筛选"
       :loading="panelBusy"
       :disabled="panelBusy"
@@ -582,7 +581,7 @@ onBeforeUnmount(() => {
         <el-button :disabled="panelBusy" @click="resetFilters">重置</el-button>
       </template>
       <el-form class="contest-filter-form" :inline="true" @submit.prevent="applyFilters">
-        <el-form-item label="全文检索" class="search-field">
+        <el-form-item label="关键词" class="search-field">
           <SearchSuggestInput
             :model-value="filters.query"
             :suggestions="suggestions"
@@ -612,7 +611,7 @@ onBeforeUnmount(() => {
             v-model="filters.category"
             clearable
             filterable
-            placeholder="全部分类"
+            :placeholder="normalizedQuery.length < 2 ? '输入关键词后可选' : '全部分类'"
             :disabled="normalizedQuery.length < 2 || panelBusy"
           >
             <el-option
@@ -775,15 +774,15 @@ onBeforeUnmount(() => {
                   {{ contestItem.category_name || '未分类' }}
                 </el-tag>
               </span>
-              <span>{{ contestItem.organizer || '主办方待补充' }}</span>
+              <span
+                v-if="formatContestOrganizer(contestItem.organizer)"
+                class="contest-organizer"
+              >
+                主办：{{ formatContestOrganizer(contestItem.organizer) }}
+              </span>
             </div>
             <h2>{{ contestItem.contest_name }}</h2>
-            <p class="series-code notranslate" translate="no">
-              {{ contestItem.series_code }}
-            </p>
-            <p class="contest-note">
-              竞赛主档可包含多个历史或当前届次，进入后查看每一届独立赛程。
-            </p>
+            <p class="contest-note">查看当前及历史届次、报名时间和组队要求。</p>
             <el-button type="primary" plain @click="openEditions(contestItem)">
               查看届次
             </el-button>
@@ -847,10 +846,12 @@ onBeforeUnmount(() => {
 .contest-list-page {
   display: grid;
   gap: var(--space-4);
-  min-height: 100vh;
-  padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-8));
+  width: min(1240px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) 64px;
+  box-sizing: border-box;
   color: var(--color-text-primary);
-  background: var(--color-bg-page);
 }
 
 .contest-page-header,
@@ -860,8 +861,7 @@ onBeforeUnmount(() => {
 .browse-results,
 .edition-drawer {
   width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
+  min-width: 0;
 }
 
 .contest-filter-form {
@@ -917,10 +917,17 @@ onBeforeUnmount(() => {
 .recommendation-note,
 .result-summary p,
 .contest-note,
-.card-topline,
-.series-code {
+.card-topline {
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+}
+
+.contest-organizer {
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .eyebrow {
