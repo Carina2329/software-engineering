@@ -8,12 +8,12 @@ const props = defineProps<{
 
 const status = computed(() => {
   const labels: Record<DashboardConnectionState, string> = {
-    idle: '等待连接',
+    idle: '准备更新数据',
     loading: '数据加载中',
-    connecting: '正在连接',
-    connected: '实时更新中',
-    reconnecting: '连接中断，正在重连',
-    disconnected: '实时连接中断',
+    connecting: '数据正在更新',
+    connected: '数据已更新',
+    reconnecting: '正在重试更新',
+    disconnected: '数据暂时无法更新',
     forbidden: '无访问权限',
     error: '数据加载失败',
   }

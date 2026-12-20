@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import ContestOperationsPanel from '../../components/dashboard/ContestOperationsPanel.vue'
 import ConnectionStatus from '../../components/dashboard/ConnectionStatus.vue'
 import DashboardHeader from '../../components/dashboard/DashboardHeader.vue'
@@ -12,7 +12,7 @@ import { formatShanghaiTime } from './dashboard/formatShanghaiTime'
 import { useDashboardSocket } from './dashboard/useDashboardSocket'
 import { useContextualReturn } from '../../composables/useContextualReturn'
 
-const { snapshot, connectionState, errorMessage, lastValidAt, start, retry } = useDashboardSocket()
+const { snapshot, connectionState, start, retry } = useDashboardSocket()
 const { returnLabel, handleReturn } = useContextualReturn({
   defaultLabel: '返回首页',
   defaultFallback: '/',
@@ -29,7 +29,6 @@ const contestOperations = computed<DashboardContestOperations>(
     },
 )
 const generatedAt = computed(() => snapshot.value?.generated_at ?? '')
-const dataSource = computed(() => snapshot.value?.data_source ?? '平台组织、用户及竞赛届次业务库')
 const provinceSchools = computed(() => snapshot.value?.province_schools ?? [])
 const userRoles = computed(() => snapshot.value?.user_roles ?? [])
 const upcomingDeadlines = computed(() => snapshot.value?.upcoming_deadlines ?? [])
@@ -39,26 +38,17 @@ const initialLoading = computed(
 const showInitialError = computed(() => !snapshot.value && connectionState.value !== 'loading')
 const isForbidden = computed(() => connectionState.value === 'forbidden')
 
-const nowMs = ref(Date.now())
-let clockTimer: ReturnType<typeof setInterval> | null = null
-
 const showStaleAlert = computed(
   () => snapshot.value !== null && connectionState.value !== 'connected',
 )
-const staleSeconds = computed(() => {
-  if (!showStaleAlert.value || lastValidAt.value === null) {
-    return 0
-  }
-  return Math.max(0, Math.floor((nowMs.value - lastValidAt.value) / 1000))
-})
 const staleAlertText = computed(() => {
   if (connectionState.value === 'forbidden') {
-    return '当前账号没有平台大屏访问权限'
+    return '当前账号没有平台运行总览访问权限'
   }
   if (connectionState.value === 'connecting') {
-    return '正在连接实时更新，当前展示为最近一次快照'
+    return '当前展示最近一次统计结果'
   }
-  return `实时连接中断，当前展示为最后快照（已滞留 ${staleSeconds.value} 秒），正在重连…`
+  return '当前展示最近一次统计结果，正在尝试重新获取…'
 })
 const footerUpdateText = computed(() => {
   const base = `数据更新时间：${formatShanghaiTime(generatedAt.value)}`
@@ -67,7 +57,7 @@ const footerUpdateText = computed(() => {
     connectionState.value !== 'connecting' &&
     connectionState.value !== 'forbidden'
   ) {
-    return `${base}（已滞留 ${staleSeconds.value} 秒）`
+    return `${base} · 数据暂时无法自动更新`
   }
   return base
 })
@@ -77,17 +67,7 @@ function handleRetry() {
 }
 
 onMounted(() => {
-  clockTimer = setInterval(() => {
-    nowMs.value = Date.now()
-  }, 1_000)
   void start()
-})
-
-onBeforeUnmount(() => {
-  if (clockTimer !== null) {
-    clearInterval(clockTimer)
-    clockTimer = null
-  }
 })
 </script>
 
@@ -111,20 +91,19 @@ onBeforeUnmount(() => {
       >
         <ConnectionStatus :state="connectionState" />
         <span class="stale-message">{{ staleAlertText }}</span>
-        <span v-if="errorMessage && !isForbidden" class="stale-detail">{{ errorMessage }}</span>
         <el-button v-if="!isForbidden" link type="warning" @click="handleRetry">重试</el-button>
       </div>
 
       <section v-if="initialLoading" class="initial-state" aria-live="polite">
         <div class="loading-orbit"><span></span><span></span><span></span></div>
-        <p>正在建立平台运行数据视图</p>
-        <small>首次快照加载完成后将自动建立实时连接</small>
+        <p>正在加载平台运行数据</p>
+        <small>加载完成后会显示最新统计结果</small>
       </section>
 
       <section v-else-if="showInitialError" class="initial-state error-state" aria-live="polite">
         <div class="state-mark">!</div>
-        <p>{{ isForbidden ? '当前账号无权查看平台运行总览' : errorMessage || '数据加载失败' }}</p>
-        <small v-if="!isForbidden">请检查后端服务和数据库连接后重试。</small>
+        <p>{{ isForbidden ? '当前账号无权查看平台运行总览' : '平台运行数据暂时无法加载' }}</p>
+        <small v-if="!isForbidden">请稍后重试。</small>
         <el-button v-if="!isForbidden" class="retry-button" plain @click="handleRetry">
           重新加载
         </el-button>
@@ -135,25 +114,25 @@ onBeforeUnmount(() => {
           <MetricCard
             label="有效学校数"
             :value="summary?.effective_school_count ?? '—'"
-            hint="已启用且归属省份有效"
+            hint="已启用且学校信息完整"
             tone="gold"
           />
           <MetricCard
             label="有效用户数"
             :value="summary?.active_user_count ?? '—'"
-            hint="启用且未删除用户"
+            hint="已启用的有效账号"
             tone="green"
           />
           <MetricCard
             label="当前开放报名届次"
             :value="summary?.registering_edition_count ?? '—'"
-            hint="状态 REGISTERING 且未截止"
+            hint="正在报名且尚未截止"
             tone="blue"
           />
           <MetricCard
             label="待审核学校归属"
             :value="summary?.pending_affiliation_count ?? '—'"
-            hint="等待管理员处理"
+            hint="等待管理员审核"
             tone="red"
           />
         </section>
@@ -170,7 +149,6 @@ onBeforeUnmount(() => {
 
         <footer class="dashboard-footer" :class="{ 'is-stale': showStaleAlert }">
           <span>{{ footerUpdateText }}</span>
-          <span>数据来源：{{ dataSource }}</span>
         </footer>
       </template>
     </main>
@@ -330,11 +308,6 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.stale-detail {
-  color: #d6a79c;
-  font-size: 12px;
-}
-
 .dashboard-footer {
   display: flex;
   justify-content: space-between;
@@ -349,12 +322,6 @@ onBeforeUnmount(() => {
 .dashboard-footer.is-stale {
   color: #e3a99b;
   border-top-color: rgba(220, 116, 94, 0.4);
-}
-
-.dashboard-footer span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @keyframes orbit {
