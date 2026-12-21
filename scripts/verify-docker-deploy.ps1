@@ -212,7 +212,19 @@ try {
     Add-Failure "HTTP verification failed: $($_.Exception.Message)"
 }
 
-$gatewayLogs = (& $docker logs contest-gateway 2>&1) -join "`n"
+$previousErrorPreference = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    $gatewayLogs = (& $docker logs contest-gateway 2>&1 |
+        ForEach-Object { $_.ToString() }) -join "`n"
+    $gatewayLogExitCode = $LASTEXITCODE
+}
+finally {
+    $ErrorActionPreference = $previousErrorPreference
+}
+if ($gatewayLogExitCode -ne 0) {
+    Add-Failure "Unable to read gateway logs: exit code $gatewayLogExitCode."
+}
 $upstreamMatches = [regex]::Matches($gatewayLogs, 'upstream_addr=([0-9.]+:8080)')
 $upstreams = @($upstreamMatches | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
 if ($upstreams.Count -lt 2) {
@@ -260,6 +272,120 @@ try {
         }
         else {
             Write-Host "[verify] Defense demo data ready: contests=$demoContestCount open_editions=$demoOpenEditionCount teams=$demoTeamCount submissions=$demoSubmissionCount scores=$demoScoreCount"
+        }
+
+        $demoStateSql = @"
+SELECT 'main_publishing', COUNT(*)
+FROM contest_edition e
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.edition_name LIKE '2027%'
+  AND e.deleted=0 AND e.status=4 AND e.publish_start<=NOW()
+UNION ALL
+SELECT 'main_submissions', COUNT(*)
+FROM work_submission w
+JOIN contest_edition e ON e.id=w.edition_id
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.edition_name LIKE '2027%'
+  AND e.deleted=0 AND w.deleted=0 AND w.status=1
+UNION ALL
+SELECT 'submitted_assignments', COUNT(*)
+FROM review_assignment a
+JOIN contest_edition e ON e.id=a.edition_id
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.edition_name LIKE '2027%'
+  AND e.deleted=0 AND a.deleted=0 AND a.status=3
+UNION ALL
+SELECT 'in_progress_assignments', COUNT(*)
+FROM review_assignment a
+JOIN contest_edition e ON e.id=a.edition_id
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.edition_name LIKE '2027%'
+  AND e.deleted=0 AND a.deleted=0 AND a.status=2
+UNION ALL
+SELECT 'pending_assignments', COUNT(*)
+FROM review_assignment a
+JOIN contest_edition e ON e.id=a.edition_id
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.edition_name LIKE '2027%'
+  AND e.deleted=0 AND a.deleted=0 AND a.status=1
+UNION ALL
+SELECT 'pending_teacher_apps', COUNT(*)
+FROM team_teacher_application WHERE deleted=0 AND status='PENDING'
+UNION ALL
+SELECT 'pending_admin_registrations', COUNT(*)
+FROM team_registration WHERE deleted=0 AND status='PENDING_ADMIN'
+UNION ALL
+SELECT 'approved_registrations', COUNT(*)
+FROM team_registration WHERE deleted=0 AND status='APPROVED'
+UNION ALL
+SELECT 'pending_school_affiliations', COUNT(*)
+FROM sys_user WHERE deleted=0 AND school_verification_status='PENDING'
+UNION ALL
+SELECT 'configured_materials', COUNT(DISTINCT cfg.edition_id)
+FROM edition_work_config cfg
+JOIN edition_work_material m ON m.config_id=cfg.id AND m.deleted=0
+JOIN contest_edition e ON e.id=cfg.edition_id AND e.deleted=0 AND e.status IN (1,2,3,4)
+JOIN contest c ON c.id=e.contest_id AND c.deleted=0
+WHERE c.series_code IN ('BIZ-CORE-DEMO-SERIES','SERIES-STAT-MODEL','SERIES-SICHUAN-SOFT',
+  'DEMO-STAT-ANALYSIS-SCHOOL','DEMO-MATH-MODELING-PROVINCE','DEMO-ALGORITHM-PROGRAMMING',
+  'DEMO-ELECTRONIC-DESIGN-NATIONAL','DEMO-SMART-HARDWARE-SCHOOL','DEMO-INNOVATION-SCHOOL',
+  'DEMO-DIGITAL-INNOVATION-PROVINCE')
+UNION ALL
+SELECT 'configured_rubrics', COUNT(DISTINCT r.edition_id)
+FROM review_rubric r
+JOIN contest_edition e ON e.id=r.edition_id AND e.deleted=0 AND e.status IN (1,2,3,4)
+JOIN contest c ON c.id=e.contest_id AND c.deleted=0
+WHERE r.deleted=0
+  AND c.series_code IN ('BIZ-CORE-DEMO-SERIES','SERIES-STAT-MODEL','SERIES-SICHUAN-SOFT',
+  'DEMO-STAT-ANALYSIS-SCHOOL','DEMO-MATH-MODELING-PROVINCE','DEMO-ALGORITHM-PROGRAMMING',
+  'DEMO-ELECTRONIC-DESIGN-NATIONAL','DEMO-SMART-HARDWARE-SCHOOL','DEMO-INNOVATION-SCHOOL',
+  'DEMO-DIGITAL-INNOVATION-PROVINCE');
+"@
+        $demoStateRows = $demoStateSql |
+            & $docker exec -i -e "MYSQL_PWD=$appPassword" contest-mysql `
+                mysql $mysqlUserArgument -N contest_db
+        if ($LASTEXITCODE -ne 0) {
+            Add-Failure 'Multi-state demo data check query failed.'
+        }
+        else {
+            $demoState = @{}
+            foreach ($row in $demoStateRows) {
+                $parts = ([string]$row).Trim() -split "`t"
+                if ($parts.Length -eq 2) {
+                    $demoState[$parts[0]] = [int]$parts[1]
+                }
+            }
+            $demoStateIssues = New-Object System.Collections.Generic.List[string]
+            $minimums = @{
+                main_publishing = 1
+                main_submissions = 3
+                submitted_assignments = 3
+                in_progress_assignments = 1
+                pending_assignments = 2
+                pending_teacher_apps = 1
+                pending_admin_registrations = 1
+                approved_registrations = 2
+                pending_school_affiliations = 1
+                configured_materials = 8
+                configured_rubrics = 8
+            }
+            foreach ($entry in $minimums.GetEnumerator()) {
+                $actual = if ($demoState.ContainsKey($entry.Key)) { $demoState[$entry.Key] } else { -1 }
+                if ($actual -lt $entry.Value) {
+                    $demoStateIssues.Add("$($entry.Key)=$actual(expected>=$($entry.Value))")
+                }
+            }
+            if ($demoStateIssues.Count -gt 0) {
+                Add-Failure ('Multi-state demo data is incomplete: ' + ($demoStateIssues -join ', '))
+            }
+            else {
+                Write-Host "[verify] Multi-state demo data ready: main_publishing=$($demoState['main_publishing']) submissions=$($demoState['main_submissions']) review_states=$($demoState['submitted_assignments'])/$($demoState['in_progress_assignments'])/$($demoState['pending_assignments']) pending_teacher=$($demoState['pending_teacher_apps']) pending_admin=$($demoState['pending_admin_registrations'])."
+            }
         }
     }
 } catch {

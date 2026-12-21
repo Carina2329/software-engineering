@@ -1,9 +1,10 @@
 -- 答辩演示数据（仅用于 INIT_DEMO_DATA=true 的隔离演示环境）
 -- 目标：
 --   1. 10 个带分类和完整简介的竞赛，支撑全文检索与分类推荐；
---   2. 已发布且正在报名的届次，支撑报名、推荐和状态展示；
---   3. 教师、评委和学生演示账号；
---   4. 一条已通过报名、已提交作品、已完成双人评分的完整演示链路。
+--   2. 多个已发布且正在报名的届次，每个活跃演示届次都有赛道、材料和评分维度；
+--   3. 教师、评委、学生和不同审核状态的演示账号；
+--   4. 主演示届次已进入公示阶段，包含评审完成、评审中和待评审三份作品；
+--   5. 同时提供待教师确认、待管理员终审、已通过和学校归属待审核数据。
 --
 -- 安全边界：
 --   - 本脚本只由 docker/init/02-demo-data.sh 在演示环境执行；
@@ -173,13 +174,13 @@ SET e.edition_name = '2027年软件工程创新挑战赛（自拟项目组）',
     e.level = 'SCHOOL',
     e.school_id = @school_a_id,
     e.province_code = NULL,
-    e.status = 1,
+    e.status = 4,
     e.visibility = 'SCHOOL',
-    e.register_deadline = DATE_ADD(NOW(), INTERVAL 45 DAY),
-    e.work_deadline = DATE_ADD(NOW(), INTERVAL 120 DAY),
-    e.review_start = DATE_ADD(NOW(), INTERVAL 135 DAY),
-    e.publish_start = DATE_ADD(NOW(), INTERVAL 150 DAY),
-    e.publish_end = DATE_ADD(NOW(), INTERVAL 165 DAY),
+    e.register_deadline = DATE_SUB(NOW(), INTERVAL 100 DAY),
+    e.work_deadline = DATE_SUB(NOW(), INTERVAL 60 DAY),
+    e.review_start = DATE_SUB(NOW(), INTERVAL 45 DAY),
+    e.publish_start = DATE_SUB(NOW(), INTERVAL 10 DAY),
+    e.publish_end = DATE_ADD(NOW(), INTERVAL 20 DAY),
     e.min_team_size = 3,
     e.max_team_size = 5,
     e.team_size_mode = 'RANGE',
@@ -910,4 +911,714 @@ WHERE NOT EXISTS (
   SELECT 1 FROM review_score
   WHERE assignment_id = @assignment_b_id AND rubric_id = @rubric_engineering_id AND deleted = 0
 );
+
+-- 5. 补充多身份、多状态演示数据，保证每个管理页面都有可讲解内容。
+--    所有补充均以用户名、队伍编号、提交版本或业务唯一键判重，可重复执行。
+
+CREATE TEMPORARY TABLE tmp_demo_extra_students (
+  username VARCHAR(32) NOT NULL PRIMARY KEY,
+  real_name VARCHAR(32) NOT NULL,
+  student_no VARCHAR(20) NOT NULL,
+  school_id BIGINT NOT NULL,
+  verification_status VARCHAR(16) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO tmp_demo_extra_students
+  (username, real_name, student_no, school_id, verification_status)
+VALUES
+  ('student_e', '演示学生 E', 'S20240004', @school_a_id, 'VERIFIED'),
+  ('student_f', '演示学生 F', 'S20240005', @school_a_id, 'VERIFIED'),
+  ('student_g', '演示学生 G', 'S20240006', @school_a_id, 'VERIFIED'),
+  ('student_h', '演示学生 H', 'S20240007', @school_a_id, 'VERIFIED'),
+  ('student_i', '演示学生 I', 'S20240008', @school_a_id, 'VERIFIED'),
+  ('student_j', '演示学生 J', 'S20240009', @school_a_id, 'VERIFIED'),
+  ('student_school_pending', '学校归属待审核学生', 'S20240011', @school_b_id, 'PENDING');
+
+UPDATE sys_user
+SET real_name = COALESCE(NULLIF(real_name, ''), '演示学生 B'),
+    school_id = COALESCE(school_id, @school_a_id),
+    school_verification_status = 'VERIFIED',
+    school_reviewed_by = COALESCE(school_reviewed_by, @admin_id),
+    school_reviewed_at = COALESCE(school_reviewed_at, NOW()),
+    student_no = COALESCE(NULLIF(student_no, ''), 'S20240010'),
+    college = COALESCE(college, '计算机学院'),
+    major = COALESCE(major, '软件工程'),
+    grade = COALESCE(grade, '2024'),
+    updated_by = @admin_id
+WHERE username = 'student_b' AND deleted = 0;
+
+INSERT INTO sys_user
+  (username, real_name, password_hash, email, student_no, school_id,
+   school_verification_status, school_reviewed_by, school_reviewed_at, school_review_reason,
+   college, major, grade, status, created_by, version)
+SELECT s.username, s.real_name, anchor.password_hash, NULL, s.student_no, s.school_id,
+       s.verification_status,
+       CASE WHEN s.verification_status = 'VERIFIED' THEN @admin_id ELSE NULL END,
+       CASE WHEN s.verification_status = 'VERIFIED' THEN NOW() ELSE NULL END,
+       CASE WHEN s.verification_status = 'VERIFIED'
+            THEN '答辩演示数据初始化'
+            ELSE '等待管理员审核学校归属' END,
+       '计算机学院', '软件工程', '2024', 1, @admin_id, 0
+FROM tmp_demo_extra_students s
+JOIN sys_user anchor ON anchor.username = 'student_a' AND anchor.deleted = 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM sys_user u WHERE u.username = s.username AND u.deleted = 0
+);
+
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+SELECT u.id, r.id
+FROM sys_user u
+JOIN sys_role r ON r.role_code = 'STUDENT' AND r.deleted = 0
+WHERE u.username IN (
+  'student_b', 'student_e', 'student_f', 'student_g',
+  'student_h', 'student_i', 'student_j', 'student_school_pending'
+)
+  AND u.deleted = 0;
+
+SET @student_b_id = (SELECT id FROM sys_user WHERE username = 'student_b' AND deleted = 0 LIMIT 1);
+SET @student_e_id = (SELECT id FROM sys_user WHERE username = 'student_e' AND deleted = 0 LIMIT 1);
+SET @student_f_id = (SELECT id FROM sys_user WHERE username = 'student_f' AND deleted = 0 LIMIT 1);
+SET @student_g_id = (SELECT id FROM sys_user WHERE username = 'student_g' AND deleted = 0 LIMIT 1);
+SET @student_h_id = (SELECT id FROM sys_user WHERE username = 'student_h' AND deleted = 0 LIMIT 1);
+SET @student_i_id = (SELECT id FROM sys_user WHERE username = 'student_i' AND deleted = 0 LIMIT 1);
+SET @student_j_id = (SELECT id FROM sys_user WHERE username = 'student_j' AND deleted = 0 LIMIT 1);
+
+CREATE TEMPORARY TABLE tmp_active_demo_editions (
+  edition_id BIGINT NOT NULL PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT IGNORE INTO tmp_active_demo_editions (edition_id)
+SELECT e.id
+FROM contest_edition e
+JOIN contest c ON c.id = e.contest_id AND c.deleted = 0
+WHERE e.deleted = 0
+  AND e.status IN (1, 2, 3, 4)
+  AND c.series_code IN (
+    'BIZ-CORE-DEMO-SERIES',
+    'SERIES-STAT-MODEL',
+    'SERIES-SICHUAN-SOFT',
+    'DEMO-STAT-ANALYSIS-SCHOOL',
+    'DEMO-MATH-MODELING-PROVINCE',
+    'DEMO-ALGORITHM-PROGRAMMING',
+    'DEMO-ELECTRONIC-DESIGN-NATIONAL',
+    'DEMO-SMART-HARDWARE-SCHOOL',
+    'DEMO-INNOVATION-SCHOOL',
+    'DEMO-DIGITAL-INNOVATION-PROVINCE'
+  );
+
+SET @innovation_edition_id = (
+  SELECT e.id
+  FROM contest_edition e
+  JOIN contest c ON c.id = e.contest_id
+  WHERE c.series_code = 'DEMO-INNOVATION-SCHOOL'
+    AND e.edition_name = '2027年大学生创新创业项目挑战赛'
+    AND e.deleted = 0
+  ORDER BY e.id LIMIT 1
+);
+
+-- 主演示届次使用与“已完成评审、已进入公示”一致的时间线。
+UPDATE edition_work_config
+SET material_frozen_at = COALESCE(material_frozen_at, DATE_SUB(NOW(), INTERVAL 65 DAY)),
+    rubric_frozen_at = COALESCE(rubric_frozen_at, DATE_SUB(NOW(), INTERVAL 50 DAY)),
+    updated_by = @admin_id
+WHERE edition_id = @main_edition_id;
+
+UPDATE team_registration
+SET submitted_at = DATE_SUB(NOW(), INTERVAL 105 DAY),
+    decided_at = DATE_SUB(NOW(), INTERVAL 102 DAY),
+    updated_by = @admin_id
+WHERE team_id = @team_id AND round_no = 1 AND deleted = 0;
+
+UPDATE team_teacher_application
+SET applied_at = DATE_SUB(NOW(), INTERVAL 104 DAY),
+    handled_at = DATE_SUB(NOW(), INTERVAL 103 DAY),
+    updated_by = @teacher_id
+WHERE registration_id = @registration_id AND teacher_id = @teacher_id AND deleted = 0;
+
+UPDATE work_submission
+SET submit_time = DATE_SUB(NOW(), INTERVAL 65 DAY),
+    lock_time = DATE_SUB(NOW(), INTERVAL 65 DAY)
+WHERE id = @submission_id AND deleted = 0;
+
+UPDATE review_assignment
+SET submitted_at = DATE_SUB(NOW(), INTERVAL 15 DAY)
+WHERE edition_id = @main_edition_id AND status = 3 AND deleted = 0;
+
+-- 所有活跃演示届次至少有一个可见赛道，避免“赛道与赛题”页为空。
+INSERT INTO contest_track
+  (edition_id, track_name, track_description, topic_mode, single_topic_title,
+   single_topic_description, max_teams, occupied_count, status, is_default, visible,
+   sort_order, created_by, updated_by, version)
+SELECT x.edition_id,
+       CASE WHEN c.series_code = 'DEMO-INNOVATION-SCHOOL'
+            THEN '创新创业方案赛道'
+            ELSE '公开演示赛道' END,
+       '该赛道用于答辩演示，可选择自拟题目完成报名和作品提交。',
+       'SELF_PROPOSED', NULL, NULL, 20, 0, 1, 0, 1, 10,
+       @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN contest_edition e ON e.id = x.edition_id
+JOIN contest c ON c.id = e.contest_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM contest_track t
+  WHERE t.edition_id = x.edition_id AND t.visible = 1 AND t.status = 1 AND t.deleted = 0
+);
+
+-- 所有活跃演示届次都有默认作品材料、评分维度和学校名额，不再出现配置空页。
+INSERT INTO edition_work_config
+  (edition_id, material_version, material_frozen_at, rubric_version, rubric_frozen_at,
+   created_by, updated_by)
+SELECT x.edition_id, 1, NULL, 1, NULL, @admin_id, @admin_id
+FROM tmp_active_demo_editions x
+WHERE NOT EXISTS (
+  SELECT 1 FROM edition_work_config cfg WHERE cfg.edition_id = x.edition_id
+);
+
+INSERT INTO edition_work_material
+  (config_id, material_name, material_type, material_mode, visibility, sort_no,
+   max_length, created_by, updated_by, version)
+SELECT cfg.id, '项目说明链接', 'URL', 'REQUIRED', 'BLIND_REVIEW', 1,
+       500, @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN edition_work_config cfg ON cfg.edition_id = x.edition_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM edition_work_material m
+  WHERE m.config_id = cfg.id AND m.material_name = '项目说明链接' AND m.deleted = 0
+);
+
+INSERT INTO edition_work_material
+  (config_id, material_name, material_type, material_mode, visibility, sort_no,
+   max_length, created_by, updated_by, version)
+SELECT cfg.id, '演示视频链接', 'URL', 'OPTIONAL', 'BLIND_REVIEW', 2,
+       500, @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN edition_work_config cfg ON cfg.edition_id = x.edition_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM edition_work_material m
+  WHERE m.config_id = cfg.id AND m.material_name = '演示视频链接' AND m.deleted = 0
+);
+
+INSERT INTO edition_work_material
+  (config_id, material_name, material_type, material_mode, visibility, sort_no,
+   allowed_extensions, max_file_size_bytes, created_by, updated_by, version)
+SELECT cfg.id, '项目文档', 'FILE', 'OPTIONAL', 'ADMIN_ONLY', 3,
+       'pdf,doc,docx', 52428800, @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN edition_work_config cfg ON cfg.edition_id = x.edition_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM edition_work_material m
+  WHERE m.config_id = cfg.id AND m.material_name = '项目文档' AND m.deleted = 0
+);
+
+INSERT INTO review_rubric
+  (edition_id, dimension_name, weight, score_range, description, sort_no,
+   created_by, updated_by, version)
+SELECT x.edition_id, '项目完成度', 40.00, '0-100',
+       '需求覆盖、功能完整性、运行稳定性和演示效果。', 1, @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_rubric r
+  WHERE r.edition_id = x.edition_id AND r.dimension_name = '项目完成度' AND r.deleted = 0
+);
+
+INSERT INTO review_rubric
+  (edition_id, dimension_name, weight, score_range, description, sort_no,
+   created_by, updated_by, version)
+SELECT x.edition_id, '技术创新性', 30.00, '0-100',
+       '方案创新、技术深度、问题抽象和工程实践价值。', 2, @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_rubric r
+  WHERE r.edition_id = x.edition_id AND r.dimension_name = '技术创新性' AND r.deleted = 0
+);
+
+INSERT INTO review_rubric
+  (edition_id, dimension_name, weight, score_range, description, sort_no,
+   created_by, updated_by, version)
+SELECT x.edition_id, '工程规范与展示', 30.00, '0-100',
+       '代码规范、文档质量、协作过程和答辩展示。', 3, @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_rubric r
+  WHERE r.edition_id = x.edition_id AND r.dimension_name = '工程规范与展示' AND r.deleted = 0
+);
+
+INSERT INTO edition_school_quota
+  (edition_id, school_id, max_teams, used_teams, created_by, updated_by, version)
+SELECT x.edition_id, @school_a_id, 20, 0, @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+WHERE NOT EXISTS (
+  SELECT 1 FROM edition_school_quota q
+  WHERE q.edition_id = x.edition_id AND q.school_id = @school_a_id AND q.deleted = 0
+);
+
+-- 主演示届次新增“评审中”和“待评审”作品。
+INSERT INTO team
+  (edition_id, team_name, team_code, leader_id, teacher_id, status, member_count,
+   created_by, updated_by, version)
+SELECT @main_edition_id, '智创算法队', 'DEMO2027002', @student_e_id, @teacher_id, 3, 3,
+       @student_e_id, @admin_id, 0
+WHERE NOT EXISTS (SELECT 1 FROM team WHERE team_code = 'DEMO2027002');
+
+INSERT INTO team
+  (edition_id, team_name, team_code, leader_id, teacher_id, status, member_count,
+   created_by, updated_by, version)
+SELECT @main_edition_id, '未来系统队', 'DEMO2027003', @student_h_id, @teacher_id, 3, 3,
+       @student_h_id, @admin_id, 0
+WHERE NOT EXISTS (SELECT 1 FROM team WHERE team_code = 'DEMO2027003');
+
+INSERT INTO team
+  (edition_id, team_name, team_code, leader_id, teacher_id, status, member_count,
+   created_by, updated_by, version)
+SELECT @innovation_edition_id, '创新萌芽队', 'DEMO2027004', @student_b_id, NULL, 1, 3,
+       @student_b_id, @student_b_id, 0
+WHERE NOT EXISTS (SELECT 1 FROM team WHERE team_code = 'DEMO2027004');
+
+INSERT INTO team
+  (edition_id, team_name, team_code, leader_id, teacher_id, status, member_count,
+   created_by, updated_by, version)
+SELECT @innovation_edition_id, '数字未来队', 'DEMO2027005', @student_e_id, @teacher_id, 2, 3,
+       @student_e_id, @teacher_id, 0
+WHERE NOT EXISTS (SELECT 1 FROM team WHERE team_code = 'DEMO2027005');
+
+INSERT INTO team
+  (edition_id, team_name, team_code, leader_id, teacher_id, status, member_count,
+   created_by, updated_by, version)
+SELECT @innovation_edition_id, '青创实践队', 'DEMO2027006', @student_h_id, @teacher_id, 3, 3,
+       @student_h_id, @admin_id, 0
+WHERE NOT EXISTS (SELECT 1 FROM team WHERE team_code = 'DEMO2027006');
+
+CREATE TEMPORARY TABLE tmp_demo_auto_teams (
+  edition_id BIGINT NOT NULL PRIMARY KEY,
+  team_code VARCHAR(16) NOT NULL UNIQUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO tmp_demo_auto_teams (edition_id, team_code)
+SELECT x.edition_id, CONCAT('DA', LPAD(x.edition_id, 8, '0'))
+FROM tmp_active_demo_editions x
+WHERE x.edition_id NOT IN (@main_edition_id, @innovation_edition_id);
+
+INSERT INTO team
+  (edition_id, team_name, team_code, leader_id, teacher_id, status, member_count,
+   created_by, updated_by, version)
+SELECT a.edition_id, CONCAT('演示队伍-', e.year, '-', a.edition_id), a.team_code,
+       @student_b_id, @teacher_id, 3, 3, @student_b_id, @admin_id, 0
+FROM tmp_demo_auto_teams a
+JOIN contest_edition e ON e.id = a.edition_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM team t
+  WHERE t.team_code = a.team_code
+     OR (t.edition_id = a.edition_id AND t.team_name = CONCAT('演示队伍-', e.year, '-', a.edition_id))
+);
+
+CREATE TEMPORARY TABLE tmp_demo_team_member_spec (
+  team_code VARCHAR(16) NOT NULL,
+  username VARCHAR(32) NOT NULL,
+  is_leader TINYINT NOT NULL,
+  PRIMARY KEY (team_code, username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO tmp_demo_team_member_spec (team_code, username, is_leader)
+VALUES
+  ('DEMO2027002', 'student_e', 1),
+  ('DEMO2027002', 'student_f', 0),
+  ('DEMO2027002', 'student_g', 0),
+  ('DEMO2027003', 'student_h', 1),
+  ('DEMO2027003', 'student_i', 0),
+  ('DEMO2027003', 'student_j', 0),
+  ('DEMO2027004', 'student_b', 1),
+  ('DEMO2027004', 'student_c', 0),
+  ('DEMO2027004', 'student_d', 0),
+  ('DEMO2027005', 'student_e', 1),
+  ('DEMO2027005', 'student_f', 0),
+  ('DEMO2027005', 'student_g', 0),
+  ('DEMO2027006', 'student_h', 1),
+  ('DEMO2027006', 'student_i', 0),
+  ('DEMO2027006', 'student_j', 0);
+
+INSERT INTO tmp_demo_team_member_spec (team_code, username, is_leader)
+SELECT a.team_code, m.username, m.is_leader
+FROM tmp_demo_auto_teams a
+CROSS JOIN (
+  SELECT 'student_b' AS username, 1 AS is_leader
+  UNION ALL SELECT 'student_c', 0
+  UNION ALL SELECT 'student_d', 0
+) m;
+
+INSERT INTO team_member
+  (team_id, edition_id, user_id, member_name, school_id, student_no, is_leader,
+   status, created_by, updated_by, version)
+SELECT t.id, t.edition_id, u.id, u.real_name, COALESCE(u.school_id, @school_a_id),
+       u.student_no, s.is_leader, 1, t.leader_id, t.leader_id, 0
+FROM tmp_demo_team_member_spec s
+JOIN team t ON t.team_code = s.team_code AND t.deleted = 0
+JOIN sys_user u ON u.username = s.username AND u.deleted = 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM team_member m
+  WHERE m.team_id = t.id AND m.user_id = u.id AND m.deleted = 0
+);
+
+SET @team2_id = (SELECT id FROM team WHERE team_code = 'DEMO2027002' AND deleted = 0 LIMIT 1);
+SET @team3_id = (SELECT id FROM team WHERE team_code = 'DEMO2027003' AND deleted = 0 LIMIT 1);
+SET @innovation_pending_teacher_team_id = (
+  SELECT id FROM team WHERE team_code = 'DEMO2027004' AND deleted = 0 LIMIT 1
+);
+SET @innovation_pending_admin_team_id = (
+  SELECT id FROM team WHERE team_code = 'DEMO2027005' AND deleted = 0 LIMIT 1
+);
+SET @innovation_approved_team_id = (
+  SELECT id FROM team WHERE team_code = 'DEMO2027006' AND deleted = 0 LIMIT 1
+);
+
+CREATE TEMPORARY TABLE tmp_demo_registration_spec (
+  team_code VARCHAR(16) NOT NULL PRIMARY KEY,
+  registration_status VARCHAR(16) NOT NULL,
+  remark VARCHAR(500) NULL,
+  submitted_at DATETIME NOT NULL,
+  decided_at DATETIME NULL,
+  admin_reviewed_by BIGINT NULL,
+  application_status VARCHAR(16) NOT NULL,
+  application_reason VARCHAR(500) NULL,
+  application_applied_at DATETIME NOT NULL,
+  application_handled_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO tmp_demo_registration_spec
+  (team_code, registration_status, remark, submitted_at, decided_at, admin_reviewed_by,
+   application_status, application_reason, application_applied_at, application_handled_at)
+VALUES
+  ('DEMO2027002', 'APPROVED', '演示队伍已完成教师确认与管理员终审',
+   DATE_SUB(NOW(), INTERVAL 105 DAY), DATE_SUB(NOW(), INTERVAL 102 DAY), @admin_id,
+   'ACCEPTED', '同意指导该队伍',
+   DATE_SUB(NOW(), INTERVAL 104 DAY), DATE_SUB(NOW(), INTERVAL 103 DAY)),
+  ('DEMO2027003', 'APPROVED', '演示队伍已完成教师确认与管理员终审',
+   DATE_SUB(NOW(), INTERVAL 105 DAY), DATE_SUB(NOW(), INTERVAL 102 DAY), @admin_id,
+   'ACCEPTED', '同意指导该队伍',
+   DATE_SUB(NOW(), INTERVAL 104 DAY), DATE_SUB(NOW(), INTERVAL 103 DAY)),
+  ('DEMO2027004', 'PENDING_TEACHER', '学生已提交，等待指导教师确认',
+   DATE_SUB(NOW(), INTERVAL 2 DAY), NULL, NULL,
+   'PENDING', NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL),
+  ('DEMO2027005', 'PENDING_ADMIN', '教师已接受指导，等待管理员终审',
+   DATE_SUB(NOW(), INTERVAL 4 DAY), NULL, NULL,
+   'ACCEPTED', '同意指导该队伍',
+   DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+  ('DEMO2027006', 'APPROVED', '管理员已完成终审',
+   DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 6 DAY), @admin_id,
+   'ACCEPTED', '同意指导该队伍',
+   DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY));
+
+INSERT INTO tmp_demo_registration_spec
+  (team_code, registration_status, remark, submitted_at, decided_at, admin_reviewed_by,
+   application_status, application_reason, application_applied_at, application_handled_at)
+SELECT a.team_code, 'APPROVED', '自动演示队伍，已完成报名审核',
+       DATE_SUB(NOW(), INTERVAL 110 DAY), DATE_SUB(NOW(), INTERVAL 100 DAY), @admin_id,
+       'ACCEPTED', '同意指导该队伍',
+       DATE_SUB(NOW(), INTERVAL 109 DAY), DATE_SUB(NOW(), INTERVAL 105 DAY)
+FROM tmp_demo_auto_teams a;
+
+INSERT INTO team_registration
+  (team_id, edition_id, round_no, status, remark, members_snapshot,
+   eligibility_snapshot, quota_snapshot, quota_held, quota_school_id,
+   track_id, track_name_snapshot, track_quota_limited_snapshot,
+   track_max_teams_snapshot, track_quota_held, submitted_at, decided_at,
+   admin_reviewed_by, created_by, updated_by, version)
+SELECT t.id, t.edition_id, 1, s.registration_status, s.remark,
+       (
+         SELECT JSON_ARRAYAGG(JSON_OBJECT(
+           'member_id', m.id,
+           'user_id', m.user_id,
+           'member_name', m.member_name,
+           'school_id', m.school_id,
+           'student_no', m.student_no,
+           'is_leader', (m.is_leader = 1)
+         ))
+         FROM team_member m
+         WHERE m.team_id = t.id AND m.deleted = 0
+       ),
+       JSON_OBJECT('eligible', TRUE, 'checked_at', DATE_FORMAT(s.submitted_at, '%Y-%m-%d %H:%i:%s')),
+       JSON_OBJECT('school_id', @school_a_id, 'max_teams', 20, 'used_teams', 0),
+       1, @school_a_id, tr.id, tr.track_name, 0, tr.max_teams, 0,
+       s.submitted_at, s.decided_at, s.admin_reviewed_by,
+       t.leader_id,
+       CASE WHEN s.registration_status = 'PENDING_TEACHER' THEN t.leader_id ELSE @admin_id END,
+       0
+FROM tmp_demo_registration_spec s
+JOIN team t ON t.team_code = s.team_code AND t.deleted = 0
+JOIN (
+  SELECT edition_id, id, track_name, max_teams,
+         ROW_NUMBER() OVER (
+           PARTITION BY edition_id
+           ORDER BY visible DESC, is_default ASC, sort_order ASC, id ASC
+         ) AS rn
+  FROM contest_track
+  WHERE deleted = 0 AND status = 1
+) tr ON tr.edition_id = t.edition_id AND tr.rn = 1
+WHERE NOT EXISTS (
+  SELECT 1 FROM team_registration r
+  WHERE r.team_id = t.id AND r.round_no = 1 AND r.deleted = 0
+);
+
+UPDATE team t
+JOIN tmp_demo_registration_spec s ON s.team_code = t.team_code
+JOIN team_registration r
+  ON r.team_id = t.id AND r.round_no = 1 AND r.deleted = 0
+SET t.current_registration_id = r.id,
+    t.updated_by = @admin_id
+WHERE t.deleted = 0;
+
+INSERT INTO team_teacher_application
+  (registration_id, teacher_id, status, reason, applied_at, handled_at,
+   created_by, updated_by, version)
+SELECT r.id, @teacher_id, s.application_status, s.application_reason,
+       s.application_applied_at, s.application_handled_at,
+       t.leader_id,
+       CASE WHEN s.application_status = 'PENDING' THEN NULL ELSE @teacher_id END,
+       0
+FROM tmp_demo_registration_spec s
+JOIN team t ON t.team_code = s.team_code AND t.deleted = 0
+JOIN team_registration r
+  ON r.team_id = t.id AND r.round_no = 1 AND r.deleted = 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM team_teacher_application a
+  WHERE a.registration_id = r.id AND a.teacher_id = @teacher_id AND a.deleted = 0
+);
+
+UPDATE edition_school_quota q
+JOIN (
+  SELECT r.edition_id, COUNT(*) AS active_count
+  FROM team_registration r
+  WHERE r.deleted = 0
+    AND r.status IN ('PENDING_TEACHER', 'PENDING_ADMIN', 'APPROVED')
+  GROUP BY r.edition_id
+) c ON c.edition_id = q.edition_id
+SET q.used_teams = LEAST(COALESCE(q.max_teams, c.active_count), c.active_count),
+    q.updated_by = @admin_id
+WHERE q.school_id = @school_a_id
+  AND q.deleted = 0
+  AND q.edition_id IN (SELECT edition_id FROM tmp_active_demo_editions);
+
+UPDATE contest_track tr
+JOIN (
+  SELECT r.edition_id, r.track_id, COUNT(*) AS occupied
+  FROM team_registration r
+  WHERE r.deleted = 0
+    AND r.status IN ('PENDING_TEACHER', 'PENDING_ADMIN', 'APPROVED')
+  GROUP BY r.edition_id, r.track_id
+) c ON c.track_id = tr.id AND c.edition_id = tr.edition_id
+SET tr.occupied_count = c.occupied
+WHERE tr.edition_id IN (SELECT edition_id FROM tmp_active_demo_editions);
+
+INSERT INTO work_submission
+  (team_id, edition_id, registration_id, version_no, status, work_title, summary,
+   track_id_snapshot, track_name_snapshot, topic_mode_snapshot,
+   project_name, project_direction, project_description, tech_keywords, innovation_summary,
+   submit_time, lock_time, created_by, updated_by, version)
+SELECT @team2_id, @main_edition_id, r.id, 1, 1, '智慧校园能耗分析平台',
+       '面向校园建筑能耗监测与节能优化的数据分析作品。',
+       @track_id, '软件工程自拟项目赛道', 'SELF_PROPOSED',
+       '智慧校园能耗分析平台', '数据分析与节能优化',
+       '采集教室和实验室能耗数据，提供趋势分析、异常告警和节能建议。',
+       'Vue 3,Spring Boot,Kafka,Elasticsearch',
+       '结合实时行为事件与统计模型生成可解释的节能建议。',
+       DATE_SUB(NOW(), INTERVAL 64 DAY), DATE_SUB(NOW(), INTERVAL 64 DAY),
+       @student_e_id, @student_e_id, 0
+FROM team_registration r
+WHERE r.team_id = @team2_id AND r.round_no = 1 AND r.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1 FROM work_submission w
+    WHERE w.team_id = @team2_id AND w.version_no = 1 AND w.deleted = 0
+  );
+
+INSERT INTO work_submission
+  (team_id, edition_id, registration_id, version_no, status, work_title, summary,
+   track_id_snapshot, track_name_snapshot, topic_mode_snapshot,
+   project_name, project_direction, project_description, tech_keywords, innovation_summary,
+   submit_time, lock_time, created_by, updated_by, version)
+SELECT @team3_id, @main_edition_id, r.id, 1, 1, '基于知识图谱的竞赛推荐系统',
+       '利用行为事件、竞赛分类和学生偏好实现可解释的竞赛推荐。',
+       @track_id, '软件工程自拟项目赛道', 'SELF_PROPOSED',
+       '竞赛知识图谱推荐平台', '推荐系统与知识图谱',
+       '构建竞赛、分类、技能和学生的关系图谱，输出带理由的推荐结果。',
+       'Spring Boot,Flink,Redis,Neo4j',
+       '将图关系与近期行为偏好结合，提高推荐解释性和冷启动效果。',
+       DATE_SUB(NOW(), INTERVAL 62 DAY), DATE_SUB(NOW(), INTERVAL 62 DAY),
+       @student_h_id, @student_h_id, 0
+FROM team_registration r
+WHERE r.team_id = @team3_id AND r.round_no = 1 AND r.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1 FROM work_submission w
+    WHERE w.team_id = @team3_id AND w.version_no = 1 AND w.deleted = 0
+  );
+
+SET @work2_submission_id = (
+  SELECT id FROM work_submission
+  WHERE team_id = @team2_id AND version_no = 1 AND deleted = 0
+  ORDER BY id LIMIT 1
+);
+SET @work3_submission_id = (
+  SELECT id FROM work_submission
+  WHERE team_id = @team3_id AND version_no = 1 AND deleted = 0
+  ORDER BY id LIMIT 1
+);
+
+INSERT INTO work_submission_material
+  (submission_id, edition_material_id, material_name_snapshot, material_type_snapshot,
+   material_mode_snapshot, visibility_snapshot, sort_no_snapshot, url_value,
+   created_by, updated_by, version)
+SELECT @work2_submission_id, @material_project_id, '项目说明链接', 'URL', 'REQUIRED',
+       'BLIND_REVIEW', 1, 'https://example.edu/demo/energy-overview',
+       @student_e_id, @student_e_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM work_submission_material m
+  WHERE m.submission_id = @work2_submission_id
+    AND m.edition_material_id = @material_project_id AND m.deleted = 0
+);
+
+INSERT INTO work_submission_material
+  (submission_id, edition_material_id, material_name_snapshot, material_type_snapshot,
+   material_mode_snapshot, visibility_snapshot, sort_no_snapshot, url_value,
+   created_by, updated_by, version)
+SELECT @work2_submission_id, @material_video_id, '演示视频链接', 'URL', 'OPTIONAL',
+       'BLIND_REVIEW', 2, 'https://example.edu/demo/energy-video',
+       @student_e_id, @student_e_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM work_submission_material m
+  WHERE m.submission_id = @work2_submission_id
+    AND m.edition_material_id = @material_video_id AND m.deleted = 0
+);
+
+INSERT INTO work_submission_material
+  (submission_id, edition_material_id, material_name_snapshot, material_type_snapshot,
+   material_mode_snapshot, visibility_snapshot, sort_no_snapshot, url_value,
+   created_by, updated_by, version)
+SELECT @work3_submission_id, @material_project_id, '项目说明链接', 'URL', 'REQUIRED',
+       'BLIND_REVIEW', 1, 'https://example.edu/demo/graph-recommendation-overview',
+       @student_h_id, @student_h_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM work_submission_material m
+  WHERE m.submission_id = @work3_submission_id
+    AND m.edition_material_id = @material_project_id AND m.deleted = 0
+);
+
+INSERT INTO work_submission_material
+  (submission_id, edition_material_id, material_name_snapshot, material_type_snapshot,
+   material_mode_snapshot, visibility_snapshot, sort_no_snapshot, url_value,
+   created_by, updated_by, version)
+SELECT @work3_submission_id, @material_video_id, '演示视频链接', 'URL', 'OPTIONAL',
+       'BLIND_REVIEW', 2, 'https://example.edu/demo/graph-recommendation-video',
+       @student_h_id, @student_h_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM work_submission_material m
+  WHERE m.submission_id = @work3_submission_id
+    AND m.edition_material_id = @material_video_id AND m.deleted = 0
+);
+
+INSERT INTO review_assignment
+  (edition_id, submission_id, reviewer_id, status, total_score, comment, submitted_at,
+   created_by, updated_by, version)
+SELECT @main_edition_id, @work2_submission_id, @reviewer_a_id, 3, 85.10,
+       '作品数据链路完整，分析过程和节能建议具有实际应用价值。',
+       DATE_SUB(NOW(), INTERVAL 12 DAY), @admin_id, @reviewer_a_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_assignment a
+  WHERE a.submission_id = @work2_submission_id
+    AND a.reviewer_id = @reviewer_a_id AND a.deleted = 0
+);
+
+INSERT INTO review_assignment
+  (edition_id, submission_id, reviewer_id, status, total_score, comment, submitted_at,
+   created_by, updated_by, version)
+SELECT @main_edition_id, @work2_submission_id, @reviewer_b_id, 2, 34.40,
+       '已保存项目完成度评分，正在补充技术和工程维度。', NULL,
+       @admin_id, @reviewer_b_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_assignment a
+  WHERE a.submission_id = @work2_submission_id
+    AND a.reviewer_id = @reviewer_b_id AND a.deleted = 0
+);
+
+INSERT INTO review_assignment
+  (edition_id, submission_id, reviewer_id, status, total_score, comment, submitted_at,
+   created_by, updated_by, version)
+SELECT @main_edition_id, @work3_submission_id, @reviewer_a_id, 1, NULL, NULL, NULL,
+       @admin_id, NULL, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_assignment a
+  WHERE a.submission_id = @work3_submission_id
+    AND a.reviewer_id = @reviewer_a_id AND a.deleted = 0
+);
+
+INSERT INTO review_assignment
+  (edition_id, submission_id, reviewer_id, status, total_score, comment, submitted_at,
+   created_by, updated_by, version)
+SELECT @main_edition_id, @work3_submission_id, @reviewer_b_id, 1, NULL, NULL, NULL,
+       @admin_id, NULL, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_assignment a
+  WHERE a.submission_id = @work3_submission_id
+    AND a.reviewer_id = @reviewer_b_id AND a.deleted = 0
+);
+
+SET @work2_assignment_a_id = (
+  SELECT id FROM review_assignment
+  WHERE submission_id = @work2_submission_id
+    AND reviewer_id = @reviewer_a_id AND deleted = 0
+  ORDER BY id LIMIT 1
+);
+SET @work2_assignment_b_id = (
+  SELECT id FROM review_assignment
+  WHERE submission_id = @work2_submission_id
+    AND reviewer_id = @reviewer_b_id AND deleted = 0
+  ORDER BY id LIMIT 1
+);
+
+INSERT INTO review_score
+  (assignment_id, rubric_id, dimension_name, weight, score, comment,
+   created_by, updated_by, version)
+SELECT @work2_assignment_a_id, @rubric_completion_id, '项目完成度', 40.00, 86.00,
+       '功能覆盖完整，数据展示与分析流程清晰。', @reviewer_a_id, @reviewer_a_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_score s
+  WHERE s.assignment_id = @work2_assignment_a_id
+    AND s.rubric_id = @rubric_completion_id AND s.deleted = 0
+);
+
+INSERT INTO review_score
+  (assignment_id, rubric_id, dimension_name, weight, score, comment,
+   created_by, updated_by, version)
+SELECT @work2_assignment_a_id, @rubric_innovation_id, '技术创新性', 30.00, 84.00,
+       '异常识别和节能建议具有较好的工程实践价值。', @reviewer_a_id, @reviewer_a_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_score s
+  WHERE s.assignment_id = @work2_assignment_a_id
+    AND s.rubric_id = @rubric_innovation_id AND s.deleted = 0
+);
+
+INSERT INTO review_score
+  (assignment_id, rubric_id, dimension_name, weight, score, comment,
+   created_by, updated_by, version)
+SELECT @work2_assignment_a_id, @rubric_engineering_id, '工程规范与展示', 30.00, 85.00,
+       '结构清晰，建议继续完善性能压测与异常处理说明。', @reviewer_a_id, @reviewer_a_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_score s
+  WHERE s.assignment_id = @work2_assignment_a_id
+    AND s.rubric_id = @rubric_engineering_id AND s.deleted = 0
+);
+
+INSERT INTO review_score
+  (assignment_id, rubric_id, dimension_name, weight, score, comment,
+   created_by, updated_by, version)
+SELECT @work2_assignment_b_id, @rubric_completion_id, '项目完成度', 40.00, 86.00,
+       '阶段性保存，后续维度尚未提交。', @reviewer_b_id, @reviewer_b_id, 0
+WHERE NOT EXISTS (
+  SELECT 1 FROM review_score s
+  WHERE s.assignment_id = @work2_assignment_b_id
+    AND s.rubric_id = @rubric_completion_id AND s.deleted = 0
+);
+
+DROP TEMPORARY TABLE IF EXISTS tmp_demo_registration_spec;
+DROP TEMPORARY TABLE IF EXISTS tmp_demo_team_member_spec;
+DROP TEMPORARY TABLE IF EXISTS tmp_demo_auto_teams;
+DROP TEMPORARY TABLE IF EXISTS tmp_demo_extra_students;
+DROP TEMPORARY TABLE IF EXISTS tmp_active_demo_editions;
 

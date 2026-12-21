@@ -397,7 +397,9 @@ async function summarizeEdition(
         : Promise.resolve([]),
     ])
     const rows = buildReviewWorkRows(works, assignments, progress, canViewAssignments.value)
-    if (rows.length === 0 && !canViewRanking.value) return null
+    if (rows.length === 0 && (edition.status === 'ARCHIVED' || !canViewRanking.value)) {
+      return null
+    }
     const counts = summarizeReviewRows(rows)
     return {
       id: edition.id,

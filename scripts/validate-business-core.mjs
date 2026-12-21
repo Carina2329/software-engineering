@@ -319,7 +319,12 @@ for (const token of ['replace-with-local-secret', 'Get-EffectiveValue', '-EnvFil
 }
 
 const verifyDeployScript = read('scripts/verify-docker-deploy.ps1')
-for (const token of ['Get-EffectiveSetting', 'GATEWAY_HTTP_PORT', 'INIT_DEMO_DATA']) {
+for (const token of [
+  'Get-EffectiveSetting',
+  'GATEWAY_HTTP_PORT',
+  'INIT_DEMO_DATA',
+  'Multi-state demo data',
+]) {
   assert(
     verifyDeployScript.includes(token),
     `verify-docker-deploy.ps1 is missing effective-setting handling: ${token}`,
@@ -354,6 +359,11 @@ for (const token of [
   'teacher_demo',
   'reviewer_a',
   'DEMO2027001',
+  'PENDING_TEACHER',
+  'PENDING_ADMIN',
+  'student_school_pending',
+  '智慧校园能耗分析平台',
+  '基于知识图谱的竞赛推荐系统',
 ]) {
   assert(defenseDemoSeed.includes(token), `defense demo seed is missing ${token}`)
 }
