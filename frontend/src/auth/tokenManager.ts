@@ -1,3 +1,9 @@
+/**
+ * 内存态 Token 管理器。
+ *
+ * 使用 Vue ref/shallowRef 保存 Access Token、过期时间和令牌响应，对外只暴露只读引用；
+ * setAuthToken/clearAuthToken 统一更新状态，避免把令牌持久化到 localStorage。
+ */
 import { readonly, ref, shallowReadonly, shallowRef } from 'vue'
 import type { AuthTokenData } from '../types/auth'
 

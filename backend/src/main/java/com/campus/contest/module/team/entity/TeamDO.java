@@ -9,6 +9,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/**
+ * team 表实体：记录队伍所属届次、队长、指导教师、当前报名、状态、成员数和乐观锁版本。
+ */
 @Data
 @TableName("team")
 public class TeamDO {

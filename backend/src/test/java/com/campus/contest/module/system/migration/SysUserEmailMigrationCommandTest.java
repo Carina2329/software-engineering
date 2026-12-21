@@ -12,6 +12,11 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 邮箱迁移命令参数和退出码。
+ *
+ * <p>验证方式：JUnit 5 + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class SysUserEmailMigrationCommandTest {
 
     private static final SecureRandom RANDOM = new SecureRandom();

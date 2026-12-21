@@ -30,6 +30,11 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 教师指导容量并发与行锁。
+ *
+ * <p>验证方式：JUnit 5 + Spring Boot Test + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_TEAM_REGISTRATION_MYSQL_TESTS", matches = "true")
 @SpringBootTest(
         classes = TeacherCapacityConcurrencyMysqlTest.TestApplication.class,

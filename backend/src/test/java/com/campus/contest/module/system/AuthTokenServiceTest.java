@@ -27,6 +27,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 登录会话签发、刷新、退出幂等和令牌过期。
+ *
+ * <p>验证方式：JUnit 5 + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @ExtendWith(MockitoExtension.class)
 class AuthTokenServiceTest {
 

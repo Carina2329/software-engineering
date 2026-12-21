@@ -33,6 +33,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
+/**
+ * 验证码与 challenge 原子消费并发。
+ *
+ * <p>验证方式：JUnit 5 + Redis + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_REDIS_TESTS", matches = "true")
 class VerificationAtomicConsumptionRedisTest {
 

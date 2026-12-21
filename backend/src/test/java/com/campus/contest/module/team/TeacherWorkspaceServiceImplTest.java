@@ -19,6 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 教师待审批和指导届次汇总。
+ *
+ * <p>验证方式：JUnit 5 + Mockito + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @ExtendWith(MockitoExtension.class)
 class TeacherWorkspaceServiceImplTest {
 

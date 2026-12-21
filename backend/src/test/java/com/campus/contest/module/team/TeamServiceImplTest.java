@@ -89,6 +89,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doAnswer;
 
+/**
+ * 队伍、成员、报名、审批业务和幂等状态机。
+ *
+ * <p>验证方式：JUnit 5 + Mockito + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @ExtendWith(MockitoExtension.class)
 class TeamServiceImplTest {
 

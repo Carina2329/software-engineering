@@ -8,6 +8,9 @@ import lombok.Data;
 
 import java.util.List;
 
+/**
+ * 资格名单批量维护请求；items 最多 200 条，且逐项触发 Bean Validation 校验。
+ */
 @Data
 public class EntryGrantBatchRequest {
 

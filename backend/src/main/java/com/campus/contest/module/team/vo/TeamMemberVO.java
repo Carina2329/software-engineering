@@ -6,6 +6,9 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
+/**
+ * 队伍成员响应；from 方法把数据库时间转换到 Asia/Shanghai 时区。
+ */
 public record TeamMemberVO(
         @JsonProperty("member_id") String memberId,
         @JsonProperty("user_id") String userId,

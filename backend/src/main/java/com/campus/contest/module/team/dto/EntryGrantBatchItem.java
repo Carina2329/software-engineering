@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+/**
+ * 资格名单批量操作的单条指令；action 为 UPSERT 或 REVOKE，并通过 version 与来源字段保证并发控制和可追溯性。
+ */
 @Data
 public class EntryGrantBatchItem {
 

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 管理员报名与资格名单工作台页面。
+ *
+ * 负责拉取竞赛/届次并生成可选届次列表，根据权限和 URL 参数在“报名审批”和“资格名单”两个
+ * Tab 间切换；处理列表/详情加载、无权限 403、空态、错误重试及查询参数同步。
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../api/request'

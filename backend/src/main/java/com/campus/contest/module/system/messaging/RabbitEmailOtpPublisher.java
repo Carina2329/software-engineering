@@ -16,10 +16,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
- * C 负责的 OTP 异步发布器。
+ * 认证邮件 OTP 异步发布器。
  *
- * <p>只有 RabbitMQ publisher confirm 成功且消息未被退回后才返回；
- * 失败时调用 B 提供的原子回滚能力。</p>
+ * <p>实现方式：通过 RabbitTemplate 与 CorrelationData 发布持久化消息并同步等待 publisher
+ * confirm，同时检查 {@code CorrelationData.getReturned()}；broker nack、消息退回或等待超时
+ * 都会调用 EmailOtpChallengeStore 回滚本请求创建的 challenge，并统一返回 503 + 50003。</p>
  */
 @Service
 @RequiredArgsConstructor

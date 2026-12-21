@@ -6,6 +6,12 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/**
+ * 学生工作台队伍查询 Mapper。
+ *
+ * <p>用注解 SQL 关联 team、contest_edition、contest 和当前报名，按队长 ID 返回队伍及
+ * 届次/赛道摘要，并将进行中的状态排在历史状态之前。</p>
+ */
 @Mapper
 public interface StudentTeamMapper {
 

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 图形验证码输入组件。
+ *
+ * 根据 scene 调用 /auth/captcha 获取 Base64 PNG 和 captcha_id，支持点击刷新、加载态、
+ * 错误提示，并把 captchaId 同步给父表单参与登录/注册/找回密码校验。
+ */
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { fetchCaptcha } from '../../api/auth'

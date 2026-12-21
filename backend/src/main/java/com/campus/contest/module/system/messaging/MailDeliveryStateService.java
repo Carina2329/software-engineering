@@ -15,11 +15,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * C 负责的邮件投递状态和发送租约。
+ * 邮件投递状态与发送租约服务。
  *
- * <p>sent 检查与租约申请在同一 Lua 中完成；每次租约都有唯一 owner，
- * 释放和标记发送成功都使用 compare-and-delete/compare-and-set，避免
- * 并发重复发送和误删其他消费者的租约。</p>
+ * <p>实现方式：使用 Redis Lua 脚本原子完成 sent 检查、租约申请、compare-and-delete 释放和
+ * compare-and-set 标记成功；每次租约携带唯一 owner，使重复消息只发送一次，也不会误删其他
+ * 消费者持有的租约。</p>
  */
 @Service
 @RequiredArgsConstructor

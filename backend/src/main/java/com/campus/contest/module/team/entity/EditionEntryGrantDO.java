@@ -9,6 +9,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/**
+ * edition_entry_grant 表实体：保存届次资格名单的邀请/资格类型、目标学生、状态、来源及审计字段。
+ */
 @Data
 @TableName("edition_entry_grant")
 public class EditionEntryGrantDO {

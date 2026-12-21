@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 注册页。
+ *
+ * 使用 Element Plus 表单校验学生账号、邮箱和验证码，调用 captcha、邮件 OTP 与注册接口；
+ * 处理验证码倒计时、提交 loading 防重复、成功/失败提示，并在卸载时清理定时器。
+ */
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'

@@ -14,6 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
 
+/**
+ * 赛道名额占用服务实现。
+ *
+ * <p>与学校名额一致，使用 {@code Propagation.MANDATORY} + 行锁 + 条件原子 UPDATE 防止超卖，
+ * 并把占用快照写回团队报名；释放操作通过 track_quota_held 保证幂等。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class TrackQuotaServiceImpl implements TrackQuotaService {

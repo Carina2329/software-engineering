@@ -32,6 +32,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 邮件 OTP 挑战生成、哈希存储、场景隔离、验证和回滚。
+ *
+ * <p>验证方式：JUnit 5 + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class EmailOtpServiceImplTest {
 
     private RedisEmailOtpChallengeStore challengeStore;

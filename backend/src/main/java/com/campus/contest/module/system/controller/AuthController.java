@@ -28,7 +28,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * EP-001 登录、EP-002 退出、EP-070 刷新。
+ * 登录、退出和刷新令牌 HTTP 接口（EP-001、EP-002、EP-070）。
+ *
+ * <p>实现方式：Spring MVC + Bean Validation 接收登录请求，由 AuthLoginService 校验账号密码/
+ * 邮箱 OTP 并通过 JwtService、AuthSessionService 创建 JWT 与 Redis 会话；Refresh Token 写入
+ * HttpOnly Cookie，响应同时下发 CSRF Token。refresh/logout 使用 Cookie、CSRF 和
+ * Idempotency-Key，认证结果通过 AuthAuditService 记录最小审计字段。</p>
  */
 @RestController
 @RequestMapping("/api/v1/auth")

@@ -17,6 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Redis 会话创建、校验、刷新和吊销。
+ *
+ * <p>验证方式：JUnit 5 + Redis，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_REDIS_TESTS", matches = "true")
 class AuthSessionServiceRedisTest {
 

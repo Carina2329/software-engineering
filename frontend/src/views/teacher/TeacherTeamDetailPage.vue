@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 教师队伍详情页。
+ *
+ * 读取队伍、成员、学校和教师工作台届次上下文，展示队伍状态、成员名单与可执行操作；
+ * 根据队伍状态决定是否进入作品历史或审批页，并处理加载、无数据与错误重试。
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '../../components/common/PageHeader.vue'

@@ -4,6 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
+/**
+ * 队伍详情响应，包含成员、当前报名、教师申请、赛道、驳回和可报名状态。
+ */
 public record TeamDetailVO(
         String id,
         @JsonProperty("edition_id") String editionId,

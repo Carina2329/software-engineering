@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 教师指导队伍列表页。
+ *
+ * 按届次加载教师指导/待确认队伍，支持状态和关键字筛选、分页保护及查询参数同步；显示各项
+ * 状态标签，提供进入队伍详情或审批页的快捷入口，并处理加载、空、错和重试。
+ */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FilterPanel from '../../components/common/FilterPanel.vue'

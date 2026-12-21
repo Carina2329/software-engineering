@@ -23,6 +23,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Bearer JWT 与 Redis 会话过滤器链路。
+ *
+ * <p>验证方式：JUnit 5 + Mockito + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class JwtAuthenticationFilterTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();

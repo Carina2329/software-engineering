@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 教师报名确认页。
+ *
+ * 使用查询参数保持届次、状态、页码和关键字筛选；分页加载待确认队伍，打开详情抽屉读取
+ * 队伍/成员后通过审批弹窗提交确认或驳回。包含加载、空、错、分页保护、防重复提交和审批后
+ * 自动定位下一条待办队伍。
+ */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ApprovalDecisionDialog from '../../components/team/ApprovalDecisionDialog.vue'

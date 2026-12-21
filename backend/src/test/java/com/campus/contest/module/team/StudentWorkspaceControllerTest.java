@@ -22,6 +22,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * 学生工作台接口授权和响应。
+ *
+ * <p>验证方式：JUnit 5 + Spring MockMvc + Mockito + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @ExtendWith(MockitoExtension.class)
 class StudentWorkspaceControllerTest {
 

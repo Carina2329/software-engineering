@@ -17,6 +17,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * 数据库邮箱 AES-GCM 加密与 HMAC 盲索引。
+ *
+ * <p>验证方式：JUnit 5 + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class EmailFieldCryptoServiceTest {
 
     private static final int KEY_BYTES = 32;

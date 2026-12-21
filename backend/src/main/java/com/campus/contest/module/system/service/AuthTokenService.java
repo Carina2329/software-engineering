@@ -21,7 +21,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 登录成功后的统一令牌签发、刷新和退出逻辑。
+ * 登录成功后的统一令牌签发、刷新和退出服务。
+ *
+ * <p>实现方式：使用 SessionTokenCodec 生成会话 ID/Refresh Token，AuthSessionService 将用户、
+ * 角色、权限和数据范围写入 Redis 会话；JwtService 签发短期 Access JWT。刷新时校验旧会话并
+ * 轮换令牌，退出时在幂等保护下撤销当前会话，最后统一返回 AuthTokenData 并更新 Cookie。</p>
  */
 @Service
 @RequiredArgsConstructor

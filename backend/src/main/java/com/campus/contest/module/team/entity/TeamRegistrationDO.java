@@ -9,6 +9,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/**
+ * team_registration 表实体：保存报名轮次、状态、成员/资格/名额快照、赛道、驳回信息和审批审计字段。
+ */
 @Data
 @TableName("team_registration")
 public class TeamRegistrationDO {

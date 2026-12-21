@@ -13,6 +13,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * 学生个人工作台服务实现。
+ *
+ * <p>通过 {@link TeamAuthorizationService} 获取当前登录学生 ID，调用 {@code StudentTeamMapper}
+ * 查询其担任队长的队伍并转换为 {@code StudentTeamItemVO}，按前端契约以字符串返回 ID。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class StudentWorkspaceServiceImpl implements StudentWorkspaceService {

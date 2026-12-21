@@ -26,7 +26,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * EP-067 图片验证码、EP-068 邮件 OTP、EP-069 注册、EP-071/072 找回密码。
+ * 图片验证码、邮件 OTP、注册和找回密码 HTTP 接口（EP-067 ~ EP-072）。
+ *
+ * <p>实现方式：调用 CaptchaService 生成和校验图形验证码，EmailOtpService 生成并异步发送
+ * 邮箱验证码，AccountService 完成注册与密码重置；通过 Bean Validation 校验请求参数，
+ * 由 AccountAuditService 记录脱敏审计事件，并统一包装为 Result 响应。</p>
  */
 @RestController
 @RequestMapping("/api/v1/auth")

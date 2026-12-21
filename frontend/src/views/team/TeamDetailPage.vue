@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 队伍详情路由入口。
+ *
+ * 教师和学生角色分别委托给对应的专用详情页；其他可查看角色在当前页加载队伍、成员、学校和
+ * 报名状态，支持保存队伍、移除成员、提交/撤回报名并跳转作品区域。写操作围绕功能权限、
+ * version 乐观锁和 Idempotency-Key 控制，同时保留 AI 报名状态助手入口。
+ */
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

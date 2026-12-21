@@ -26,6 +26,11 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 赛道名额并发防超卖。
+ *
+ * <p>验证方式：JUnit 5 + Spring Boot Test + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_TEAM_TRACK_MYSQL_TESTS", matches = "true")
 @SpringBootTest(
         classes = TrackQuotaConcurrencyMysqlTest.TestApplication.class,

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 报名提交面板。
+ *
+ * 负责加载并分页选择指导教师、加载当前届次赛道、填写备注和执行提交校验；支持教师搜索
+ * 分页、选项加载/空/错状态与失败重试，提交期间禁用交互并提示未保存队伍变更。
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { listStudentTracks } from '../../api/contest'
 import { getTeamErrorMessage, listAvailableTeachers } from '../../api/team'

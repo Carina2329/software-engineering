@@ -16,7 +16,9 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 认证邮件 OTP 专用 RabbitMQ 拓扑。
  *
- * <p>本配置只用于认证邮件 OTP，不允许被其他业务复用。</p>
+ * <p>实现方式：声明 durable DirectExchange、主队列、固定 30 秒 TTL 的重试队列和 DLQ，并通过
+ * binding 把重试队列的死信重新路由回主队列；统一使用 JSON 消息转换器。本配置只服务认证邮件
+ * OTP，不修改 x-max-length、x-overflow 等既有队列参数，避免共享 durable queue 迁移冲突。</p>
  */
 @Configuration
 @EnableRabbit

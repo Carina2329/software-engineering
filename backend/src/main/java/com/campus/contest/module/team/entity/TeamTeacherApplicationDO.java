@@ -9,6 +9,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/**
+ * team_teacher_application 表实体：记录某次报名对指导教师的申请、接受/拒绝/撤回状态与处理时间。
+ */
 @Data
 @TableName("team_teacher_application")
 public class TeamTeacherApplicationDO {

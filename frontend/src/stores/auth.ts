@@ -1,3 +1,10 @@
+/**
+ * Pinia 认证状态仓库。
+ *
+ * 负责登录、退出、首次启动会话恢复、用户资料与角色/权限同步、Access Token 到期前 1 分钟
+ * 主动刷新、并发初始化去重，以及登出或失效时清理 Token 与菜单缓存；并向路由和页面暴露
+ * isAuthenticated、can、hasRole 等只读判断。
+ */
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {

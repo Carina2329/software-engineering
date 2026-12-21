@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 
+/**
+ * 队伍成员持久化 Mapper。
+ *
+ * <p>继承 {@code BaseMapper}，并提供带 version 条件的显式软删除更新，立即释放活跃成员唯一约束。</p>
+ */
 @Mapper
 public interface TeamMemberMapper extends BaseMapper<TeamMemberDO> {
 

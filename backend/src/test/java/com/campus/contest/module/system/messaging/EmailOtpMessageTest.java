@@ -8,6 +8,11 @@ import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * OTP 消息序列化和字段校验。
+ *
+ * <p>验证方式：JUnit 5，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class EmailOtpMessageTest {
 
     @Test

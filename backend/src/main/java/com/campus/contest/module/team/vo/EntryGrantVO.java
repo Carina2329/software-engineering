@@ -2,6 +2,9 @@ package com.campus.contest.module.team.vo;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * 资格名单响应项，包含学生、来源队伍、目标队伍、状态、原因和 version。
+ */
 public record EntryGrantVO(
         String id,
         @JsonProperty("grant_type") String grantType,

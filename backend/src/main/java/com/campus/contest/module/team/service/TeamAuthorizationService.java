@@ -22,6 +22,13 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * 队伍模块的数据范围与操作权限服务。
+ *
+ * <p>基于当前认证用户、RBAC 授权快照和 {@code ContestAuthorizationService} 计算
+ * {@link TeamReadScope}，统一校验届次可见性、队伍读取范围、管理员审核范围、队长身份及
+ * 教师待办关系，并封装统一的 403 业务异常，避免各接口重复拼接权限判断。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class TeamAuthorizationService {

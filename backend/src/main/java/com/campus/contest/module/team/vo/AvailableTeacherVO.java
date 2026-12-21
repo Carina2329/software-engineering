@@ -2,6 +2,9 @@ package com.campus.contest.module.team.vo;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * 可用教师响应项，包含教师 ID、姓名、学校、学院和职称。
+ */
 public record AvailableTeacherVO(
         String id,
         @JsonProperty("real_name") String realName,
