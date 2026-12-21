@@ -45,6 +45,7 @@ import {
 } from '../../../api/review'
 import PageState from '../../../components/common/PageState.vue'
 import type { ReviewRankingData } from '../../../types/review'
+import { isReviewRankingOpen } from './reviewHelpers'
 
 /** 导出范围：all=全部队伍；top=仅前 N 队（对应后端 top_n 参数）。 */
 type ExportScope = 'all' | 'top'
@@ -211,6 +212,15 @@ function requestRanking(scopeKey: string, immediate: boolean): void {
     viewState.value = 'missing-time'
     return
   }
+  // 排名开放时间未到时直接展示业务空状态，不再发送必然返回 409 的预览请求。
+  if (!isReviewRankingOpen(props.publishStart)) {
+    invalidatePendingLoad()
+    data.value = null
+    loadedScopeKey.value = ''
+    loadingError.value = ''
+    viewState.value = 'unopened'
+    return
+  }
   if (scopeKey === 'invalid') {
     invalidatePendingLoad()
     return
@@ -306,7 +316,11 @@ function retryLoad(): void {
   cancelScheduledLoad()
   exportError.value = ''
   const scopeKey = requestedScopeKey.value
-  if (scopeKey === 'invalid' || !props.publishStart) return
+  if (
+    scopeKey === 'invalid'
+    || !props.publishStart
+    || !isReviewRankingOpen(props.publishStart)
+  ) return
   const token = ++requestSequence
   data.value = null
   loadedScopeKey.value = ''
