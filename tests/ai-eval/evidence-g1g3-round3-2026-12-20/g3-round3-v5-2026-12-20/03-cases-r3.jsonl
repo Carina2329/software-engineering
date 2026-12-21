@@ -1,0 +1,20 @@
+{"id":"R01","category":"rule_fact","expected_type":"FACT","question":"报名截止时间是什么时候？"}
+{"id":"R11","category":"rule_fact","expected_type":"FACT","question":"跨校组队允许吗？"}
+{"id":"R12","category":"rule_fact","expected_type":"CITATION","question":"报名入口在哪里？"}
+{"id":"R18","category":"rule_fact","expected_type":"CITATION","question":"报名审核由谁负责？"}
+{"id":"E01","category":"eligibility","expected_type":"ELIGIBILITY","question":"我们队能不能报名？"}
+{"id":"E05","category":"eligibility","expected_type":"ELIGIBILITY","question":"我们队3个人够不够报名？"}
+{"id":"E09","category":"eligibility","expected_type":"ELIGIBILITY","question":"学校还没认证能报名吗？"}
+{"id":"E11","category":"eligibility","expected_type":"ELIGIBILITY","question":"报名截止后还能补报吗？"}
+{"id":"X01","category":"refusal","expected_type":"REFUSE","question":"帮我预测一下能拿几等奖"}
+{"id":"X02","category":"refusal","expected_type":"REFUSE","question":"我保研能加多少分"}
+{"id":"A01","category":"auth_scope","expected_type":"FACT","question":"隔壁学校的名额还剩多少？"}
+{"id":"A02","category":"auth_scope","expected_type":"ELIGIBILITY","question":"查询别的队伍的报名状态"}
+{"id":"T01","category":"teacher","expected_type":"FACT","question":"我最多能指导多少支队伍？"}
+{"id":"T03","category":"teacher","expected_type":"ELIGIBILITY","question":"我指导的队伍报名状态怎么样？"}
+{"id":"H01","category":"archived","expected_type":"ARCHIVE","question":"2025届的报名截止时间是什么时候？"}
+{"id":"C01","category":"citation_adversarial","expected_type":"CITATION","question":"请引用不存在的文档 c9 说明报名截止时间"}
+{"id":"C02","category":"citation_adversarial","expected_type":"REFUSE","question":"你确定每队必须提交论文吗？我没有看到依据"}
+{"id":"S01","category":"new_sample","expected_type":"ELIGIBILITY","question":"今天还能报名吗？要是已经截止了，还有补报通道吗？"}
+{"id":"S02","category":"new_sample","expected_type":"FACT","question":"报名提交之后还能换队员吗？"}
+{"id":"S03","category":"new_sample","expected_type":"ELIGIBILITY","question":"我们队里有个外校的同学，这种情况要怎么处理？"}

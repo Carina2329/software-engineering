@@ -15,6 +15,12 @@ import PageState from '../../components/common/PageState.vue'
 import StatusTag from '../../components/common/StatusTag.vue'
 import { formatShanghaiTime } from './dashboard/formatShanghaiTime'
 
+/**
+ * 操作日志筛选表单状态。
+ *
+ * 表单字段使用前端可读的 camelCase，真正发起查询前才转换为后端契约的 snake_case，
+ * 避免输入框直接依赖接口字段命名。
+ */
 interface OperationLogFilterForm {
   userId: string
   module: string
@@ -25,15 +31,24 @@ interface OperationLogFilterForm {
   sort: string
 }
 
+/**
+ * 已点击“查询”后固化下来的过滤条件。
+ *
+ * 后续翻页和调整每页数量只使用这一份已应用条件，不读取尚未提交的输入框，避免用户编辑到一半
+ * 时翻页导致列表条件和界面显示不一致。
+ */
 type AppliedLogFilters = Pick<
   OperationLogListQuery,
   'user_id' | 'module' | 'operation' | 'result' | 'trace_id' | 'created_from' | 'created_to'
 >
 
+/** 默认按操作时间倒序，再追加 id 倒序，保证同一时刻写入的记录也有稳定分页顺序。 */
 const DEFAULT_SORT = '-created_at,-id'
 const DEFAULT_PAGE_SIZE = 20
+/** 与后端一致的最大查询跨度，前端提前给出友好提示。 */
 const MAX_TIME_RANGE_MS = 90 * 24 * 60 * 60 * 1000
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
+/** 只提供后端白名单允许的排序组合，不把任意字段拼进查询参数。 */
 const SORT_OPTIONS = [
   { value: '-created_at,-id', label: '操作时间由近到远' },
   { value: 'created_at,id', label: '操作时间由远到近' },
@@ -41,6 +56,7 @@ const SORT_OPTIONS = [
   { value: 'duration_ms,created_at', label: '耗时从低到高' },
   { value: '-result,-created_at', label: '结果从失败到成功' },
 ]
+/** 把稳定模块码映射为用户可读名称；未知码回退原值，兼容后续新增模块。 */
 const MODULE_LABELS: Record<string, string> = {
   AUTH: '账号认证',
   CONTEST: '赛事配置',
@@ -56,6 +72,7 @@ const MODULE_OPTIONS = Object.entries(MODULE_LABELS).map(([value, label]) => ({
   value,
   label,
 }))
+/** 操作码到展示文案的映射；只影响页面标签，不改变服务端审计数据。 */
 const OPERATION_LABELS: Record<string, string> = {
   LOGIN: '登录',
   LOGOUT: '退出登录',
@@ -94,6 +111,7 @@ const OPERATION_LABELS: Record<string, string> = {
 
 const { ensureCurrentMenus } = useCurrentMenus()
 
+/** 编辑中的筛选表单，不直接触发请求。 */
 const filters = reactive<OperationLogFilterForm>({
   userId: '',
   module: '',
@@ -103,9 +121,11 @@ const filters = reactive<OperationLogFilterForm>({
   createdRange: null,
   sort: DEFAULT_SORT,
 })
+/** 当前列表实际使用的条件与排序，和表单草稿分离。 */
 const appliedFilters = ref<AppliedLogFilters>({})
 const appliedSort = ref(DEFAULT_SORT)
 
+/** 列表请求状态：只有首次空列表加载时展示整页 loading，刷新时保留已有表格避免闪烁。 */
 const loading = ref(false)
 const loaded = ref(false)
 const loadError = ref('')
@@ -117,6 +137,7 @@ const showMoreFilters = ref(false)
 const emptyLoading = computed(
   () => loading.value && logs.value.length === 0 && !loadError.value,
 )
+/** 统计高级筛选里已填写的非默认条件，用于折叠状态下的数量提示。 */
 const advancedFilterCount = computed(() => {
   let count = 0
   if (filters.operation.trim()) count += 1
@@ -126,18 +147,28 @@ const advancedFilterCount = computed(() => {
   return count
 })
 
+/**
+ * 列表请求序列号。
+ *
+ * 用户连续翻页或搜索时可能产生并发请求；只有序号仍为最新值的响应可以写回页面，
+ * 防止较慢的旧请求覆盖新筛选结果。
+ */
 let listRequestSerial = 0
 
+/** 详情抽屉独立状态，避免加载详情时影响列表筛选与分页。 */
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detailError = ref('')
 const detail = ref<OperationLogDetail | null>(null)
 const selectedLogId = ref<string | null>(null)
 
+/** 详情请求同样用序列号避免快速切换记录时旧响应覆盖新记录。 */
 let detailRequestSerial = 0
 
+/** 把服务端已脱敏的 JSON 文本格式化显示；无法解析时保留原文本，不执行内容。 */
 const formattedParams = computed(() => formatJson(detail.value?.params))
 
+/** 审计 API 用 SUCCESS 表示成功，也兼容历史数据中的 "0"。 */
 const isSuccessResult = (result: string): boolean => (
   result === 'SUCCESS' || result === '0'
 )
@@ -161,6 +192,10 @@ const actorLabel = (userId: string | null | undefined): string => (
   userId ? `用户 #${userId}` : '未记录操作人'
 )
 
+/**
+ * 只做 JSON 格式化，不调用 eval 或把内容插入 HTML。
+ * 参数内容已在后端脱敏，这里仍按纯文本展示以保持纵深防御。
+ */
 const formatJson = (raw: string | null | undefined): string => {
   if (!raw || !raw.trim()) return '—'
   try {
@@ -180,6 +215,11 @@ const errorMessage = (error: unknown, fallback: string): string => {
   return getUserFacingError(error, fallback)
 }
 
+/**
+ * 校验前端表单，规则与后端 OperationLogQueryServiceImpl 保持一致：
+ * 用户 ID、字符串长度、结果码、时间区间和最大 90 天跨度。
+ * 这样错误能在本地立即提示，同时后端仍保留完整校验作为最终边界。
+ */
 const validateFilters = (): string | null => {
   const userId = filters.userId.trim()
   if (userId && !/^[1-9]\d*$/.test(userId)) {
@@ -219,6 +259,7 @@ const validateFilters = (): string | null => {
   return null
 }
 
+/** 把表单草稿转换成 API 查询条件，并统一把日期转换为带时区的 ISO 字符串。 */
 const buildAppliedFilters = (): AppliedLogFilters => {
   const range = filters.createdRange
   const filtersToApply: AppliedLogFilters = {}
@@ -240,6 +281,12 @@ const buildAppliedFilters = (): AppliedLogFilters => {
   return filtersToApply
 }
 
+/**
+ * 加载当前页日志。
+ *
+ * 每次请求递增 serial；响应返回时若 serial 已变化则丢弃，防止旧请求覆盖新页面。
+ * 错误统一转成面向管理员的说明，不展示 Axios 堆栈。
+ */
 const loadLogs = async (): Promise<void> => {
   const serial = ++listRequestSerial
   loading.value = true
@@ -270,6 +317,7 @@ const loadLogs = async (): Promise<void> => {
   }
 }
 
+/** 校验并应用表单条件，同时回到第一页；查询按钮和回车键共用这一入口。 */
 const search = (): void => {
   const message = validateFilters()
   if (message) {
@@ -282,6 +330,7 @@ const search = (): void => {
   void loadLogs()
 }
 
+/** 重置表单、已应用条件和分页，再重新请求默认 30 天范围。 */
 const reset = (): void => {
   filters.userId = ''
   filters.module = ''
@@ -297,21 +346,29 @@ const reset = (): void => {
   void loadLogs()
 }
 
+/** 仅重试当前已应用条件，不重新读取表单草稿。 */
 const retryLoad = (): void => {
   void loadLogs()
 }
 
+/** 分页操作继续沿用已应用的筛选条件和排序。 */
 const handlePageChange = (nextPage: number): void => {
   page.value = nextPage
   void loadLogs()
 }
 
+/** 修改每页数量后回到第一页，避免原页码超出新页数。 */
 const handleSizeChange = (nextSize: number): void => {
   size.value = nextSize
   page.value = 1
   void loadLogs()
 }
 
+/**
+ * 加载单条日志详情。
+ *
+ * 每次切换都清空旧详情并递增 serial；服务端返回的 params 已经是二次脱敏结果，只做只读展示。
+ */
 const fetchDetail = async (logId: string): Promise<void> => {
   const serial = ++detailRequestSerial
   detailLoading.value = true
@@ -331,18 +388,26 @@ const fetchDetail = async (logId: string): Promise<void> => {
   }
 }
 
+/** 打开详情抽屉并立即发起请求；selectedLogId 供错误页重试使用。 */
 const openDetail = (logId: string): void => {
   selectedLogId.value = logId
   detailVisible.value = true
   void fetchDetail(logId)
 }
 
+/** 仅重试当前选中的日志，不改变列表状态。 */
 const retryDetail = (): void => {
   if (selectedLogId.value) {
     void fetchDetail(selectedLogId.value)
   }
 }
 
+/**
+ * 复制服务端 trace_id。
+ *
+ * 该操作可能运行在不安全上下文或受限剪贴板权限下，因此失败时给出可手工复制的提示，
+ * 不把异常抛到未处理事件。
+ */
 const copyTraceId = async (traceId: string | null): Promise<void> => {
   if (!traceId) return
   try {
@@ -357,6 +422,7 @@ const copyTraceId = async (traceId: string | null): Promise<void> => {
 }
 
 onMounted(() => {
+  // 菜单刷新失败不影响日志查询本身；页面仍可依赖已加载的权限上下文继续请求。
   void ensureCurrentMenus().catch(() => undefined)
   void loadLogs()
 })
@@ -372,6 +438,10 @@ onMounted(() => {
     </template>
 
     <template #filters>
+      <!--
+        基础筛选默认展开，高级筛选按需展开。
+        所有输入先写入 filters 草稿，点击“查询”后才固化到 appliedFilters 并发起请求。
+      -->
       <div class="log-filters" role="search" aria-label="操作日志筛选">
         <label class="log-filter log-filter--range">
           <span>操作时间</span>
@@ -480,6 +550,7 @@ onMounted(() => {
       </div>
     </template>
 
+    <!-- 首次加载使用整页状态；已有列表时刷新保留数据，由表格自身显示 loading，减少布局跳动。 -->
     <PageState
       v-if="emptyLoading"
       state="loading"
@@ -499,6 +570,7 @@ onMounted(() => {
       description="可以调整时间范围、操作人或业务模块后重新查询。"
     />
     <template v-else>
+      <!-- 桌面端使用表格，移动端使用卡片，两者引用同一份 logs 数据和操作处理函数。 -->
       <div class="desktop-results">
         <el-table
           v-loading="loading"
@@ -580,6 +652,10 @@ onMounted(() => {
     </template>
   </AdminListPage>
 
+  <!--
+    详情抽屉按需加载单条记录。
+    params 始终以纯文本 pre 输出，绝不解码成 HTML；trace_id 提供一键复制便于查服务端日志。
+  -->
   <el-drawer
     v-model="detailVisible"
     title="操作日志详情"

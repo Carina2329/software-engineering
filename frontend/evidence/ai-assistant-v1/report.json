@@ -1,0 +1,655 @@
+{
+  "generated_at": "2026-12-19T09:03:30.228Z",
+  "origin": "http://127.0.0.1:5173",
+  "widths": [
+    "375",
+    "768",
+    "1024",
+    "1280"
+  ],
+  "scenarios": [
+    {
+      "width": "375",
+      "scenario": "eligibility-blocked",
+      "passed": true,
+      "detail": {
+        "blocked": true,
+        "headline": "当前不能报名：学校名额已满",
+        "reason": "未满足条件：\n学校名额已满",
+        "answer": "根据平台核验，你所在学校当前报名名额已满。\n学校名额用满后不再接受新的报名提交[1]。\n建议关注学校是否追加名额，或联系管理员确认。"
+      }
+    },
+    {
+      "width": "375",
+      "scenario": "rule-answer",
+      "passed": true,
+      "detail": {
+        "answer": "本届报名截止时间为 2027 年 1 月 14 日 23:59[1]。\n每支队伍 2 至 5 人，跨校组队允许。",
+        "citationTitle": "《全国大学生统计建模大赛报名管理办法》第 2 版  · 第三章 报名组织 > 学校名额 · 第 3 页",
+        "citationCount": 1,
+        "factCount": 4
+      }
+    },
+    {
+      "width": "375",
+      "scenario": "eligibility-allowed",
+      "passed": true,
+      "detail": {
+        "allowed": true,
+        "headline": "当前可以报名：报名条件已满足",
+        "answer": "平台核验显示你所在队伍当前满足报名条件。\n请留意报名截止时间为 2027 年 1 月 14 日 23:59[1]。"
+      }
+    },
+    {
+      "width": "375",
+      "scenario": "degraded",
+      "passed": true,
+      "detail": {
+        "notice": "AI 暂时无法解释，以下为你展示已核验的信息。",
+        "answer": "本年度报名截止时间为 2027 年 1 月 14 日 23:59。\n每支队伍 2 至 5 人，指导教师最多指导 5 支队伍。",
+        "alert": ""
+      }
+    },
+    {
+      "width": "768",
+      "scenario": "eligibility-blocked",
+      "passed": true,
+      "detail": {
+        "blocked": true,
+        "headline": "当前不能报名：学校名额已满",
+        "reason": "未满足条件：\n学校名额已满",
+        "answer": "根据平台核验，你所在学校当前报名名额已满。\n学校名额用满后不再接受新的报名提交[1]。\n建议关注学校是否追加名额，或联系管理员确认。"
+      }
+    },
+    {
+      "width": "768",
+      "scenario": "rule-answer",
+      "passed": true,
+      "detail": {
+        "answer": "本届报名截止时间为 2027 年 1 月 14 日 23:59[1]。\n每支队伍 2 至 5 人，跨校组队允许。",
+        "citationTitle": "《全国大学生统计建模大赛报名管理办法》第 2 版  · 第三章 报名组织 > 学校名额 · 第 3 页",
+        "citationCount": 1,
+        "factCount": 4
+      }
+    },
+    {
+      "width": "768",
+      "scenario": "eligibility-allowed",
+      "passed": true,
+      "detail": {
+        "allowed": true,
+        "headline": "当前可以报名：报名条件已满足",
+        "answer": "平台核验显示你所在队伍当前满足报名条件。\n请留意报名截止时间为 2027 年 1 月 14 日 23:59[1]。"
+      }
+    },
+    {
+      "width": "768",
+      "scenario": "degraded",
+      "passed": true,
+      "detail": {
+        "notice": "AI 暂时无法解释，以下为你展示已核验的信息。",
+        "answer": "本年度报名截止时间为 2027 年 1 月 14 日 23:59。\n每支队伍 2 至 5 人，指导教师最多指导 5 支队伍。",
+        "alert": ""
+      }
+    },
+    {
+      "width": "1024",
+      "scenario": "eligibility-blocked",
+      "passed": true,
+      "detail": {
+        "blocked": true,
+        "headline": "当前不能报名：学校名额已满",
+        "reason": "未满足条件：\n学校名额已满",
+        "answer": "根据平台核验，你所在学校当前报名名额已满。\n学校名额用满后不再接受新的报名提交[1]。\n建议关注学校是否追加名额，或联系管理员确认。"
+      }
+    },
+    {
+      "width": "1024",
+      "scenario": "rule-answer",
+      "passed": true,
+      "detail": {
+        "answer": "本届报名截止时间为 2027 年 1 月 14 日 23:59[1]。\n每支队伍 2 至 5 人，跨校组队允许。",
+        "citationTitle": "《全国大学生统计建模大赛报名管理办法》第 2 版  · 第三章 报名组织 > 学校名额 · 第 3 页",
+        "citationCount": 1,
+        "factCount": 4
+      }
+    },
+    {
+      "width": "1024",
+      "scenario": "eligibility-allowed",
+      "passed": true,
+      "detail": {
+        "allowed": true,
+        "headline": "当前可以报名：报名条件已满足",
+        "answer": "平台核验显示你所在队伍当前满足报名条件。\n请留意报名截止时间为 2027 年 1 月 14 日 23:59[1]。"
+      }
+    },
+    {
+      "width": "1024",
+      "scenario": "degraded",
+      "passed": true,
+      "detail": {
+        "notice": "AI 暂时无法解释，以下为你展示已核验的信息。",
+        "answer": "本年度报名截止时间为 2027 年 1 月 14 日 23:59。\n每支队伍 2 至 5 人，指导教师最多指导 5 支队伍。",
+        "alert": ""
+      }
+    },
+    {
+      "width": "1280",
+      "scenario": "eligibility-blocked",
+      "passed": true,
+      "detail": {
+        "blocked": true,
+        "headline": "当前不能报名：学校名额已满",
+        "reason": "未满足条件：\n学校名额已满",
+        "answer": "根据平台核验，你所在学校当前报名名额已满。\n学校名额用满后不再接受新的报名提交[1]。\n建议关注学校是否追加名额，或联系管理员确认。"
+      }
+    },
+    {
+      "width": "1280",
+      "scenario": "rule-answer",
+      "passed": true,
+      "detail": {
+        "answer": "本届报名截止时间为 2027 年 1 月 14 日 23:59[1]。\n每支队伍 2 至 5 人，跨校组队允许。",
+        "citationTitle": "《全国大学生统计建模大赛报名管理办法》第 2 版  · 第三章 报名组织 > 学校名额 · 第 3 页",
+        "citationCount": 1,
+        "factCount": 4
+      }
+    },
+    {
+      "width": "1280",
+      "scenario": "eligibility-allowed",
+      "passed": true,
+      "detail": {
+        "allowed": true,
+        "headline": "当前可以报名：报名条件已满足",
+        "answer": "平台核验显示你所在队伍当前满足报名条件。\n请留意报名截止时间为 2027 年 1 月 14 日 23:59[1]。"
+      }
+    },
+    {
+      "width": "1280",
+      "scenario": "degraded",
+      "passed": true,
+      "detail": {
+        "notice": "AI 暂时无法解释，以下为你展示已核验的信息。",
+        "answer": "本年度报名截止时间为 2027 年 1 月 14 日 23:59。\n每支队伍 2 至 5 人，指导教师最多指导 5 支队伍。",
+        "alert": ""
+      }
+    }
+  ],
+  "layout_checks": [
+    {
+      "label": "edition-entry-375",
+      "passed": true,
+      "viewport": 375,
+      "docScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "drawer-default-375",
+      "passed": true,
+      "viewport": 375,
+      "docScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "shellScrollWidth": 335,
+      "shellClientWidth": 335,
+      "drawerBodyScrollWidth": 335,
+      "drawerBodyClientWidth": 335,
+      "drawerRect": {
+        "left": 20,
+        "width": 335
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-blocked-375",
+      "passed": true,
+      "viewport": 375,
+      "docScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "shellScrollWidth": 335,
+      "shellClientWidth": 335,
+      "drawerBodyScrollWidth": 335,
+      "drawerBodyClientWidth": 335,
+      "drawerRect": {
+        "left": 20,
+        "width": 335
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "rule-answer-375",
+      "passed": true,
+      "viewport": 375,
+      "docScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "shellScrollWidth": 335,
+      "shellClientWidth": 335,
+      "drawerBodyScrollWidth": 335,
+      "drawerBodyClientWidth": 335,
+      "drawerRect": {
+        "left": 20,
+        "width": 335
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "team-entry-375",
+      "passed": true,
+      "viewport": 375,
+      "docScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-allowed-375",
+      "passed": true,
+      "viewport": 375,
+      "docScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "shellScrollWidth": 335,
+      "shellClientWidth": 335,
+      "drawerBodyScrollWidth": 335,
+      "drawerBodyClientWidth": 335,
+      "drawerRect": {
+        "left": 20,
+        "width": 335
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "degraded-375",
+      "passed": true,
+      "viewport": 375,
+      "docScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "shellScrollWidth": 335,
+      "shellClientWidth": 335,
+      "drawerBodyScrollWidth": 335,
+      "drawerBodyClientWidth": 335,
+      "drawerRect": {
+        "left": 20,
+        "width": 335
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "edition-entry-768",
+      "passed": true,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "bodyScrollWidth": 768,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "drawer-default-768",
+      "passed": true,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "bodyScrollWidth": 768,
+      "shellScrollWidth": 380,
+      "shellClientWidth": 380,
+      "drawerBodyScrollWidth": 380,
+      "drawerBodyClientWidth": 380,
+      "drawerRect": {
+        "left": 368,
+        "width": 380
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-blocked-768",
+      "passed": true,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "bodyScrollWidth": 768,
+      "shellScrollWidth": 380,
+      "shellClientWidth": 380,
+      "drawerBodyScrollWidth": 380,
+      "drawerBodyClientWidth": 380,
+      "drawerRect": {
+        "left": 368,
+        "width": 380
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "rule-answer-768",
+      "passed": true,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "bodyScrollWidth": 768,
+      "shellScrollWidth": 380,
+      "shellClientWidth": 380,
+      "drawerBodyScrollWidth": 380,
+      "drawerBodyClientWidth": 380,
+      "drawerRect": {
+        "left": 368,
+        "width": 380
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "team-entry-768",
+      "passed": true,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "bodyScrollWidth": 768,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-allowed-768",
+      "passed": true,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "bodyScrollWidth": 768,
+      "shellScrollWidth": 380,
+      "shellClientWidth": 380,
+      "drawerBodyScrollWidth": 380,
+      "drawerBodyClientWidth": 380,
+      "drawerRect": {
+        "left": 368,
+        "width": 380
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "degraded-768",
+      "passed": true,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "bodyScrollWidth": 768,
+      "shellScrollWidth": 380,
+      "shellClientWidth": 380,
+      "drawerBodyScrollWidth": 380,
+      "drawerBodyClientWidth": 380,
+      "drawerRect": {
+        "left": 368,
+        "width": 380
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "edition-entry-1024",
+      "passed": true,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "drawer-default-1024",
+      "passed": true,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 564,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-blocked-1024",
+      "passed": true,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 564,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "rule-answer-1024",
+      "passed": true,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 564,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "team-entry-1024",
+      "passed": true,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-allowed-1024",
+      "passed": true,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 564,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "degraded-1024",
+      "passed": true,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 564,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "edition-entry-1280",
+      "passed": true,
+      "viewport": 1280,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "drawer-default-1280",
+      "passed": true,
+      "viewport": 1280,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 820,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-blocked-1280",
+      "passed": true,
+      "viewport": 1280,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 820,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "rule-answer-1280",
+      "passed": true,
+      "viewport": 1280,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 820,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "team-entry-1280",
+      "passed": true,
+      "viewport": 1280,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "shellScrollWidth": null,
+      "shellClientWidth": null,
+      "drawerBodyScrollWidth": null,
+      "drawerBodyClientWidth": null,
+      "drawerRect": null,
+      "overflowElements": []
+    },
+    {
+      "label": "eligibility-allowed-1280",
+      "passed": true,
+      "viewport": 1280,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 820,
+        "width": 440
+      },
+      "overflowElements": []
+    },
+    {
+      "label": "degraded-1280",
+      "passed": true,
+      "viewport": 1280,
+      "docScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "shellScrollWidth": 440,
+      "shellClientWidth": 440,
+      "drawerBodyScrollWidth": 440,
+      "drawerBodyClientWidth": 440,
+      "drawerRect": {
+        "left": 820,
+        "width": 440
+      },
+      "overflowElements": []
+    }
+  ],
+  "screenshots": [
+    "edition-entry-375.png",
+    "drawer-default-375.png",
+    "eligibility-blocked-375.png",
+    "rule-answer-375.png",
+    "team-entry-375.png",
+    "eligibility-allowed-375.png",
+    "degraded-375.png",
+    "edition-entry-768.png",
+    "drawer-default-768.png",
+    "eligibility-blocked-768.png",
+    "rule-answer-768.png",
+    "team-entry-768.png",
+    "eligibility-allowed-768.png",
+    "degraded-768.png",
+    "edition-entry-1024.png",
+    "drawer-default-1024.png",
+    "eligibility-blocked-1024.png",
+    "rule-answer-1024.png",
+    "team-entry-1024.png",
+    "eligibility-allowed-1024.png",
+    "degraded-1024.png",
+    "edition-entry-1280.png",
+    "drawer-default-1280.png",
+    "eligibility-blocked-1280.png",
+    "rule-answer-1280.png",
+    "team-entry-1280.png",
+    "eligibility-allowed-1280.png",
+    "degraded-1280.png"
+  ],
+  "runtime_errors": [],
+  "console_errors": [],
+  "api_request_log": [
+    "POST /api/v1/auth/refresh",
+    "GET /api/v1/users/me",
+    "GET /api/v1/menus/current",
+    "GET /api/v1/editions/12",
+    "GET /api/v1/contests/501",
+    "GET /api/v1/editions/12/milestones",
+    "POST /api/v1/behavior/contest-detail-viewed",
+    "GET /api/v1/ai/health",
+    "POST /api/v1/ai/chat",
+    "GET /api/v1/teams/7",
+    "GET /api/v1/teams/7/members",
+    "GET /api/v1/schools",
+    "GET /api/v1/editions/12/available-teachers",
+    "GET /api/v1/editions/12/tracks"
+  ],
+  "passed": true
+}

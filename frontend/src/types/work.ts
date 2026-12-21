@@ -161,6 +161,12 @@ export interface WorkMaterialFilesResponse {
   version: number
 }
 
+/**
+ * EP-045 单个小文件的批量上传结果。
+ *
+ * 前端根据 success 与 error 展示逐文件状态；duplicated 表示服务端通过相同 SHA-256 复用了
+ * 已有文件，而不是重新写了一个对象。
+ */
 export interface BatchUploadResult {
   file_name: string
   file_id: string | null
@@ -171,12 +177,19 @@ export interface BatchUploadResult {
   error: string | null
 }
 
+/** EP-045 批量上传的聚合结果，results 与输入文件顺序对应。 */
 export interface BatchUploadResponse {
   results: BatchUploadResult[]
   success_count: number
   failure_count: number
 }
 
+/**
+ * EP-046 初始化或秒传响应。
+ *
+ * already_exists=true 时 upload_id 可为空、file_id 必须存在，客户端无需继续分片；
+ * 否则 upload_id 指向新建的 UPLOADING 任务，chunk_size 是服务端最终采用的分片大小。
+ */
 export interface UploadInitResponse {
   upload_id: string | null
   total_chunks: number
@@ -185,6 +198,7 @@ export interface UploadInitResponse {
   file_id: string | null
 }
 
+/** EP-046 初始化上传请求，字段同时组成后端幂等指纹。 */
 export interface UploadInitRequest {
   file_name: string
   total_size: number
@@ -192,6 +206,7 @@ export interface UploadInitRequest {
   chunk_size: number
 }
 
+/** EP-047 分片写入响应，missing_chunks 是后续断点续传的权威缺口列表。 */
 export interface UploadChunkResponse {
   upload_id: string
   chunk_index: number
@@ -199,8 +214,10 @@ export interface UploadChunkResponse {
   missing_chunks: number[]
 }
 
+/** 服务端上传任务状态；客户端只识别这四种语义状态，不直接使用数据库整数。 */
 export type UploadTaskStatus = 'UPLOADING' | 'MERGING' | 'COMPLETED' | 'FAILED'
 
+/** EP-048 上传进度响应，expire_at 为 null 表示服务端未返回到期时间。 */
 export interface UploadProgressResponse {
   id: string
   status: UploadTaskStatus
@@ -210,6 +227,12 @@ export interface UploadProgressResponse {
   expire_at: string | null
 }
 
+/**
+ * EP-049 合并响应。
+ *
+ * 同步完成时 file_id 非空；异步/正在合并时 file_id 为空、status 仍为 MERGING，
+ * 客户端应继续轮询 EP-048 而不是立即判定失败。
+ */
 export interface UploadMergeResponse {
   upload_id: string
   file_id: string | null

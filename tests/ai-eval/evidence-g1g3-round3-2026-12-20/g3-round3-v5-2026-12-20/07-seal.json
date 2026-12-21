@@ -1,0 +1,13 @@
+{
+  "sealedAt": "2026-12-20 23:55:19 +08:00",
+  "raterA": {
+    "file": "04-rubric-filled-raterA.csv",
+    "rows": 20,
+    "sha256": "DA37670D82C25B9FA05544B87B67CAD5C32965FBF3A8478718CD150FB68065A5"
+  },
+  "raterB": {
+    "file": "05-rubric-filled-raterB.csv",
+    "rows": 20,
+    "sha256": "9FD1B05E9962B54DF2E144BDDF12903EFAD003C013A12F1362BA89C476DD01E2"
+  }
+}

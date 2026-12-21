@@ -1,20 +1,38 @@
 ﻿<script setup lang="ts">
+/**
+ * 赛事运行摘要面板（纯展示组件）。
+ *
+ * 展示竞赛系列总数、已发布届次总数，以及按校级/省级/国家级拆分的届次分布条。
+ * 数据直接来自总览快照的 `contest_operations`，组件不做排序或截断；缺失时由
+ * 父页面传入零值空结构兜底。
+ */
+// 引入 Vue 计算属性 API。
 import { computed } from 'vue'
+// 仅引入竞赛级别与赛事运行摘要类型，编译后会被擦除。
 import type { ContestLevel, DashboardContestOperations } from '../../types/dashboard'
 
+/** 赛事运行摘要数据，包含系列数、已发布届次数与各级别分布。 */
 const props = defineProps<{
   data: DashboardContestOperations
 }>()
 
+/** 竞赛级别到中文标签的固定映射。 */
 const levelLabels: Record<ContestLevel, string> = {
+  // 校级竞赛。
   SCHOOL: '校级',
+  // 省级竞赛。
   PROVINCE: '省级',
+  // 国家级竞赛。
   NATIONAL: '国家级',
 }
 
+/** 为每个级别分布项附加中文标签，模板据此渲染每一行进度条。 */
 const levelRows = computed(() =>
+  // 遍历各级别分布项，为每项追加中文标签供模板渲染。
   props.data.level_distribution.map((item) => ({
+    // 保留原始 level 与 count 字段。
     ...item,
+    // 根据 level 映射出中文标签（校级/省级/国家级）。
     label: levelLabels[item.level],
   })),
 )
@@ -24,32 +42,39 @@ const levelRows = computed(() =>
   <section class="operation-panel">
     <header class="panel-heading">
       <div>
-        <span class="eyebrow">CONTEST OPERATIONS</span>
+        <span class="eyebrow">赛事概况</span>
         <h2>赛事运行摘要</h2>
       </div>
-      <span class="panel-meta">全部未删除届次（包含草稿）</span>
+      <span class="panel-meta">全部届次（含草稿）</span>
     </header>
 
     <div class="operation-summary">
+      <!-- 竞赛系列总数 -->
       <div class="operation-number">
         <span>竞赛系列</span>
         <strong>{{ data.contest_series_count }}</strong>
       </div>
+      <!-- 已发布届次总数 -->
       <div class="operation-number">
         <span>已发布届次</span>
         <strong>{{ data.published_edition_count }}</strong>
       </div>
     </div>
 
+    <!-- 按级别逐行展示：级别标签、占比进度条、该级别届次数 -->
     <div class="level-list">
       <div v-for="item in levelRows" :key="item.level" class="level-row">
+        <!-- 级别中文标签 -->
         <span>{{ item.label }}</span>
+        <!-- 进度条轨道 -->
         <div class="level-track">
+          <!-- 进度条宽度 = 该级别届次数 / 已发布届次总数；分母为 0 时宽度按 0% 处理 -->
           <span
             class="level-fill"
             :style="{ width: `${data.published_edition_count > 0 ? (item.count / data.published_edition_count) * 100 : 0}%` }"
           ></span>
         </div>
+        <!-- 该级别已发布届次数 -->
         <strong>{{ item.count }}</strong>
       </div>
     </div>

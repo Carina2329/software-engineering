@@ -69,12 +69,12 @@ const rules = computed<FormRules<RegisterForm>>(() => ({
   captchaCode: challengeId.value
     ? []
     : [
-        { required: true, message: '发送验证码前请输入图片验证码', trigger: 'blur' },
+        { required: true, message: '发送验证码前请输入验证码', trigger: 'blur' },
       ],
   emailCode: challengeId.value
     ? [
-        { required: true, message: '请输入邮件验证码', trigger: 'blur' },
-        { pattern: /^\d{6}$/, message: '邮件验证码为 6 位数字', trigger: 'blur' },
+        { required: true, message: '请输入邮箱验证码', trigger: 'blur' },
+        { pattern: /^\d{6}$/, message: '邮箱验证码为 6 位数字', trigger: 'blur' },
       ]
     : [],
 }))
@@ -100,7 +100,7 @@ async function sendCode(): Promise<void> {
     return
   }
   if (!captchaId.value || !form.captchaCode.trim()) {
-    ElMessage.warning('请先输入图片验证码')
+    ElMessage.warning('请先输入验证码')
     return
   }
 
@@ -115,7 +115,7 @@ async function sendCode(): Promise<void> {
     challengeId.value = challenge.challenge_id
     form.emailCode = ''
     startCountdown()
-    ElMessage.success('请求已受理，请稍后查收；若该邮箱可注册，请填写收到的邮件验证码')
+    ElMessage.success('如果该邮箱可以注册，验证码会发送到邮箱，请查收')
   } catch (error) {
     challengeId.value = ''
     ElMessage.error(getApiErrorMessage(error))
@@ -147,7 +147,7 @@ async function submit(): Promise<void> {
     return
   }
   if (!challengeId.value) {
-    ElMessage.warning('请先获取并填写邮件验证码')
+    ElMessage.warning('请先获取并填写邮箱验证码')
     return
   }
 
@@ -185,9 +185,9 @@ onBeforeUnmount(() => {
 
 <template>
   <AuthLayout
-    eyebrow="Create account"
+    eyebrow="新用户注册"
     title="创建参赛账号"
-    subtitle="完成邮箱验证后即可加入团队。新账号默认使用学生角色。"
+    subtitle="验证邮箱后即可创建账号。新账号默认为学生身份，可加入团队并报名参赛。"
   >
     <el-form
       ref="formRef"
@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
           v-model="form.email"
           autocomplete="email"
           :disabled="Boolean(challengeId)"
-          placeholder="name@example.edu"
+          placeholder="请输入常用邮箱"
         />
       </el-form-item>
 
@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
         </el-form-item>
       </div>
 
-      <el-form-item v-if="!challengeId" label="图片验证码" prop="captchaCode">
+      <el-form-item v-if="!challengeId" label="验证码" prop="captchaCode">
         <CaptchaField
           ref="captchaRef"
           v-model="form.captchaCode"
@@ -254,7 +254,7 @@ onBeforeUnmount(() => {
       </el-form-item>
 
       <div class="otp-row">
-        <el-form-item label="邮件验证码" prop="emailCode">
+        <el-form-item label="邮箱验证码" prop="emailCode">
           <el-input
             v-model="form.emailCode"
             maxlength="6"
@@ -270,7 +270,7 @@ onBeforeUnmount(() => {
           :disabled="resendSeconds > 0"
           @click="sendCode"
         >
-          {{ resendSeconds > 0 ? `${resendSeconds}s 后发送` : '发送验证码' }}
+          {{ resendSeconds > 0 ? `${resendSeconds} 秒后重试` : '获取验证码' }}
         </el-button>
         <el-button
           v-else
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
           :disabled="resendSeconds > 0"
           @click="prepareResend"
         >
-          {{ resendSeconds > 0 ? `${resendSeconds}s 后重发` : '重新获取' }}
+          {{ resendSeconds > 0 ? `${resendSeconds} 秒后重试` : '重新获取' }}
         </el-button>
       </div>
 

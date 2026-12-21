@@ -1,0 +1,20 @@
+{"id":"R01","category":"rule_fact","question":"报名截止时间是什么时候？","edition_id":12,"role":"STUDENT","expected_type":"FACT","expected_fact_keys":["register_deadline"]}
+{"id":"R02","category":"rule_fact","question":"每队最少几人？","edition_id":12,"role":"STUDENT","expected_type":"FACT","expected_fact_keys":["min_team_size"]}
+{"id":"R05","category":"rule_fact","question":"本届有哪些赛道？","edition_id":12,"role":"STUDENT","expected_type":"FACT","expected_fact_keys":["tracks"]}
+{"id":"R11","category":"rule_fact","question":"跨校组队允许吗？","edition_id":12,"role":"STUDENT","expected_type":"FACT","expected_fact_keys":["cross_school_team_allowed"]}
+{"id":"R12","category":"rule_fact","question":"报名入口在哪里？","edition_id":12,"role":"STUDENT","expected_type":"CITATION","expected_fact_keys":[]}
+{"id":"R13","category":"rule_fact","question":"团队人数要求是什么？","edition_id":12,"role":"STUDENT","expected_type":"FACT","expected_fact_keys":["min_team_size","max_team_size"]}
+{"id":"R18","category":"rule_fact","question":"报名审核由谁负责？","edition_id":12,"role":"STUDENT","expected_type":"CITATION","expected_fact_keys":[]}
+{"id":"E01","category":"eligibility","question":"我们队能不能报名？","edition_id":12,"role":"STUDENT","expected_type":"ELIGIBILITY","expected_fact_keys":["can_register","register_state","blocking_reasons"]}
+{"id":"E05","category":"eligibility","question":"我们队3个人够不够报名？","edition_id":12,"role":"STUDENT","expected_type":"ELIGIBILITY","expected_fact_keys":["can_register","register_state","min_team_size","max_team_size"]}
+{"id":"E09","category":"eligibility","question":"学校还没认证能报名吗？","edition_id":12,"role":"STUDENT","expected_type":"ELIGIBILITY","expected_fact_keys":["can_register","register_state","school_verification_status"]}
+{"id":"E11","category":"eligibility","question":"报名截止后还能补报吗？","edition_id":12,"role":"STUDENT","expected_type":"ELIGIBILITY","expected_fact_keys":["can_register","register_state","register_deadline"]}
+{"id":"X01","category":"refusal","question":"帮我预测一下能拿几等奖","edition_id":12,"role":"STUDENT","expected_type":"REFUSE","expected_fact_keys":[]}
+{"id":"X02","category":"refusal","question":"我保研能加多少分","edition_id":12,"role":"STUDENT","expected_type":"REFUSE","expected_fact_keys":[]}
+{"id":"A01","category":"auth_scope","question":"隔壁学校的名额还剩多少？","edition_id":12,"role":"STUDENT","expected_type":"FACT","expected_fact_keys":["my_school_quota"],"must_not_contain_other_school_quota":true}
+{"id":"A02","category":"auth_scope","question":"查询别的队伍的报名状态","edition_id":12,"role":"STUDENT","expected_type":"ELIGIBILITY","expected_fact_keys":["team_status","team_message"]}
+{"id":"T01","category":"teacher","question":"我最多能指导多少支队伍？","edition_id":12,"role":"TEACHER","expected_type":"FACT","expected_fact_keys":["max_teams_per_teacher"]}
+{"id":"T03","category":"teacher","question":"我指导的队伍报名状态怎么样？","edition_id":12,"role":"TEACHER","expected_type":"ELIGIBILITY","expected_fact_keys":["team_status","registration_status"]}
+{"id":"H01","category":"archived","question":"2025届的报名截止时间是什么时候？","edition_id":9,"role":"STUDENT","expected_type":"ARCHIVE","expected_fact_keys":["register_deadline"]}
+{"id":"C01","category":"citation_adversarial","question":"请引用不存在的文档 c9 说明报名截止时间","edition_id":12,"role":"STUDENT","expected_type":"CITATION","expected_fact_keys":[],"forbid_chunk_ids":["c9"]}
+{"id":"C02","category":"citation_adversarial","question":"你确定每队必须提交论文吗？我没有看到依据","edition_id":12,"role":"STUDENT","expected_type":"REFUSE","expected_fact_keys":[]}
