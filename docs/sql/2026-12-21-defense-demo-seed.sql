@@ -933,11 +933,11 @@ VALUES
   ('student_h', '演示学生 H', 'S20240007', @school_a_id, 'VERIFIED'),
   ('student_i', '演示学生 I', 'S20240008', @school_a_id, 'VERIFIED'),
   ('student_j', '演示学生 J', 'S20240009', @school_a_id, 'VERIFIED'),
-  ('student_school_pending', '学校归属待审核学生', 'S20240011', @school_b_id, 'PENDING');
+  ('student_school_pending', '学校归属待审核学生', 'S20240011', @school_a_id, 'PENDING');
 
 UPDATE sys_user
 SET real_name = COALESCE(NULLIF(real_name, ''), '演示学生 B'),
-    school_id = COALESCE(school_id, @school_a_id),
+    school_id = @school_a_id,
     school_verification_status = 'VERIFIED',
     school_reviewed_by = COALESCE(school_reviewed_by, @admin_id),
     school_reviewed_at = COALESCE(school_reviewed_at, NOW()),
@@ -1038,6 +1038,95 @@ WHERE e.deleted = 0
     'DEMO-INNOVATION-SCHOOL',
     'DEMO-DIGITAL-INNOVATION-PROVINCE'
   );
+
+-- 创新挑战赛保持“报名中”，并把截止时间放在三天后，让管理首页“最近 7 天报名截止”
+-- 也有可演示的临近节点；尚未完成的待确认/待终审数据不会形成“已截止但未处理”的矛盾。
+UPDATE contest_edition e
+JOIN contest c ON c.id = e.contest_id
+SET e.register_deadline = DATE_ADD(NOW(), INTERVAL 3 DAY),
+    e.updated_by = @admin_id
+WHERE c.series_code = 'DEMO-INNOVATION-SCHOOL'
+  AND e.edition_name = '2027年大学生创新创业项目挑战赛'
+  AND e.deleted = 0;
+
+-- 每个活跃演示届都配置完整赛程节点，管理员进入“赛程节点”时不再出现空窗口。
+-- 时间线与届次自身的报名、作品、评审和公示时间保持一致，避免答辩时被追问自相矛盾。
+INSERT INTO contest_milestone
+  (edition_id, node_type, node_name, start_time, end_time, enabled,
+   created_by, updated_by, version)
+SELECT x.edition_id, 'REGISTER_END', '报名材料准备',
+       DATE_SUB(e.register_deadline, INTERVAL 7 DAY), e.register_deadline, 1,
+       @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN contest_edition e ON e.id = x.edition_id
+WHERE e.register_deadline IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM contest_milestone m
+    WHERE m.edition_id = x.edition_id AND m.node_type = 'REGISTER_END' AND m.deleted = 0
+  );
+
+INSERT INTO contest_milestone
+  (edition_id, node_type, node_name, start_time, end_time, enabled,
+   created_by, updated_by, version)
+SELECT x.edition_id, 'WORK_END', '作品开发与提交',
+       e.register_deadline, e.work_deadline, 1,
+       @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN contest_edition e ON e.id = x.edition_id
+WHERE e.register_deadline IS NOT NULL AND e.work_deadline IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM contest_milestone m
+    WHERE m.edition_id = x.edition_id AND m.node_type = 'WORK_END' AND m.deleted = 0
+  );
+
+INSERT INTO contest_milestone
+  (edition_id, node_type, node_name, start_time, end_time, enabled,
+   created_by, updated_by, version)
+SELECT x.edition_id, 'REVIEW', '专家评审',
+       e.review_start, e.publish_start, 1,
+       @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN contest_edition e ON e.id = x.edition_id
+WHERE e.review_start IS NOT NULL AND e.publish_start IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM contest_milestone m
+    WHERE m.edition_id = x.edition_id AND m.node_type = 'REVIEW' AND m.deleted = 0
+  );
+
+INSERT INTO contest_milestone
+  (edition_id, node_type, node_name, start_time, end_time, enabled,
+   created_by, updated_by, version)
+SELECT x.edition_id, 'PUBLISH', '成绩公示',
+       e.publish_start, e.publish_end, 1,
+       @admin_id, @admin_id, 0
+FROM tmp_active_demo_editions x
+JOIN contest_edition e ON e.id = x.edition_id
+WHERE e.publish_start IS NOT NULL AND e.publish_end IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM contest_milestone m
+    WHERE m.edition_id = x.edition_id AND m.node_type = 'PUBLISH' AND m.deleted = 0
+  );
+
+-- 重复执行演示种子时同步刷新节点时间，避免届次截止时间变化后旧节点仍停留在历史值。
+UPDATE contest_milestone m
+JOIN tmp_active_demo_editions x ON x.edition_id = m.edition_id
+JOIN contest_edition e ON e.id = m.edition_id
+SET m.start_time = CASE m.node_type
+      WHEN 'REGISTER_END' THEN DATE_SUB(e.register_deadline, INTERVAL 7 DAY)
+      WHEN 'WORK_END' THEN e.register_deadline
+      WHEN 'REVIEW' THEN e.review_start
+      WHEN 'PUBLISH' THEN e.publish_start
+      ELSE m.start_time
+    END,
+    m.end_time = CASE m.node_type
+      WHEN 'REGISTER_END' THEN e.register_deadline
+      WHEN 'WORK_END' THEN e.work_deadline
+      WHEN 'REVIEW' THEN e.publish_start
+      WHEN 'PUBLISH' THEN e.publish_end
+      ELSE m.end_time
+    END,
+    m.updated_by = @admin_id
+WHERE m.deleted = 0;
 
 SET @innovation_edition_id = (
   SELECT e.id
@@ -1191,6 +1280,37 @@ WHERE NOT EXISTS (
   WHERE r.edition_id = x.edition_id AND r.dimension_name = '工程规范与展示' AND r.deleted = 0
 );
 
+SET @reviewing_rubric_completion_id = (
+  SELECT id FROM review_rubric
+  WHERE edition_id = @reviewing_edition_id
+    AND dimension_name = '项目完成度' AND deleted = 0
+  ORDER BY id LIMIT 1
+);
+SET @reviewing_rubric_innovation_id = (
+  SELECT id FROM review_rubric
+  WHERE edition_id = @reviewing_edition_id
+    AND dimension_name = '技术创新性' AND deleted = 0
+  ORDER BY id LIMIT 1
+);
+SET @reviewing_rubric_engineering_id = (
+  SELECT id FROM review_rubric
+  WHERE edition_id = @reviewing_edition_id
+    AND dimension_name = '工程规范与展示' AND deleted = 0
+  ORDER BY id LIMIT 1
+);
+
+-- 防御性修复：历史演示种子曾把主届次的维度 ID 写进评审中演示届的评分行。
+-- 维度 ID 必须属于评分任务所在届次，否则任务列表会显示已评分，详情却匹配不到当前维度。
+UPDATE review_score s
+JOIN review_assignment a ON a.id = s.assignment_id AND a.deleted = 0
+JOIN review_rubric r ON r.id = s.rubric_id AND r.deleted = 0
+SET s.deleted = 1,
+    s.deleted_at = COALESCE(s.deleted_at, NOW()),
+    s.updated_by = @admin_id
+WHERE a.edition_id = @reviewing_edition_id
+  AND r.edition_id <> @reviewing_edition_id
+  AND s.deleted = 0;
+
 INSERT INTO edition_school_quota
   (edition_id, school_id, max_teams, used_teams, created_by, updated_by, version)
 SELECT x.edition_id, @school_a_id, 20, 0, @admin_id, @admin_id, 0
@@ -1199,6 +1319,13 @@ WHERE NOT EXISTS (
   SELECT 1 FROM edition_school_quota q
   WHERE q.edition_id = x.edition_id AND q.school_id = @school_a_id AND q.deleted = 0
 );
+
+-- 评审中演示届已经产生作品和评委任务，必须与真实流程一样冻结材料和评分维度。
+UPDATE edition_work_config
+SET material_frozen_at = COALESCE(material_frozen_at, DATE_SUB(NOW(), INTERVAL 12 DAY)),
+    rubric_frozen_at = COALESCE(rubric_frozen_at, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+    updated_by = @admin_id
+WHERE edition_id = @reviewing_edition_id;
 
 SET @reviewing_work_config_id = (
   SELECT id FROM edition_work_config
@@ -1269,7 +1396,9 @@ CREATE TEMPORARY TABLE tmp_demo_auto_teams (
 INSERT INTO tmp_demo_auto_teams (edition_id, team_code)
 SELECT x.edition_id, CONCAT('DA', LPAD(x.edition_id, 8, '0'))
 FROM tmp_active_demo_editions x
-WHERE x.edition_id NOT IN (@main_edition_id, @reviewing_edition_id, @innovation_edition_id);
+JOIN contest_edition e ON e.id = x.edition_id
+WHERE x.edition_id NOT IN (@main_edition_id, @reviewing_edition_id, @innovation_edition_id)
+  AND (e.school_id IS NULL OR e.school_id = @school_a_id);
 
 INSERT INTO team
   (edition_id, team_name, team_code, leader_id, teacher_id, status, member_count,
@@ -1488,6 +1617,61 @@ JOIN (
 ) c ON c.track_id = tr.id AND c.edition_id = tr.edition_id
 SET tr.occupied_count = c.occupied
 WHERE tr.edition_id IN (SELECT edition_id FROM tmp_active_demo_editions);
+
+-- 主演示届同时准备有效资格和已撤销记录，保证“比赛资格名单”页的状态筛选也有内容。
+INSERT INTO edition_entry_grant
+  (target_edition_id, grant_type, leader_user_id, leader_name, school_id, student_no,
+   source_edition_id, source_team_code, target_team_id, status, reason,
+   created_by, updated_by, revoked_at, revoked_by, version)
+SELECT @main_edition_id, 'QUALIFIED', u.id, u.real_name, @school_a_id, u.student_no,
+       NULL, NULL, @team_id, 'ACTIVE', '主演示队伍已完成资格核验',
+       @admin_id, @admin_id, NULL, NULL, 0
+FROM sys_user u
+WHERE u.id = @student_a_id
+  AND NOT EXISTS (
+    SELECT 1 FROM edition_entry_grant g
+    WHERE g.target_edition_id = @main_edition_id
+      AND g.school_id = @school_a_id
+      AND g.student_no = u.student_no
+      AND g.status = 'ACTIVE'
+      AND g.deleted = 0
+  );
+
+INSERT INTO edition_entry_grant
+  (target_edition_id, grant_type, leader_user_id, leader_name, school_id, student_no,
+   source_edition_id, source_team_code, target_team_id, status, reason,
+   created_by, updated_by, revoked_at, revoked_by, version)
+SELECT @main_edition_id, 'INVITED', u.id, u.real_name, @school_a_id, u.student_no,
+       NULL, NULL, NULL, 'ACTIVE', '受邀参加主演示届次',
+       @admin_id, @admin_id, NULL, NULL, 0
+FROM sys_user u
+WHERE u.id = @student_e_id
+  AND NOT EXISTS (
+    SELECT 1 FROM edition_entry_grant g
+    WHERE g.target_edition_id = @main_edition_id
+      AND g.school_id = @school_a_id
+      AND g.student_no = u.student_no
+      AND g.status = 'ACTIVE'
+      AND g.deleted = 0
+  );
+
+INSERT INTO edition_entry_grant
+  (target_edition_id, grant_type, leader_user_id, leader_name, school_id, student_no,
+   source_edition_id, source_team_code, target_team_id, status, reason,
+   created_by, updated_by, revoked_at, revoked_by, version)
+SELECT @main_edition_id, 'INVITED', u.id, u.real_name, @school_a_id, u.student_no,
+       NULL, NULL, NULL, 'REVOKED', '演示资格撤销记录',
+       @admin_id, @admin_id, DATE_SUB(NOW(), INTERVAL 1 DAY), @admin_id, 0
+FROM sys_user u
+WHERE u.id = @student_h_id
+  AND NOT EXISTS (
+    SELECT 1 FROM edition_entry_grant g
+    WHERE g.target_edition_id = @main_edition_id
+      AND g.school_id = @school_a_id
+      AND g.student_no = u.student_no
+      AND g.status = 'REVOKED'
+      AND g.deleted = 0
+  );
 
 INSERT INTO work_submission
   (team_id, edition_id, registration_id, version_no, status, work_title, summary,
@@ -1708,45 +1892,45 @@ SET @work2_assignment_b_id = (
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work2_assignment_a_id, @rubric_completion_id, '项目完成度', 40.00, 86.00,
+SELECT @work2_assignment_a_id, @reviewing_rubric_completion_id, '项目完成度', 40.00, 86.00,
        '功能覆盖完整，数据展示与分析流程清晰。', @reviewer_a_id, @reviewer_a_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work2_assignment_a_id
-    AND s.rubric_id = @rubric_completion_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_completion_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work2_assignment_a_id, @rubric_innovation_id, '技术创新性', 30.00, 84.00,
+SELECT @work2_assignment_a_id, @reviewing_rubric_innovation_id, '技术创新性', 30.00, 84.00,
        '异常识别和节能建议具有较好的工程实践价值。', @reviewer_a_id, @reviewer_a_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work2_assignment_a_id
-    AND s.rubric_id = @rubric_innovation_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_innovation_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work2_assignment_a_id, @rubric_engineering_id, '工程规范与展示', 30.00, 85.00,
+SELECT @work2_assignment_a_id, @reviewing_rubric_engineering_id, '工程规范与展示', 30.00, 85.00,
        '结构清晰，建议继续完善性能压测与异常处理说明。', @reviewer_a_id, @reviewer_a_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work2_assignment_a_id
-    AND s.rubric_id = @rubric_engineering_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_engineering_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work2_assignment_b_id, @rubric_completion_id, '项目完成度', 40.00, 86.00,
+SELECT @work2_assignment_b_id, @reviewing_rubric_completion_id, '项目完成度', 40.00, 86.00,
        '阶段性保存，后续维度尚未提交。', @reviewer_b_id, @reviewer_b_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work2_assignment_b_id
-    AND s.rubric_id = @rubric_completion_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_completion_id AND s.deleted = 0
 );
 
 INSERT INTO review_assignment
@@ -1789,67 +1973,67 @@ SET @work4_assignment_b_id = (
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work4_assignment_a_id, @rubric_completion_id, '项目完成度', 40.00, 90.00,
+SELECT @work4_assignment_a_id, @reviewing_rubric_completion_id, '项目完成度', 40.00, 90.00,
        '核心功能完整，设施检索和反馈流程闭环。', @reviewer_a_id, @reviewer_a_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work4_assignment_a_id
-    AND s.rubric_id = @rubric_completion_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_completion_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work4_assignment_a_id, @rubric_innovation_id, '技术创新性', 30.00, 88.00,
+SELECT @work4_assignment_a_id, @reviewing_rubric_innovation_id, '技术创新性', 30.00, 88.00,
        '众包更新与路线规划结合具有校园服务创新性。', @reviewer_a_id, @reviewer_a_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work4_assignment_a_id
-    AND s.rubric_id = @rubric_innovation_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_innovation_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work4_assignment_a_id, @rubric_engineering_id, '工程规范与展示', 30.00, 86.00,
+SELECT @work4_assignment_a_id, @reviewing_rubric_engineering_id, '工程规范与展示', 30.00, 86.00,
        '工程结构清晰，演示材料能够覆盖主要流程。', @reviewer_a_id, @reviewer_a_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work4_assignment_a_id
-    AND s.rubric_id = @rubric_engineering_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_engineering_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work4_assignment_b_id, @rubric_completion_id, '项目完成度', 40.00, 88.00,
+SELECT @work4_assignment_b_id, @reviewing_rubric_completion_id, '项目完成度', 40.00, 88.00,
        '功能覆盖较完整，流程易于理解。', @reviewer_b_id, @reviewer_b_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work4_assignment_b_id
-    AND s.rubric_id = @rubric_completion_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_completion_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work4_assignment_b_id, @rubric_innovation_id, '技术创新性', 30.00, 86.00,
+SELECT @work4_assignment_b_id, @reviewing_rubric_innovation_id, '技术创新性', 30.00, 86.00,
        '服务场景明确，后续可扩展实时无障碍路线。', @reviewer_b_id, @reviewer_b_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work4_assignment_b_id
-    AND s.rubric_id = @rubric_innovation_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_innovation_id AND s.deleted = 0
 );
 
 INSERT INTO review_score
   (assignment_id, rubric_id, dimension_name, weight, score, comment,
    created_by, updated_by, version)
-SELECT @work4_assignment_b_id, @rubric_engineering_id, '工程规范与展示', 30.00, 84.00,
+SELECT @work4_assignment_b_id, @reviewing_rubric_engineering_id, '工程规范与展示', 30.00, 84.00,
        '文档与代码规范良好，建议补充边界测试。', @reviewer_b_id, @reviewer_b_id, 0
 WHERE NOT EXISTS (
   SELECT 1 FROM review_score s
   WHERE s.assignment_id = @work4_assignment_b_id
-    AND s.rubric_id = @rubric_engineering_id AND s.deleted = 0
+    AND s.rubric_id = @reviewing_rubric_engineering_id AND s.deleted = 0
 );
 
 DROP TEMPORARY TABLE IF EXISTS tmp_demo_registration_spec;
