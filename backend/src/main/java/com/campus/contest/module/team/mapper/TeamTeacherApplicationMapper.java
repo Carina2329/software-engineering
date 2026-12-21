@@ -9,6 +9,12 @@ import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 
+/**
+ * 教师指导申请 Mapper。
+ *
+ * <p>提供当前报名最新申请查询、按届次/报名统计有效申请数量，以及撤回当前申请的注解 SQL，
+ * 供教师容量判断和审批状态流转使用。</p>
+ */
 @Mapper
 public interface TeamTeacherApplicationMapper extends BaseMapper<TeamTeacherApplicationDO> {
 

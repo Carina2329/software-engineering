@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 学生队伍详情页。
+ *
+ * 读取队伍、成员、学校、届次与竞赛信息，维护队名和成员草稿；支持保存队伍、移除成员、
+ * 提交/撤回报名，并在离开前提示未保存变更。所有写操作携带 version 与幂等键，提交期间
+ * 防重复提交，并按状态和权限控制可执行动作。
+ */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

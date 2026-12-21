@@ -1,3 +1,10 @@
+/**
+ * 队伍与报名审批接口封装。
+ *
+ * 复用共享 Axios 实例，覆盖队伍列表/详情/创建/更新、成员管理和报名提交/撤回/审批、
+ * 学生与教师工作台、资格名单批量维护。所有写接口附 Idempotency-Key；成员更新前调用
+ * encryptTeamUpdateRequest 对 student_no 做字段级加密，并把业务错误映射成中文提示。
+ */
 import type { AxiosRequestConfig } from 'axios'
 import request, { ApiError, getApiErrorMessage } from './request'
 import { encryptTeamUpdateRequest } from '../utils/payloadCrypto'

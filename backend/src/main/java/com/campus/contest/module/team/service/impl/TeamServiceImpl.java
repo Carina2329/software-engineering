@@ -82,6 +82,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+/**
+ * 队伍、成员和报名审批核心服务实现。
+ *
+ * <p>实现方法：MyBatis-Plus 分页与 LambdaQueryWrapper 动态查询、TransactionTemplate 显式事务、
+ * IdempotencyService 幂等重放、version 乐观锁、{@code SELECT ... FOR UPDATE} 行锁、学校/赛道
+ * 名额占用、成员学号解密后的业务校验以及 {@link TeamAuditService} 审计。覆盖队伍 CRUD、成员
+ * 替换/移除、报名提交/撤回、教师确认、管理员终审和状态机流转；数据范围先由
+ * {@link TeamAuthorizationService} 校验。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class TeamServiceImpl implements TeamService {

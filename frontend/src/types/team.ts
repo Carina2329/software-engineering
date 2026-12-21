@@ -1,3 +1,6 @@
+/**
+ * 报名与队伍模块类型定义：包含队伍/报名/教师申请状态、分页查询、加密成员输入、资格名单和展示标签。
+ */
 import type { EditionStatus } from './contest'
 
 export type TeamStatus = 'DRAFT' | 'PENDING_TEACHER' | 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'

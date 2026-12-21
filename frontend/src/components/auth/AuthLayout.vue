@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 登录/注册/找回密码共用布局组件，负责品牌区、标题、副标题和表单插槽的统一展示。
+ */
 defineProps<{
   title: string
   subtitle: string

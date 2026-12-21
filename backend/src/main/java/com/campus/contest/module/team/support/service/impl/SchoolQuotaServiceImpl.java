@@ -22,6 +22,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * 学校名额占用服务实现。
+ *
+ * <p>使用 {@code Propagation.MANDATORY} 要求在调用方事务内执行；先 {@code SELECT ... FOR UPDATE}
+ * 锁定名额行，再调用带 {@code used_teams < max_teams} 条件的原子 UPDATE 递增占用并写回报名快照；
+ * 释放时仅在 quota_held=1 时递减，保证重复释放幂等。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class SchoolQuotaServiceImpl implements SchoolQuotaService {

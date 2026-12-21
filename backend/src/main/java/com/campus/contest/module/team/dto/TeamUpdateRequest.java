@@ -8,6 +8,9 @@ import lombok.Data;
 
 import java.util.List;
 
+/**
+ * 更新队伍请求；支持修改队名和最多 4 名普通成员，version 用于乐观锁，成员学号走字段加密。
+ */
 @Data
 public class TeamUpdateRequest {
 

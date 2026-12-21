@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 学生队伍中心。
+ *
+ * 展示当前学生作为队长的全部队伍和届次内队伍，支持按权限创建队伍并携带幂等键提交；
+ * 管理加载/空/错重试状态、创建弹窗校验、防重复提交及查询参数导航。
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../../components/common/PageHeader.vue'

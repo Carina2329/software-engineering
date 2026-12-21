@@ -17,6 +17,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 届次资格名单维护接口（EP-096、EP-097）。
+ *
+ * <p>实现方式：使用 Spring MVC 暴露批量维护和列表查询端点，通过 {@code @PreAuthorize}
+ * 校验 {@code team:eligibility:manage}；批量请求由 Jakarta Bean Validation 校验，写操作透传
+ * Idempotency-Key，并统一以 {@code Result} 返回。目标届次可维护性、行锁、乐观锁、身份核验、
+ * UPSERT/REVOKE 和审计均由 {@link com.campus.contest.module.team.service.EditionEntryGrantService} 处理。</p>
+ */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

@@ -2,6 +2,9 @@ package com.campus.contest.module.team.vo;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * 学生工作台队伍项，包含队伍、届次、竞赛和当前赛道摘要。
+ */
 public record StudentTeamItemVO(
         @JsonProperty("team_id") String teamId,
         @JsonProperty("team_name") String teamName,

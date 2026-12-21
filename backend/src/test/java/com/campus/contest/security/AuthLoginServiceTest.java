@@ -31,6 +31,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 账号密码/邮箱 OTP 登录编排和失败限流。
+ *
+ * <p>验证方式：JUnit 5 + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class AuthLoginServiceTest {
 
     private ObjectProvider<LoginCaptchaVerifier> captchaProvider;

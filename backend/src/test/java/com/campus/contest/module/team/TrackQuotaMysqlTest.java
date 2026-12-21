@@ -25,6 +25,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * 赛道名额 MySQL 占用和释放。
+ *
+ * <p>验证方式：JUnit 5 + Spring Boot Test + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_TEAM_TRACK_MYSQL_TESTS", matches = "true")
 @SpringBootTest(
         classes = TrackQuotaMysqlTest.TestApplication.class,

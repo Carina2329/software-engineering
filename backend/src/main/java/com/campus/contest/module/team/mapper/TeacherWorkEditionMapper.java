@@ -6,6 +6,12 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/**
+ * 教师工作台届次查询 Mapper。
+ *
+ * <p>用子查询聚合每位教师在各届次的待确认报名数和已指导队伍数，只返回存在待审批或
+ * 指导记录的届次，供教师工作台按待办优先级展示。</p>
+ */
 @Mapper
 public interface TeacherWorkEditionMapper {
 

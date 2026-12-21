@@ -33,6 +33,11 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+/**
+ * 队伍读取、修改和审批的数据范围及权限。
+ *
+ * <p>验证方式：JUnit 5 + Mockito + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @ExtendWith(MockitoExtension.class)
 class TeamAuthorizationServiceTest {
 

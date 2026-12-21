@@ -38,6 +38,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * 报名资格检查服务实现。
+ *
+ * <p>使用只读事务和 {@code RegistrationSupportMapper} 读取队伍、届次、成员、当前报名、资格名单
+ * 以及学校/赛道名额；依次校验报名窗口、队伍状态、成员快照、可见性、资格名单、名额上限和
+ * 重复成员，返回统一的 {@link RegistrationEligibilityResult}，不直接修改数据。</p>
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

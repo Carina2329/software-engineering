@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 管理员报名审批面板。
+ *
+ * 支持按状态/教师/关键字筛选和分页加载待审队伍；打开详情抽屉读取队伍、成员和名额信息，
+ * 调用审批弹窗执行通过/驳回并携带 version 与幂等键；包含加载、空、错、分页保护和审批后
+ * 队列刷新。
+ */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ApprovalDecisionDialog from '../../../components/team/ApprovalDecisionDialog.vue'

@@ -23,6 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * 验证码和 OTP 限流的真实 Redis 行为。
+ *
+ * <p>验证方式：JUnit 5 + Redis，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_REDIS_TESTS", matches = "true")
 class VerificationRateLimiterRedisTest {
 

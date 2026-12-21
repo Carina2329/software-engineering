@@ -18,6 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * AES-256-GCM 请求字段加解密、密钥校验和异常边界。
+ *
+ * <p>验证方式：JUnit 5 + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class PayloadCryptoServiceTest {
 
     private static final int KEY_BYTES = 32;

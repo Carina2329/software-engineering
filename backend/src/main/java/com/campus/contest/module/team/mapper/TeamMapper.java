@@ -9,6 +9,12 @@ import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 
+/**
+ * 队伍持久化 Mapper。
+ *
+ * <p>继承 MyBatis-Plus {@code BaseMapper}，并补充 {@code SELECT ... FOR UPDATE}、按 version
+ * 条件更新教师/状态、撤回时清空教师，以及锁定教师用户以串行化指导容量判断的 SQL。</p>
+ */
 @Mapper
 public interface TeamMapper extends BaseMapper<TeamDO> {
 

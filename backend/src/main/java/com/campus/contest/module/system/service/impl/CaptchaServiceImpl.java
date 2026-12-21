@@ -31,7 +31,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 图片验证码实现：答案仅存 Redis，2 分钟过期，最多错误 5 次，校验成功后立即删除。
+ * 图片验证码服务实现。
+ *
+ * <p>实现方式：使用 SecureRandom 生成验证码并用 Java2D 渲染为 Base64 PNG；答案只写入 Redis，
+ * 2 分钟过期，错误次数最多 5 次，校验成功后通过原子脚本立即删除；同时接入 IP/场景限流，
+ * 并实现 LoginCaptchaVerifier 供登录流程复用。</p>
  */
 @Service
 @RequiredArgsConstructor

@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+/**
+ * 创建队伍请求；team_name 必填且不超过 64 个字符，version 用于接口契约兼容。
+ */
 @Data
 public class TeamCreateRequest {
 

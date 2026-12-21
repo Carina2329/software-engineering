@@ -6,6 +6,12 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/**
+ * 可用教师查询 Mapper。
+ *
+ * <p>使用 MyBatis 注解 SQL 联查 sys_user、organization、sys_user_role 和 sys_role，只返回
+ * 启用且学校已认证的 TEACHER，并提供关键字分页查询和总数统计。</p>
+ */
 @Mapper
 public interface AvailableTeacherMapper {
 

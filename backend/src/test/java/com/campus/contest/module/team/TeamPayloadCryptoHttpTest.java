@@ -47,6 +47,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * 队伍成员学号 HTTP 解密和校验。
+ *
+ * <p>验证方式：JUnit 5 + Spring MockMvc + Spring Boot Test + Mockito + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @SpringBootTest(classes = TeamPayloadCryptoHttpTest.TestApplication.class)
 @AutoConfigureMockMvc(addFilters = false)
 class TeamPayloadCryptoHttpTest {

@@ -38,6 +38,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 注册、找回密码、OTP 校验、事务与 Redis 会话撤销。
+ *
+ * <p>验证方式：JUnit 5 + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class AccountServiceImplTest {
 
     private EmailOtpService emailOtpService;

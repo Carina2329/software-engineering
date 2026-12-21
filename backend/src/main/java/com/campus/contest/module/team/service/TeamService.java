@@ -18,6 +18,12 @@ import com.campus.contest.module.team.vo.TeamVersionVO;
 
 import java.util.List;
 
+/**
+ * 队伍与报名审批服务接口。
+ *
+ * <p>覆盖队伍分页、可用/审批教师查询、创建/详情/更新、成员移除、报名提交/撤回以及教师确认
+ * 和管理员终审；实现层负责权限范围、幂等、乐观锁、名额和状态机。</p>
+ */
 public interface TeamService {
 
     TeamPageVO list(Long editionId, TeamPageQuery query);

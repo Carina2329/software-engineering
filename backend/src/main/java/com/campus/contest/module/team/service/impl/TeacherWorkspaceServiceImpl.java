@@ -12,6 +12,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * 教师个人工作台服务实现。
+ *
+ * <p>通过 {@link TeamAuthorizationService} 获取当前教师 ID，调用 {@code TeacherWorkEditionMapper}
+ * 聚合待审批与已指导队伍数量，并转换为教师工作台届次列表。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class TeacherWorkspaceServiceImpl implements TeacherWorkspaceService {

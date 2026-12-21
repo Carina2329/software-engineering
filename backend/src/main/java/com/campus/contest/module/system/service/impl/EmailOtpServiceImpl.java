@@ -27,7 +27,12 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * 邮件 OTP 实现：6 位安全随机数字、5 分钟有效、只保存哈希、一次性消费、场景隔离。
+ * 邮件 OTP 服务实现。
+ *
+ * <p>实现方式：使用 SecureRandom 生成 6 位验证码，5 分钟有效且只保存哈希；挑战 ID 与邮箱、
+ * 场景绑定并通过 RedisEmailOtpChallengeStore 原子创建/替换/消费。发送前执行图形验证码与
+ * VerificationRateLimiter 限流，再通过 EmailOtpPublisher 投递 RabbitMQ；验证支持一次性消费，
+ * 发布失败时原子回滚 challenge。</p>
  */
 @Service
 @RequiredArgsConstructor

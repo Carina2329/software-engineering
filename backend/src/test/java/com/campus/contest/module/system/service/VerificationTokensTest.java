@@ -7,6 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * 安全随机值和摘要生成。
+ *
+ * <p>验证方式：JUnit 5，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class VerificationTokensTest {
 
     @Test

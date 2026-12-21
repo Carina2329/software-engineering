@@ -2,6 +2,9 @@ package com.campus.contest.module.team.vo;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * 教师工作台届次项，包含待审批数量和已指导队伍数量。
+ */
 public record TeacherWorkEditionItemVO(
         @JsonProperty("contest_id") String contestId,
         @JsonProperty("contest_name") String contestName,

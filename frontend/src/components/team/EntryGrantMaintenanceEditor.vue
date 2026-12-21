@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 届次资格名单批量维护编辑器。
+ *
+ * 支持 UPSERT/REVOKE 两种操作，校验学校、学号、资格类型和重复项后加入待提交队列；
+ * 计算新增/撤销数量并展示操作摘要，最终把批量项交给父页面调用带幂等键的提交接口。
+ */
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import StatusTag from '../common/StatusTag.vue'

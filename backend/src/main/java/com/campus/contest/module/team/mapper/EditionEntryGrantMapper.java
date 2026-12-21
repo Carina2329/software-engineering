@@ -8,6 +8,12 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+/**
+ * 资格名单持久化 Mapper。
+ *
+ * <p>使用 MyBatis 注解 SQL 与 {@code SELECT ... FOR UPDATE} 锁定届次/资格行，按目标届次、
+ * 学校和学号查找当前有效资格，并通过带 status/version 条件的 UPDATE 完成并发安全的更新与撤销。</p>
+ */
 @Mapper
 public interface EditionEntryGrantMapper extends BaseMapper<EditionEntryGrantDO> {
 
