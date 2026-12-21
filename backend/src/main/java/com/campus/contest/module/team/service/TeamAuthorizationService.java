@@ -87,7 +87,8 @@ public class TeamAuthorizationService {
     }
 
     /**
-     * 队长、管理员走常规届次可见性；待确认教师或已确认教师可通过有效申请关系读取届次。
+     * 队长、当前指导教师和待确认教师可以读取自己关联的队伍及其届次；
+     * 其他用户继续走常规届次可见性与数据范围判断。
      */
     /**
      * 列表入口：教师有效申请关系可以参与届次可见性判断。
@@ -113,7 +114,8 @@ public class TeamAuthorizationService {
     }
     public ContestEditionDO requireEditionForTeamRead(TeamDO team) {
         Long userId = currentUserId();
-        if (Objects.equals(userId, team.getTeacherId())
+        if (Objects.equals(userId, team.getLeaderId())
+                || Objects.equals(userId, team.getTeacherId())
                 || hasPendingTeacherApplication(team, userId)) {
             ContestEditionDO edition = contestEditionMapper.selectById(team.getEditionId());
             if (edition != null) {
