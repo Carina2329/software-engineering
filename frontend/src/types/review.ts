@@ -270,6 +270,11 @@ export interface ReviewProgressQuery {
   size?: number
 }
 
+/**
+ * EP-120 评审成绩排名列表项（对应后端 ReviewVos.ReviewRankingItemVO，字段名由 @JsonProperty 指定为 snake_case）。
+ * rank_no 名次（从 1 递增，同分按作品提交时间先后排序）；submission_id 作品 ID；
+ * school_name 学校名；team_name 队伍名；member_names 报名时冻结的成员姓名列表；average_score 平均分字符串（固定两位小数）。
+ */
 export interface ReviewRankingItem {
   rank_no: number
   submission_id: string
@@ -279,6 +284,11 @@ export interface ReviewRankingItem {
   average_score: string
 }
 
+/**
+ * EP-120 评审成绩排名响应（对应后端 ReviewVos.ReviewRankingVO）。
+ * items 按名次排列的排名行（已按“仅前 N”范围截断）；completed_count 全部已完成评审的作品数（不受 top_n 截断影响）；
+ * export_count 本次实际可导出的作品数（EP-121 生成的 Excel 行数，与 items.length 一致）。
+ */
 export interface ReviewRankingData {
   items: ReviewRankingItem[]
   completed_count: number

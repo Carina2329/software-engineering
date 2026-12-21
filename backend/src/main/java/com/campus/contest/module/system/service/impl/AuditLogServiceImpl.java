@@ -14,11 +14,27 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 /**
- * 审计日志持久化实现。
+ * 审计日志持久化实现（对应接口 {@link AuditLogService}），写入目标表 sys_oper_log。
  *
- * <p>该实现不自行开启事务，事务边界由调用方决定：关键业务在一个事务里同时更新业务表并写入
- * sys_oper_log；认证审计和 AOP 旁路审计则由上层决定是否容忍失败。这样同一个写入能力既能满足
- * 强一致审计，也能用于高权威认证流程中的 best-effort 记录。</p>
+ * <p><b>【结构注释】</b></p>
+ * <ul>
+ *   <li>所属层次：RBAC 权限与持久化事务的公共审计落库实现。</li>
+ *   <li>依赖：{@link SysOperLogMapper}（sys_oper_log 插入）、{@link LogSanitizer}（JSON 级递归脱敏）、
+ *       {@link Clock}（可测试的业务时钟）。</li>
+ *   <li>调用方：RoleServiceImpl / UserAccessServiceImpl / RbacSideEffectServiceImpl（角色、用户授权的成功审计）、
+ *       ProfileServiceImpl（档案修改成功/失败审计）、ReviewRankingServiceImpl（EP-121 导出成功审计）、
+ *       OperationLogAspect（AOP 兜底审计）等。</li>
+ * </ul>
+ *
+ * <p><b>【功能实现说明】</b></p>
+ * <ul>
+ *   <li>不自行开启事务：事务边界由调用方决定——关键业务把“业务表修改 + 本方法 insert”放在同一事务里（失败一起回滚）；
+ *       认证失败/AOP 旁路审计由调用方捕获异常做 best-effort。</li>
+ *   <li>params 再次经 LogSanitizer#sanitizeJson 脱敏，保证密码、令牌、邮箱等敏感内容不落库。</li>
+ *   <li>traceId 优先取命令携带值，缺失时从 MDC（TraceContext.currentTraceId()）补齐，与访问日志/响应头 trace_id 一致。</li>
+ *   <li>createdAt 按 Asia/Shanghai 用注入的 Clock 生成；createdBy 在 userId 为空（匿名）时写 0，满足非空约束且不伪造账号。</li>
+ *   <li>固定写入 deleted=0、version=0，插入后由数据库自增生成主键。</li>
+ * </ul>
  */
 @Service
 @RequiredArgsConstructor
@@ -41,6 +57,7 @@ public class AuditLogServiceImpl implements AuditLogService {
      */
     @Override
     public void record(AuditLogCommand command) {
+        // 命令字段 → sys_oper_log 实体字段（params 先脱敏，traceId/createdAt/createdBy 缺省补齐）
         SysOperLogDO log = new SysOperLogDO();
         log.setUserId(command.userId());
         log.setModule(command.module());

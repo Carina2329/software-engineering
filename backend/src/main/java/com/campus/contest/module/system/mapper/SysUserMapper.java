@@ -6,6 +6,12 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+/**
+ * sys_user 表 Mapper（账号 + 个人档案字段）。
+ * 通用 CRUD 来自 BaseMapper：个人档案（EP-003/EP-004）、用户管理（EP-005/EP-007）、
+ * 授权快照（AuthorizationSnapshotServiceImpl）都通过它读写 sys_user。
+ * 另提供两条学号唯一性预检原生 SQL（见方法注释）：故意绕过 @TableLogic 以与数据库唯一索引口径一致。
+ */
 @Mapper
 public interface SysUserMapper extends BaseMapper<SysUserDO> {
 
