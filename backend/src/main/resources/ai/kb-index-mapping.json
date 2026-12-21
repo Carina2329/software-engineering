@@ -1,0 +1,48 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "chunk_id": { "type": "keyword" },
+      "doc_id": { "type": "keyword" },
+      "doc_version": { "type": "integer" },
+      "chunk_no": { "type": "integer" },
+      "title": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+      },
+      "section_path": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
+      },
+      "page_no": { "type": "integer" },
+      "content": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
+      },
+      "content_vector": {
+        "type": "dense_vector",
+        "dims": 1024,
+        "index": true,
+        "similarity": "cosine"
+      },
+      "scope_type": { "type": "keyword" },
+      "province_code": { "type": "keyword" },
+      "contest_id": { "type": "keyword" },
+      "edition_id": { "type": "keyword" },
+      "school_id": { "type": "keyword" },
+      "owner_org_id": { "type": "keyword" },
+      "status": { "type": "keyword" },
+      "visibility": { "type": "keyword" },
+      "effective_from": { "type": "date" },
+      "effective_to": { "type": "date" }
+    }
+  }
+}

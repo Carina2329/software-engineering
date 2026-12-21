@@ -1,0 +1,104 @@
+# 真实 GPU 模型侧：后端真实工具 getEditionBrief 验证记录
+
+> 时间：2026-12-18 10:13–10:21（Asia/Shanghai）
+> 环境：ModelScope DSW，NVIDIA A10 24G（23028 MiB），vLLM 0.27.1 + Qwen3-8B-AWQ
+> 来源：同学B 在容器终端执行，以下为关键命令与原始输出摘录
+> 口径：仍是**模型侧验证**（直接 HTTP 调用 vLLM，不经过项目后端）。与上一轮 `check_eligibility` 的区别是：本次使用后端真实工具 `getEditionBrief` 的名称、描述与参数 schema。
+
+## 1. GPU 与模型
+
+```text
+$ nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+NVIDIA A10, 23028 MiB
+
+$ ls -d /mnt/workspace/models/Qwen3-8B-AWQ
+/mnt/workspace/models/Qwen3-8B-AWQ
+```
+
+## 2. 启动参数（关键项）
+
+```text
+python -m vllm.entrypoints.openai.api_server \
+  --model /mnt/workspace/models/Qwen3-8B-AWQ \
+  --served-model-name qwen3-8b-awq \
+  --enable-auto-tool-choice --tool-call-parser hermes \
+  --default-chat-template-kwargs '{"enable_thinking": false}' \
+  --max-model-len 8192 --gpu-memory-utilization 0.70 \
+  --host 0.0.0.0 --port 8000
+```
+
+就绪后：
+
+```text
+API server: HTTP server started
+$ curl -s http://127.0.0.1:8000/v1/models
+{"object":"list","data":[{"id":"qwen3-8b-awq",...,"max_model_len":8192,...}]}
+```
+
+注：热启动首次 `/v1/models` 约需 50 秒加载权重，之后 60 秒内就绪。
+
+## 3. 第一轮：真实工具 getEditionBrief，tool_choice=auto
+
+请求中 `tools[0].function` 使用后端真实定义：
+
+```json
+{
+  "name": "getEditionBrief",
+  "description": "只读查询指定比赛届次的规则速查信息：状态、赛程、人数、教师上限、赛道、本校名额、材料要求。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "editionId": { "type": "integer", "description": "当前比赛届次 ID，必须等于对话上下文届次" }
+    },
+    "required": ["editionId"],
+    "additionalProperties": false
+  }
+}
+```
+
+parse 结果：
+
+```text
+finish: tool_calls | calls: 1 | name: getEditionBrief | args: {"editionId": 12} | editionId: 12 int
+```
+
+结论：模型在 `tool_choice=auto` 下主动选择真实工具，参数名 `editionId` 与类型 `integer` 均符合后端 schema。
+
+## 4. 第二轮：消费 role=tool 结果
+
+工具返回：
+
+```json
+{"edition_id":12,"edition_name":"2027赛季","min_team_size":3,"max_team_size":5,"max_teams_per_teacher":2,"my_school_quota":{"status":"LIMITED","max_teams":15,"used_teams":13,"remaining_teams":2}}
+```
+
+模型输出（摘录）：
+
+```text
+届次 12 的规则速查信息如下：
+- 赛季名称：2027赛季
+- 最小团队人数：3人
+- 最大团队人数：5人
+- 每位教师最多指导团队数：2个
+- 本校配额：有限制
+  - 最多可申请的团队数：15个
+  - 已使用的团队数：13个
+  - 剩余可申请的团队数：2个
+```
+
+自动核对：
+
+```text
+3: True | 5: True | 2: True | 15: True | 13: True
+```
+
+结论：模型能消费 `role=tool` 的结构化事实并原样复述，不编造。
+
+## 5. 本次仍然没有覆盖的
+
+- 后端 `AiModelClient` 对 `tool_calls` 的解析、二次请求拼装与 `role=tool` 回填；
+- 后端实际执行 `getEditionBrief`（读 MySQL）并写 `source=MODEL_TOOL_CALL` / `tool_call_id` trace；
+- `PromptRegistry` 的 `{"segments":[...]}` 约束与 `OutputCitationGuard` 引用校验；
+- `EligibilityCoverageValidator` 与 `verdict`；
+- EP-123 后端 SSE 事件序列与 `first_byte_ms` 落库；
+- 60 条真实模型评测与人工引用 rubric。

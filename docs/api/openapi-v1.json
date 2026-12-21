@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI学科竞赛全流程智能服务平台接口",
-    "version": "1.14.0",
-    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。 1.9.1 为 EP-052 增加 rubric_version 和 rubric_frozen_at，使评分维度页面只依赖 review:rubric:list 即可读取配置状态。 1.10.0 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出，并删除未实现的成绩公示与申诉占位接口。 1.11.0 新增 EP-122 操作日志详情，扩展 EP-010 查询参数与固定返回字段，并明确平台全局管理员、结果映射、上海时区半开区间和稳定排序规则。 1.11.1 明确 EP-120、EP-121 的 top_n 上限为 10000，参数类型保持字符串且省略、空字符串、纯空白语义不变。 1.11.2 补充 EP-055 评委任务列表上下文和 EP-057 盲评时间窗口，不新增路径或权限。 1.12.0 新增 EP-123 教师个人工作届次汇总，仅按当前教师本人统计待确认报名和当前指导队伍，不扩展数据权限。 1.13.0 新增 EP-124 学生个人队伍汇总，仅按当前队长身份返回本人队伍及届次上下文，不扩展数据权限。 1.14.0 清理当前契约中未实现的 EP-006、EP-042、EP-043、EP-044，当前接口数以实际 paths 为准，不改变已实现接口行为。",
+    "version": "1.15.0",
+    "description": "第 6 组课程项目 P0 接口契约。外部 JSON 使用 snake_case；业务枚举以字符串传输，数据库内部使用 TINYINT 映射；所有已鉴权接口均要求 HTTPS、RBAC 和数据范围校验。认证支持用户名密码和邮箱 OTP 两种模式；Cookie 路径使用 Spring Security CSRF 防护。下列 paths 为相对路径，完整路径统一以 /api/v1 为前缀。 公共错误码 50003 表示认证或幂等依赖暂不可用，HTTP 503，可重试；50001 和 50002 的含义保持不变。 1.4.0 将平台冻结为多学校、多主办方赛事托管模式；1.4.1 修正 EP-004 同校学号语义，补充学校归属审核、CN_PROVINCE 公共字典和范围权限边界；1.4.2 明确 EP-007 只替换全局基础角色，并补充 EP-089 的 409 冲突响应；1.4.3 补齐 EP-090/EP-091 的 404、409 和 503 响应；1.4.4 补齐学校归属查询和审核的 404、503 响应。 1.5.0 增加数字大屏一期共享契约与公共 WebSocket 基础；1.5.1 新增 EP-094、EP-095，明确平台管理员 GLOBAL 数据范围、一次性 ticket 和原生 WebSocket 推送协议。 1.6.0 将报名组织冻结为队长代办制：删除 EP-030 和 EP-081～EP-084，新增成员快照、报名轮次、资格名单和学校名额规则。 1.6.1 增加 EP-098 指导教师选择，并扩展 EP-028 当前报名、教师申请和驳回原因读取模型。 1.6.2 移除报名阶段附件提交与读取规则；作品文件统一留到后续作品提交流程。 1.6.3 届次详情返回学校名额配置和已占用数，供管理员配置回显和审核展示。 1.6.4 增加 EP-099 报名终审教师筛选选项，进一步减少手填数据库 ID。 1.7.0 增加基于真实竞赛分类的相似竞赛推荐：新增竞赛学科分类、行为事件上报和竞赛中心推荐查询接口。 1.8.0 冻结作品提交一期：作品归报名轮次、草稿持久化、三态材料配置、版本提交撤回、草稿文件隔离，并明确不依赖 AI 预审。 1.8.1 为 EP-036 增加可选 team_id 过滤，支持从队伍详情直接读取该队伍的作品版本。 1.9.0 冻结作品动态材料、盲评、评分维度、评审分配、管理员进度和结果：沿用 EP-037～EP-059、EP-109～EP-112，新增 EP-114～EP-117；全文检索继续使用 EP-118/EP-119。 1.9.1 为 EP-052 增加 rubric_version 和 rubric_frozen_at，使评分维度页面只依赖 review:rubric:list 即可读取配置状态。 1.10.0 新增 EP-120 评审成绩排名预览和 EP-121 Excel 导出，并删除未实现的成绩公示与申诉占位接口。 1.11.0 新增 EP-122 操作日志详情，扩展 EP-010 查询参数与固定返回字段，并明确平台全局管理员、结果映射、上海时区半开区间和稳定排序规则。 1.11.1 明确 EP-120、EP-121 的 top_n 上限为 10000，参数类型保持字符串且省略、空字符串、纯空白语义不变。 1.11.2 补充 EP-055 评委任务列表上下文和 EP-057 盲评时间窗口，不新增路径或权限。 1.12.0 新增 EP-123 教师个人工作届次汇总，仅按当前教师本人统计待确认报名和当前指导队伍，不扩展数据权限。 1.13.0 新增 EP-124 学生个人队伍汇总，仅按当前队长身份返回本人队伍及届次上下文，不扩展数据权限。 1.15.0 新增 AI 规则与报名助手 EP-125～EP-128（SSE 问答、回答反馈、可用性检查、调用明细只读），登记 ai:trace:read 权限，接口数 103→107、有效表 31→36。",
     "contact": {
       "name": "第6组",
       "email": "group6@example.edu"
@@ -20,6 +20,16 @@
     }
   ],
   "x-changelog": [
+    {
+      "version": "1.15.0",
+      "date": "2026-12-20",
+      "changes": [
+        "新增 EP-125 AI 规则与报名助手 SSE 问答、EP-126 回答反馈、EP-127 可用性检查和 EP-128 调用明细只读查询。",
+        "登记 ai:trace:read 权限（v1 仅授予 ADMIN）；请求与 verdict 字段统一使用 snake_case；资格结论由后端 checkCanRegister 生成，getEditionBrief 由模型通过真实 tool_calls 调用一次并记录 trace。",
+        "知识库新版本发布改为版本化 staging 索引与发布锁，切别名前实时复制 live 快照；first_byte_ms 在首个 delta 发出后测量落库。",
+        "与 1.14.0 的接口清理合并后：接口数 103→107，数据库有效表 31→36（AI 助手 5 张）。"
+      ]
+    },
     {
       "version": "1.14.0",
       "date": "2026-12-19",
@@ -56,7 +66,7 @@
       "version": "1.11.1",
       "date": "2026-12-18",
       "changes": [
-        "明确 EP-120、EP-121 的 top_n 在省略、空字符串或仅空白时表示全部，非空时必须为 1～10000 的十进制正整数；参数类型保持 string。"
+        "明确 EP-120、EP-121 的 top_n 上限为 10000；参数类型保持字符串，省略、空字符串或纯空白表示全部的语义不变。"
       ]
     },
     {
@@ -285,6 +295,10 @@
     {
       "name": "组织与范围",
       "description": "学校、主办组织、用户学校归属和带数据范围的授权。"
+    },
+    {
+      "name": "AI 助手",
+      "description": "规则与报名问答、回答反馈、可用性检查和调用明细。"
     }
   ],
   "security": [
@@ -15319,6 +15333,581 @@
           "sys_oper_log"
         ]
       }
+    },
+    "/ai/chat": {
+      "post": {
+        "tags": [
+          "AI 助手"
+        ],
+        "summary": "AI 规则与报名助手问答（SSE）",
+        "description": "登录用户提问；先校验参数、届次可见性、队伍归属、会话归属和限流，再异步编排并返回 SSE。事件顺序为 meta → facts → verdict? → citation* → delta* → done，异常时发送 error。回答先经过引用与资格覆盖校验；资格结论仅由后端 checkCanRegister 生成；getEditionBrief 由模型通过真实 tool_calls 调用一次并写入 trace。隐私保留：用户消息落库前脱敏手机号、邮箱和 8-20 位长数字（学号、证件号），用户与助手消息仅保留 30 天；ai_call_log 只保存调用元数据并保留 90 天；均按日定时清理。v1 不提供删除会话与撤回反馈，因为单轮问答不加载历史，消息仅用于短期排障与反馈关联，超过保留期自动删除。",
+        "operationId": "EP-125",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "message"
+                ],
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "用户问题，服务端会清理控制字符并 trim"
+                  },
+                  "conversation_id": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 64,
+                    "description": "会话/请求组 ID；v1 为单轮问答，不加载历史消息；为空则新建，非空时必须属于当前用户"
+                  },
+                  "edition_id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "nullable": true,
+                    "description": "届次上下文；提供时必须对当前用户可见"
+                  },
+                  "team_id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "nullable": true,
+                    "description": "队伍上下文；必须与 edition_id 同时提供并校验归属"
+                  },
+                  "entry": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "EDITION_DETAIL",
+                      "TEAM_DETAIL"
+                    ],
+                    "description": "前端入口标识，仅透传记录"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SSE 事件流；meta/facts 每个事件一个 JSON，verdict/citation/delta/done/error 按顺序发送；done.first_byte_ms 为首个 delta（无 delta 时为 done 前）真实耗时",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "x-endpoint-id": "EP-125",
+        "x-permission": "isAuthenticated()",
+        "x-data-scope": "SELF / 届次与队伍可见范围",
+        "x-idempotency": "否（会话消息接口）",
+        "x-rate-limit": "每用户 20 次/分钟、200 次/日；全局并发 4，排队 15 秒",
+        "x-audit": false,
+        "x-tables": [
+          "knowledge_doc",
+          "knowledge_chunk",
+          "ai_message",
+          "ai_call_log"
+        ]
+      }
+    },
+    "/ai/messages/{id}/feedback": {
+      "post": {
+        "tags": [
+          "AI 助手"
+        ],
+        "summary": "提交 AI 回答反馈",
+        "description": "仅允许当前用户对自己会话中的 ASSISTANT 消息提交 UP/DOWN 反馈；DOWN 可填写最多 200 字原因，落库前脱敏手机号、邮箱和长数字；同一用户对同一消息重复提交更新原反馈。",
+        "operationId": "ep_126",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ASSISTANT 消息 ID（ai_message.id）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "rating"
+                ],
+                "properties": {
+                  "rating": {
+                    "type": "string",
+                    "enum": [
+                      "UP",
+                      "DOWN"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "反馈已保存或更新",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "message_id",
+                        "rating"
+                      ],
+                      "properties": {
+                        "id": {
+                          "oneOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ],
+                          "description": "反馈 ID（雪花 ID 以数字或字符串返回）"
+                        },
+                        "message_id": {
+                          "oneOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "rating": {
+                          "type": "string",
+                          "enum": [
+                            "UP",
+                            "DOWN"
+                          ]
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-126",
+        "x-permission": "isAuthenticated()",
+        "x-data-scope": "SELF（仅本人消息）",
+        "x-idempotency": "同一用户同一消息重复提交更新原反馈",
+        "x-audit": false,
+        "x-tables": [
+          "ai_feedback",
+          "ai_message"
+        ]
+      }
+    },
+    "/ai/health": {
+      "get": {
+        "tags": [
+          "AI 助手"
+        ],
+        "summary": "查询 AI 助手可用性",
+        "description": "登录用户读取 AI 助手开关、模型名称、知识库索引/别名和检索可用性；不返回模型密钥、模型服务地址或 Embedding 地址。",
+        "operationId": "ep_127",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AI 助手配置与知识库可用状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "enabled",
+                        "model",
+                        "embedding_model",
+                        "knowledge_index",
+                        "knowledge_alias",
+                        "knowledge_available",
+                        "prompt_version"
+                      ],
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "embedding_model": {
+                          "type": "string"
+                        },
+                        "knowledge_index": {
+                          "type": "string"
+                        },
+                        "knowledge_alias": {
+                          "type": "string"
+                        },
+                        "knowledge_available": {
+                          "type": "boolean"
+                        },
+                        "prompt_version": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-127",
+        "x-permission": "isAuthenticated()",
+        "x-data-scope": "登录用户",
+        "x-idempotency": "否（只读）",
+        "x-audit": false,
+        "x-tables": []
+      }
+    },
+    "/ai/traces/{traceId}": {
+      "get": {
+        "tags": [
+          "AI 助手"
+        ],
+        "summary": "查询 AI 调用明细",
+        "description": "按 trace_id 查询最近一条 AI 调用日志，返回耗时、token、工具调用摘要（区分 BACKEND_FORCED 与 MODEL_TOOL_CALL）、检索命中和校验结果；不返回 prompt 原文、文档正文或用户姓名/学号/邮箱。",
+        "operationId": "ep_128",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "traceId",
+            "in": "path",
+            "required": true,
+            "description": "全站 trace_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AI 调用明细",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "trace_id"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "trace_id",
+                        "message_id",
+                        "intent",
+                        "prompt_version",
+                        "model",
+                        "status",
+                        "error_code",
+                        "tokens_in",
+                        "tokens_out",
+                        "model_first_token_ms",
+                        "first_byte_ms",
+                        "total_ms",
+                        "tool",
+                        "retrieval",
+                        "guard",
+                        "created_at"
+                      ],
+                      "properties": {
+                        "trace_id": {
+                          "type": "string"
+                        },
+                        "message_id": {
+                          "oneOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "intent": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "prompt_version": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "model": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OK",
+                            "REFUSED",
+                            "DEGRADED",
+                            "ERROR"
+                          ]
+                        },
+                        "error_code": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "tokens_in": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "tokens_out": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "model_first_token_ms": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "first_byte_ms": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "total_ms": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "tool": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "BACKEND_FORCED",
+                                  "MODEL_TOOL_CALL"
+                                ]
+                              },
+                              "tool_call_id": {
+                                "type": "string"
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "fact_count": {
+                                "type": "integer"
+                              },
+                              "cost_ms": {
+                                "type": "integer"
+                              },
+                              "error": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "retrieval": {
+                          "type": "array",
+                          "nullable": true,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "citation_id": {
+                                "type": "string"
+                              },
+                              "chunk_id": {
+                                "type": "string"
+                              },
+                              "score": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "guard": {
+                          "type": "object",
+                          "nullable": true,
+                          "additionalProperties": true
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "x-endpoint-id": "EP-128",
+        "x-permission": "ai:trace:read",
+        "x-data-scope": "仅 ADMIN；ALL（仅返回脱敏摘要）",
+        "x-idempotency": "否（只读）",
+        "x-audit": false,
+        "x-tables": [
+          "ai_call_log"
+        ]
+      }
     }
   },
   "components": {
@@ -17152,8 +17741,8 @@
   "x-project": "AI学科竞赛全流程智能服务平台",
   "x-group": "第6组",
   "x-contract-source": "docs/api/openapi-v1.json",
-  "x-database-tables": 31,
-  "x-endpoint-count": 103,
+    "x-database-tables": 36,
+    "x-endpoint-count": 107,
   "x-business-baseline": {
     "version": "1.4.1",
     "date": "2026-11-19",
