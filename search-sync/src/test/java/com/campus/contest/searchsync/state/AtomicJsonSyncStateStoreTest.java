@@ -9,11 +9,19 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 验证 checkpoint 原子持久化和位点防倒退。
+ *
+ * <p>checkpoint 是重启恢复的依据，必须能完整读写且不留下临时文件；同时不能因
+ * Canal 重放旧事件而把已成功位点往回调。</p>
+ */
 class AtomicJsonSyncStateStoreTest {
 
+    /** JUnit 为每个测试创建独立临时目录，避免测试之间共享 checkpoint。 */
     @TempDir
     Path temporaryDirectory;
 
+    /** 保存后读回内容相等，正式文件存在，.tmp 临时文件已被删除。 */
     @Test
     void roundTripsCheckpointAndLeavesNoTemporaryFile() {
         Path stateFile = temporaryDirectory.resolve("checkpoints/search-sync-state.json");
@@ -40,6 +48,7 @@ class AtomicJsonSyncStateStoreTest {
         ))).isFalse();
     }
 
+    /** 当前位点已是 000200:5000，再收到更早的 000199:9000 成功事件也不能回退。 */
     @Test
     void neverMovesCheckpointPositionBackwards() {
         SyncCheckpoint checkpoint = SyncCheckpoint.starting(

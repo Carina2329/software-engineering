@@ -17,8 +17,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * 验证 CanalDocumentPlanner 的“表变化 → 需要 upsert/delete 哪些届次文档”的规则。
+ *
+ * <p>规划器只回查 MySQL 并生成动作，不写 ES；它必须正确处理竞赛主档、届次和分类字典
+ * 三类事件，以及重复行去重和失效文档删除。</p>
+ */
 class CanalDocumentPlannerTest {
 
+    /**
+     * contest 主档变化时，该竞赛下所有有效届次都要 upsert；
+     * 历史 ID 里不在有效列表中的旧届次要 delete。
+     */
     @Test
     void contestChangeRebuildsAllActiveEditionsAndDeletesStaleIds() {
         IncrementalContestSource source = mock(IncrementalContestSource.class);
@@ -44,6 +54,7 @@ class CanalDocumentPlannerTest {
                 .containsExactly("2003");
     }
 
+    /** contest_edition 删除事件回查不到有效行时，应生成按 edition_id 删除的 DocumentChange。 */
     @Test
     void editionDeleteAlwaysDeletesById() {
         IncrementalContestSource source = mock(IncrementalContestSource.class);
@@ -62,6 +73,7 @@ class CanalDocumentPlannerTest {
         assertThat(changes).containsExactly(DocumentChange.delete("2001"));
     }
 
+    /** 分类字典变化要重建所有有效届次；重复返回的 edition_id 只保留一条 upsert。 */
     @Test
     void categoryDictionaryChangeRebuildsEveryActiveDocument() {
         IncrementalContestSource source = mock(IncrementalContestSource.class);
@@ -86,6 +98,7 @@ class CanalDocumentPlannerTest {
         assertThat(changes).noneMatch(DocumentChange::isDelete);
     }
 
+    /** 构造一条只带表名、事件类型和 after 的测试 CanalMutation。 */
     private CanalMutation mutation(
             String table,
             String eventType,
@@ -104,6 +117,7 @@ class CanalDocumentPlannerTest {
         );
     }
 
+    /** 构造一份最小但完整的有效竞赛届次行，供规划器测试映射。 */
     private ContestSearchRow row(long editionId, long contestId) {
         return new ContestSearchRow(
                 editionId,

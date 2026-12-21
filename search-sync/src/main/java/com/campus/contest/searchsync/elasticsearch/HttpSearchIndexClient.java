@@ -24,16 +24,25 @@ import java.util.Map;
 public final class HttpSearchIndexClient
         implements SearchIndexClient, MutableSearchIndexClient {
 
+    /** ES 请求的 JSON Content-Type。 */
     private static final String JSON = "application/json";
+    /** bulk 接口要求的 NDJSON Content-Type：每行一条 action，再一行一条文档。 */
     private static final String NDJSON = "application/x-ndjson";
+    /** 错误响应体只截取前 2000 字符，避免异常日志无限增长或泄露过多响应内容。 */
     private static final int ERROR_BODY_LIMIT = 2000;
 
+    /** 允许配置多个 ES 节点地址；一个连接失败时按顺序尝试下一个。 */
     private final List<String> baseUris;
+    /** 单次 ES HTTP 请求超时时间。 */
     private final Duration requestTimeout;
+    /** 可选 Basic 认证头；未配置 ES 用户名时为 null。 */
     private final String authorization;
+    /** JDK 自带 HttpClient，search-sync 不依赖 Spring Web 即可访问 ES。 */
     private final HttpClient httpClient;
+    /** 与 ES mapping 对齐的 Jackson ObjectMapper（SNAKE_CASE + JavaTimeModule）。 */
     private final ObjectMapper mapper;
 
+    /** 根据统一配置创建 ES HTTP 客户端；只建立客户端配置，不在此处发网络请求。 */
     public HttpSearchIndexClient(SyncSettings settings) {
         this.baseUris = settings.getElasticsearchUris();
         this.requestTimeout = settings.getRequestTimeout();
@@ -322,14 +331,17 @@ public final class HttpSearchIndexClient
         );
     }
 
+    /** 将索引名编码为 URL 路径，例如 indexName → /indexName。 */
     private String path(String index) {
         return "/" + encode(index);
     }
 
+    /** 对路径片段做 URL 编码，避免特殊字符破坏请求路径。 */
     private String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
+    /** 把 Jackson JsonNode 序列化为字符串，供 _aliases 等 JSON 请求体使用。 */
     private String writeJson(JsonNode value) {
         try {
             return mapper.writeValueAsString(value);
@@ -349,6 +361,7 @@ public final class HttpSearchIndexClient
         );
     }
 
+    /** HTTP 状态码和响应体的简单封装，便于统一判断成功/失败。 */
     private record Response(int statusCode, String body) {
     }
 }

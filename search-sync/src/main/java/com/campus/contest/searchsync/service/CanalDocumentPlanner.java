@@ -21,7 +21,9 @@ import java.util.Set;
  */
 public final class CanalDocumentPlanner {
 
+    /** 增量回查 MySQL 的数据源：查单届、查某竞赛全部届次、查全部有效届次。 */
     private final IncrementalContestSource source;
+    /** 把 MySQL 行转换成 ES 文档，保证写入内容和全量同步使用同一套映射规则。 */
     private final ContestDocumentMapper mapper;
 
     public CanalDocumentPlanner(
@@ -90,7 +92,12 @@ public final class CanalDocumentPlanner {
                 .toList();
     }
 
-    /** 只有实际行级增删改需要同步，事务和 DDL 元事件跳过。 */
+    /**
+     * 判断事件是否属于真正的行级增删改。
+     *
+     * <p>Canal 还会产生 BEGIN/COMMIT/DDL 等元事件，这些不携带具体业务行变化，
+     * 不能生成文档动作，直接忽略。</p>
+     */
     private boolean isRowChange(CanalEntry.EventType eventType) {
         return eventType == CanalEntry.EventType.INSERT
                 || eventType == CanalEntry.EventType.UPDATE

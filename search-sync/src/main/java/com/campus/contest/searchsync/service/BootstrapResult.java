@@ -3,7 +3,8 @@ package com.campus.contest.searchsync.service;
 import java.util.List;
 
 /**
- * 全量重建最终输出。
+ * 全量重建最终输出，也会由 SearchSyncApplication 以 JSON 打印到标准输出，
+ * 作为验收日志和交接证据。
  *
  * @param physicalIndex            新物理索引
  * @param alias                    对外查询 alias

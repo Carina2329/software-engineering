@@ -13,13 +13,17 @@ import java.util.Optional;
  */
 public interface IncrementalContestSource extends ContestSearchSource {
 
-    /** 根据 edition_id 查一篇仍在有效状态下的完整文档行。 */
+    /**
+     * 根据 edition_id 查一篇仍在有效状态下的完整文档行。
+     *
+     * <p>这里同时过滤届次和所属竞赛的 deleted=0；返回 empty 就表示文档应从 ES 删除。</p>
+     */
     Optional<ContestSearchRow> findEdition(long editionId);
 
-    /** 竞赛主档变化时，查询该竞赛下全部有效届次。 */
+    /** 竞赛主档变化时，查询该竞赛下全部有效届次，用于批量 rebuild。 */
     List<ContestSearchRow> findEditionsByContest(long contestId);
 
-    /** 查询该竞赛历史上出现过的全部 edition_id，用于删除失效文档。 */
+    /** 查询该竞赛历史上出现过的全部 edition_id（包括逻辑删除），用于计算需要删除的旧文档。 */
     List<Long> findEditionIdsByContestIncludingDeleted(long contestId);
 
     /** 分类字典变化时，读取全部有效届次并重建分类相关展示字段。 */

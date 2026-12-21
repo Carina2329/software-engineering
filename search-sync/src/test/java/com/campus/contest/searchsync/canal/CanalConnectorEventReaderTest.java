@@ -18,8 +18,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 验证 CanalConnectorEventReader 对 Canal 原始消息的边界转换。
+ *
+ * <p>重点检查：连接与订阅只做一次；ROWUPDATE 的 before/after 列被完整保留；
+ * binlog 位点、执行时间和业务主键被映射到内部 CanalMutation，供后续回查 MySQL。
+ * 这里不把 binlog 行直接当 ES 文档。</p>
+ */
 class CanalConnectorEventReaderTest {
 
+    /**
+     * 模拟 Canal 返回一条 contest_edition 的 UPDATE 行事件，验证它被解析成
+     * 含 before/after、binlog file/position、eventId 的内部 mutation。
+     */
     @Test
     void mapsRowChangeAndColumnsWithoutUsingBinlogRowAsDocument() {
         CanalConnector connector = mock(CanalConnector.class);
@@ -55,6 +66,7 @@ class CanalConnectorEventReaderTest {
         verify(connector).subscribe(settings.filterRegex());
     }
 
+    /** 构造只用于本测试的 Canal 配置；checkpoint 路径指向 target 下，避免污染仓库。 */
     private CanalSettings settings() {
         return new CanalSettings(
                 "127.0.0.1",
@@ -72,6 +84,11 @@ class CanalConnectorEventReaderTest {
         );
     }
 
+    /**
+     * 手工构造一条完整的 Canal protobuf ROWDATA Entry。
+     *
+     * <p>before 有旧届次名，after 有 id 和新届次名，正好模拟 MySQL UPDATE 的 binlog。</p>
+     */
     private CanalEntry.Entry entry(Instant executeTime) {
         CanalEntry.Column beforeName = CanalEntry.Column.newBuilder()
                 .setName("edition_name")

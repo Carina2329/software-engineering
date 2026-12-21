@@ -17,21 +17,32 @@ import java.util.function.Supplier;
 
 public final class SearchIndexBootstrapService {
 
+    /** 日志中输出每批导入数量、索引切换等关键阶段，便于审计和排障。 */
     private static final Logger LOG = LoggerFactory.getLogger(
             SearchIndexBootstrapService.class
     );
+    /** 物理索引前缀；后面拼 UTC 时间和随机后缀，避免同名冲突并保留版本语义。 */
     private static final String PHYSICAL_INDEX_PREFIX = "contest_search_v1_";
+    /** UTC 时间格式，保证不同时区机器生成的索引名排序一致。 */
     private static final DateTimeFormatter INDEX_TIME = DateTimeFormatter
             .ofPattern("yyyyMMddHHmmssSSS")
             .withZone(ZoneOffset.UTC);
 
+    /** MySQL 只读数据源，负责 count 和 keyset 分页。 */
     private final ContestSearchSource source;
+    /** ES 索引生命周期客户端，负责建/写/刷/数/切别名/删。 */
     private final SearchIndexClient client;
+    /** MySQL 行到 ES 文档的映射器。 */
     private final ContestDocumentMapper mapper;
+    /** 可注入时钟，用于生成索引名和测试时间。 */
     private final Clock clock;
+    /** 随机后缀生成器，生产用 8 位随机十六进制，测试可固定。 */
     private final Supplier<String> suffixSupplier;
+    /** 业务查询使用的稳定别名，例如 contest_search_live。 */
     private final String alias;
+    /** 全量 bulk 每批条数。 */
     private final int batchSize;
+    /** 切换别名后是否保留旧索引；false 时成功后删除旧索引。 */
     private final boolean keepOldIndices;
 
     public SearchIndexBootstrapService(
@@ -240,6 +251,7 @@ public final class SearchIndexBootstrapService {
         }
     }
 
+    /** 全量导入统计：从 MySQL 读出了多少文档、实际 bulk 了多少批。 */
     private record LoadStats(long documentCount, int batchCount) {
     }
 }

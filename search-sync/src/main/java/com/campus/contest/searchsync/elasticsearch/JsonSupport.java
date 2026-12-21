@@ -21,6 +21,11 @@ public final class JsonSupport {
 
     /** 每次需要时创建同配置 mapper，避免全局可变 ObjectMapper 被意外修改。 */
     public static ObjectMapper mapper() {
+        // - JavaTimeModule：支持 OffsetDateTime/Instant 等时间类型
+        // - SNAKE_CASE：Java 字段 editionId 写成 ES mapping 的 edition_id
+        // - WRITE_DATES_AS_TIMESTAMPS 关闭：时间写成 ISO 字符串，便于排查和兼容 ES date
+        // - FAIL_ON_UNKNOWN_PROPERTIES 关闭：读取旧/新文档时允许额外字段，避免无谓失败
+        // - ACCEPT_CASE_INSENSITIVE_ENUMS 开启：枚举解析更宽容
         return JsonMapper.builder()
                 .addModule(new JavaTimeModule())
                 .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)

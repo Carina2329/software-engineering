@@ -6,8 +6,15 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 验证 JAR 内的冻结 mapping JSON 与全文检索契约一致。
+ *
+ * <p>如果后期误改 analyzer、dynamic 或字段数量，测试会立即失败，防止同步端和查询端
+ * 对同一索引产生不一致理解。</p>
+ */
 class MappingDefinitionTest {
 
+    /** 校验 dynamic=strict、IK 分词器、20 个字段、edition_id keyword 和 suggest completion。 */
     @Test
     void mappingMatchesFrozenContract() throws Exception {
         JsonNode mapping = JsonSupport.mapper().readTree(MappingDefinition.load());

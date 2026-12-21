@@ -18,7 +18,9 @@ import java.util.Optional;
  */
 public final class AtomicJsonSyncStateStore implements SyncStateStore {
 
+    /** checkpoint 正式文件的规范化绝对路径。 */
     private final Path stateFile;
+    /** 与 ES 文档一致的 JSON 配置，用于读写 SyncCheckpoint。 */
     private final ObjectMapper mapper;
 
     public AtomicJsonSyncStateStore(Path stateFile) {
@@ -71,6 +73,12 @@ public final class AtomicJsonSyncStateStore implements SyncStateStore {
     }
 
     /** 优先使用文件系统原子移动；失败后走普通替换。 */
+    /**
+     * 原子替换 checkpoint 文件。
+     *
+     * <p>优先使用 ATOMIC_MOVE；某些文件系统不支持时退化为 REPLACE_EXISTING。
+     * 这样进程崩溃时不会读到部分写入的 JSON。</p>
+     */
     private void moveAtomically(Path source, Path target) throws IOException {
         try {
             Files.move(
