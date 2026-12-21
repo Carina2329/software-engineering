@@ -308,8 +308,22 @@ for (const key of [
   'AI_CHAT_MODEL=',
   'AI_EMBED_BASE_URL=',
   'AI_EMBED_MODEL=',
+  'INIT_DEMO_DATA=',
 ]) {
   assert(dockerEnv.includes(key), `docker/.env.example is missing ${key}`)
+}
+
+const deployScript = read('scripts/deploy-docker.ps1')
+for (const token of ['replace-with-local-secret', 'Get-EffectiveValue', '-EnvFile $EnvFile']) {
+  assert(deployScript.includes(token), `deploy-docker.ps1 is missing deployment hardening: ${token}`)
+}
+
+const verifyDeployScript = read('scripts/verify-docker-deploy.ps1')
+for (const token of ['Get-EffectiveSetting', 'GATEWAY_HTTP_PORT', 'INIT_DEMO_DATA']) {
+  assert(
+    verifyDeployScript.includes(token),
+    `verify-docker-deploy.ps1 is missing effective-setting handling: ${token}`,
+  )
 }
 
 const composeYaml = read('docker/docker-compose.yml')

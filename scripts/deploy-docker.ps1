@@ -49,8 +49,9 @@ function Set-DotEnvValue {
         [string]$Name,
         [string]$Value
     )
-    $pattern = '(?m)^' + [regex]::Escape($Name) + '=.*$'
-    return [regex]::Replace($Content, $pattern, "$Name=$Value")
+    $pattern = '(?m)^' + [regex]::Escape($Name) + '=[^\r\n]*'
+    $replacement = ("$Name=$Value").Replace('$', '$$')
+    return [regex]::Replace($Content, $pattern, $replacement)
 }
 
 function Get-EnvFileValue {
@@ -64,6 +65,30 @@ function Get-EnvFileValue {
         }
     }
     return ''
+}
+
+function Get-EffectiveValue {
+    param([string]$Name)
+    $processValue = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    if (-not [string]::IsNullOrWhiteSpace($processValue)) {
+        return $processValue
+    }
+    return Get-EnvFileValue $EnvFile $Name
+}
+
+function Read-HiddenSecret {
+    param([string]$Prompt)
+    if ([Console]::IsInputRedirected) {
+        throw 'Interactive secret input is required, but standard input is redirected.'
+    }
+    $secureValue = Read-Host $Prompt -AsSecureString
+    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureValue)
+    try {
+        return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+    }
 }
 
 $createdConfigOnlyEnv = $false
@@ -87,14 +112,7 @@ if (-not (Test-Path -LiteralPath $EnvFile)) {
             if ([Console]::IsInputRedirected) {
                 throw 'MYSQL_APP_PASSWORD is required in the process environment for non-interactive deployment.'
             }
-            $secureValue = Read-Host 'Enter MYSQL_APP_PASSWORD matching application-secure ENC(...) (input hidden)' -AsSecureString
-            $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureValue)
-            try {
-                $mysqlAppPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
-            }
-            finally {
-                [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
-            }
+            $mysqlAppPassword = Read-HiddenSecret 'Enter MYSQL_APP_PASSWORD matching application-secure ENC(...) (input hidden)'
             if ([string]::IsNullOrWhiteSpace($mysqlAppPassword)) {
                 throw 'MYSQL_APP_PASSWORD must not be empty.'
             }
@@ -112,6 +130,42 @@ if (-not (Test-Path -LiteralPath $EnvFile)) {
 }
 else {
     Write-Host "[deploy] Reusing persistent environment file: $EnvFile"
+    if (-not $ConfigOnly) {
+        $content = Get-Content -LiteralPath $EnvFile -Raw -Encoding UTF8
+        $contentChanged = $false
+
+        # A manually copied template can still contain placeholder passwords.
+        # Replace them with local random secrets before Compose starts.
+        foreach ($secretName in @('MYSQL_ROOT_PASSWORD', 'RABBITMQ_PASSWORD', 'CANAL_DB_PASSWORD')) {
+            $fileValue = Get-EnvFileValue $EnvFile $secretName
+            if ([string]::IsNullOrWhiteSpace($fileValue) -or $fileValue -eq 'replace-with-local-secret') {
+                $content = Set-DotEnvValue $content $secretName (New-RandomSecret 24)
+                $contentChanged = $true
+            }
+        }
+
+        $mysqlAppPassword = [Environment]::GetEnvironmentVariable('MYSQL_APP_PASSWORD', 'Process')
+        $fileMysqlAppPassword = Get-EnvFileValue $EnvFile 'MYSQL_APP_PASSWORD'
+        if ([string]::IsNullOrWhiteSpace($mysqlAppPassword)) {
+            $mysqlAppPassword = $fileMysqlAppPassword
+        }
+        if ([string]::IsNullOrWhiteSpace($mysqlAppPassword)) {
+            $mysqlAppPassword = Read-HiddenSecret 'Enter MYSQL_APP_PASSWORD matching application-secure ENC(...) (input hidden)'
+            if ([string]::IsNullOrWhiteSpace($mysqlAppPassword)) {
+                throw 'MYSQL_APP_PASSWORD must not be empty.'
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace($fileMysqlAppPassword)) {
+            $content = Set-DotEnvValue $content 'MYSQL_APP_PASSWORD' $mysqlAppPassword
+            $contentChanged = $true
+        }
+        $env:MYSQL_APP_PASSWORD = $mysqlAppPassword
+
+        if ($contentChanged) {
+            Set-Content -LiteralPath $EnvFile -Value $content -Encoding ASCII
+            Write-Host "[deploy] Replaced local placeholder secrets in $EnvFile"
+        }
+    }
 }
 
 $env:APP_TAG = $Tag
@@ -128,17 +182,14 @@ $teamVariableNames = @(
 )
 
 foreach ($name in $teamVariableNames) {
-    $value = [Environment]::GetEnvironmentVariable($name, 'Process')
-    if ([string]::IsNullOrWhiteSpace($value)) {
-        $value = Get-EnvFileValue $EnvFile $name
-    }
+    $value = Get-EffectiveValue $name
     if ($ConfigOnly) {
         if ([string]::IsNullOrWhiteSpace($value)) {
             $value = 'config-only-placeholder'
         }
     }
     elseif ([string]::IsNullOrWhiteSpace($value)) {
-        throw "$name must be set in the process environment or $EnvFile. The deployment script never generates or prints this team key."
+        throw "$name must be set in the process environment or $EnvFile. Prepare app\docker\.env before starting; the offline package never includes team keys."
     }
     [Environment]::SetEnvironmentVariable($name, $value, 'Process')
 }
@@ -185,8 +236,15 @@ if ($conflicts.Count -gt 0) {
     throw "Container name conflicts with project $($env:COMPOSE_PROJECT_NAME): $($conflicts -join ', '). Stop or rename the other project before deployment."
 }
 
-$gatewayPort = [int](Get-EnvFileValue $EnvFile 'GATEWAY_HTTP_PORT')
-if ($gatewayPort -le 0) { $gatewayPort = 8088 }
+$gatewayPort = 8088
+$gatewayPortText = Get-EffectiveValue 'GATEWAY_HTTP_PORT'
+if (-not [string]::IsNullOrWhiteSpace($gatewayPortText)) {
+    $parsedGatewayPort = 0
+    if (-not [int]::TryParse($gatewayPortText, [ref]$parsedGatewayPort) -or $parsedGatewayPort -le 0) {
+        throw "GATEWAY_HTTP_PORT must be a positive integer: $gatewayPortText"
+    }
+    $gatewayPort = $parsedGatewayPort
+}
 $listeners = @(Get-NetTCPConnection -LocalPort $gatewayPort -State Listen -ErrorAction SilentlyContinue)
 if ($listeners.Count -gt 0) {
     $gatewayRunning = & $docker ps --filter 'name=^/contest-gateway$' --filter 'status=running' --format '{{.Names}}'
@@ -252,7 +310,10 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host '[deploy] Gateway reloaded after backend startup/recreation.'
 
 if (-not $SkipVerify) {
-    & (Join-Path $PSScriptRoot 'verify-docker-deploy.ps1') -TimeoutSeconds $VerifyTimeoutSeconds
+    & (Join-Path $PSScriptRoot 'verify-docker-deploy.ps1') `
+        -TimeoutSeconds $VerifyTimeoutSeconds `
+        -EnvFile $EnvFile `
+        -BaseUri "http://127.0.0.1:$gatewayPort"
     if ($LASTEXITCODE -ne 0) {
         throw 'Deployment started, but automatic verification failed.'
     }

@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
-    [string]$BaseUri = 'http://127.0.0.1:8088',
-    [int]$TimeoutSeconds = 240
+    [string]$BaseUri = '',
+    [int]$TimeoutSeconds = 240,
+    [string]$EnvFile = ''
 )
 
 Set-StrictMode -Version Latest
@@ -9,16 +10,40 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$envFile = Join-Path $repoRoot 'docker\.env'
-if (-not (Test-Path -LiteralPath $envFile)) {
-    throw "Environment file is missing: $envFile"
+$environmentFile = if ([string]::IsNullOrWhiteSpace($EnvFile)) {
+    Join-Path $repoRoot 'docker\.env'
+}
+elseif ([System.IO.Path]::IsPathRooted($EnvFile)) {
+    $EnvFile
+}
+else {
+    Join-Path (Get-Location).Path $EnvFile
+}
+$environmentFile = [System.IO.Path]::GetFullPath($environmentFile)
+if (-not (Test-Path -LiteralPath $environmentFile)) {
+    throw "Environment file is missing: $environmentFile"
 }
 
 $settings = @{}
-Get-Content -LiteralPath $envFile | ForEach-Object {
+Get-Content -LiteralPath $environmentFile | ForEach-Object {
     if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
         $settings[$Matches[1]] = $Matches[2].Trim()
     }
+}
+
+function Get-EffectiveSetting {
+    param(
+        [string]$Name,
+        [string]$DefaultValue = ''
+    )
+    $processValue = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    if (-not [string]::IsNullOrWhiteSpace($processValue)) {
+        return $processValue
+    }
+    if ($settings.ContainsKey($Name)) {
+        return [string]$settings[$Name]
+    }
+    return $DefaultValue
 }
 
 $dockerCommand = Get-Command docker -ErrorAction SilentlyContinue
@@ -26,6 +51,17 @@ if ($null -eq $dockerCommand) {
     throw 'docker command was not found.'
 }
 $docker = $dockerCommand.Source
+
+$gatewayPort = 8088
+$gatewayPortText = Get-EffectiveSetting 'GATEWAY_HTTP_PORT' '8088'
+$parsedGatewayPort = 0
+if (-not [int]::TryParse($gatewayPortText, [ref]$parsedGatewayPort) -or $parsedGatewayPort -le 0) {
+    throw "GATEWAY_HTTP_PORT must be a positive integer: $gatewayPortText"
+}
+$gatewayPort = $parsedGatewayPort
+if ([string]::IsNullOrWhiteSpace($BaseUri)) {
+    $BaseUri = "http://127.0.0.1:$gatewayPort"
+}
 $baseUri = $BaseUri.TrimEnd('/')
 $failures = New-Object System.Collections.Generic.List[string]
 
@@ -155,12 +191,6 @@ try {
         Add-Failure "Unauthenticated API probe returned HTTP $($api.Status), expected 401."
     }
 
-    $gatewayPort = if ($settings.ContainsKey('GATEWAY_HTTP_PORT')) {
-        [int]$settings['GATEWAY_HTTP_PORT']
-    }
-    else {
-        8088
-    }
     $origin = "http://localhost:$gatewayPort"
     $corsProbe = Invoke-Probe -Path '/api/v1/auth/login' -Method 'POST' `
         -Headers @{ Origin = $origin; Referer = "$origin/" } `
@@ -192,8 +222,8 @@ else {
     Write-Host "[verify] Both backends observed: $($upstreams -join ', ')"
 }
 
-$appUser = $settings['MYSQL_APP_USERNAME']
-$appPassword = $settings['MYSQL_APP_PASSWORD']
+$appUser = Get-EffectiveSetting 'MYSQL_APP_USERNAME' 'contest_app'
+$appPassword = Get-EffectiveSetting 'MYSQL_APP_PASSWORD' ''
 try {
     $mysqlUserArgument = "-u$appUser"
     $tableCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='contest_db';"
@@ -217,12 +247,7 @@ try {
         Write-Host "[verify] Database initialized: tables=$tableCount users=$userCount ai_tables=$aiTableCount admin_key_permissions=$adminPermissionCount"
     }
 
-    $initDemo = if ($settings.ContainsKey('INIT_DEMO_DATA')) {
-        [string]$settings['INIT_DEMO_DATA']
-    }
-    else {
-        'true'
-    }
+    $initDemo = Get-EffectiveSetting 'INIT_DEMO_DATA' 'true'
     if ($initDemo -notin @('false', '0')) {
         $demoContestCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.contest WHERE deleted=0 AND category IS NOT NULL AND category<>'';"
         $demoOpenEditionCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.contest_edition WHERE deleted=0 AND status=1 AND visibility IN ('PUBLIC','PROVINCE','SCHOOL') AND register_deadline>=NOW();"
@@ -253,7 +278,7 @@ $esDeadline = (Get-Date).AddSeconds(60)
 $esReady = $false
 do {
     try {
-        $esPort = if ($settings.ContainsKey('ELASTICSEARCH_PORT')) { $settings['ELASTICSEARCH_PORT'] } else { '9200' }
+        $esPort = Get-EffectiveSetting 'ELASTICSEARCH_PORT' '9200'
         $count = Invoke-RestMethod -Uri "http://127.0.0.1:$esPort/contest_search_live/_count" -TimeoutSec 10
         if ([int]$count.count -gt 0) {
             Write-Host "[verify] Search alias is ready: documents=$($count.count)"

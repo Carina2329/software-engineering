@@ -87,13 +87,16 @@ endlocal
 "@
 Set-Content -LiteralPath (Join-Path $OutputRoot 'Start-Contest.cmd') -Value $startCmd -Encoding ASCII
 Set-Content -LiteralPath (Join-Path $OutputRoot 'START_HERE.txt') -Value @(
-    'Double-click Start-Contest.cmd.',
     'Docker Desktop must be running.',
-    'Fill the five team keys in app\docker\.env or provide them in the process environment.',
+    'Before the first start, place the separately prepared app\docker\.env from secure storage into this package. The package intentionally does not contain it.',
+    'Start-Contest.cmd does not prompt for the five team keys; a missing .env or missing team key stops before startup.',
     'MYSQL_APP_PASSWORD must match the plaintext encrypted in application-secure.yml.',
+    'Double-click Start-Contest.cmd after app\docker\.env is ready.',
+    'Placeholder MySQL root, RabbitMQ and Canal passwords are replaced automatically with local random values on first deployment.',
     'AI_ENABLED defaults to false; real AI requires an accessible Qwen3-8B-AWQ vLLM service and bge-m3 embedding service.',
-    'Demo data is enabled by default; set INIT_DEMO_DATA=false before first start only if demo rows are not wanted.',
-    'The local .env is generated inside app\docker and is never included in this package.'
+    'The defense business dataset is enabled by default; set INIT_DEMO_DATA=false before first start if it is not wanted. Baseline auth development accounts still come from the public auth seed.',
+    'Demo administrator: admin_demo / Admin#2026Demo (synthetic demonstration credential).',
+    'Never copy app\docker\.env into a shared package, chat, screenshot or Git commit.'
 ) -Encoding ASCII
 
 if (Test-Path -LiteralPath (Join-Path $OutputRoot 'app\docker\.env')) {

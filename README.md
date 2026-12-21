@@ -24,8 +24,9 @@ AI 大学生学科竞赛全流程智能服务平台。
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.ps1 -Tag local
 ```
 
-- 部署 profile：`docker compose -f docker/docker-compose.yml --profile deploy up -d`；
+- 部署 profile：`docker compose -p contestdeploy -f docker/docker-compose.yml --profile deploy up -d`；
 - 开发 profile（基础设施 + 开发 Nginx）：`docker compose -f docker/docker-compose.yml --profile dev up -d`；
+- 部署脚本固定使用项目名 `contestdeploy`；手工查看、停止或清理部署容器时必须带 `-p contestdeploy`；
 - 默认 `docker compose up -d` 只启动基础设施；
 - 首次空卷自动执行 `docker/init` 清单，无需再手工拼接历史 SQL；
 - `-FromImages` 会在 `docker load` 前校验离线包 SHA-256；

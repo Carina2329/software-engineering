@@ -1,5 +1,7 @@
 # 项目 Docker 部署完善方案（答辩交付修订版 v1.1）
 
+> 文档状态：本文件保留为实施前的设计草案。最终行为以 `scripts/deploy-docker.ps1`、`docs/deploy/DOCKER_DEPLOY.md` 和 `docs/deploy/DEMO_RUNBOOK.md` 为准；下文涉及早期“随机生成团队密钥”“交互输入 Jasypt”“未来 AI SSE”等假设已由后续合并与实现取代。
+
 ## 1. 定位与结论
 
 本方案用于完成《软件工程》期末答辩“系统部署”10 分项，并为“整体设计”中的稳定性、安全性和完整演示提供支撑。
@@ -155,7 +157,7 @@ docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.yml --profile dev up -d
   基础设施 + 开发 Nginx
 
-docker compose -f docker/docker-compose.yml --profile deploy up -d
+docker compose -p contestdeploy -f docker/docker-compose.yml --profile deploy up -d
   基础设施 + backend-a + backend-b + gateway + search-sync
   + Flink 作业提交
 ```
@@ -197,7 +199,7 @@ flink-checkpoints
 search-sync-state
 ```
 
-`docker compose down` 不得删除上述数据。只有部署者明确传入 `-Clean` 时，脚本才允许执行 `down -v`，并在执行前打印将删除的卷并再次确认目标。
+`docker compose -p contestdeploy ... down` 不得删除上述数据。只有部署者明确传入 `-Clean` 时，脚本才允许执行 `down -v`，并在执行前打印将删除的卷并再次确认目标。
 
 ### 5.4 启动依赖和健康检查
 
@@ -246,8 +248,9 @@ TZ=Asia/Shanghai
 
 部署脚本管理 `docker/.env`，但仓库只提交 `.env.example`。
 
-- 首次部署由安全随机源生成：`MYSQL_ROOT_PASSWORD`、`MYSQL_APP_PASSWORD`、`RABBITMQ_PASSWORD`、`CANAL_DB_PASSWORD`、`AUTH_JWT_SECRET`；
-- `AUTH_JWT_SECRET` 至少 32 字节；
+- 首次部署由安全随机源生成：`MYSQL_ROOT_PASSWORD`、`RABBITMQ_PASSWORD`、`CANAL_DB_PASSWORD`；
+- `MYSQL_APP_PASSWORD` 必须与 `application-secure.yml` 的 `ENC(...)` 明文一致；`AUTH_JWT_SECRET`、Jasypt、字段加密和盲索引密钥由团队提供，不能随机生成；
+- 如果从 `.env.example` 手工复制后仍存在 `replace-with-local-secret`，部署脚本会自动替换这三个本地占位密码；
 - `.env` 已存在时默认复用，不得因为重复运行部署脚本而轮换密钥；
 - 脚本只输出“已生成”或“已复用”，不得把密码、JWT 密钥输出到终端、日志或测试报告；
 - `.env`、导出的镜像和部署压缩包互相独立，`.env` 不进入离线包；
@@ -256,7 +259,7 @@ TZ=Asia/Shanghai
 `JASYPT_ENCRYPTOR_PASSWORD` 不能随机生成，也不能写进仓库或镜像。Jasypt starter 会从该环境变量直接读取主密钥，部署脚本按以下顺序取得：
 
 1. 使用操作人预先设置的进程环境变量；
-2. 没有设置时使用安全的交互输入；
+2. 没有设置时读取本地 `docker/.env`；
 3. 仍为空时立即停止，并明确提示该值必须与受保护配置匹配。
 
 不得把主密钥作为命令行明文参数传入，避免进入 Shell 历史和进程列表。
@@ -326,7 +329,7 @@ upstream contest_backend {
 - `/api/` 和全部认证限流路径代理到 `contest_backend`；
 - `/ws/` 正确升级并设置长连接超时；
 - 保留 2GB 上传限制、关闭请求缓冲、认证路径限流、HTTP 429 的统一 JSON、数字业务码 `40001` 和真实展开的 `$request_id`；
-- 不存在的未来 SSE 路径不提前加入无效配置。
+- AI 模块合并后存在 `/api/v1/ai/chat` SSE 路径；部署网关关闭该路径的响应缓冲，并设置 180 秒读写超时。
 
 ## 8. 数据库自动初始化
 
@@ -342,7 +345,7 @@ docker/init/03-create-canal-user.sh
 执行原则：
 
 - `fresh-install-files.txt` 只列空库所需的正式基线、权限和必要种子文件，严格按依赖顺序执行；
-- rollback、preflight、cleanup、历史数据回填和旧库专用迁移不进入空库清单；
+- rollback 和旧库专用迁移不进入空库清单；赛道和评审的 preflight、foundation、backfill、cleanup 必须按依赖顺序进入，用于清理旧开发种子字段并建立当前目标结构；
 - 文件顺序和来源以 `docs/sql` 中的公共脚本为事实源，部署文档不复制表结构；
 - 不在 `docker/init` 中重新实现一套建表或权限定义；
 - 每次新增或调整公共 SQL 后，由维护人同步确认空库执行顺序；
@@ -458,17 +461,17 @@ nginx:1.27-alpine
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.ps1 -FromImages -PackageRoot . -Tag <APP_TAG>
 ```
 
-`Start-Contest.cmd` 只是调用该 PowerShell 命令的薄包装，老师可以直接双击。脚本以 Windows 自带 Windows PowerShell 5.1 为最低版本，不依赖 PowerShell 7、外部 PowerShell 模块、JDK、Maven、Node 或 pnpm。
+`Start-Contest.cmd` 只是调用该 PowerShell 命令的薄包装。答辩操作人先放好单独的 `app\docker\.env`，再直接双击。脚本以 Windows 自带 Windows PowerShell 5.1 为最低版本，不依赖 PowerShell 7、外部 PowerShell 模块、JDK、Maven、Node 或 pnpm。
 
 脚本职责：
 
 1. 检查 Docker Engine、Compose v2、宿主机架构和端口冲突；
 2. 校验镜像包 SHA-256，执行 `docker load`，核对所需镜像标签全部存在；
-3. 检查或生成持久化的 `docker/.env`，取得外部 Jasypt 主密钥；
-4. 执行 `docker compose -f docker/docker-compose.yml --env-file docker/.env --profile deploy up -d`，离线模式不传 `--build`；
+3. 检查离线包中已单独放好的 `app\docker\.env` 和五个团队密钥；
+4. 执行 `docker compose -p contestdeploy -f app/docker/docker-compose.yml --env-file app/docker/.env --profile deploy up -d`，离线模式不传 `--build`；
 5. 等待常驻服务健康、一次性任务成功退出；
 6. 在 backend 重建后重载 gateway；
-7. 调用 `verify-docker-deploy.ps1` 和 `verify-demo-data.ps1`；
+7. 调用 `verify-docker-deploy.ps1` 完成容器、数据库、检索、Flink 与演示数据验收；
 8. 输出脱敏摘要和日志目录，失败时返回非零退出码。
 
 `-Clean` 只供部署者明确要求重建演示环境时使用。脚本必须先展示目标 Compose 项目、卷名和影响范围，再要求确认；默认部署永远不删除卷。
@@ -483,7 +486,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.
 - 首次启动后 MySQL 自动完成建表和演示数据初始化，日志中无 SQL 失败；
 - backend、gateway、search-sync 等常驻服务为 `running + healthy`，初始化任务为 `exited(0)`；
 - 浏览器访问 `http://localhost:8088` 可以打开前端并完成登录；
-- `docker compose down` 后再次启动数据仍在，不重复执行初始化；显式清卷后才重新初始化。
+- `docker compose -p contestdeploy ... down` 后再次启动数据仍在，不重复执行初始化；显式清卷后才重新初始化。
 
 ### 11.2 Nginx 和双后端
 
@@ -520,7 +523,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.
 1. 分支名、提交哈希和完整改动文件清单；
 2. `APP_TAG`、镜像清单、离线包文件清单和校验值；
 3. 空卷首次部署的完整脱敏命令与输出；
-4. `docker compose ps` 汇总、MySQL 初始化日志和数据库对象计数；
+4. `docker compose -p contestdeploy -f docker/docker-compose.yml --env-file docker/.env --profile deploy ps` 汇总、MySQL 初始化日志和数据库对象计数；
 5. Nginx 配置检查、双后端命中、单后端故障和恢复记录；
 6. 登录、搜索、推荐、上传的接口响应或截图；
 7. 后端测试、前端构建、stream 和 search-sync 构建结果；
@@ -538,7 +541,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.
 6. 展示 gateway 中的 upstream、静态资源、API、WebSocket 和认证限流配置；
 7. 展示 `X-Contest-Upstream` 或等价证据，证明两个后端都命中；停止一个后端，等待检测窗口后再次请求成功；
 8. 浏览器从 8088 登录，依次展示搜索、推荐、业务数据和 SeaweedFS 文件；
-9. 最后展示 `docker compose down` 后数据仍保留，或展示已提前录制的空卷二次初始化证据与校验值。
+9. 最后展示 `docker compose -p contestdeploy -f docker/docker-compose.yml --env-file docker/.env --profile deploy down` 后数据仍保留，或展示已提前录制的空卷二次初始化证据与校验值。
 
 现场不要执行未经确认的 `down -v`。完整空卷重建应在答辩前至少成功演练两次，并保留脱敏录像或命令日志。
 

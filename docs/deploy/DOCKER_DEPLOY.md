@@ -10,9 +10,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.
 
 脚本首次运行会生成 `docker/.env`，随机生成 root 数据库、RabbitMQ 和 Canal 密钥。以下五个团队变量只能由团队提供，脚本不会生成或打印：`JASYPT_ENCRYPTOR_PASSWORD`、`PAYLOAD_CRYPTO_KEY`、`DB_FIELD_EMAIL_ENCRYPT_KEY`、`DB_FIELD_EMAIL_INDEX_KEY`、`AUTH_JWT_SECRET`。`MYSQL_APP_PASSWORD` 必须与 `application-secure.yml` 中 `ENC(...)` 解密出的明文一致。
 
+如果手动复制的 `.env` 仍带有 `replace-with-local-secret` 占位值，部署脚本会在启动前自动换成随机本地密码。五个团队密钥不会被自动生成；仍需提前通过进程环境变量或 `docker/.env` 提供。
+
 `docker/.env`、进程环境变量均不得提交 Git。`PAYLOAD_CRYPTO_KEY` 构建 gateway 时会作为同名前端构建变量 `VITE_PAYLOAD_CRYPTO_KEY` 注入。
 
-部署脚本会在启动前检查已有 `contest-*` 容器是否属于其他 Compose 项目，并检查 gateway 主机端口是否被非本项目进程占用。后端重建完成后会自动执行 `nginx -s reload`，确保 gateway 重新解析后端容器地址。
+部署脚本固定使用 Compose 项目名 `contestdeploy`。手工执行部署态的 `docker compose ps`、`logs` 或 `down` 时也必须带 `-p contestdeploy`。脚本会在启动前检查已有 `contest-*` 容器是否属于其他 Compose 项目，并检查 gateway 主机端口是否被非本项目进程占用。后端重建完成后会自动执行 `nginx -s reload`，确保 gateway 重新解析后端容器地址。
 
 新库初始化会先执行认证角色种子，再执行业务权限种子，最后执行 AI 与操作日志增量，避免业务菜单尚未绑定到 `ADMIN`、`TEACHER`、`REVIEWER`。演示环境还会加载 `docs/sql/2026-12-21-defense-demo-seed.sql`，提供分类竞赛、已发布报名届次、教师/评委账号，以及一条已报名、已提交作品并完成双人评分的完整链路。
 
@@ -59,11 +61,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\export-deploy-
 
 ## 离线部署
 
-答辩电脑只需安装并启动 Docker Desktop。复制整个离线包后双击 `Start-Contest.cmd`，或执行：
+答辩电脑只需安装并启动 Docker Desktop。离线包故意不包含 `app\docker\.env`，因为该文件含有团队密钥。首次启动前，应把通过私聊、U 盘或密码管理器另行取得的 `.env` 放到离线包的 `app\docker\.env`，再双击 `Start-Contest.cmd`，或执行：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\scripts\deploy-docker.ps1 -FromImages -PackageRoot . -Tag local
 ```
+
+`Start-Contest.cmd` 不会交互索取五个团队密钥；缺少 `.env` 或任一团队密钥会在启动容器前停止。模板中的三个 `replace-with-local-secret` 占位密码会在首次部署时自动替换。
 
 成功后访问 `http://localhost:8088`。
 
@@ -71,10 +75,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\scripts\deploy-doc
 
 ## 清理
 
-普通停止不会删除数据。只有明确需要重建演示环境时才执行：
+普通停止不会删除数据：
+
+在仓库根目录：
 
 ```powershell
-docker compose -f docker/docker-compose.yml --profile deploy down
+docker compose -p contestdeploy -f docker/docker-compose.yml --env-file docker/.env --profile deploy down
+```
+
+在离线包根目录：
+
+```powershell
+docker compose -p contestdeploy -f app/docker/docker-compose.yml --env-file app/docker/.env --profile deploy down
 ```
 
 带 `-Clean` 会删除 Compose 命名数据卷。交互执行时必须输入 `DELETE` 才会继续；自动化环境需显式使用 `-ForceClean`。
@@ -83,6 +95,12 @@ docker compose -f docker/docker-compose.yml --profile deploy down
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker-deploy.ps1
+```
+
+离线包根目录执行：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\scripts\verify-docker-deploy.ps1
 ```
 
 验证脚本检查容器健康、一次性任务、网关、首页、API、浏览器 Origin 的 CORS、双后端命中、MySQL 表与关键权限、演示数据、AI 基础表、Elasticsearch 和 Flink。
