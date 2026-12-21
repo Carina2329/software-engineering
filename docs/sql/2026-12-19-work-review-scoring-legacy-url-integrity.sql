@@ -8,6 +8,12 @@
 --   3. 非空 git_repo_url 必须对应届次内启用的“代码仓库”URL 材料快照。
 --   4. 快照必须属于同一作品版本，类型和顺序一致，且 URL 内容（去首尾空白后按二进制）完全一致。
 --   5. 任一历史 URL 缺失对应关系或内容不一致时，以 SQLSTATE 45000 中止 cleanup。
+--
+-- 【大白话理解】cleanup 会删掉旧作品表里的 demo_video_url/git_repo_url，所以删之前必须证明
+-- 每一个非空旧 URL 都已经“原封不动”地存在于对应的动态材料快照中。只看新表有 URL 不够，
+-- 还要核对：作品版本一致、对应的是启用中的同一项材料（演示视频/代码仓库）、排序一致，
+-- 且去首尾空白后内容逐字节相同。任何一条对不上就写进临时违规表并使脚本失败，停止 cleanup；
+-- 这是防止“结构迁移成功但历史链接悄悄丢失/串到别的作品”的最后一道独立数据校验。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -53,6 +59,7 @@ BEGIN
     legacy_field VARCHAR(32) NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+  -- 第一类核对：历史 demo_video_url 与动态快照的对应/内容一致性；不符合的行写入临时违规明细。
   INSERT INTO work_review_legacy_url_violations
     (violation_type, submission_id, legacy_field)
   SELECT
@@ -89,6 +96,7 @@ BEGIN
          <> BINARY TRIM(submission.demo_video_url)
     );
 
+  -- 第二类核对：历史 git_repo_url 同样必须一一对应到同一作品的“代码仓库”URL 快照。
   INSERT INTO work_review_legacy_url_violations
     (violation_type, submission_id, legacy_field)
   SELECT
@@ -142,6 +150,7 @@ BEGIN
 END//
 DELIMITER ;
 
+-- 只读校验入口：无违规安静通过；有违规由过程内部汇总并 SIGNAL，调用方/CI 会收到失败退出码。
 CALL assert_work_review_legacy_url_integrity();
 DROP PROCEDURE assert_work_review_legacy_url_integrity;
 

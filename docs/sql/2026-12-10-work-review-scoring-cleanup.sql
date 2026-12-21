@@ -10,6 +10,13 @@
 --   3. 只移除已停用的旧字段、旧约束和 edition_work_policy 表。
 --   4. DDL 会隐式提交，执行前必须完成数据库备份。
 --   5. cleanup 是旧模型兼容窗口的终点；执行后不能再运行依赖旧列或旧表的 backfill。
+--
+-- 【大白话理解】新系统已完全改读动态材料，且回填、URL 完整性复核都通过后，这里才拆旧脚手架。
+-- 它做三件事：先断言“新动态映射确实齐全、没有遗漏/冲突”；再逐项删除旧索引、旧检查约束、
+-- work_file 的 submission_id/file_type、work_submission 的两个固定 URL 列以及 edition_work_policy；
+-- 最后再次检查新结构仍在、业务行没有被误删。每项删除前都查 information_schema，已删则跳过，
+-- 因此重复调用不会因“列不存在”报错。注意 DROP/ALTER 会隐式提交，失败时不是自动回滚整个脚本，
+-- 而是靠开始前备份和 cleanup 的冲突预检把风险挡住。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -97,10 +104,12 @@ BEGIN
 END//
 DELIMITER ;
 
+-- 第一道门：只验证新结构完整、映射无缺口；任何违规都以异常停住，不执行后面的破坏性 DDL。
 CALL assert_work_review_cleanup_safe();
 DROP PROCEDURE assert_work_review_cleanup_safe;
 
 DELIMITER //
+-- 实际拆除旧结构：先删旧索引/约束再删列，避免被依赖关系挡住；每个动作都带存在性判断保证幂等。
 DROP PROCEDURE IF EXISTS drop_legacy_work_material_structure//
 CREATE PROCEDURE drop_legacy_work_material_structure()
 BEGIN
@@ -173,10 +182,13 @@ BEGIN
 END//
 DELIMITER ;
 
+-- 第二道门：执行拆除。其后不能再运行依赖旧列或旧表的 backfill/rollback。
 CALL drop_legacy_work_material_structure();
 DROP PROCEDURE drop_legacy_work_material_structure;
 
 DELIMITER //
+-- 收尾验收：确认旧列/旧表确已移除，且新 work_file.submission_material_id 仍存在并为 NOT NULL；
+-- 本脚本只做结构断言、不删除业务行，最终 SELECT 的文案也明确记录“未删除业务行”。
 DROP PROCEDURE IF EXISTS assert_work_review_cleanup_result//
 CREATE PROCEDURE assert_work_review_cleanup_result()
 BEGIN

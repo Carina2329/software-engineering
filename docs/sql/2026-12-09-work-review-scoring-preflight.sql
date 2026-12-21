@@ -5,6 +5,17 @@
 --       URL、work_file 映射和已有评审数据。
 -- 规则：本脚本只读业务数据，仅创建会话级临时表；
 --       任一不安全条件都会列出明细并以 SQLSTATE 45000 中止。
+--
+-- 【大白话理解】这是正式动数据库结构前的“体检 + 门禁”，不是迁移本身。
+-- 旧系统把作品材料写死在几个固定列里，新系统改成可配置的动态材料清单；在搬数据前，
+-- 必须先确认旧数据没有会让搬迁丢失或歧义的情况（例如文件挂在错误报名、URL 冲突、
+-- 评分权重不合法、已有评分无法对应到有效任务等）。发现风险不是自动修，而是把每个问题
+-- 写进临时违规表并 STOP，交给人工核对；因为自动猜着修可能改变真实比赛材料。
+--
+-- 【执行链】2026-12-06 作品基座 → 本 preflight → foundation 建新表/新列 →
+-- backfill 回填旧数据 → legacy-url-integrity 独立复核 URL → 最后 cleanup 才删旧结构。
+-- SIGNAL SQLSTATE '45000' 是 MySQL 的用户自定义异常，作用相当于程序里 throw：
+-- 让 mysql 客户端立即失败退出，后续 foundation 不会误跑。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -108,6 +119,7 @@ BEGIN
     details VARCHAR(500) NOT NULL
   ) ENGINE = InnoDB;
 
+  -- 临时表只在当前数据库会话存在，脚本结束即消失；它只收集问题，不污染任何业务表。
   INSERT INTO work_review_scoring_preflight_violations
   SELECT
     'unsupported_work_file_type',

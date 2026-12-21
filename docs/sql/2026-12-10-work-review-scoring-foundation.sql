@@ -9,6 +9,20 @@
 -- 安全规则：
 --   DDL 会隐式提交。发现重复执行或结构冲突时保持可重复执行的幂等语义，
 --   不清理、不覆盖任何现有业务数据。
+--
+-- 【大白话理解】这一步只是“先盖新仓库并给旧仓库装连接口”，尚未搬货。
+-- 1) edition_work_config：每个届次一条作品配置主档，保存材料/评分维度各自的版本、
+--    冻结时间，并让同一届次的并发修改有统一加锁位置；
+-- 2) edition_work_material：管理员配置的动态材料模板（名称、FILE/URL、是否必填/停用、
+--    BLIND_REVIEW/ADMIN_ONLY 可见性、扩展名/大小/链接长度限制）；
+-- 3) work_submission_material：学生每个作品版本在首次建草稿时复制出来的材料快照，
+--    以后即使模板改名/停用/改可见性，历史作品仍按快照展示；
+-- 4) work_file.submission_material_id：新文件关联直接指向“作品的某条材料快照”，
+--    不再依赖旧 submission_id + file_type 猜材料类型；旧列暂时保留给回填和回滚。
+--
+-- 【为什么可重复执行】CREATE TABLE IF NOT EXISTS 只在缺表时创建；改 work_file 前先查
+-- information_schema，列/索引已存在就跳过。MySQL 的 DDL 会隐式提交，不能假想包在一个
+-- 可整体回滚的大事务里，所以每一步必须先检查再改，发现结构冲突应停止而不是强拆。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -61,6 +75,7 @@ DELIMITER ;
 CALL assert_work_review_foundation_preconditions();
 DROP PROCEDURE assert_work_review_foundation_preconditions;
 
+-- 每个届次的“作品与评分配置主行”：版本号用于乐观锁/幂等，冻结时间一旦写入即禁止改模板/维度。
 CREATE TABLE IF NOT EXISTS edition_work_config (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
   edition_id BIGINT NOT NULL COMMENT '届次',
@@ -79,6 +94,7 @@ CREATE TABLE IF NOT EXISTS edition_work_config (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   COMMENT='届次动态材料与评分维度配置版本';
 
+-- 管理员维护的动态材料模板；这里允许 DISABLED，历史快照只在创建作品时复制当时启用项。
 CREATE TABLE IF NOT EXISTS edition_work_material (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
   config_id BIGINT NOT NULL COMMENT 'edition_work_config 主键',
@@ -138,6 +154,7 @@ CREATE TABLE IF NOT EXISTS edition_work_material (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   COMMENT='届次动态作品材料定义';
 
+-- 作品版本自己的材料快照与 URL 值；它和模板是“复印件与原件”的关系，历史只认复印件。
 CREATE TABLE IF NOT EXISTS work_submission_material (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
   submission_id BIGINT NOT NULL COMMENT '作品提交版本',
@@ -184,6 +201,7 @@ CREATE TABLE IF NOT EXISTS work_submission_material (
   COMMENT='作品提交的届次材料快照';
 
 DELIMITER //
+-- 给 work_file 增加新链路外键列与索引，同时保留旧列；通过 information_schema 检查实现可重入。
 DROP PROCEDURE IF EXISTS alter_work_file_for_dynamic_material//
 CREATE PROCEDURE alter_work_file_for_dynamic_material()
 BEGIN

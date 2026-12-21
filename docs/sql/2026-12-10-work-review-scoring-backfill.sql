@@ -8,6 +8,13 @@
 --   4. work_file.file_type=1/2 回填到对应 submission_material_id。
 --   5. 脚本可重复执行，不重复生成配置、定义、快照或文件映射。
 --   6. 本脚本只能在阶段 7 cleanup 之前运行；cleanup 删除旧列和旧表后不得再执行。
+--
+-- 【大白话理解】这是旧材料体系的“搬家车”：foundation 已经盖好动态表，本脚本把历史数据搬进去。
+-- 先跑前置检查，随后按顺序：给每个旧届次补一条 edition_work_config → 把旧版固定四类材料
+-- 转成 edition_work_material 模板 → 给每个历史作品复制当时材料的 work_submission_material 快照
+-- → 根据 work_file 旧 file_type 找到刚生成的对应快照 ID 回填 submission_material_id。
+-- 每一步都用 NOT EXISTS / LEFT JOIN ... IS NULL 只补缺口，重复执行不会翻倍；最后检查是否还有
+-- 该映射而未映射的文件，并补唯一索引。旧列先不删，便于校验和阶段 1 回滚。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -47,6 +54,7 @@ DELIMITER ;
 CALL assert_work_review_backfill_preconditions();
 DROP PROCEDURE assert_work_review_backfill_preconditions;
 
+-- 第 1 步：旧届次没有动态配置主行时补一条版本 0 的主行，已有则不动。
 INSERT INTO edition_work_config
   (edition_id, material_version, material_frozen_at, rubric_version,
    rubric_frozen_at, created_at, created_by, updated_at, updated_by)
@@ -68,6 +76,7 @@ FROM contest_edition e
 LEFT JOIN edition_work_policy p ON p.edition_id = e.id
 ON DUPLICATE KEY UPDATE edition_id = VALUES(edition_id);
 
+-- 第 2 步：把旧固定材料列/策略转成统一的动态材料定义；旧材料默认盲评可见，关闭项不生成启用定义。
 INSERT INTO edition_work_material
   (config_id, material_name, material_type, material_mode, visibility,
    sort_no, allowed_extensions, max_file_size_bytes, max_length,
@@ -119,6 +128,7 @@ FROM (
 ) migrated_materials
 ON DUPLICATE KEY UPDATE config_id = edition_work_material.config_id;
 
+-- 第 3 步：为历史作品复制材料快照。快照是“当时有什么材料”的证据，不能依赖以后会变的模板。
 INSERT INTO work_submission_material
   (submission_id, edition_material_id, material_name_snapshot,
    material_type_snapshot, material_mode_snapshot, visibility_snapshot,
@@ -155,6 +165,7 @@ LEFT JOIN work_submission_material existing
  AND existing.edition_material_id = material.id
 WHERE existing.id IS NULL;
 
+-- 第 4 步：按旧 work_file.file_type 找到同作品对应材料的快照，把新外键 submission_material_id 补上。
 UPDATE work_file wf
 JOIN work_submission ws ON ws.id = wf.submission_id
 JOIN edition_work_config config ON config.edition_id = ws.edition_id
@@ -184,6 +195,7 @@ WHERE wf.file_type = 2
   AND wf.submission_material_id IS NULL;
 
 DELIMITER //
+-- 第 5 步：搬完后验收。仍有无法映射的旧文件就中止；全部通过才补动态关联的唯一索引。
 DROP PROCEDURE IF EXISTS validate_and_finalize_work_review_backfill//
 CREATE PROCEDURE validate_and_finalize_work_review_backfill()
 BEGIN

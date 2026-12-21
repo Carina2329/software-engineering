@@ -7,6 +7,13 @@
 --   3. 本脚本只适用于阶段 7 cleanup 之前的兼容窗口；cleanup 后旧列已移除，
 --      应通过数据库备份恢复或前向修复处理，不得再依赖本回滚脚本。
 --   4. 回滚不删除 work_submission、work_file 或 file 业务行。
+--
+-- 【大白话理解】这是“刚搬完家但还没开始在新家生活”时的撤销按钮：foundation 已建新结构，
+-- backfill 只把旧数据复制成新格式，阶段 2 新业务尚未写入动态材料数据。此时若必须退回旧版，
+-- 本脚本先检查 work_file 每行仍有旧映射、work_submission_material 没有非回填的新业务行
+-- （回填行 created_by=0；否则退回会丢新数据，直接拒绝），再恢复旧
+-- work_file 唯一索引、删除新外键列，最后删三张新表。旧列一直保留到 cleanup，所以可以无损复原；
+-- 一旦 cleanup 已删旧结构，只能靠备份或前向修复，本脚本不再适用，更不能当作万能回滚。
 
 SET NAMES utf8mb4;
 SET time_zone = '+08:00';
@@ -76,10 +83,13 @@ BEGIN
 END//
 DELIMITER ;
 
+-- 回滚前门禁：新表/新列必须存在、旧列必须仍在；新 work_file 行必须仍保留旧映射，
+-- 且 work_submission_material 不得出现 created_by<>0 的新业务数据。
 CALL assert_work_review_stage_one_rollback_safe();
 DROP PROCEDURE assert_work_review_stage_one_rollback_safe;
 
 DELIMITER //
+-- 恢复旧 work_file：去掉新动态关联索引/列，重新加回旧 submission_id + file_type 的唯一约束。
 DROP PROCEDURE IF EXISTS restore_legacy_work_file_structure//
 CREATE PROCEDURE restore_legacy_work_file_structure()
 BEGIN
@@ -123,6 +133,7 @@ DELIMITER ;
 CALL restore_legacy_work_file_structure();
 DROP PROCEDURE restore_legacy_work_file_structure;
 
+-- 最后才移除三张新表；不对任何作品、文件或业务行做删除。
 DROP TABLE work_submission_material;
 DROP TABLE edition_work_material;
 DROP TABLE edition_work_config;
