@@ -284,6 +284,21 @@ assert(
   freshInstallFiles.includes('2026-12-16-ai-assistant-foundation.sql'),
   'fresh install manifest is missing the AI assistant foundation migration',
 )
+for (const reviewMigration of [
+  '2026-12-09-work-review-scoring-preflight.sql',
+  '2026-12-10-work-review-scoring-foundation.sql',
+  '2026-12-10-work-review-scoring-backfill.sql',
+  '2026-12-10-work-review-stage3.sql',
+  '2026-12-10-work-review-stage3-permissions-seed.sql',
+  '2026-12-12-work-review-stage4.sql',
+  '2026-12-19-work-review-scoring-legacy-url-integrity.sql',
+  '2026-12-10-work-review-scoring-cleanup.sql',
+]) {
+  assert(
+    freshInstallFiles.includes(reviewMigration),
+    `fresh install manifest is missing review migration ${reviewMigration}`,
+  )
+}
 
 const dockerEnv = read('docker/.env.example')
 for (const key of [

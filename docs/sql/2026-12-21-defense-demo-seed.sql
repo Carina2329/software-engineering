@@ -184,8 +184,6 @@ SET e.edition_name = '2027年软件工程创新挑战赛（自拟项目组）',
     e.max_team_size = 5,
     e.team_size_mode = 'RANGE',
     e.max_teams_per_teacher = 5,
-    e.topic_mode = 'SELF_PROPOSED',
-    e.topic_review_required = 0,
     e.entry_mode = 'OPEN',
     e.cross_school_team_allowed = 0,
     e.updated_by = @admin_id,
@@ -239,8 +237,6 @@ SET e.edition_name = '2027年四川A大学统计建模校赛',
     e.max_team_size = 5,
     e.team_size_mode = 'RANGE',
     e.max_teams_per_teacher = 5,
-    e.topic_mode = 'SELF_PROPOSED',
-    e.topic_review_required = 0,
     e.entry_mode = 'OPEN',
     e.cross_school_team_allowed = 0,
     e.updated_by = @admin_id
@@ -281,8 +277,6 @@ SET e.edition_name = '2027年四川省统计建模省赛',
     e.max_team_size = 5,
     e.team_size_mode = 'RANGE',
     e.max_teams_per_teacher = 5,
-    e.topic_mode = 'SELF_PROPOSED',
-    e.topic_review_required = 0,
     e.entry_mode = 'OPEN',
     e.cross_school_team_allowed = 0,
     e.updated_by = @admin_id
@@ -304,8 +298,6 @@ SET e.edition_name = '2027年全国大学生统计建模总决赛',
     e.review_start = DATE_ADD(NOW(), INTERVAL 160 DAY),
     e.publish_start = DATE_ADD(NOW(), INTERVAL 175 DAY),
     e.publish_end = DATE_ADD(NOW(), INTERVAL 190 DAY),
-    e.topic_mode = 'SELF_PROPOSED',
-    e.topic_review_required = 0,
     e.entry_mode = 'OPEN',
     e.cross_school_team_allowed = 0,
     e.updated_by = @admin_id
@@ -331,8 +323,6 @@ SET e.edition_name = '2027年四川省软件设计大赛',
     e.max_team_size = 5,
     e.team_size_mode = 'RANGE',
     e.max_teams_per_teacher = 5,
-    e.topic_mode = 'SELF_PROPOSED',
-    e.topic_review_required = 0,
     e.entry_mode = 'OPEN',
     e.cross_school_team_allowed = 0,
     e.updated_by = @admin_id
@@ -344,13 +334,12 @@ INSERT INTO contest_edition
   (contest_id, owner_org_id, edition_name, year, level, school_id, province_code, status,
    register_deadline, work_deadline, review_start, publish_start, publish_end,
    min_team_size, max_team_size, team_size_mode, max_teams_per_teacher,
-   topic_mode, topic_review_required, topic_allocation_mode, topic_change_limit,
    visibility, entry_mode, cross_school_team_allowed, created_by, updated_by, version)
 SELECT c.id, @school_a_id, '2027年数据分析与统计建模挑战赛', 2027, 'SCHOOL', @school_a_id, NULL, 1,
        DATE_ADD(NOW(), INTERVAL 40 DAY), DATE_ADD(NOW(), INTERVAL 115 DAY),
        DATE_ADD(NOW(), INTERVAL 130 DAY), DATE_ADD(NOW(), INTERVAL 145 DAY),
        DATE_ADD(NOW(), INTERVAL 160 DAY), 3, 5, 'RANGE', 5,
-       'SELF_PROPOSED', 0, 'REVIEW', 1, 'SCHOOL', 'OPEN', 0, @admin_id, @admin_id, 0
+       'SCHOOL', 'OPEN', 0, @admin_id, @admin_id, 0
 FROM contest c
 WHERE c.series_code = 'DEMO-STAT-ANALYSIS-SCHOOL'
   AND NOT EXISTS (
@@ -362,13 +351,12 @@ INSERT INTO contest_edition
   (contest_id, owner_org_id, edition_name, year, level, school_id, province_code, status,
    register_deadline, work_deadline, review_start, publish_start, publish_end,
    min_team_size, max_team_size, team_size_mode, max_teams_per_teacher,
-   topic_mode, topic_review_required, topic_allocation_mode, topic_change_limit,
    visibility, entry_mode, cross_school_team_allowed, created_by, updated_by, version)
 SELECT c.id, @province_org_id, '2027年四川省大学生数学建模竞赛', 2027, 'PROVINCE', NULL, '510000', 1,
        DATE_ADD(NOW(), INTERVAL 55 DAY), DATE_ADD(NOW(), INTERVAL 130 DAY),
        DATE_ADD(NOW(), INTERVAL 145 DAY), DATE_ADD(NOW(), INTERVAL 160 DAY),
        DATE_ADD(NOW(), INTERVAL 175 DAY), 3, 5, 'RANGE', 5,
-       'SELF_PROPOSED', 0, 'REVIEW', 1, 'PROVINCE', 'OPEN', 0, @admin_id, @admin_id, 0
+       'PROVINCE', 'OPEN', 0, @admin_id, @admin_id, 0
 FROM contest c
 WHERE c.series_code = 'DEMO-MATH-MODELING-PROVINCE'
   AND NOT EXISTS (
@@ -380,13 +368,12 @@ INSERT INTO contest_edition
   (contest_id, owner_org_id, edition_name, year, level, school_id, province_code, status,
    register_deadline, work_deadline, review_start, publish_start, publish_end,
    min_team_size, max_team_size, team_size_mode, max_teams_per_teacher,
-   topic_mode, topic_review_required, topic_allocation_mode, topic_change_limit,
    visibility, entry_mode, cross_school_team_allowed, created_by, updated_by, version)
 SELECT c.id, @national_org_id, '2027年全国大学生算法与程序设计竞赛', 2027, 'NATIONAL', NULL, NULL, 1,
        DATE_ADD(NOW(), INTERVAL 65 DAY), DATE_ADD(NOW(), INTERVAL 140 DAY),
        DATE_ADD(NOW(), INTERVAL 155 DAY), DATE_ADD(NOW(), INTERVAL 170 DAY),
        DATE_ADD(NOW(), INTERVAL 185 DAY), 3, 5, 'RANGE', 5,
-       'SELF_PROPOSED', 0, 'REVIEW', 1, 'PUBLIC', 'OPEN', 0, @admin_id, @admin_id, 0
+       'PUBLIC', 'OPEN', 0, @admin_id, @admin_id, 0
 FROM contest c
 WHERE c.series_code = 'DEMO-ALGORITHM-PROGRAMMING'
   AND NOT EXISTS (
@@ -398,13 +385,12 @@ INSERT INTO contest_edition
   (contest_id, owner_org_id, edition_name, year, level, school_id, province_code, status,
    register_deadline, work_deadline, review_start, publish_start, publish_end,
    min_team_size, max_team_size, team_size_mode, max_teams_per_teacher,
-   topic_mode, topic_review_required, topic_allocation_mode, topic_change_limit,
    visibility, entry_mode, cross_school_team_allowed, created_by, updated_by, version)
 SELECT c.id, @national_org_id, '2027年全国大学生电子设计竞赛模拟赛', 2027, 'NATIONAL', NULL, NULL, 1,
        DATE_ADD(NOW(), INTERVAL 75 DAY), DATE_ADD(NOW(), INTERVAL 150 DAY),
        DATE_ADD(NOW(), INTERVAL 165 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY),
        DATE_ADD(NOW(), INTERVAL 195 DAY), 3, 5, 'RANGE', 5,
-       'SELF_PROPOSED', 0, 'REVIEW', 1, 'PUBLIC', 'OPEN', 0, @admin_id, @admin_id, 0
+       'PUBLIC', 'OPEN', 0, @admin_id, @admin_id, 0
 FROM contest c
 WHERE c.series_code = 'DEMO-ELECTRONIC-DESIGN-NATIONAL'
   AND NOT EXISTS (
@@ -416,13 +402,12 @@ INSERT INTO contest_edition
   (contest_id, owner_org_id, edition_name, year, level, school_id, province_code, status,
    register_deadline, work_deadline, review_start, publish_start, publish_end,
    min_team_size, max_team_size, team_size_mode, max_teams_per_teacher,
-   topic_mode, topic_review_required, topic_allocation_mode, topic_change_limit,
    visibility, entry_mode, cross_school_team_allowed, created_by, updated_by, version)
 SELECT c.id, @school_a_id, '2027年校园智能硬件与嵌入式设计赛', 2027, 'SCHOOL', @school_a_id, NULL, 1,
        DATE_ADD(NOW(), INTERVAL 38 DAY), DATE_ADD(NOW(), INTERVAL 113 DAY),
        DATE_ADD(NOW(), INTERVAL 128 DAY), DATE_ADD(NOW(), INTERVAL 143 DAY),
        DATE_ADD(NOW(), INTERVAL 158 DAY), 3, 5, 'RANGE', 5,
-       'SELF_PROPOSED', 0, 'REVIEW', 1, 'SCHOOL', 'OPEN', 0, @admin_id, @admin_id, 0
+       'SCHOOL', 'OPEN', 0, @admin_id, @admin_id, 0
 FROM contest c
 WHERE c.series_code = 'DEMO-SMART-HARDWARE-SCHOOL'
   AND NOT EXISTS (
@@ -434,13 +419,12 @@ INSERT INTO contest_edition
   (contest_id, owner_org_id, edition_name, year, level, school_id, province_code, status,
    register_deadline, work_deadline, review_start, publish_start, publish_end,
    min_team_size, max_team_size, team_size_mode, max_teams_per_teacher,
-   topic_mode, topic_review_required, topic_allocation_mode, topic_change_limit,
    visibility, entry_mode, cross_school_team_allowed, created_by, updated_by, version)
 SELECT c.id, @school_a_id, '2027年大学生创新创业项目挑战赛', 2027, 'SCHOOL', @school_a_id, NULL, 1,
        DATE_ADD(NOW(), INTERVAL 48 DAY), DATE_ADD(NOW(), INTERVAL 123 DAY),
        DATE_ADD(NOW(), INTERVAL 138 DAY), DATE_ADD(NOW(), INTERVAL 153 DAY),
        DATE_ADD(NOW(), INTERVAL 168 DAY), 3, 5, 'RANGE', 5,
-       'SELF_PROPOSED', 0, 'REVIEW', 1, 'SCHOOL', 'OPEN', 0, @admin_id, @admin_id, 0
+       'SCHOOL', 'OPEN', 0, @admin_id, @admin_id, 0
 FROM contest c
 WHERE c.series_code = 'DEMO-INNOVATION-SCHOOL'
   AND NOT EXISTS (
@@ -452,18 +436,43 @@ INSERT INTO contest_edition
   (contest_id, owner_org_id, edition_name, year, level, school_id, province_code, status,
    register_deadline, work_deadline, review_start, publish_start, publish_end,
    min_team_size, max_team_size, team_size_mode, max_teams_per_teacher,
-   topic_mode, topic_review_required, topic_allocation_mode, topic_change_limit,
    visibility, entry_mode, cross_school_team_allowed, created_by, updated_by, version)
 SELECT c.id, @province_org_id, '2027年四川省数字创新与创业计划赛', 2027, 'PROVINCE', NULL, '510000', 1,
        DATE_ADD(NOW(), INTERVAL 58 DAY), DATE_ADD(NOW(), INTERVAL 133 DAY),
        DATE_ADD(NOW(), INTERVAL 148 DAY), DATE_ADD(NOW(), INTERVAL 163 DAY),
        DATE_ADD(NOW(), INTERVAL 178 DAY), 3, 5, 'RANGE', 5,
-       'SELF_PROPOSED', 0, 'REVIEW', 1, 'PROVINCE', 'OPEN', 0, @admin_id, @admin_id, 0
+       'PROVINCE', 'OPEN', 0, @admin_id, @admin_id, 0
 FROM contest c
 WHERE c.series_code = 'DEMO-DIGITAL-INNOVATION-PROVINCE'
   AND NOT EXISTS (
     SELECT 1 FROM contest_edition e
     WHERE e.contest_id = c.id AND e.edition_name = '2027年四川省数字创新与创业计划赛' AND e.deleted = 0
+  );
+
+-- 新建的七个演示届次各生成一条隐藏默认赛道，保证赛道结构完整且可继续发布/报名。
+INSERT INTO contest_track
+  (edition_id, track_name, track_description, topic_mode, single_topic_title,
+   single_topic_description, max_teams, occupied_count, status, is_default, visible,
+   sort_order, created_by, updated_by, version)
+SELECT e.id, CONCAT(LEFT(e.edition_name, 120), '-默认赛道'),
+       '演示届次自动创建的隐藏默认赛道，无可见赛道时用于报名。',
+       'SELF_PROPOSED', NULL, NULL, NULL, 0, 1, 1, 0, 0, @admin_id, @admin_id, 0
+FROM contest_edition e
+JOIN contest c ON c.id = e.contest_id
+WHERE e.deleted = 0
+  AND c.deleted = 0
+  AND c.series_code IN (
+    'DEMO-STAT-ANALYSIS-SCHOOL',
+    'DEMO-MATH-MODELING-PROVINCE',
+    'DEMO-ALGORITHM-PROGRAMMING',
+    'DEMO-ELECTRONIC-DESIGN-NATIONAL',
+    'DEMO-SMART-HARDWARE-SCHOOL',
+    'DEMO-INNOVATION-SCHOOL',
+    'DEMO-DIGITAL-INNOVATION-PROVINCE'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM contest_track t
+    WHERE t.edition_id = e.id AND t.is_default = 1 AND t.deleted = 0
   );
 
 -- 4. 完整演示链路：主届次 -> 赛道 -> 队伍 -> 已通过报名 -> 作品 -> 双人评分。

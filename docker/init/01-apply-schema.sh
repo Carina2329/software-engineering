@@ -18,6 +18,14 @@ if [[ ${#files[@]} -eq 0 ]]; then
 fi
 
 for file in "${files[@]}"; do
+    if [[ "${file}" == demo:* ]]; then
+        if [[ "${INIT_DEMO_DATA:-true}" != "true" ]]; then
+            echo "[init] skipping conditional demo SQL: ${file#demo:}"
+            continue
+        fi
+        file="${file#demo:}"
+    fi
+
     if [[ ! "${file}" =~ ^[A-Za-z0-9._-]+\.sql$ ]]; then
         echo "[init] invalid SQL file name in manifest: ${file}" >&2
         exit 1
