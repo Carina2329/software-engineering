@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 教师确认/管理员终审弹窗，收集通过或驳回决定与原因，校验必填后向父页面发出确认事件。
+ */
 import { computed, ref, watch } from 'vue'
 import type { ApprovalDecision, ApprovalStage } from '../../types/team'
 const props = withDefaults(defineProps<{

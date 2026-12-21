@@ -21,6 +21,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @Slf4j
 public class ContestAccessDeniedAdvice {
 
+    /**
+     * 捕获本模块 Controller 抛出的 Spring Security 拒绝异常。
+     *
+     * <p>只记录异常摘要，不把请求体、令牌或敏感参数写入日志；响应保持统一 Result 结构，
+     * 方便前端根据 30003 提示“无权限”，而不是误以为系统异常。</p>
+     */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException exception) {
         log.warn("竞赛模块方法级权限校验未通过: {}", exception.getMessage());

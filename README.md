@@ -57,6 +57,14 @@ mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-11-29-contest-track-content-cleanup.sql
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-06-work-submission-foundation.sql
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-06-work-submission-permissions-seed.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-09-work-review-scoring-preflight.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-10-work-review-scoring-foundation.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-10-work-review-scoring-backfill.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-10-work-review-stage3.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-10-work-review-stage3-permissions-seed.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-12-work-review-stage4.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-19-work-review-scoring-legacy-url-integrity.sql
+mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-10-work-review-scoring-cleanup.sql
 mysql -uroot -proot123 contest_db < ../docs/sql/2026-12-16-operation-log-permission-seed.sql
 
 # 3. 启动后端：用 IDEA 打开 backend/，运行 ContestApplication

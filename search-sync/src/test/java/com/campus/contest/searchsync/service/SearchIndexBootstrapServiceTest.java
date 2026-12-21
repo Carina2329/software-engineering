@@ -24,8 +24,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 验证全量重建服务的安全顺序。
+ *
+ * <p>全量导入的底线：只有 MySQL 和 ES 数量一致时才切 alias；任何失败都不能影响旧查询入口，
+ * 并尽量清理暂存索引。</p>
+ */
 class SearchIndexBootstrapServiceTest {
 
+    /** 正常路径验证：建索引、bulk 写入、计数一致、切别名、最后删除旧索引。 */
     @Test
     void switchesAliasOnlyAfterCountsMatch() {
         ContestSearchSource source = mock(ContestSearchSource.class);
@@ -54,6 +61,7 @@ class SearchIndexBootstrapServiceTest {
         verify(client).deleteIndex("old_index");
     }
 
+    /** 数量不一致时抛异常，不切 alias，并删除本次失败的暂存索引。 */
     @Test
     void countMismatchDoesNotSwitchAliasAndDeletesStagingIndex() {
         ContestSearchSource source = mock(ContestSearchSource.class);
@@ -74,6 +82,7 @@ class SearchIndexBootstrapServiceTest {
         verify(client).deleteIndex("contest_search_v1_20261204120000999_abcdef12");
     }
 
+    /** 用固定 UTC 时钟和固定随机后缀创建可预测的 BootstrapService 测试实例。 */
     private SearchIndexBootstrapService service(
             ContestSearchSource source,
             SearchIndexClient client
@@ -93,6 +102,7 @@ class SearchIndexBootstrapServiceTest {
         );
     }
 
+    /** 构造一个用于全量分页的完整届次行。 */
     private ContestSearchRow row(long editionId) {
         return new ContestSearchRow(
                 editionId,

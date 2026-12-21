@@ -39,6 +39,7 @@ import java.util.Properties;
  */
 public final class RecommendationStreamJob {
 
+    /** Flink Web UI 和 flink list 中显示的作业名称。 */
     public static final String JOB_NAME = "recommendation-stream";
     /**
      * 超过水位线、无法再进入原窗口的事件侧输出。
@@ -51,6 +52,7 @@ public final class RecommendationStreamJob {
                 private static final long serialVersionUID = 1L;
             };
 
+    /** 工具类不允许实例化；作业只能通过 main 启动。 */
     private RecommendationStreamJob() {
     }
 
@@ -175,6 +177,7 @@ public final class RecommendationStreamJob {
      * 旧作业，仍需按 stream/README.md 手动执行带 {@code -s} 的恢复命令。该属性
      * 在当前离线版本的 Connector 中默认即为 true，显式配置用于测试和答辩说明。</p>
      */
+    // 关闭自动提交，并仅在 Checkpoint 成功后提交位点；整体语义仍是 at-least-once。
     static Properties kafkaSourceProperties() {
         Properties properties = new Properties();
         properties.setProperty("enable.auto.commit", "false");

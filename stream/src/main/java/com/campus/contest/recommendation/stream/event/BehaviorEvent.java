@@ -16,8 +16,10 @@ import java.time.OffsetDateTime;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class BehaviorEvent implements Serializable {
 
+    /** Flink POJO 序列化版本号。 */
     private static final long serialVersionUID = 1L;
 
+    /** 当前第一版唯一支持的业务事件类型：浏览竞赛详情。 */
     public static final String CONTEST_DETAIL_VIEWED = "contest_detail_viewed";
 
     /** 同一次逻辑浏览在重试时保持不变的幂等 ID。 */
@@ -45,9 +47,11 @@ public class BehaviorEvent implements Serializable {
     @JsonDeserialize(using = BusinessDateTimeDeserializer.class)
     private OffsetDateTime occurredAt;
 
+    /** 默认构造器供 Jackson 反序列化使用。 */
     public BehaviorEvent() {
     }
 
+    /** 创建完整事件，主要用于测试和算子内部构造最小事件。 */
     public BehaviorEvent(
             String eventId,
             String userId,
@@ -70,6 +74,7 @@ public class BehaviorEvent implements Serializable {
      * <p>分类为空时事件会被判定为无效，因为第一版特征是“用户 × 分类”浏览次数，
      * 缺少分类就没有可计算的目标。未知事件类型同样不进窗口。</p>
      */
+    /** 判断字段是否足够参与计算：event_id、user_id、类型、contest_id、category 和时间都不能缺。 */
     public boolean isValid() {
         return hasText(eventId)
                 && hasText(userId)
@@ -84,54 +89,67 @@ public class BehaviorEvent implements Serializable {
         return occurredAt.toInstant().toEpochMilli();
     }
 
+    /** 判断字符串是否有实际内容。 */
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
 
+    /** 返回事件幂等 ID。 */
     public String getEventId() {
         return eventId;
     }
 
+    /** 设置事件幂等 ID。 */
     public void setEventId(String eventId) {
         this.eventId = eventId;
     }
 
+    /** 返回用户 ID。 */
     public String getUserId() {
         return userId;
     }
 
+    /** 设置用户 ID。 */
     public void setUserId(String userId) {
         this.userId = userId;
     }
 
+    /** 返回事件类型。 */
     public String getEventType() {
         return eventType;
     }
 
+    /** 设置事件类型。 */
     public void setEventType(String eventType) {
         this.eventType = eventType;
     }
 
+    /** 返回被浏览竞赛 ID。 */
     public String getContestId() {
         return contestId;
     }
 
+    /** 设置被浏览竞赛 ID。 */
     public void setContestId(String contestId) {
         this.contestId = contestId;
     }
 
+    /** 返回竞赛分类编码。 */
     public String getCategory() {
         return category;
     }
 
+    /** 设置竞赛分类编码。 */
     public void setCategory(String category) {
         this.category = category;
     }
 
+    /** 返回带时区的业务发生时间。 */
     public OffsetDateTime getOccurredAt() {
         return occurredAt;
     }
 
+    /** 设置业务发生时间。 */
     public void setOccurredAt(OffsetDateTime occurredAt) {
         this.occurredAt = occurredAt;
     }

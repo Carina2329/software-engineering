@@ -8,7 +8,9 @@ import java.util.Optional;
  */
 public interface SyncStateStore {
 
+    /** 读取上次保存的 checkpoint；文件不存在返回 empty，JSON/版本非法则抛异常。 */
     Optional<SyncCheckpoint> load();
 
+    /** 原子保存 checkpoint；实现必须先写临时文件再替换，避免半截 JSON。 */
     void save(SyncCheckpoint checkpoint);
 }

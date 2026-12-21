@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 管理员资格名单维护面板。
+ *
+ * 按届次加载资格名单、学校和来源届次，支持 ACTIVE/REVOKED 状态筛选、URL 查询同步、
+ * 列表加载/空/错重试；通过 EntryGrantMaintenanceEditor 收集批量操作并以幂等键提交，
+ * 同时防止重复点击和关闭时的未提交数据丢失。
+ */
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'

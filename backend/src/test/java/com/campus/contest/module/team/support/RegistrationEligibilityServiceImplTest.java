@@ -33,6 +33,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * 报名资格规则、名额和查看范围。
+ *
+ * <p>验证方式：JUnit 5 + Mockito + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class RegistrationEligibilityServiceImplTest {
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");

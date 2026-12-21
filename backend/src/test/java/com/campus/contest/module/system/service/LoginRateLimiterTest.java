@@ -16,6 +16,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 账号和 IP 登录限流窗口及锁定。
+ *
+ * <p>验证方式：JUnit 5 + Redis + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class LoginRateLimiterTest {
 
     private StringRedisTemplate redisTemplate;

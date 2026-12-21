@@ -1,3 +1,6 @@
+/**
+ * 教师工作台错误文案与届次状态标签映射工具，复用队伍 API 错误并屏蔽内部 500 细节。
+ */
 import { getTeamErrorMessage } from '../../api/team'
 import type { EditionStatus } from '../../types/contest'
 

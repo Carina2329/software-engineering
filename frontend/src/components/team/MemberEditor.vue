@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 队伍成员编辑组件。
+ *
+ * 维护除队长外的普通成员列表，限制最多 4 人；校验姓名、学校与学号非空和重复成员，
+ * 通过 v-model 回传 TeamMemberInput，供详情页统一执行字段加密和保存。
+ */
 import { computed, ref, watch } from 'vue'
 import StatusTag from '../common/StatusTag.vue'
 import type { TeamMember, TeamMemberInput } from '../../types/team'

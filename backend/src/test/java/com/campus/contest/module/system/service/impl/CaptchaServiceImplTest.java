@@ -21,6 +21,11 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * 图形验证码生成、Redis 存储、次数限制和一次性消费。
+ *
+ * <p>验证方式：JUnit 5 + Redis + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class CaptchaServiceImplTest {
 
     private StringRedisTemplate redisTemplate;

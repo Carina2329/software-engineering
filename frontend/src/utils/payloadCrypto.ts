@@ -1,3 +1,10 @@
+/**
+ * 前端队伍成员学号字段加密工具。
+ *
+ * 使用 Web Crypto API（AES-256-GCM，12 字节随机 IV，128 位认证标签）把 student_no 加密为
+ * {iv, ciphertext}；密钥只从 VITE_PAYLOAD_CRYPTO_KEY 读取并缓存，解码后必须为 32 字节；
+ * encryptTeamUpdateRequest 只加密成员学号，不修改其他请求字段。
+ */
 import type {
   EncryptedPayload,
   TeamMemberEncryptedInput,

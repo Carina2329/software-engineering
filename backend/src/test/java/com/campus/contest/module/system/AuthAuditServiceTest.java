@@ -15,6 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+/**
+ * 登录/退出审计字段最小化和失败降级。
+ *
+ * <p>验证方式：JUnit 5 + Mockito，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class AuthAuditServiceTest {
 
     @Test

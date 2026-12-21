@@ -7,8 +7,10 @@ import java.time.OffsetDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** 验证窗口聚合器对每条已通过去重的事件只增加 1，并支持累加器合并。 */
 class ViewCountAggregateTest {
 
+    /** 两条输入应得到结果 2，两个并行累加器 2 和 3 合并为 5。 */
     @Test
     void incrementsOneViewPerAcceptedEvent() {
         ViewCountAggregate aggregate = new ViewCountAggregate();

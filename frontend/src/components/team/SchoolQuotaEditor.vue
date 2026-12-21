@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 学校名额编辑组件，支持添加/删除学校名额行、设置上限或不限，并校验数量非负后回传 v-model。
+ */
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { SchoolQuotaItem } from '../../types/team'

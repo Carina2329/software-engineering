@@ -13,10 +13,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 基于 JDBC 的 MySQL 搜索数据源。
+ *
+ * <p>全量同步按 edition_id 做 keyset 分页；增量同步按业务主键回查单届、某竞赛全部届次
+ * 或全部有效届次。所有查询都遵循同一个有效条件：届次 deleted=0 且竞赛 deleted=0，
+ * 分类展示名通过字典左连接取得。</p>
+ *
+ * <p>search-sync 是独立进程，不共用后端 Spring 的 Hikari 连接池；每次查询用短连接
+ * 执行完即关闭，避免长时间持有事务。</p>
+ */
 public final class JdbcContestSearchSource
         implements ContestSearchSource, IncrementalContestSource {
 
-    // 一条文档的粒度是“有效届次 + 有效竞赛”，分类展示名通过字典左连接取得。
+    // 文档粒度是“有效届次 + 有效竞赛”，分类展示名通过字典左连接取得。
     private static final String COUNT_SQL = """
             SELECT COUNT(*)
             FROM contest_edition e
@@ -94,8 +104,11 @@ public final class JdbcContestSearchSource
             ORDER BY id
             """;
 
+    /** MySQL JDBC URL，由 SyncSettings 从环境变量读取。 */
     private final String jdbcUrl;
+    /** MySQL 用户名。 */
     private final String username;
+    /** MySQL 密码；仅用于 DriverManager.getConnection，不写日志。 */
     private final String password;
 
     public JdbcContestSearchSource(SyncSettings settings) {
@@ -220,6 +233,12 @@ public final class JdbcContestSearchSource
     }
 
     /** 把 JDBC 列转换成同步模块的内部行模型，状态暂时保持数字。 */
+    /**
+     * 把 JDBC 结果集的当前行转换为内部行模型。
+     *
+     * <p>这里故意保留数据库状态整数值和 LocalDateTime，不在数据访问层做业务语义转换；
+     * 状态码→枚举名、时间→+08:00 OffsetDateTime 统一由 ContestDocumentMapper 处理。</p>
+     */
     private ContestSearchRow mapRow(ResultSet resultSet) throws SQLException {
         return new ContestSearchRow(
                 resultSet.getLong("edition_id"),

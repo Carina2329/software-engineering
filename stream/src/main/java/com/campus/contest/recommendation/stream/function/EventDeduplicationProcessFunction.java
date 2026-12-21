@@ -21,15 +21,22 @@ import redis.clients.jedis.JedisPool;
 public class EventDeduplicationProcessFunction
         extends KeyedProcessFunction<String, BehaviorEvent, BehaviorEvent> {
 
+    /** Flink 算子序列化版本号。 */
     private static final long serialVersionUID = 1L;
 
+    /** 可序列化 Redis 配置，TaskManager 在 open() 中按它创建连接池。 */
     private final RedisConnectionSettings redisSettings;
 
+    /** 运行期连接池，只在当前算子实例内共享。 */
     private transient JedisPool pool;
+    /** 消费侧去重器，使用独立 rec:flink:dedup 键。 */
     private transient RedisEventDeduplicator deduplicator;
+    /** Flink 指标：从 Kafka 反序列化后进入去重算子的有效事件数。 */
     private transient Counter receivedCounter;
+    /** Flink 指标：SET NX 返回失败、被丢弃的重复事件数。 */
     private transient Counter deduplicatedCounter;
 
+    /** 保存可序列化连接配置，实际网络连接必须延迟到 TaskManager open() 再创建。 */
     public EventDeduplicationProcessFunction(RedisConnectionSettings redisSettings) {
         this.redisSettings = redisSettings;
     }

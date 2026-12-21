@@ -13,6 +13,7 @@ import redis.clients.jedis.JedisPoolConfig;
  */
 public final class RedisClients {
 
+    /** 工具类禁止实例化。 */
     private RedisClients() {
     }
 

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 教师工作台届次选择器。
+ *
+ * 加载教师待审批和已指导届次，展示待审批/指导队伍数量与状态，自动在有唯一待办届次时
+ * 提供快捷进入入口，并处理加载、空态和错误重试。
+ */
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PageState from '../common/PageState.vue'

@@ -12,8 +12,10 @@ import java.time.ZoneOffset;
  */
 final class OccurredAt {
 
+    /** 中国标准时间固定为 +08:00，不受服务器 JVM 默认时区影响。 */
     private static final ZoneOffset SHANGHAI_OFFSET = ZoneOffset.ofHours(8);
 
+    /** 工具类不允许实例化。 */
     private OccurredAt() {
     }
 

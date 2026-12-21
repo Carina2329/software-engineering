@@ -12,8 +12,11 @@ import java.util.Set;
 
 public final class JdbcBinlogPositionReader implements BinlogPositionReader {
 
+    /** MySQL JDBC URL，仅用于读取 binlog 位点信息。 */
     private final String jdbcUrl;
+    /** MySQL 用户名。 */
     private final String username;
+    /** MySQL 密码；不进入日志。 */
     private final String password;
 
     public JdbcBinlogPositionReader(SyncSettings settings) {
@@ -70,6 +73,7 @@ public final class JdbcBinlogPositionReader implements BinlogPositionReader {
         }
     }
 
+    /** 每次读取创建一个短连接，查询结束由 try-with-resources 自动关闭。 */
     private Connection connection() throws SQLException {
         return DriverManager.getConnection(jdbcUrl, username, password);
     }

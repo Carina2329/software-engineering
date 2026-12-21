@@ -59,6 +59,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+/** 使用 MockMvc 验证控制器路由、Spring Security 权限、幂等头和统一 HTTP 响应结构。 */
 @SpringBootTest(classes = ContestHttpAccessTest.TestApplication.class)
 @AutoConfigureMockMvc
 class ContestHttpAccessTest {

@@ -40,6 +40,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** 单元测试竞赛系列服务：管理员权限、系列编码唯一性、乐观锁、幂等和分类字典回显。 */
 @ExtendWith(MockitoExtension.class)
 class ContestServiceImplTest {
 

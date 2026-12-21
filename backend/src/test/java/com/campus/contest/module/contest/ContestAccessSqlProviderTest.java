@@ -9,8 +9,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** 验证动态 SQL 的数据权限表达式：普通用户可见性、管理员授权范围和全局管理员放行。 */
 class ContestAccessSqlProviderTest {
 
+    /** 构造访问条件并调用 SQL Provider 的测试实例。 */
     private final ContestAccessSqlProvider provider = new ContestAccessSqlProvider();
 
     @Test

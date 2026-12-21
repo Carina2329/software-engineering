@@ -19,9 +19,13 @@ import java.util.function.Supplier;
 
 public final class CanalConnectorEventReader implements CanalEventReader {
 
+    /** Canal 连接参数、过滤正则、批量大小和超时配置。 */
     private final CanalSettings settings;
+    /** Connector 创建函数；生产环境用 CanalConnectors.newSingleConnector，测试可注入假对象。 */
     private final Supplier<CanalConnector> connectorSupplier;
+    /** 当前 Canal Client 连接；connect 时创建，close 时置空。 */
     private CanalConnector connector;
+    /** 是否已经成功 connect + subscribe，避免重复订阅。 */
     private boolean connected;
 
     public CanalConnectorEventReader(CanalSettings settings) {
@@ -116,6 +120,13 @@ public final class CanalConnectorEventReader implements CanalEventReader {
      * <p>这里只处理 ROWDATA，跳过事务开始、结束和 DDL。后续同步只使用主键
      * 回查 MySQL，因此 before/after 不能直接当作完整 ES 文档。</p>
      */
+    /**
+     * 将一批 Canal protobuf Entry 展开成内部行事件列表。
+     *
+     * <p>只保留 ROWDATA 且非 DDL 的 RowData；before/after 的每一列都转换为
+     * Map<String,String>，isNull 列保留为 null。任何一条解析失败都立即抛异常，
+     * 由上层回滚整批，不能跳过坏事件继续消费。</p>
+     */
     private List<CanalMutation> mapMutations(Message message) {
         List<CanalMutation> mutations = new ArrayList<>();
         for (CanalEntry.Entry entry : message.getEntries()) {
@@ -164,7 +175,7 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         return List.copyOf(mutations);
     }
 
-    /** 保留列名和值的映射，并把 isNull 列还原成 Java null。 */
+    /** 保留列名和值的映射，并把 isNull 列还原成 Java null；LinkedHashMap 保持列顺序。 */
     private Map<String, String> columns(List<CanalEntry.Column> columns) {
         Map<String, String> values = new LinkedHashMap<>();
         for (CanalEntry.Column column : columns) {
@@ -189,7 +200,12 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         return file + ":" + offset + ":" + table + ":" + eventType + ":" + businessKey;
     }
 
-    /** 所有被监听表都有 id 主键；DELETE 没有 after 时从 before 取。 */
+    /**
+     * 返回事件的业务主键。
+     *
+     * <p>当前监听的四张表都使用自增 id 作为主键；UPDATE/INSERT 通常有 after，
+     * DELETE 没有 after 时回退到 before。</p>
+     */
     private String businessKey(
             String table,
             Map<String, String> before,
@@ -204,6 +220,7 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         };
     }
 
+    /** 从 after 优先取值，其次 before；都取不到时返回 unknown 仅用于日志标识。 */
     private String first(
             Map<String, String> after,
             Map<String, String> before,
@@ -216,6 +233,7 @@ public final class CanalConnectorEventReader implements CanalEventReader {
         return value == null ? "unknown" : value;
     }
 
+    /** 所有拉取/确认操作前都必须确保连接已建立，否则直接失败而不是返回空批次。 */
     private void requireConnected() {
         if (!connected || connector == null) {
             throw new IllegalStateException("Canal connector is not connected");

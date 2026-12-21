@@ -36,6 +36,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * 队伍与报名审批 HTTP 接口层（EP-026 ~ EP-029、EP-098、EP-099 及报名/审批端点）。
+ *
+ * <p>实现方式：Spring MVC 路由 + {@code @PreAuthorize} 功能授权 + Jakarta Bean Validation；
+ * 写接口透传 Idempotency-Key，控制器只负责参数绑定和统一 Result 包装。列表数据范围、队伍/成员
+ * 维护、报名提交与撤回、教师确认、管理员终审、乐观锁、名额占用和审计均委托
+ * {@link com.campus.contest.module.team.service.TeamService} 执行。</p>
+ */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

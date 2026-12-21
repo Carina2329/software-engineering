@@ -26,14 +26,20 @@ public class PreferenceRedisWindowFunction
         UserCategoryKey,
         TimeWindow> {
 
+    /** Flink 窗口函数序列化版本号。 */
     private static final long serialVersionUID = 1L;
 
+    /** 可序列化 Redis 配置，open() 后用来创建 writer。 */
     private final RedisConnectionSettings redisSettings;
+    /** 偏好桶保留天数，传给 Redis Lua 清理脚本。 */
     private final int retentionDays;
 
+    /** TaskManager 实例内的实际 Redis 写入器。 */
     private transient RedisPreferenceCounterWriter writer;
+    /** Flink 指标：成功写入 Redis 的窗口结果数。 */
     private transient Counter writtenCounter;
 
+    /** 保存可序列化配置，实际连接延迟到算子 open()。 */
     public PreferenceRedisWindowFunction(
             RedisConnectionSettings redisSettings,
             int retentionDays

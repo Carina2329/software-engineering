@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+/**
+ * 报名提交请求；包含队伍乐观锁 version、指导教师、赛道和可选备注。
+ */
 @Data
 public class TeamRegistrationSubmitRequest {
 

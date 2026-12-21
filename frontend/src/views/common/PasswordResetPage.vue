@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 找回密码页。
+ *
+ * 分两步完成邮箱验证码申请与密码重置：通过图形验证码和邮件 OTP 校验身份，确认新密码后
+ * 调用重置接口；包含倒计时、请求中状态防重复和定时器清理。
+ */
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'

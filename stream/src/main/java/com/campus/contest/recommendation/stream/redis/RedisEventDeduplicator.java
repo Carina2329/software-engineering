@@ -13,11 +13,14 @@ import redis.clients.jedis.params.SetParams;
  */
 public final class RedisEventDeduplicator {
 
+    /** 8 天换算成秒；覆盖 7 天偏好统计窗口并多留 1 天缓冲。 */
     private static final long DEDUP_TTL_SECONDS =
             (long) RedisRecommendationKeys.DEDUP_TTL_DAYS * 24L * 60L * 60L;
 
+    /** 当前 TaskManager 算子实例使用的连接池。 */
     private final JedisPool pool;
 
+    /** 注入连接池；生产由算子 open() 创建，测试可注入隔离 Redis 池。 */
     public RedisEventDeduplicator(JedisPool pool) {
         this.pool = pool;
     }

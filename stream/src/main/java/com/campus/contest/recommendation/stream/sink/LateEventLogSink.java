@@ -15,11 +15,15 @@ import org.slf4j.LoggerFactory;
  */
 public final class LateEventLogSink extends RichSinkFunction<BehaviorEvent> {
 
+    /** Flink Sink 序列化版本号。 */
     private static final long serialVersionUID = 1L;
+    /** 只记录非敏感迟到元数据；不写消息内容，也不回补窗口。 */
     private static final Logger LOG = LoggerFactory.getLogger(LateEventLogSink.class);
 
+    /** Flink 指标：迟到事件累计数量。 */
     private transient Counter lateEventCounter;
 
+    /** 任务启动时注册迟到事件 Counter。 */
     @Override
     public void open(Configuration parameters) {
         lateEventCounter = getRuntimeContext()
@@ -27,6 +31,7 @@ public final class LateEventLogSink extends RichSinkFunction<BehaviorEvent> {
                 .counter("late_recommendation_events");
     }
 
+    /** 每收到一条侧输出迟到事件，指标加一并记录可观测日志。 */
     @Override
     public void invoke(BehaviorEvent event, Context context) {
         if (lateEventCounter != null) {

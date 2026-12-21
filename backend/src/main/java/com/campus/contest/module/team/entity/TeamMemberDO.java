@@ -9,6 +9,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/**
+ * team_member 表实体：记录队伍成员身份、学校、学号、队长标记、在队状态以及软删除和版本信息。
+ */
 @Data
 @TableName("team_member")
 public class TeamMemberDO {

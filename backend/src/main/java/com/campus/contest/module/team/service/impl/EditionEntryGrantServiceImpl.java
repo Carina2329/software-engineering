@@ -42,6 +42,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * 届次资格名单服务实现。
+ *
+ * <p>实现方法：IdempotencyService（24 小时幂等）+ TransactionTemplate 事务 + MyBatis 行锁；
+ * 批量请求最多 200 项，逐项校验 UPSERT/REVOKE、资格类型、目标届次可编辑状态、队长身份和
+ * 乐观锁 version。事务内更新资格记录并写入 {@link TeamAuditService} 审计，任一校验或更新
+ * 失败时整批回滚。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class EditionEntryGrantServiceImpl implements EditionEntryGrantService {

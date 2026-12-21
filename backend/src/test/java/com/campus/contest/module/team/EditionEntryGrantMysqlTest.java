@@ -21,6 +21,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * 资格名单 MySQL 迁移、行锁和唯一约束。
+ *
+ * <p>验证方式：JUnit 5 + Spring Boot Test + AssertJ，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_TEAM_REGISTRATION_MYSQL_TESTS", matches = "true")
 @SpringBootTest(
         classes = EditionEntryGrantMysqlTest.TestApplication.class,

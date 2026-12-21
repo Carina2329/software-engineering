@@ -34,7 +34,12 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * 注册与找回密码实现：MySQL 事务只覆盖表操作，提交后再撤销 Redis 会话。
+ * 注册与找回密码服务实现。
+ *
+ * <p>实现方式：使用 TransactionTemplate 把 MySQL 写操作限定在事务内，结合 EmailOtpService
+ * 校验一次性邮箱验证码、EmailFieldCryptoService 生成邮箱密文和盲索引、BCrypt 加密密码以及
+ * VerificationRateLimiter 限流。事务提交后再调用 SessionRevocationService 撤销 Redis 会话，
+ * 并通过 AccountAuditService 记录脱敏审计结果。</p>
  */
 @Service
 @RequiredArgsConstructor

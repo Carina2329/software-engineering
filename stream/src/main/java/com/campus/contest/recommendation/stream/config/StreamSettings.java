@@ -13,16 +13,26 @@ import java.util.Map;
  */
 public final class StreamSettings implements Serializable {
 
+    /** Flink 序列化版本号。 */
     private static final long serialVersionUID = 1L;
 
+    /** Kafka broker 地址列表，例如 kafka:9092。 */
     private final String kafkaBootstrapServers;
+    /** 行为事件 Topic 名称。 */
     private final String kafkaTopic;
+    /** Flink Kafka 消费组，决定 group offset 归属。 */
     private final String kafkaGroupId;
+    /** Redis 连接配置。 */
     private final RedisConnectionSettings redis;
+    /** 滚动窗口长度（分钟），默认 5。 */
     private final int windowMinutes;
+    /** 允许迟到多久的水位线（分钟），默认 1。 */
     private final int watermarkMinutes;
+    /** Redis 偏好特征保留天数，默认 7。 */
     private final int retentionDays;
+    /** Checkpoint 周期（毫秒），默认 30000。 */
     private final long checkpointIntervalMs;
+    /** Flink 作业并行度。 */
     private final int parallelism;
 
     /** 创建并校验一次作业运行配置，所有窗口和并行度必须为正数。 */
@@ -203,6 +213,7 @@ public final class StreamSettings implements Serializable {
         return environmentValue == null ? defaultValue : environmentValue;
     }
 
+    /** 校验并解析整数配置值；非法内容直接让作业启动失败，避免带错误配置运行。 */
     private static int parseInt(String value, String name) {
         try {
             return Integer.parseInt(value);
@@ -211,6 +222,7 @@ public final class StreamSettings implements Serializable {
         }
     }
 
+    /** 校验并解析长整数配置值。 */
     private static long parseLong(String value, String name) {
         try {
             return Long.parseLong(value);
@@ -219,6 +231,7 @@ public final class StreamSettings implements Serializable {
         }
     }
 
+    /** 校验配置文本不能为空，并去除首尾空白。 */
     private static String requireText(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
@@ -226,6 +239,7 @@ public final class StreamSettings implements Serializable {
         return value.trim();
     }
 
+    /** 校验窗口、水位线、保留期和并行度必须大于 0。 */
     private static int requirePositive(int value, String name) {
         if (value <= 0) {
             throw new IllegalArgumentException(name + " must be > 0");
@@ -233,38 +247,47 @@ public final class StreamSettings implements Serializable {
         return value;
     }
 
+    /** 返回 Kafka bootstrap servers。 */
     public String getKafkaBootstrapServers() {
         return kafkaBootstrapServers;
     }
 
+    /** 返回消费 Topic。 */
     public String getKafkaTopic() {
         return kafkaTopic;
     }
 
+    /** 返回 Kafka 消费组。 */
     public String getKafkaGroupId() {
         return kafkaGroupId;
     }
 
+    /** 返回 Redis 连接配置对象。 */
     public RedisConnectionSettings getRedis() {
         return redis;
     }
 
+    /** 返回窗口分钟数。 */
     public int getWindowMinutes() {
         return windowMinutes;
     }
 
+    /** 返回水位线容忍分钟数。 */
     public int getWatermarkMinutes() {
         return watermarkMinutes;
     }
 
+    /** 返回 Redis 特征保留天数。 */
     public int getRetentionDays() {
         return retentionDays;
     }
 
+    /** 返回 Checkpoint 间隔毫秒数。 */
     public long getCheckpointIntervalMs() {
         return checkpointIntervalMs;
     }
 
+    /** 返回 Flink 并行度。 */
     public int getParallelism() {
         return parallelism;
     }

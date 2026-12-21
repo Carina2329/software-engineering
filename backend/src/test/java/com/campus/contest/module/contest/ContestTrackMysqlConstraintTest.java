@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "RUN_CONTEST_TRACK_MYSQL_TESTS", matches = "true")
+/** 使用真实 MySQL 约束验证默认赛道、可见赛道名、名额、赛题编码和默认状态不能被脏写破坏。 */
 @SpringBootTest(
         classes = ContestTrackMysqlConstraintTest.TestApplication.class,
         properties = {
@@ -33,6 +34,7 @@ class ContestTrackMysqlConstraintTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
+    /** 同一届次数据库只允许一个隐藏默认赛道，重复插入应触发唯一约束。 */
     void uniqueDefaultTrackPerEditionIsEnforcedByDatabase() {
         insertTrack(EDITION_ID, "默认赛道一", 1, 0);
         assertThat(countDefaultTracks(EDITION_ID)).isEqualTo(1);
@@ -43,6 +45,7 @@ class ContestTrackMysqlConstraintTest {
     }
 
     @Test
+    /** 同一届次下可见且启用的赛道名称必须唯一，数据库兜底业务层预检查。 */
     void visibleTrackNameIsUniqueWithinEdition() {
         insertTrack(EDITION_ID, "赛道A", 0, 1);
 
@@ -51,6 +54,7 @@ class ContestTrackMysqlConstraintTest {
     }
 
     @Test
+    /** 占用队伍数不能超过 max_teams，数据库约束防止名额超卖。 */
     void trackCapacityCannotBeExceeded() {
         assertThatThrownBy(() -> jdbcTemplate.update("""
                 INSERT INTO contest_track (
@@ -62,6 +66,7 @@ class ContestTrackMysqlConstraintTest {
     }
 
     @Test
+    /** 同一赛道内启用的固定赛题编码不能重复。 */
     void enabledTopicCodeIsUniquePerTrack() {
         long trackId = insertTrack(EDITION_ID, "赛道B", 0, 1);
         insertTopic(trackId, "T-001");
@@ -71,6 +76,7 @@ class ContestTrackMysqlConstraintTest {
     }
 
     @Test
+    /** 隐藏默认赛道必须同时保持启用和隐藏，不能被随意改成可见。 */
     void defaultTrackMustStayEnabledAndHidden() {
         assertThatThrownBy(() -> jdbcTemplate.update("""
                 INSERT INTO contest_track (
@@ -82,6 +88,7 @@ class ContestTrackMysqlConstraintTest {
     }
 
     @Test
+    /** 固定赛题必须引用已存在赛道，外键约束阻止孤儿记录。 */
     void topicCannotReferenceMissingTrack() {
         assertThatThrownBy(() -> insertTopic(Long.MAX_VALUE, "T-ORPHAN"))
                 .isInstanceOf(DataIntegrityViolationException.class);

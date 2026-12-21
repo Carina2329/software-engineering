@@ -18,7 +18,12 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * EP-001 统一登录入口的认证编排。
+ * 统一登录入口的认证编排服务（EP-001）。
+ *
+ * <p>实现方式：按 loginType 分流账号密码登录与邮箱 OTP 登录。密码登录依次执行 LoginRateLimiter
+ * 限流、图片验证码校验、BCrypt 密码比对和用户状态检查；邮箱 OTP 登录调用 EmailOtpVerifier
+ * 完成挑战校验。认证成功后由 AuthTokenService 签发 JWT 并写入 Redis 会话，失败时记录限流或
+ * 无效凭据错误，避免暴露账号是否存在。</p>
  */
 @Service
 @RequiredArgsConstructor

@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 登录页。
+ *
+ * 使用 Vue 3 Composition API + Element Plus Form 校验，支持“账号密码 + 图形验证码”与
+ * “邮箱 OTP”两种模式；负责发送/倒计时重发验证码、提交防重复点击、登录成功后按 return
+ * 参数安全跳转，以及组件卸载时清理定时器。
+ */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'

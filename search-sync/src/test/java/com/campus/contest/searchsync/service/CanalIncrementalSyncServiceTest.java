@@ -33,10 +33,18 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 验证 Canal 增量同步的核心顺序、重试和失败语义。
+ *
+ * <p>这是整个同步链路最关键的测试类，明确验证四件事：ES 写入成功 → checkpoint
+ * 持久化 → Canal ACK；有限失败自动重试；同一批重放保持幂等；重试耗尽时 rollback
+ * 且 checkpoint 不前进。</p>
+ */
 class CanalIncrementalSyncServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-05T05:00:03Z");
 
+    /** 成功路径：必须先写 ES，再保存 checkpoint，最后 ACK；成功后位点推进到 4567。 */
     @Test
     void writesElasticsearchThenCheckpointThenAcknowledges() {
         Fixture fixture = fixture(2);
@@ -57,6 +65,7 @@ class CanalIncrementalSyncServiceTest {
         assertThat(checkpoint.retryCount()).isZero();
     }
 
+    /** 前两次 ES 失败、第三次成功时，应重试 3 次后才 ACK，retryCount=2、successCount=1。 */
     @Test
     void retriesFiniteFailuresWithoutAcknowledgingEarly() {
         Fixture fixture = fixture(2);
@@ -78,6 +87,7 @@ class CanalIncrementalSyncServiceTest {
         assertThat(fixture.service.checkpoint().successCount()).isEqualTo(1);
     }
 
+    /** 同一批事件重复处理两次，两次都用相同目标文档覆盖，不改变最终位点语义。 */
     @Test
     void processingSameBatchTwiceRemainsIdempotentById() {
         Fixture fixture = fixture(0);
@@ -95,6 +105,7 @@ class CanalIncrementalSyncServiceTest {
         assertThat(fixture.service.checkpoint().successCount()).isEqualTo(2);
     }
 
+    /** 重试次数耗尽时必须抛异常、rollback 整批、不 ACK，checkpoint 留在起始位点且计失败一次。 */
     @Test
     void exhaustedRetriesRollBackBatchAndDoNotAdvanceCheckpoint() {
         Fixture fixture = fixture(1);
@@ -116,6 +127,7 @@ class CanalIncrementalSyncServiceTest {
         assertThat(fixture.service.checkpoint().failureCount()).isEqualTo(1);
     }
 
+    /** 创建包含 mock reader/planner/client/stateStore 和固定时钟/空睡眠的测试夹具。 */
     private Fixture fixture(int maxRetries) {
         CanalEventReader reader = mock(CanalEventReader.class);
         when(reader.isConnected()).thenReturn(true);
@@ -152,6 +164,7 @@ class CanalIncrementalSyncServiceTest {
         return new Fixture(reader, planner, client, stateStore, mutation, batch, service);
     }
 
+    /** 构造一份测试用完整届次文档，_id 为 editionId=2001。 */
     private ContestSearchDocument document() {
         return new ContestSearchDocument(
                 "2001",
@@ -180,6 +193,7 @@ class CanalIncrementalSyncServiceTest {
         );
     }
 
+    /** 汇总测试所需的所有协作对象，避免每个测试重复声明参数。 */
     private record Fixture(
             CanalEventReader reader,
             CanalDocumentPlanner planner,

@@ -27,8 +27,16 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * search-sync 独立进程的主入口。
+ *
+ * <p>负责按配置选择三种模式之一：纯全量、纯增量、全量后补增量再切别名。
+ * 它本身不承载具体 SQL 或 ES 细节，而是组装数据源、映射器、ES 客户端、
+ * Canal reader、规划器和 checkpoint 存储，再按顺序调用它们。</p>
+ */
 public final class SearchSyncApplication {
 
+    /** 入口、全量/增量编排和运行状态日志统一使用该 logger。 */
     private static final Logger LOG = LoggerFactory.getLogger(SearchSyncApplication.class);
 
     private SearchSyncApplication() {
@@ -62,6 +70,7 @@ public final class SearchSyncApplication {
                 settings.isKeepOldIndices()
         );
 
+        // 三种模式只在这里分流；具体算法分别由 service 对象负责，避免入口类膨胀。
         switch (settings.getMode()) {
             case BOOTSTRAP -> runBootstrap(bootstrapService, client);
             case INCREMENTAL -> runIncremental(settings, source, mapper, client, clock);
@@ -317,7 +326,7 @@ public final class SearchSyncApplication {
         }
     }
 
-    /** 创建原子 JSON checkpoint 存储。 */
+    /** 创建原子 JSON checkpoint 存储；文件路径由 SEARCH_CANAL_CHECKPOINT_FILE 配置。 */
     private static SyncStateStore stateStore(SyncSettings settings) {
         return new AtomicJsonSyncStateStore(settings.getCanal().checkpointFile());
     }
@@ -335,6 +344,7 @@ public final class SearchSyncApplication {
         }
     }
 
+    /** 打印命令行和环境变量用法；只描述配置项，绝不输出实际密码值。 */
     private static void printUsage() {
         System.out.println("""
                 Full or incremental synchronization of the contest search index.

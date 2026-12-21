@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 报名流程时间线组件，按当前队伍/报名状态计算步骤进度和提示文案，并自适应窄屏布局。
+ */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import WorkspaceSurface from '../common/WorkspaceSurface.vue'
 import type { TeamDetail } from '../../types/team'

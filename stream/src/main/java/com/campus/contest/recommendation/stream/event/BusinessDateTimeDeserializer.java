@@ -20,6 +20,7 @@ import java.time.format.DateTimeParseException;
  */
 public class BusinessDateTimeDeserializer extends JsonDeserializer<OffsetDateTime> {
 
+    /** 无时区历史数据统一解释为上海业务时区。 */
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     /** 优先按带偏移时间解析，失败后再尝试按上海本地时间解析。 */

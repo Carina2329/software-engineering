@@ -5,6 +5,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Refresh Token Cookie 写入、清理和属性。
+ *
+ * <p>验证方式：JUnit 5，覆盖对应业务规则、边界条件与异常分支。</p>
+ */
 class AuthCookieServiceTest {
 
     @Test

@@ -1,3 +1,6 @@
+/**
+ * 认证模块 TypeScript 类型定义：涵盖验证码、邮箱 OTP、登录/注册/找回密码请求及用户资料响应。
+ */
 export type CaptchaScene = 'LOGIN' | 'REGISTER' | 'RESET_PASSWORD'
 
 export type EmailOtpScene = 'LOGIN' | 'REGISTER' | 'RESET_PASSWORD'
