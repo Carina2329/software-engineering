@@ -2,3 +2,4 @@
 
 2026-11-15-business-core-dev-seed.sql
 2026-11-18-multitenant-dev-seed.sql
+2026-12-21-defense-demo-seed.sql

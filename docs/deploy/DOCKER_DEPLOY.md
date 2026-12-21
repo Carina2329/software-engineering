@@ -14,6 +14,34 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.
 
 部署脚本会在启动前检查已有 `contest-*` 容器是否属于其他 Compose 项目，并检查 gateway 主机端口是否被非本项目进程占用。后端重建完成后会自动执行 `nginx -s reload`，确保 gateway 重新解析后端容器地址。
 
+新库初始化会先执行认证角色种子，再执行业务权限种子，最后执行 AI 与操作日志增量，避免业务菜单尚未绑定到 `ADMIN`、`TEACHER`、`REVIEWER`。演示环境还会加载 `docs/sql/2026-12-21-defense-demo-seed.sql`，提供分类竞赛、已发布报名届次、教师/评委账号，以及一条已报名、已提交作品并完成双人评分的完整链路。
+
+部署后后端默认允许 `http://localhost:8088` 与 `http://127.0.0.1:8088` 同源访问；如通过其他主机名或局域网 IP 打开，需要在 `docker/.env` 的 `APP_CORS_ALLOWED_ORIGINS` 中加入实际来源。
+
+### AI 助手（可选）
+
+`AI_ENABLED` 默认是 `false`，前端会明确显示“当前未开启 AI 助手”并禁用输入。仅修改开关不足以启用真实模型，还需要：
+
+1. 一个可访问的 OpenAI 兼容 Chat 模型服务，项目验证口径为 `Qwen3-8B-AWQ`（vLLM）；
+2. 一个可访问的 OpenAI 兼容 BGE-M3 Embedding 服务；
+3. 至少一次知识库入库，让 `kb_chunk_live` 别名可用。
+
+在 `docker/.env` 中按实际模型地址配置：
+
+```text
+AI_ENABLED=true
+AI_CHAT_BASE_URL=http://host.docker.internal:8000/v1
+AI_CHAT_MODEL=qwen3-8b-awq
+AI_EMBED_BASE_URL=http://host.docker.internal:8001/v1
+AI_EMBED_MODEL=bge-m3
+```
+
+`host.docker.internal` 适用于模型服务运行在同一台 Windows/Docker Desktop 主机；如果模型运行在校内 GPU 或其他电脑，请改为该机器的可达 IP/域名，并确认 8000、8001 端口可从后端容器访问。
+
+`docker/ai-kb/` 已提供三份演示规则文档并只读挂载到后端。首次启用模型后把 `AI_KB_INGEST_ENABLED=true`，只让 `backend-a` 执行一次入库；确认完成后再改回 `false` 或保留，重复内容会按 SHA-256 幂等处理。当前 Compose 的 `backend-a` 独立接收该开关，`backend-b` 不执行自动入库。
+
+已验证模型需要 A10 24G 或同等级 GPU。没有可用 GPU/模型服务时保留 `AI_ENABLED=false`，不要把数据库降级回答当作真实大模型能力展示。
+
 只检查配置：
 
 ```powershell
@@ -57,4 +85,4 @@ docker compose -f docker/docker-compose.yml --profile deploy down
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker-deploy.ps1
 ```
 
-验证脚本检查容器健康、一次性任务、网关、首页、API、双后端命中、MySQL、Elasticsearch 和 Flink。
+验证脚本检查容器健康、一次性任务、网关、首页、API、浏览器 Origin 的 CORS、双后端命中、MySQL 表与关键权限、演示数据、AI 基础表、Elasticsearch 和 Flink。

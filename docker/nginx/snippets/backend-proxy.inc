@@ -81,6 +81,23 @@ location = /api/v1/auth/password-reset/request {
     proxy_request_buffering off;
 }
 
+# AI 回答使用 SSE 长连接，必须关闭 Nginx 响应缓冲并覆盖后端 120 秒超时。
+location = /api/v1/ai/chat {
+    proxy_pass http://contest_backend;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_set_header Connection "";
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
+}
+
 location /api/ {
     proxy_pass http://contest_backend;
     proxy_http_version 1.1;

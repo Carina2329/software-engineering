@@ -45,9 +45,28 @@ function Get-ContainerState {
 }
 
 function Invoke-Probe {
-    param([string]$Path)
+    param(
+        [string]$Path,
+        [string]$Method = 'GET',
+        [hashtable]$Headers = @{},
+        [string]$Body = '',
+        [string]$ContentType = ''
+    )
     try {
-        $response = Invoke-WebRequest -Uri ($script:baseUri + $Path) -UseBasicParsing -TimeoutSec 15
+        $request = @{
+            Uri = $script:baseUri + $Path
+            Method = $Method
+            Headers = $Headers
+            UseBasicParsing = $true
+            TimeoutSec = 15
+        }
+        if ($PSBoundParameters.ContainsKey('Body')) {
+            $request.Body = $Body
+        }
+        if (-not [string]::IsNullOrWhiteSpace($ContentType)) {
+            $request.ContentType = $ContentType
+        }
+        $response = Invoke-WebRequest @request
         return [pscustomobject]@{
             Status = [int]$response.StatusCode
             Body = [string]$response.Content
@@ -136,6 +155,26 @@ try {
         Add-Failure "Unauthenticated API probe returned HTTP $($api.Status), expected 401."
     }
 
+    $gatewayPort = if ($settings.ContainsKey('GATEWAY_HTTP_PORT')) {
+        [int]$settings['GATEWAY_HTTP_PORT']
+    }
+    else {
+        8088
+    }
+    $origin = "http://localhost:$gatewayPort"
+    $corsProbe = Invoke-Probe -Path '/api/v1/auth/login' -Method 'POST' `
+        -Headers @{ Origin = $origin; Referer = "$origin/" } `
+        -Body '{}' -ContentType 'application/json'
+    if ($corsProbe.Status -eq 403) {
+        Add-Failure "Gateway login rejected browser Origin $origin with HTTP 403 (CORS)."
+    }
+    elseif ($corsProbe.Status -notin 400, 401, 429) {
+        Add-Failure "Gateway login CORS probe returned unexpected HTTP $($corsProbe.Status)."
+    }
+    else {
+        Write-Host "[verify] Browser-origin login probe accepted by CORS: HTTP $($corsProbe.Status)"
+    }
+
     for ($attempt = 0; $attempt -lt 48; $attempt++) {
         $null = Invoke-Probe '/api/v1/contests'
     }
@@ -159,14 +198,55 @@ try {
     $mysqlUserArgument = "-u$appUser"
     $tableCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='contest_db';"
     $userCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.sys_user;"
-    if ($LASTEXITCODE -ne 0 -or [int]$tableCount -lt 30 -or [int]$userCount -lt 1) {
+    $aiTableCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='contest_db' AND table_name IN ('knowledge_doc','knowledge_chunk','ai_message','ai_call_log','ai_feedback');"
+    $adminPermissionCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.sys_role_menu rm JOIN contest_db.sys_role r ON r.id=rm.role_id JOIN contest_db.sys_menu m ON m.id=rm.menu_id WHERE r.role_code='ADMIN' AND m.deleted=0 AND m.perms IN ('contest:create','edition:publish','team:approve','review:rubric:list','dashboard:view');"
+    $businessRoleMenuCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.sys_role_menu rm JOIN contest_db.sys_role r ON r.id=rm.role_id WHERE r.role_code IN ('TEACHER','REVIEWER');"
+    if ($LASTEXITCODE -ne 0 -or [int]$tableCount -lt 36 -or [int]$userCount -lt 1) {
         Add-Failure "Database seed check failed: tables=$tableCount users=$userCount."
     }
+    elseif ([int]$aiTableCount -ne 5) {
+        Add-Failure "AI foundation tables are incomplete: expected 5, observed $aiTableCount."
+    }
+    elseif ([int]$adminPermissionCount -lt 5) {
+        Add-Failure "ADMIN is missing business permissions; key permissions observed=$adminPermissionCount/5. Check fresh-install seed order."
+    }
+    elseif ([int]$businessRoleMenuCount -le 0) {
+        Add-Failure 'TEACHER/REVIEWER have no menu bindings. Check fresh-install seed order.'
+    }
     else {
-        Write-Host "[verify] Database initialized: tables=$tableCount users=$userCount"
+        Write-Host "[verify] Database initialized: tables=$tableCount users=$userCount ai_tables=$aiTableCount admin_key_permissions=$adminPermissionCount"
+    }
+
+    $initDemo = if ($settings.ContainsKey('INIT_DEMO_DATA')) {
+        [string]$settings['INIT_DEMO_DATA']
+    }
+    else {
+        'true'
+    }
+    if ($initDemo -notin @('false', '0')) {
+        $demoContestCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.contest WHERE deleted=0 AND category IS NOT NULL AND category<>'';"
+        $demoOpenEditionCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.contest_edition WHERE deleted=0 AND status=1 AND visibility IN ('PUBLIC','PROVINCE','SCHOOL') AND register_deadline>=NOW();"
+        $demoTeamCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.team WHERE deleted=0;"
+        $demoSubmissionCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.work_submission WHERE deleted=0;"
+        $demoScoreCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.review_score WHERE deleted=0;"
+        if ([int]$demoContestCount -lt 10 -or [int]$demoOpenEditionCount -lt 8 -or
+            [int]$demoTeamCount -lt 1 -or [int]$demoSubmissionCount -lt 1 -or [int]$demoScoreCount -lt 6) {
+            Add-Failure "Defense demo data is incomplete: contests=$demoContestCount open_editions=$demoOpenEditionCount teams=$demoTeamCount submissions=$demoSubmissionCount scores=$demoScoreCount."
+        }
+        else {
+            Write-Host "[verify] Defense demo data ready: contests=$demoContestCount open_editions=$demoOpenEditionCount teams=$demoTeamCount submissions=$demoSubmissionCount scores=$demoScoreCount"
+        }
     }
 } catch {
     Add-Failure "Database verification failed: $($_.Exception.Message)"
+}
+
+$aiEnabled = (& $docker exec contest-backend-a printenv AI_ENABLED 2>$null | Select-Object -First 1)
+if ($aiEnabled -eq 'true') {
+    Write-Host '[verify] AI_ENABLED=true; external chat and embedding services must be verified separately.'
+}
+else {
+    Write-Host '[verify] AI_ENABLED=false; AI tables are initialized but the assistant is intentionally disabled.'
 }
 
 $esDeadline = (Get-Date).AddSeconds(60)

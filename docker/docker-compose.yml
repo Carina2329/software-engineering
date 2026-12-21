@@ -19,6 +19,20 @@ x-backend-environment: &backend-environment
   DB_FIELD_EMAIL_INDEX_KEY: ${DB_FIELD_EMAIL_INDEX_KEY:?Set DB_FIELD_EMAIL_INDEX_KEY in docker/.env}
   AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
   APP_TRACE_TRUST_PROXY_HEADERS: "true"
+  APP_CORS_ALLOWED_ORIGINS: "${APP_CORS_ALLOWED_ORIGINS:-http://localhost:8088,http://127.0.0.1:8088}"
+  AI_ENABLED: ${AI_ENABLED:-false}
+  AI_CHAT_BASE_URL: ${AI_CHAT_BASE_URL:-http://host.docker.internal:8000/v1}
+  AI_CHAT_MODEL: ${AI_CHAT_MODEL:-qwen3-8b-awq}
+  AI_CHAT_API_KEY: ${AI_CHAT_API_KEY:-}
+  AI_CHAT_TIMEOUT: ${AI_CHAT_TIMEOUT:-30s}
+  AI_CHAT_ENABLE_THINKING: ${AI_CHAT_ENABLE_THINKING:-false}
+  AI_EMBED_BASE_URL: ${AI_EMBED_BASE_URL:-http://host.docker.internal:8001/v1}
+  AI_EMBED_MODEL: ${AI_EMBED_MODEL:-bge-m3}
+  AI_EMBED_API_KEY: ${AI_EMBED_API_KEY:-}
+  AI_EMBED_DIMENSION: ${AI_EMBED_DIMENSION:-1024}
+  AI_KB_INGEST_ENABLED: "false"
+  AI_KB_INGEST_DIR: /opt/ai-kb
+  AI_KB_INGEST_EDITION_ID: ${AI_KB_INGEST_EDITION_ID:-}
   JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?Set JASYPT_ENCRYPTOR_PASSWORD in the process environment}
   JAVA_OPTS: -Xms128m -Xmx384m
   TZ: Asia/Shanghai
@@ -30,6 +44,10 @@ x-backend-common: &backend-common
     dockerfile: Dockerfile
   restart: unless-stopped
   environment: *backend-environment
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - ./ai-kb:/opt/ai-kb:ro
   depends_on:
     mysql:
       condition: service_healthy
@@ -357,6 +375,9 @@ services:
     <<: *backend-common
     container_name: contest-backend-a
     profiles: ["deploy"]
+    environment:
+      <<: *backend-environment
+      AI_KB_INGEST_ENABLED: ${AI_KB_INGEST_ENABLED:-false}
 
   backend-b:
     <<: *backend-common

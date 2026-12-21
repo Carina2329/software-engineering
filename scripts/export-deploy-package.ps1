@@ -91,6 +91,8 @@ Set-Content -LiteralPath (Join-Path $OutputRoot 'START_HERE.txt') -Value @(
     'Docker Desktop must be running.',
     'Fill the five team keys in app\docker\.env or provide them in the process environment.',
     'MYSQL_APP_PASSWORD must match the plaintext encrypted in application-secure.yml.',
+    'AI_ENABLED defaults to false; real AI requires an accessible Qwen3-8B-AWQ vLLM service and bge-m3 embedding service.',
+    'Demo data is enabled by default; set INIT_DEMO_DATA=false before first start only if demo rows are not wanted.',
     'The local .env is generated inside app\docker and is never included in this package.'
 ) -Encoding ASCII
 
