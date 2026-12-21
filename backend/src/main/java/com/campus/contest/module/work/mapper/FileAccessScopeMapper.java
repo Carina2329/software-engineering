@@ -7,21 +7,42 @@ import org.apache.ibatis.annotations.Select;
 import java.util.List;
 
 /**
- * 文件数据范围判定（只读）。
+ * 文件数据范围判定 Mapper（只读 SQL，RBAC 数据范围在文件域的持久化层）。
  *
- * FileAccessGuard 在“上传人本人 / 管理员”之外，还要回答三个数据范围问题：
- * - TEAM：当前用户是不是该文件所属作品版本的<b>有效在队</b>队员；
- * - GUIDED：当前用户是不是该文件所属队伍的指导教师；
- * - ASSIGNED：当前用户是不是该文件所属作品版本的指派评委。
+ * <p><b>【结构注释】</b></p>
+ * <ul>
+ *   <li>所属层次：RBAC 数据范围控制 → work 模块的 Mapper 层，全部是 MyBatis 注解 SQL（无 XML）。</li>
+ *   <li>调用方：{@code FileAccessGuardImpl}。</li>
+ *   <li>方法分组：
+ *       <ul>
+ *         <li>引用统计：{@link #countDraftReferences}（草稿引用数）、{@link #countFormalReferences}（正式/撤回引用数）；</li>
+ *         <li>届次归属：{@link #selectFormalEditionIds}（文件关联的正式届次列表，用于赛事管理范围判断）；</li>
+ *         <li>数据范围判定：{@link #countTeamAccess}（TEAM）、{@link #countGuidedAccess}（GUIDED）、
+ *             {@link #countAssignedAccess}（ASSIGNED）。</li>
+ *       </ul>
+ *   </li>
+ * </ul>
  *
- * 关联链路固定为 file → work_file → work_submission_material → work_submission
- * → team / team_member / review_assignment，
- * 不新增表，只读既有业务表。所有业务表都带逻辑删除标志，一律过滤 deleted = 0。
+ * <p><b>【功能实现说明】</b></p>
+ * <p>FileAccessGuard 在“上传人本人 / 管理员”之外，还要回答三个数据范围问题：</p>
+ * <ul>
+ *   <li><b>TEAM</b>：当前用户是不是该文件所属作品版本的<b>有效在队</b>队员；</li>
+ *   <li><b>GUIDED</b>：当前用户是不是该文件所属队伍的指导教师；</li>
+ *   <li><b>ASSIGNED</b>：当前用户是不是该文件所属作品版本的指派评委。</li>
+ * </ul>
  *
- * TEAM 判定必须同时满足三个条件，缺一都会造成越权：
+ * <p>关联链路固定为 file → work_file → work_submission_material → work_submission
+ * → team / team_member / review_assignment，不新增表，只读既有业务表。
+ * 所有业务表都带逻辑删除标志，一律过滤 deleted = 0。</p>
+ *
+ * <p>TEAM 判定必须同时满足三个条件，缺一都会造成越权：
  * 1. team_member.deleted = 0：成员关系记录未被逻辑删除；
  * 2. team_member.status = 1：成员处于在队状态（status 取值与 OpenAPI 一致，1 = IN 在队，0 = LEFT 离队）；
- * 3. team.deleted = 0：队伍本身未被逻辑删除（已解散/删除的队伍不能凭旧成员记录继续访问文件）。
+ * 3. team.deleted = 0：队伍本身未被逻辑删除（已解散/删除的队伍不能凭旧成员记录继续访问文件）。</p>
+ *
+ * <p>状态口径：work_submission.status 取值 0 = 草稿、1 = 正式提交、2 = 撤回；
+ * review_assignment.status = 4 表示已取消指派，其余（1/2/3）为有效指派。
+ * 所有方法返回 long 计数或列表，由 FileAccessGuardImpl 判断是否 &gt; 0 / 非空。</p>
  */
 @Mapper
 public interface FileAccessScopeMapper {
@@ -77,8 +98,8 @@ public interface FileAccessScopeMapper {
     /**
      * TEAM：文件所属作品版本对应的队伍里是否有当前用户的“有效在队”记录。
      *
-     * 先 join team 判队伍未删除，再要求成员记录未删除且 status = 1，
-     * 这样离队成员（status = 0）和已删除队伍的旧成员都会被过滤掉。
+     * <p>先 join team 判队伍未删除，再要求成员记录未删除且 status = 1，
+     * 这样离队成员（status = 0）和已删除队伍的旧成员都会被过滤掉。</p>
      */
     @Select("""
             SELECT COUNT(1)
