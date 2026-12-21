@@ -16,7 +16,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy-docker.
 
 部署脚本固定使用 Compose 项目名 `contestdeploy`。手工执行部署态的 `docker compose ps`、`logs` 或 `down` 时也必须带 `-p contestdeploy`。脚本会在启动前检查已有 `contest-*` 容器是否属于其他 Compose 项目，并检查 gateway 主机端口是否被非本项目进程占用。后端重建完成后会自动执行 `nginx -s reload`，确保 gateway 重新解析后端容器地址。
 
-新库初始化会先执行认证角色种子，再执行业务权限种子，最后执行 AI 与操作日志增量，避免业务菜单尚未绑定到 `ADMIN`、`TEACHER`、`REVIEWER`。演示环境还会加载 `docs/sql/2026-12-21-defense-demo-seed.sql`，为全部活跃演示届次准备赛道、作品材料和评分维度，并同时提供待教师确认、待管理员终审、已通过、学校归属待审核，以及评审完成、评审中和待评审等多状态数据。主演示届次已进入公示阶段，可查看平均分 `84.85`、成绩排名并导出 Excel。
+新库初始化会先执行认证角色种子，再执行业务权限种子，最后执行 AI 与操作日志增量，避免业务菜单尚未绑定到 `ADMIN`、`TEACHER`、`REVIEWER`。演示环境还会加载 `docs/sql/2026-12-21-defense-demo-seed.sql`，为全部活跃演示届次准备赛道、作品材料和评分维度，并同时提供待教师确认、待管理员终审、已通过和学校归属待审核数据。公示演示届的全部作品均已完成评分，可查看平均分 `84.85`、成绩排名并导出 Excel；独立的评审中演示届评分截止时间仍在未来，展示评审完成、评审中和待评审三态。
 
 部署后后端默认允许 `http://localhost:8088` 与 `http://127.0.0.1:8088` 同源访问；如通过其他主机名或局域网 IP 打开，需要在 `docker/.env` 的 `APP_CORS_ALLOWED_ORIGINS` 中加入实际来源。
 
