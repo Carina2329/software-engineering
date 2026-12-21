@@ -274,45 +274,73 @@ try {
             Write-Host "[verify] Defense demo data ready: contests=$demoContestCount open_editions=$demoOpenEditionCount teams=$demoTeamCount submissions=$demoSubmissionCount scores=$demoScoreCount"
         }
 
-        $demoStateSql = @"
-SELECT 'main_publishing', COUNT(*)
+$demoStateSql = @"
+SELECT 'publishing_ready', COUNT(*)
 FROM contest_edition e
 JOIN contest c ON c.id=e.contest_id
 WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
-  AND e.edition_name LIKE '2027%'
   AND e.deleted=0 AND e.status=4 AND e.publish_start<=NOW()
 UNION ALL
-SELECT 'main_submissions', COUNT(*)
+SELECT 'publishing_submissions', COUNT(*)
 FROM work_submission w
 JOIN contest_edition e ON e.id=w.edition_id
 JOIN contest c ON c.id=e.contest_id
 WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
-  AND e.edition_name LIKE '2027%'
-  AND e.deleted=0 AND w.deleted=0 AND w.status=1
+  AND e.deleted=0 AND e.status=4 AND w.deleted=0 AND w.status=1
 UNION ALL
-SELECT 'submitted_assignments', COUNT(*)
+SELECT 'publishing_submitted_assignments', COUNT(*)
 FROM review_assignment a
 JOIN contest_edition e ON e.id=a.edition_id
 JOIN contest c ON c.id=e.contest_id
 WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
-  AND e.edition_name LIKE '2027%'
-  AND e.deleted=0 AND a.deleted=0 AND a.status=3
+  AND e.deleted=0 AND e.status=4 AND a.deleted=0 AND a.status=3
 UNION ALL
-SELECT 'in_progress_assignments', COUNT(*)
+SELECT 'publishing_unfinished_assignments', COUNT(*)
 FROM review_assignment a
 JOIN contest_edition e ON e.id=a.edition_id
 JOIN contest c ON c.id=e.contest_id
 WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
-  AND e.edition_name LIKE '2027%'
-  AND e.deleted=0 AND a.deleted=0 AND a.status=2
+  AND e.deleted=0 AND e.status=4 AND a.deleted=0 AND a.status IN (1,2)
 UNION ALL
-SELECT 'pending_assignments', COUNT(*)
+SELECT 'overdue_unfinished_assignments', COUNT(*)
+FROM review_assignment a
+JOIN contest_edition e ON e.id=a.edition_id
+WHERE a.deleted=0 AND a.status IN (1,2)
+  AND e.deleted=0 AND e.publish_start IS NOT NULL AND e.publish_start<=NOW()
+UNION ALL
+SELECT 'reviewing_open', COUNT(*)
+FROM contest_edition e
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.deleted=0 AND e.status=3 AND e.publish_start>NOW()
+UNION ALL
+SELECT 'reviewing_submissions', COUNT(*)
+FROM work_submission w
+JOIN contest_edition e ON e.id=w.edition_id
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.deleted=0 AND e.status=3 AND w.deleted=0 AND w.status=1
+UNION ALL
+SELECT 'reviewing_submitted_assignments', COUNT(*)
 FROM review_assignment a
 JOIN contest_edition e ON e.id=a.edition_id
 JOIN contest c ON c.id=e.contest_id
 WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
-  AND e.edition_name LIKE '2027%'
-  AND e.deleted=0 AND a.deleted=0 AND a.status=1
+  AND e.deleted=0 AND e.status=3 AND a.deleted=0 AND a.status=3
+UNION ALL
+SELECT 'reviewing_in_progress_assignments', COUNT(*)
+FROM review_assignment a
+JOIN contest_edition e ON e.id=a.edition_id
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.deleted=0 AND e.status=3 AND a.deleted=0 AND a.status=2
+UNION ALL
+SELECT 'reviewing_pending_assignments', COUNT(*)
+FROM review_assignment a
+JOIN contest_edition e ON e.id=a.edition_id
+JOIN contest c ON c.id=e.contest_id
+WHERE c.series_code='BIZ-CORE-DEMO-SERIES'
+  AND e.deleted=0 AND e.status=3 AND a.deleted=0 AND a.status=1
 UNION ALL
 SELECT 'pending_teacher_apps', COUNT(*)
 FROM team_teacher_application WHERE deleted=0 AND status='PENDING'
@@ -362,11 +390,14 @@ WHERE r.deleted=0
             }
             $demoStateIssues = New-Object System.Collections.Generic.List[string]
             $minimums = @{
-                main_publishing = 1
-                main_submissions = 3
-                submitted_assignments = 3
-                in_progress_assignments = 1
-                pending_assignments = 2
+                publishing_ready = 1
+                publishing_submissions = 1
+                publishing_submitted_assignments = 2
+                reviewing_open = 1
+                reviewing_submissions = 3
+                reviewing_submitted_assignments = 3
+                reviewing_in_progress_assignments = 1
+                reviewing_pending_assignments = 2
                 pending_teacher_apps = 1
                 pending_admin_registrations = 1
                 approved_registrations = 2
@@ -380,11 +411,29 @@ WHERE r.deleted=0
                     $demoStateIssues.Add("$($entry.Key)=$actual(expected>=$($entry.Value))")
                 }
             }
+            $publishingUnfinished = if ($demoState.ContainsKey('publishing_unfinished_assignments')) {
+                $demoState['publishing_unfinished_assignments']
+            }
+            else {
+                -1
+            }
+            if ($publishingUnfinished -ne 0) {
+                $demoStateIssues.Add("publishing_unfinished_assignments=$publishingUnfinished(expected=0)")
+            }
+            $overdueUnfinished = if ($demoState.ContainsKey('overdue_unfinished_assignments')) {
+                $demoState['overdue_unfinished_assignments']
+            }
+            else {
+                -1
+            }
+            if ($overdueUnfinished -ne 0) {
+                $demoStateIssues.Add("overdue_unfinished_assignments=$overdueUnfinished(expected=0)")
+            }
             if ($demoStateIssues.Count -gt 0) {
                 Add-Failure ('Multi-state demo data is incomplete: ' + ($demoStateIssues -join ', '))
             }
             else {
-                Write-Host "[verify] Multi-state demo data ready: main_publishing=$($demoState['main_publishing']) submissions=$($demoState['main_submissions']) review_states=$($demoState['submitted_assignments'])/$($demoState['in_progress_assignments'])/$($demoState['pending_assignments']) pending_teacher=$($demoState['pending_teacher_apps']) pending_admin=$($demoState['pending_admin_registrations'])."
+                Write-Host "[verify] Multi-state demo data ready: publishing_ready=$($demoState['publishing_ready']) publishing_unfinished=$publishingUnfinished overdue_unfinished=$overdueUnfinished reviewing_open=$($demoState['reviewing_open']) review_states=$($demoState['reviewing_submitted_assignments'])/$($demoState['reviewing_in_progress_assignments'])/$($demoState['reviewing_pending_assignments']) pending_teacher=$($demoState['pending_teacher_apps']) pending_admin=$($demoState['pending_admin_registrations'])."
             }
         }
     }

@@ -364,6 +364,8 @@ for (const token of [
   'student_school_pending',
   '智慧校园能耗分析平台',
   '基于知识图谱的竞赛推荐系统',
+  '评审中演示届',
+  '校园无障碍地图平台',
 ]) {
   assert(defenseDemoSeed.includes(token), `defense demo seed is missing ${token}`)
 }
