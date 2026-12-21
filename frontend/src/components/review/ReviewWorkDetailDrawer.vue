@@ -1,4 +1,16 @@
 <script setup lang="ts">
+/**
+ * 管理员评审工作台的共享作品详情/分配/进度抽屉，一个作品从查看到分配再到取消都在这里完成。
+ *
+ * 【任务口径】effectiveTasks 排除 CANCELLED，cancelledTasks 单独展示历史；firstAssignment 判断是否
+ * 首次分配：首次 minSelect=2、maxSelect=3，补分配 minSelect=1、maxSelect=1 且后端要求有效总数不超 3。
+ * selectionReady/hasUnsavedSelection 控制确认按钮与关闭提醒；releasedResults 只按后端返回的
+ * released 标志展示平均分/评分，前端不自行用取消评委补 0 计算。
+ *
+ * 【异步与安全】available 是服务端按冲突回避/授权筛过的候选；keyword 查询用请求序号防旧响应覆盖新结果。
+ * 分配与取消各自使用独立幂等键，成功后才换新键；提交中 submitting/cancelSubmitting 防重复点击。
+ * version 随取消提交给后端做乐观锁；冲突提示刷新。所有按钮可用性只是体验，服务端会再次鉴权校验。
+ */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -64,6 +76,7 @@ const cancelSubmitting = ref(false)
 const cancelError = ref('')
 const cancelKey = ref(createReviewIdempotencyKey())
 
+// 口径与后端 progressVO 对齐：有效任务不包含 CANCELLED；取消记录单独留存，不混入候选计数。
 const effectiveTasks = computed(() => (
   props.work?.summary.assignments.filter((item) => item.status !== 'CANCELLED') ?? []
 ))
@@ -74,6 +87,7 @@ const firstAssignment = computed(() => (props.work?.summary.effective ?? 0) === 
 const increaseMode = computed(() => (
   props.work?.state === 'COMPLETED' && props.work.summary.effective === 2
 ))
+// 首次最多 3 人、之后每次只能补 1 人；具体是否允许提交还要看窗口/冲突与后端规则。
 const maxSelect = computed(() => (firstAssignment.value ? 3 : 1))
 const minSelect = computed(() => (firstAssignment.value ? 2 : 1))
 const selectedIds = computed(() => new Set(selected.value.map((item) => item.reviewer_id)))
@@ -210,6 +224,7 @@ function stopAssigning(): void {
   submitError.value = ''
 }
 
+/** 按关键字向服务端查询当前作品可用评委；只展示后端筛过的可授权且无冲突候选人。 */
 async function loadCandidates(): Promise<void> {
   if (!props.work || !assigning.value) return
   const sequence = ++requestSequence

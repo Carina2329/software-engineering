@@ -1,4 +1,20 @@
 <script setup lang="ts">
+/**
+ * 届次统一编辑工作区（罗同学参与的作品与评审管理入口）。
+ *
+ * 【页面是什么】一个届次的“基本设置、赛道、作品材料、评分维度、赛程节点”不拆成多个孤岛页面，
+ * 而是在同一个工作区里用查询参数 tab 切换。这样选中哪个届次、当前在哪一页签都能写进 URL，
+ * 刷新/复制链接可恢复，返回列表也不会丢上下文。
+ *
+ * 【未保存保护】基础信息表单、材料面板、评分维度面板各自维护 dirty 状态。基础表单用
+ * baseSavedSnapshot 与服务端最近一次结果比较；子面板通过 activePanelDirty/activePanelSaving
+ * 把状态上报。workspaceDirty 是二者并集：要么基础表单脏，要么当前子面板脏。切换页签、切届次、
+ * 浏览器后退/关闭标签前统一询问；保存进行中不能被误判成“无修改”而放行。
+ *
+ * 【权限边界】canCreate/canUpdate/canPublish 等只决定按钮是否可见可点，是体验层控制；
+ * 后端仍会用 @PreAuthorize、数据范围和状态时间重新鉴权，前端隐藏不等于安全。
+ * 页签内容以独立面板组件复用，材料与评分维度不是独立路由页面。
+ */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -131,6 +147,7 @@ const activePanelSaving = ref(false)
 const schoolQuotas = ref<SchoolQuotaItem[]>([])
 const schoolQuotaEditorRef = ref<{ validate: () => boolean }>()
 const idempotencyKey = ref('')
+// URL 是页签状态的单一来源：先解析 query.tab，再按权限/是否选中届次决定实际可显示的页签。
 const workspaceTab = computed<'basic' | 'tracks' | 'materials' | 'rubrics' | 'milestones'>(() => {
   const value = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
   return value === 'tracks'
@@ -184,6 +201,7 @@ const basicDirty = computed(() =>
   && baseSavedSnapshot.value !== ''
   && baseSavedSnapshot.value !== serializeBasicState(),
 )
+// 工作区整体是否有未保存内容：基础表单或当前已挂载的子面板任一为脏都必须拦截离开。
 const workspaceDirty = computed(() => basicDirty.value || activePanelDirty.value)
 
 const availableOwners = computed(() => {

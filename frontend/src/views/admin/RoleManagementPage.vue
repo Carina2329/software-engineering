@@ -1,4 +1,16 @@
 <script setup lang="ts">
+/**
+ * 基础角色与菜单权限管理页（EP-007 的管理端界面）。
+ *
+ * 【三块职责】创建角色（编码/名称/默认数据范围）、编辑角色（名称/数据范围/version）、
+ * 打开权限树给角色勾选资源并保存授权。权限树可能包含目录、菜单、按钮、API；勾选后的 ID 列表
+ * 统一交给后端，由后端校验资源存在性并替换角色权限集合。
+ *
+ * 【并发与幂等】createKey/editKey/authorizeKey 每个对话框各自保存一次逻辑操作的幂等键，成功后才换新；
+ * 编辑携带 version 乐观锁，权限树打开时先取角色最新权限再回填 selectedMenuIds，保存中也防止重复点击。
+ * 注意：本页管理的是基础 RBAC；按学校/省份/赛事范围的角色分配在 ScopeAssignmentDrawer/组织管理入口。
+ * 角色数据范围/权限变化成功后，后端会撤销该角色用户的旧会话，旧页面令牌不会继续带旧权限。
+ */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -23,6 +35,7 @@ interface PermissionTreeInstance {
 }
 
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+// 以下 computed 只控制动作是否展示/可用；后端仍逐接口校验功能权限，并在授权/改范围后撤销受影响会话。
 const canCreate = computed(() => hasPermission('system:role:create'))
 const canUpdate = computed(() => hasPermission('system:role:update'))
 /** 只读查看授权依赖 system:role:list，保存授权依赖 system:role:authorize */
@@ -33,6 +46,7 @@ const loading = ref(false)
 const loaded = ref(false)
 const loadError = ref('')
 const roles = ref<Role[]>([])
+// 首次加载才显示整页骨架，刷新时保留已有角色表。
 const initialLoading = computed(() => loading.value && !loaded.value)
 
 const createVisible = ref(false)

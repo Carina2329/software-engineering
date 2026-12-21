@@ -1,4 +1,15 @@
 <script setup lang="ts">
+/**
+ * 范围角色授权抽屉：在同一抽屉中切换“新建授权/调整授权”两个页签，由组织管理页打开。
+ *
+ * 【两种操作】新建：选择目标用户、可授予角色、范围类型与范围 ID，以及生效/失效时间；
+ * 调整：选择已有范围授权，修改范围、启用状态或截止时间，并提交当前 version 做乐观锁。
+ * 角色选项和范围选项由 props/权限与已有数据驱动，不提供全局 ADMIN 选项——服务端也永久拒绝。
+ *
+ * 【边界与反馈】createScopeOptions 根据所选范围类型给出可选组织/省份/赛事；具体可用性由服务端
+ * 校验目标用户、角色兼容、已归档赛事/停用组织和管理者委托范围。busy 阻止两个表单并发提交；
+ * 抽屉打开前记录触发元素，关闭/Esc 时归还焦点；未保存内容与异步错误由各自表单状态呈现。
+ */
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -59,6 +70,7 @@ const updateForm = reactive({
   scope_id: '',
 })
 
+// 当前选中角色用于联动范围选项与提交载荷；最终角色合法性/委托权由后端决定。
 const selectedRole = computed(
   () => SCOPE_ROLE_OPTIONS.find((role) => role.value === createForm.role_code)
     ?? SCOPE_ROLE_OPTIONS[0],
@@ -88,6 +100,7 @@ const visible = computed({
   set: (value: boolean) => emit('update:modelValue', value),
 })
 
+// 新建与调整共用后端资源，任一请求进行时禁用提交，避免重复点击产生两条变更。
 const busy = computed(() => createLoading.value || updateLoading.value)
 
 const resetForms = (): void => {
@@ -127,6 +140,7 @@ watch(
   },
 )
 
+/** Esc 关闭抽屉的统一键盘出口；处理焦点归还，避免键盘用户停留在已隐藏的控件上。 */
 function handleDrawerEscape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || busy.value) return
   event.preventDefault()

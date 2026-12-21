@@ -1,4 +1,18 @@
 <script setup lang="ts">
+/**
+ * 动态作品材料配置面板（嵌在届次编辑工作区的“作品材料”页签）。
+ *
+ * 【做什么】展示某届次当前材料清单，支持新增、编辑、删除后“整体保存”。每一行只是本地草稿；
+ * 点保存才把排序后的完整 materials 数组交给 EP-109～EP-111 的后端整体对账接口。
+ *
+ * 【状态口径】serverConfig 是服务器最近确认的版本/冻结时间；savedSnapshot 保存最近一次
+ * 成功加载或保存后的规范化 JSON，dirty 用当前排序结果与它比较，所以仅打开抽屉又原样关闭不会变脏。
+ * material_frozen_at 非空表示已有学生草稿，frozen=true、readOnly=true：即使有更新按钮权限也不可再改。
+ *
+ * 【并发与幂等】保存带 materialVersion 乐观锁；冲突时 conflict=true，提示刷新而不是覆盖他人修改。
+ * materialSaveKey 是本次逻辑保存的幂等键，只有成功后才换新键，网络重试不会被当成第二次保存。
+ * 抽屉有独立校验与 dirty 保护，删除前也会确认；这些是前端防误操作，服务端仍会再次校验。
+ */
 defineOptions({ name: 'EditionMaterialsPanel' })
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -56,6 +70,7 @@ const drawerDirty = ref(false)
 let drawerTrigger: HTMLElement | null = null
 
 const canUpdate = computed(() => props.canUpdate)
+// 冻结是业务硬边界：管理员仍能查看，但新增/编辑/删除/保存全部禁用。
 const frozen = computed(() => Boolean(serverConfig.value?.material_frozen_at))
 const readOnly = computed(() => !canUpdate.value || frozen.value)
 const sortedMaterials = computed(() =>
@@ -71,6 +86,7 @@ const usedSorts = computed(() => materials.value
     || !editingMaterial.value.id
     || item.id !== editingMaterial.value.id)
   .map((item) => item.sort_no))
+// 以稳定序列化结果比较，而不是比较对象引用：字段值没变就不算修改。
 const dirty = computed(() => serializeMaterials(sortedMaterials.value) !== savedSnapshot.value)
 const hasUnsavedChanges = computed(() =>
   dirty.value || (drawerVisible.value && drawerDirty.value))
@@ -89,6 +105,7 @@ watch(
   { immediate: true },
 )
 
+/** 首次/重试加载：分别记录加载中、加载成功、403 无权、普通错误，成功后建立比较基线。 */
 async function loadPage(): Promise<void> {
   if (!props.editionId) {
     loadError.value = '未找到要编辑的届次，请返回届次列表后重新进入。'
@@ -206,6 +223,10 @@ function discardChanges(): void {
   conflict.value = false
 }
 
+/**
+ * 整体保存当前完整清单：先消掉抽屉未提交编辑并校验，再提交排序后的材料；
+ * 成功用服务端结果重置基线并生成新幂等键；版本/冻结冲突转 conflict 态，其他错误保留草稿供重试。
+ */
 async function saveMaterials(): Promise<void> {
   if (!serverConfig.value || readOnly.value || saving.value || !dirty.value) return
   saving.value = true

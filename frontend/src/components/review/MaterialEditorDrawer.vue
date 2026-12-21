@@ -1,4 +1,14 @@
 <script setup lang="ts">
+/**
+ * 动态作品材料行的新增/编辑抽屉，只编辑本地草稿，点“应用”后把值 emit 给 EditionMaterialsPanel。
+ *
+ * 【表单】FILE 类型只展示扩展名与大小上限；URL 类型只展示最大长度；切换类型时保留的无关字段由
+ * empty/materialToForm/apply 规范化，避免把两套限制混在一行。selectedExtensions 是扩展名多选模型。
+ *
+ * 【校验】validate 对名称、排序、扩展名、文件大小/链接长度逐项生成字段错误；未通过不 emit、不关闭。
+ * 【离开保护】savedSnapshot 记录打开时的表单 JSON，dirty 表示用户是否真的改过。requestClose 在脏时
+ * 二次确认；父级 beforeClose 再统一处理抽屉动画/上报 dirty。这里只负责表单体验，最终合法性仍由后端。
+ */
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type {
@@ -70,6 +80,7 @@ const selectedExtensions = computed<string[]>({
   },
 })
 
+// 通过稳定序列化比较判断是否有未应用修改，防止误关丢失输入。
 const dirty = computed(() => serialize(form.value) !== savedSnapshot.value)
 const title = computed(() => props.mode === 'create' ? '新增作品材料' : '编辑作品材料')
 
@@ -101,6 +112,7 @@ watch(
   },
 )
 
+/** 关闭前检查 dirty；有未应用修改先请用户确认，确认后才通过父级关闭流程。 */
 async function requestClose(): Promise<void> {
   if (!dirty.value) {
     emit('update:modelValue', false)
@@ -138,6 +150,7 @@ function beforeClose(done: () => void): void {
   ).then(done).catch(() => undefined)
 }
 
+/** 校验名称/排序/扩展名/大小或长度，返回布尔值并把具体错误写入 errors；只做前端快速反馈。 */
 function validate(): boolean {
   const nextErrors = { name: '', sort: '', extensions: '', size: '', length: '' }
   const name = form.value.material_name.trim()
@@ -178,6 +191,7 @@ function validate(): boolean {
   return Object.values(nextErrors).every((value) => !value)
 }
 
+/** 校验通过后规范化扩展名和类型专属字段，emit 一份新 material；不直接修改父数组。 */
 function apply(): void {
   if (!validate()) return
   const type = form.value.material_type

@@ -1,4 +1,12 @@
 <script setup lang="ts">
+/**
+ * 动态作品材料快照的公共展示组件：教师只读页、管理端详情等复用同一套渲染。
+ *
+ * 它只接收冻结的 material 快照（名称、类型、模式、可见性、排序、URL 值、文件元数据），不读取当前
+ * edition 模板，因此历史作品不会因为管理员后来改模板而变样，也不会回退旧的固定材料字段。
+ * FILE 项渲染文件列表并请父级处理鉴权下载；URL 项经 externalUrl 白名单校验后才生成可点击外链；
+ * 空/非法值不生成危险 href。纯展示组件，不直接调用后端、不改变数据。
+ */
 import type { SubmittedWorkMaterial } from '../../types/work'
 import StatusTag from '../common/StatusTag.vue'
 import {
@@ -19,6 +27,7 @@ const emit = defineEmits<{
   download: [fileId: string, fileName: string]
 }>()
 
+/** 只允许能解析为 http/https 的外链；javascript/data 等协议返回 null，模板便不会渲染成可点击链接。 */
 function externalUrl(value: string | null): string | null {
   if (!value) return null
   try {
@@ -31,6 +40,7 @@ function externalUrl(value: string | null): string | null {
   }
 }
 
+/** 把字节数格式化为 KB/MB/GB 可读文本，仅用于展示，真实大小校验在后端完成。 */
 function formatSize(size: number): string {
   if (size >= 1024 * 1024 * 1024) return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`
   if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`

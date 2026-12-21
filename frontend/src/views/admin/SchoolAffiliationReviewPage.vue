@@ -1,4 +1,15 @@
 <script setup lang="ts">
+/**
+ * 学校归属审核页：列出待审核/已确认/已驳回的用户申请，并由管理员通过或驳回。
+ *
+ * 【权限与范围】canReview 控制审核动作是否可用；isPlatformAdmin 影响界面上的筛选/说明。
+ * 页面展示的 items 已由后端按管理员数据范围过滤：学校管理员只看到本校申请，平台管理员看全部。
+ * 前端传入筛选条件不会扩大这个范围，后端指定别校会直接拒绝。
+ *
+ * 【审核表单】打开 reviewTarget 后填写 decision 和 reason；REJECT 必填原因，APPROVE 可选。
+ * reviewFormRef 做必填校验，提交携带目标用户 version 做乐观锁；成功后清空表单、关闭弹窗并刷新列表；
+ * 若学校在审核时已停用/省份失效，APPROVE 会被后端拒绝，管理员可以 REJECT 清理该待审申请。
+ */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -27,6 +38,7 @@ import type {
 
 const auth = useAuthStore()
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+// 菜单权限只决定按钮显示；后端审核接口另有 @PreAuthorize + 学校数据范围 + PENDING/version 校验。
 const canReview = computed(() => hasPermission('school:affiliation:review'))
 const isPlatformAdmin = computed(
   () => auth.hasRole('ADMIN') && hasPermission('school:affiliation:list'),
@@ -42,6 +54,7 @@ const schools = ref<SchoolItem[]>([])
 const total = ref(0)
 const page = ref(1)
 const size = ref(20)
+// 首次真实加载显示骨架，后续翻页/筛选使用已有列表 + loading 状态，避免布局跳动。
 const initialLoading = computed(() => loading.value && !loaded.value)
 const reviewVisible = ref(false)
 const reviewTarget = ref<SchoolAffiliationItem | null>(null)

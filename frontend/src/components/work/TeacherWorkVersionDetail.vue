@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 教师/管理员侧的作品版本只读详情通用组件：接收一个 WorkSubmissionDetail，只负责展示，不发保存请求。
+ *
+ * visibleMaterials 再次按 visibility_snapshot === 'BLIND_REVIEW' 过滤，形成“即使调用方误传全量详情，
+ * 教师组件也不会渲染 ADMIN_ONLY 材料”的防线；真正的数据裁剪仍以后端为准。
+ * 时间统一做本地化格式；下载按钮只把 fileId/显示名交给父组件，由父组件走统一鉴权下载。
+ */
 import { computed } from 'vue'
 import type { WorkSubmissionDetail } from '../../types/work'
 import {
@@ -17,6 +24,7 @@ const emit = defineEmits<{
   download: [fileId: string, fileName: string]
 }>()
 
+// 纵深防御：组件层只接收盲评可见快照，不展示仅管理员可见的材料。
 const visibleMaterials = computed(() => (
   [...(props.detail.materials ?? [])]
     .filter((material) => (
@@ -26,6 +34,7 @@ const visibleMaterials = computed(() => (
     .sort((left, right) => left.sort_no - right.sort_no)
 ))
 
+/** 把后端 ISO 时间转成用户可读的本地时间，空值显示占位符而不是 Invalid Date。 */
 function formatTime(value: string | null | undefined): string {
   if (!value) return '未记录'
   const date = new Date(value)

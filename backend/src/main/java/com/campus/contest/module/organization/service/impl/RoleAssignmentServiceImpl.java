@@ -47,10 +47,32 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * 范围角色授权服务（EP-090/EP-091）：把“某用户在某范围内拥有某角色”安全地授予、调整或停用。
+ *
+ * <p><b>为什么不能只改 sys_user_role：</b>管理员角色一旦授错，可能看到其它学校/省份的数据，
+ * 因此本服务写入前连续过四关：</p>
+ * <ol>
+ *   <li><b>角色白名单：</b>永不通过本接口授予全局 ADMIN；只开放五种范围角色，且角色必须与范围匹配
+ *       （学校管理员→学校组织、省级管理员→省份、国家级管理员→国家级主办方、赛事经理/评委→具体范围）；</li>
+ *   <li><b>目标真实有效：</b>目标用户存在且启用；组织/省份/赛事存在并可用；新授权不能落到
+ *       已归档赛事或已停用主办组织；</li>
+ *   <li><b>防同级/越级委托：</b>只有 GLOBAL ADMIN 可任意授受范围管理员；其他管理者只能向下委托
+ *       EVENT_MANAGER 或 REVIEWER，且目标必须被自己的有效范围覆盖；</li>
+ *   <li><b>可撤销旧范围：</b>停用既有授权时不再要求目标仍“可用于新授权”，组织后来停用、赛事后来归档
+ *       或主办方停用都不妨碍把旧授权关掉，避免权限无法回收。</li>
+ * </ol>
+ *
+ * <p><b>一致性与即时生效：</b>授权写入、before/after 审计在同一个数据库事务；version 做真实乐观锁，
+ * 数据库唯一键防重复授权。事务提交后才调用 {@link RbacSideEffectService} 撤销目标用户全部旧会话，
+ * 让旧 JWT 中的权限快照立即失效；撤销失败会返回 503，不能向调用方报告“完全成功”。
+ * 幂等键及请求指纹保留 24 小时，防重复提交重复写授权。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class RoleAssignmentServiceImpl implements RoleAssignmentService {
 
+    /** 角色编码常量；ADMIN 只作为判断全局管理者的依据，绝不由本服务授予。 */
     private static final String ROLE_ADMIN = "ADMIN";
     private static final String ROLE_SCHOOL_ADMIN = "SCHOOL_ADMIN";
     private static final String ROLE_PROVINCE_ADMIN = "PROVINCE_ADMIN";
@@ -58,21 +80,26 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
     private static final String ROLE_EVENT_MANAGER = "EVENT_MANAGER";
     private static final String ROLE_REVIEWER = "REVIEWER";
 
+    /** 组织类型与省份字典编码。 */
     private static final String ORG_SCHOOL = "SCHOOL";
     private static final String ORG_NATIONAL = "NATIONAL_ORGANIZER";
     private static final String PROVINCE_DICTIONARY = "CN_PROVINCE";
 
+    /** 常见状态值：用户启用、授权启用/停用、逻辑未删、组织启用、赛事已归档。 */
     private static final int USER_ACTIVE = 1;
     private static final int GRANT_ACTIVE = 1;
     private static final int GRANT_INACTIVE = 0;
     private static final int NOT_DELETED = 0;
     private static final int ORGANIZATION_ACTIVE = 1;
     private static final int EVENT_ARCHIVED = 5;
+    /** 幂等成功结果保留 24 小时。 */
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
 
+    /** 审计动作名。 */
     private static final String OP_CREATE = "ROLE_ASSIGNMENT_CREATE";
     private static final String OP_UPDATE = "ROLE_ASSIGNMENT_UPDATE";
 
+    /** 本接口支持授予的范围角色（不包含 ADMIN）。 */
     private static final Set<String> SUPPORTED_ROLES = Set.of(
             ROLE_SCHOOL_ADMIN,
             ROLE_PROVINCE_ADMIN,
@@ -80,25 +107,44 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
             ROLE_EVENT_MANAGER,
             ROLE_REVIEWER
     );
+    /** 非全局管理者可向下委托的角色只有赛事经理和评委。 */
     private static final Set<String> DELEGABLE_ROLES = Set.of(
             ROLE_EVENT_MANAGER,
             ROLE_REVIEWER
     );
 
+    /** 授权表 Mapper；负责查重、插入、带版本更新。 */
     private final RoleAssignmentMapper roleAssignmentMapper;
+    /** 按 role_code 查角色主档取得 role_id。 */
     private final SysRoleMapper roleMapper;
+    /** 目标用户是否存在/启用。 */
     private final SysUserMapper userMapper;
+    /** 范围类型 ORGANIZATION 时查目标组织及其类型/状态。 */
     private final OrganizationMapper organizationMapper;
+    /** 范围类型 EVENT 时查赛事及主办组织/省份。 */
     private final ContestEditionScopeMapper contestEditionMapper;
+    /** 省份有效性走 CN_PROVINCE 字典快照。 */
     private final DictionaryQueryService dictionaryQueryService;
+    /** 操作人有效授权集合，用于判断管理范围覆盖关系。 */
     private final OrganizationScopeService organizationScopeService;
+    /** 幂等执行器。 */
     private final IdempotencyService idempotencyService;
+    /** 系统审计服务，与业务写同事务。 */
     private final AuditLogService auditLogService;
+    /** 统一 RBAC 副作用：提交后撤销目标用户旧会话。 */
     private final RbacSideEffectService sideEffectService;
+    /** 当前操作人 ID。 */
     private final CurrentUserProvider currentUserProvider;
+    /** 编程式事务模板。 */
     private final TransactionTemplate transactionTemplate;
+    /** 审计参数 JSON 序列化。 */
     private final ObjectMapper objectMapper;
 
+    /**
+     * 新建范围角色授权（幂等，必须带 Idempotency-Key）。
+     * 先校验请求结构、ID、范围类型和有效期，再以操作人 + 参数指纹调用幂等服务；
+     * 角色/目标/委托权限/唯一性/落库/审计在事务核心中完成，提交后才撤销目标用户会话。
+     */
     @Override
     public IdVersionVO createAssignment(
             RoleAssignmentCreateRequest request,
@@ -142,6 +188,10 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         );
     }
 
+    /**
+     * 修改已有范围授权的范围、启用状态或截止时间（EP-091）；幂等键可选，version 必填。
+     * 可局部更新，但修改范围时 scope_type 和 scope_id 必须成对提交；不能修改被授权用户和角色本身。
+     */
     @Override
     public IdVersionVO updateAssignment(
             Long assignmentId,
@@ -192,6 +242,11 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         );
     }
 
+    /**
+     * 新建授权事务核心：目标用户启用 → 角色存在且非 ADMIN → 解析并校验新目标可用 →
+     * 校验调用人是否有权在该目标上授该角色 → 查重并插入启用授权（初始 version=0）→ 写 after 审计。
+     * 事务返回 targetUserId 后，外层立即撤销该用户旧会话；撤销失败不会对外报完全成功。
+     */
     private IdVersionVO doCreateAssignment(
             Long targetUserId,
             String roleCode,
@@ -208,6 +263,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
             ScopeTarget target = resolveAssignableTarget(roleCode, scopeType, scopeId);
             authorizeAssignment(operatorId, roleCode, target);
 
+            // 应用层预查给出友好错误；数据库唯一键在并发下兜底，重复都映射为 DUPLICATE_RELATION。
             long duplicates = roleAssignmentMapper.selectCount(
                     Wrappers.<SysUserRoleDO>lambdaQuery()
                             .eq(SysUserRoleDO::getUserId, targetUserId)
@@ -252,6 +308,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         if (mutation == null) {
             throw internalError("范围授权创建事务未返回结果");
         }
+        // 必须等数据库事务提交后再动 Redis；Redis 失败不能回滚已提交数据库，但必须让请求感知失败。
         sideEffectService.revokeSessionsOfUsers(
                 List.of(mutation.targetUserId()),
                 OP_CREATE
@@ -259,6 +316,15 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return mutation.response();
     }
 
+    /**
+     * 修改授权的事务核心，最微妙的是“旧范围可撤销、新范围可授予”两套目标校验。
+     *
+     * <p>先验证旧授权存在且非 GLOBAL/0、version 匹配；对旧目标用 resolveExistingTarget +
+     * authorizeExistingAssignment，即使组织停用/赛事归档也允许识别并停用回收。
+     * 若范围变化或仍要启用，则对新目标用更严格的 resolveAssignableTarget（必须有效可用）并重新
+     * 校验委托权；范围变化还要排除与其它记录重复。最后带 version 条件更新，写 before/after
+     * 审计，提交后撤销目标用户旧会话。</p>
+     */
     private IdVersionVO doUpdateAssignment(
             Long assignmentId,
             RoleAssignmentUpdateRequest request,
@@ -295,10 +361,12 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
             String roleCode = normalizeRoleCode(role.getRoleCode());
             requireSupportedRoleCode(roleCode);
 
+            // 回收检查：即使目标组织/赛事后来失效，也允许识别旧授权并把它停用。
             ScopeTarget oldTarget = resolveExistingTarget(roleCode, oldScopeType, oldScopeId);
             authorizeExistingAssignment(operatorId, roleCode, oldTarget);
             boolean scopeChanged = !oldScopeType.equals(newScopeType)
                     || !oldScopeId.equals(newScopeId);
+            // 只有“换范围”或“仍启用”才要求新目标当前有效；单纯停用旧范围不要求。
             boolean requiresAssignableTarget = scopeChanged || newActive;
             ScopeTarget newTarget = requiresAssignableTarget
                     ? resolveAssignableTarget(roleCode, newScopeType, newScopeId)
@@ -362,6 +430,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         if (mutation == null) {
             throw internalError("范围授权修改事务未返回结果");
         }
+        // 范围/启用状态/有效期变化后，旧令牌里的权限快照可能仍带旧权限，提交后统一撤销。
         sideEffectService.revokeSessionsOfUsers(
                 List.of(mutation.targetUserId()),
                 OP_UPDATE
@@ -369,6 +438,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return mutation.response();
     }
 
+    /** 新授权委托权检查：读取操作人当前有效授权并交给统一的覆盖算法判断。 */
     private void authorizeAssignment(
             Long operatorId,
             String roleCode,
@@ -378,6 +448,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         authorizeAgainstGrants(roleCode, target, grants);
     }
 
+    /** 既有授权回收权检查：即使目标组织等已停用，也加载操作人对既有目标的管理授权。 */
     private void authorizeExistingAssignment(
             Long operatorId,
             String roleCode,
@@ -388,6 +459,11 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         authorizeAgainstGrants(roleCode, target, grants);
     }
 
+    /**
+     * 范围委托的核心授权算法：有 GLOBAL ADMIN → 放行；否则只可委托 EVENT_MANAGER/REVIEWER，
+     * 且操作人至少有一项有效授权覆盖目标（同组织且组织类型匹配 / 同省份且为省管理员 /
+     * 同赛事主办组织或赛事所在省份）。学校管理员不能授省级/国家级管理员，也不能造出 ADMIN。
+     */
     private void authorizeAgainstGrants(
             String roleCode,
             ScopeTarget target,
@@ -410,6 +486,11 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         }
     }
 
+    /**
+     * 判断单条操作人授权是否覆盖目标：组织范围要求 scopeId 相同且管理员类型与目标组织类型匹配；
+     * 省份范围只认 PROVINCE_ADMIN 同省；赛事范围可由主办组织对应的管理员或赛事所属省份的
+     * 省级管理员管理。GLOBAL 已在调用方单独放行，不在这里匹配。
+     */
     private boolean managerGrantCoversTarget(EffectiveGrant grant, ScopeTarget target) {
         String roleCode = normalizeNullableCode(grant.roleCode());
         if (roleCode == null || grant.scopeType() == null || grant.scopeId() == null) {
@@ -446,6 +527,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return false;
     }
 
+    /** 组织范围的管理角色必须与组织类型配对：SCHOOL_ADMIN↔SCHOOL，NATIONAL_ADMIN↔NATIONAL_ORGANIZER。 */
     private boolean managesOrganizationType(String roleCode, OrganizationDO organization) {
         if (organization == null) {
             return false;
@@ -455,6 +537,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
                 || (ROLE_NATIONAL_ADMIN.equals(roleCode) && ORG_NATIONAL.equals(orgType));
     }
 
+    /** 取赛事所属省份：优先赛事自身 province_code，缺失时回退主办组织省份；非数字返回 null。 */
     private Long eventProvince(ScopeTarget target) {
         ContestEditionScopeDO event = target.event();
         if (event != null && StringUtils.hasText(event.getProvinceCode())) {
@@ -464,11 +547,17 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return owner == null ? null : parseLongOrNull(owner.getProvinceCode());
     }
 
+    /**
+     * 解析“可以新授予/重新启用”的目标，校验比回收严格：禁止 GLOBAL；ORGANIZATION 必须是启用组织；
+     * PROVINCE 必须是启用省份字典值；EVENT 必须存在、未归档（status != 5）且主办组织存在并启用；
+     * 随后校验角色与范围类型兼容。
+     */
     private ScopeTarget resolveAssignableTarget(
             String roleCode,
             ScopeType scopeType,
             Long scopeId
     ) {
+        // 全局管理员只能通过受控基础 RBAC 流程分配，范围授权接口永远拒绝 GLOBAL。
         if (scopeType == ScopeType.GLOBAL) {
             throw dataForbidden("EP-090/EP-091 不能授予全局范围");
         }
@@ -502,6 +591,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         if (event == null) {
             throw notFound("目标赛事不存在");
         }
+        // 新授权/重新启用不允许指向已归档赛事；仅停用旧授权时走较宽松的 resolveExistingTarget。
         if (Objects.equals(EVENT_ARCHIVED, event.getStatus())) {
             throw stateConflict("已归档赛事不能新增或重新启用授权");
         }
@@ -563,6 +653,11 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return new ScopeTarget(scopeType, scopeId, null, event, owner);
     }
 
+    /**
+     * 角色 ↔ 范围类型兼容矩阵：SCHOOL_ADMIN 仅 ORGANIZATION 且组织类型 SCHOOL；
+     * PROVINCE_ADMIN 仅 PROVINCE；NATIONAL_ADMIN 仅 NATIONAL_ORGANIZER 组织；
+     * EVENT_MANAGER/REVIEWER 可绑定合法范围，其中 EVENT 必须带赛事实体。其它角色拒绝。
+     */
     private void requireRoleScopeCompatibility(
             String roleCode,
             ScopeType scopeType,
@@ -609,12 +704,17 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return role;
     }
 
+    /** 永不授予全局 ADMIN；不在五种已开放范围角色内的编码也直接 DATA_FORBIDDEN。 */
     private void requireSupportedRoleCode(String roleCode) {
         if (ROLE_ADMIN.equals(roleCode) || !SUPPORTED_ROLES.contains(roleCode)) {
             throw dataForbidden("不能授予全局 ADMIN 或未开放的范围角色");
         }
     }
 
+    /**
+     * 读取本接口维护的范围授权行；不存在 404。GLOBAL 或 scopeId=0 的基础角色属于另一套
+     * 用户角色管理（EP-007），这里拒绝修改，避免绕过基础 RBAC 的审计与会话撤销规则。
+     */
     private SysUserRoleDO requireScopedAssignment(Long assignmentId) {
         SysUserRoleDO assignment = roleAssignmentMapper.selectById(assignmentId);
         if (assignment == null) {
@@ -629,6 +729,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return assignment;
     }
 
+    /** 目标用户必须存在；新授予或保持启用时还须 status=1，单纯停用失效用户授权可放宽。 */
     private SysUserDO requireUser(Long userId, boolean requireActive) {
         SysUserDO user = userMapper.selectById(userId);
         if (user == null
@@ -638,6 +739,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         return user;
     }
 
+    /** 新授权的 valid_to 若填写必须晚于当前时间，且 valid_to 必须严格晚于 valid_from。 */
     private void validateCreateTimes(LocalDateTime validFrom, LocalDateTime validTo) {
         LocalDateTime now = LocalDateTime.now();
         if (validTo != null && !validTo.isAfter(now)) {
@@ -648,6 +750,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         }
     }
 
+    /** 修改后仍启用时 valid_to 必须未过期；任何时候 valid_to 都必须晚于 valid_from。 */
     private void validateUpdateTime(
             LocalDateTime validFrom,
             LocalDateTime validTo,
@@ -664,6 +767,7 @@ public class RoleAssignmentServiceImpl implements RoleAssignmentService {
         }
     }
 
+    /** 生成审计快照，ID 用字符串、仅记录授权元数据，不包含令牌或敏感信息。 */
     private Map<String, Object> assignmentSnapshot(
             SysUserRoleDO assignment,
             String roleCode

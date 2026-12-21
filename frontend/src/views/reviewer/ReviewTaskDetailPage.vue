@@ -1,4 +1,23 @@
 <script setup lang="ts">
+/**
+ * 评委盲评任务详情与评分页（罗同学负责的评委核心交互）。
+ *
+ * 【盲评最小披露】detail 来自后端 BlindSubmission，只包含作品内容、BLIND_REVIEW 材料和匿名附件元数据；
+ * 页面不展示作者、学校、成员、教师或原始文件名。下载走统一鉴权接口并用后端给出的匿名名；
+ * URL 材料只接受安全 http/https 外链，避免把用户输入直接当可执行链接。
+ *
+ * 【表单模型】每个评分维度在 scoreEntries 里保存输入框文本、维度评论和触摸状态；字符串模型允许
+ * 用户输入中间态（空、单个小数点），提交前才用 parseScore/isValidScore 校验 0.00～100.00 两位小数。
+ * savedSnapshot 是最近一次服务端确认的整表序列化，dirty 通过与它比较判断是否有未保存内容。
+ *
+ * 【按钮状态机】writable 需要评分权限、任务未提交、后端 can_score/时间窗且当前不在提交中；
+ * canSave 还要求 dirty 且所有已填分数合法；canConfirm 要求全部有效维度都有合法分数，并且要么没有
+ * 未保存修改，要么先保存成功。只读/截止/已提交时输入禁用但仍能查看。阶段文案由本地时钟倒计时，
+ * 最终写入是否成功始终由后端评分窗口决定。
+ *
+ * 【防重复与冲突】saveKey/submitKey 分别标识一次保存/提交逻辑操作，成功才换新键；保存与确认串行存在
+ * saving/submitting 锁。409 冲突置 conflict 并引导加载最新版本；离开路由/关闭页签前用 dirty 提醒。
+ */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   onBeforeRouteLeave,
@@ -123,6 +142,7 @@ const materials = computed<BlindReviewMaterial[]>(() => (
       files: [...material.files].sort((left, right) => left.sort_no - right.sort_no),
     }))
 ))
+// 可写必须同时满足：有权限、任务本人且未提交、后端返回在评分窗内、当前没有保存/提交进行中。
 const writable = computed(() => (
   Boolean(detail.value)
   && !unavailable.value
@@ -132,6 +152,7 @@ const writable = computed(() => (
   && detail.value?.can_score === true
   && withinScoringWindow.value
 ))
+// 比较规范化后的本地整表与最后一次服务端快照；分数文本、维度评论、总评任一变化都算脏。
 const dirty = computed(() => (
   Boolean(detail.value)
   && serializeLocalForm() !== savedSnapshot.value
@@ -152,6 +173,7 @@ const hasAnyLocalContent = computed(() => (
     return Boolean(entry?.score.trim() || entry?.comment.trim())
   }) || Boolean(overallComment.value.trim())
 ))
+// 保存草稿：可写 + 已修改 + 所有已填值合法（允许空维度，空即不保存该项）。
 const canSave = computed(() => (
   writable.value
   && dirty.value
@@ -159,6 +181,7 @@ const canSave = computed(() => (
   && !saving.value
   && !submitting.value
 ))
+// 确认提交：可写 + 每个有效维度都已有合法分数 + 没有未保存的本地差异（需先保存）。
 const canConfirm = computed(() => (
   writable.value
   && !dirty.value
@@ -295,6 +318,7 @@ function handleBeforeUnload(event: BeforeUnloadEvent): void {
   event.returnValue = ''
 }
 
+/** 拉取当前 assignmentId 的盲评详情；处理加载失败/不可用，并用服务端结果重置整张评分表。 */
 async function loadDetail(): Promise<void> {
   if (!assignmentId.value) return
   const sequence = ++requestSequence
@@ -325,6 +349,7 @@ async function loadDetail(): Promise<void> {
   }
 }
 
+/** 把服务端 detail 同步到表单与 savedSnapshot；服务端分数是唯一基线，不能被旧本地草稿覆盖。 */
 function applyServerDetail(data: BlindSubmissionDetail): void {
   detail.value = data
   const scoreByRubric = new Map(data.scores.map((item) => [item.rubric_id, item]))
@@ -420,6 +445,7 @@ function inputHasValidScore(rubricId: string): boolean {
   return isValidScore(scoreEntries[rubricId]?.score)
 }
 
+/** 只把当前已填写的合法分数组装为后端 scores[]，每个维度带 rubric_id/score/comment。 */
 function buildScorePayload() {
   const scores = dimensions.value.flatMap((dimension) => {
     const entry = scoreEntries[dimension.id]
@@ -438,6 +464,10 @@ function buildScorePayload() {
   }
 }
 
+/**
+ * 保存整张评分草稿：防重入 → 校验输入 → 携带任务 version 和幂等键提交 → 用返回总分/版本更新基线。
+ * 成功后换新幂等键并清 dirty；冲突、只读/取消、网络错误分类提示，不清空用户输入。
+ */
 async function handleSave(): Promise<void> {
   if (!detail.value || saving.value || submitting.value) return
   if (!writable.value) {
@@ -510,6 +540,11 @@ async function clearScores(): Promise<void> {
   ElMessage.info('已清空当前填写内容，请点击“保存进度”保存清空结果')
 }
 
+/**
+ * 确认提交评审：要求当前没有未保存修改且所有维度分数合法，再由用户二次确认不可逆提交；
+ * 若有脏数据会提示“请先保存”，不会自动保存。成功后更新为 SUBMITTED 只读态并提示，
+ * 冲突/截止/任务不可用则保留页面并给出重载入口。
+ */
 async function handleConfirm(): Promise<void> {
   if (!detail.value || submitting.value || saving.value) return
   if (!writable.value) {
@@ -620,6 +655,7 @@ async function reloadLatest(): Promise<void> {
   await loadDetail()
 }
 
+/** 通过鉴权 API 下载附件 Blob，再触发浏览器保存；界面文件名使用盲评匿名名，不拼真实文件名。 */
 async function downloadAnonymousFile(
   material: BlindReviewMaterial,
   file: BlindReviewFile,

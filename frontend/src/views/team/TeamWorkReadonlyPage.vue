@@ -1,4 +1,14 @@
 <script setup lang="ts">
+/**
+ * 队伍作品的教师/管理员只读查看页（路由参数 teamId）。
+ *
+ * 【谁能进】前端 canViewReadonly 只做入口提示：教师或管理端角色可进入；真正的数据裁剪在后端。
+ * 页面先查队伍及所属届次，再只加载正式/撤回的作品版本（hasFormalVersion），草稿永远不会出现在
+ * 这里。教师看的是自己指导队伍，管理员受赛事管理范围限制，越权详情统一表现为不存在。
+ *
+ * 【详情与文件】点击版本打开只读详情，材料来自动态快照且教师只拿 BLIND_REVIEW；
+ * 下载文件通过统一鉴权 API 取 Blob，不在前端推断真实路径。页面只读，所以没有保存/提交按钮。
+ */
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -69,6 +79,7 @@ onMounted(async () => {
   await loadAll()
 })
 
+/** 先取队伍详情，再加载正式版本列表（以及页面所需的届次信息）；错误写入 loadError 供重试。 */
 async function loadAll(): Promise<void> {
   if (!teamId.value || !canViewReadonly.value) return
   loading.value = true
@@ -117,6 +128,7 @@ async function loadTeamVersions(editionId: string): Promise<WorkSubmissionItem[]
   return [...unique.values()].sort((left, right) => right.version_no - left.version_no)
 }
 
+/** 打开某个版本的只读详情；请求期间单独维护 drawer 的 loading/error，失败不清空已显示列表。 */
 async function viewVersion(id: string): Promise<void> {
   const requestSequence = ++detailRequestSequence
   selectedId.value = id
@@ -142,6 +154,7 @@ async function viewVersion(id: string): Promise<void> {
   }
 }
 
+/** 通过共享 request 实例带认证下载文件 Blob，并临时创建 object URL 触发保存，最后释放 URL。 */
 async function downloadFile(fileId: string, fileName: string): Promise<void> {
   if (downloadingFileId.value) return
   downloadingFileId.value = fileId
