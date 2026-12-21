@@ -1,22 +1,38 @@
 ﻿<script setup lang="ts">
+/**
+ * 核心指标卡片（纯展示组件）。
+ *
+ * 展示指标名称、主数值和可选说明，并通过 `tone` 切换数值配色。
+ * 组件不对 `value` 做格式化：父页面在无快照时传入占位符 `—`，有数据时传入数字。
+ */
 withDefaults(
   defineProps<{
+    /** 指标名称，如“有效学校数”。 */
     label: string
+    /** 指标主数值；无数据时由父组件传入占位字符串 `—`。 */
     value: number | string
+    /** 指标说明文案，空字符串时不渲染该行。 */
     hint?: string
+    /** 数值配色主题，默认绿色。 */
     tone?: 'green' | 'gold' | 'blue' | 'red'
   }>(),
   {
+    // 未传 hint 时默认为空字符串，模板据此隐藏说明行。
     hint: '',
+    // 未传 tone 时默认使用绿色数值主题。
     tone: 'green',
   },
 )
 </script>
 
 <template>
+  <!-- 根节点按 tone 拼接配色类名，决定主数值颜色 -->
   <article class="metric-card" :class="`tone-${tone}`">
+    <!-- 指标名称 -->
     <div class="metric-label">{{ label }}</div>
+    <!-- 指标主数值：无数据时由父组件传入占位符 `—` -->
     <div class="metric-value">{{ value }}</div>
+    <!-- hint 为空字符串时隐藏说明行，保持卡片紧凑 -->
     <div v-if="hint" class="metric-hint">{{ hint }}</div>
   </article>
 </template>

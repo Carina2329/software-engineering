@@ -1,28 +1,42 @@
 <script setup lang="ts">
+/**
+ * AI 回答中的平台核验结论卡片。
+ *
+ * 展示报名资格结论（headline）与核验标识：可报名时仅展示结论与说明；
+ * 不可报名时展示阻断原因标签和对应下一步建议。阻断原因与建议均通过编码映射为
+ * 中文文案，未知编码有兜底文案；时间统一按 Asia/Shanghai 展示。
+ */
 import { computed } from 'vue'
 import { blockingReasonLabel, formatAsOf, nextStepLabel } from './aiTypes'
 import type { AiVerdict } from './aiTypes'
 
+/** verdict 为平台核验结论；can_register 决定卡片配色与是否展示阻断信息。 */
 const props = defineProps<{
   verdict: AiVerdict
 }>()
 
+// 阻断原因编码列表；后端未返回时按空数组处理。
 const reasons = computed(() => props.verdict.blocking_reasons || [])
+// 与阻断原因一一对应的下一步建议文案，未知编码回退为通用建议。
 const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)))
 </script>
 
 <template>
+  <!-- 根据核验结论切换允许/阻断样式；aria-live 便于读屏感知结论更新 -->
   <section
     :class="['ai-verdict-card', verdict.can_register ? 'is-allowed' : 'is-blocked']"
     aria-live="polite"
   >
+    <!-- 结论头部：展示平台给出的结论标题与“平台核验”标识 -->
     <div class="ai-verdict-head">
       <strong>{{ verdict.headline }}</strong>
       <span class="ai-verdict-badge">平台核验</span>
     </div>
 
+    <!-- 仅不可报名且存在阻断原因时展示原因标签 -->
     <div v-if="!verdict.can_register && reasons.length" class="ai-verdict-reasons">
       <span>未满足条件：</span>
+      <!-- 每个阻断原因编码渲染为一枚危险色标签，经 blockingReasonLabel 转成中文 -->
       <el-tag
         v-for="reason in reasons"
         :key="reason"
@@ -34,13 +48,16 @@ const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)
       </el-tag>
     </div>
 
+    <!-- 仅不可报名时展示下一步建议列表 -->
     <div v-if="!verdict.can_register && steps.length" class="ai-verdict-next">
       <span class="ai-verdict-next-title">下一步建议</span>
       <ul>
+        <!-- 按阻断原因顺序列出对应的下一步建议文案 -->
         <li v-for="(step, index) in steps" :key="index">{{ step }}</li>
       </ul>
     </div>
 
+    <!-- 免责说明：结论由平台核验生成，标注数据截止时间 -->
     <p class="ai-verdict-note">
       结论由平台核验生成，AI 仅解释原因。信息截至 {{ formatAsOf(verdict.as_of) }}，请以届时页面为准。
     </p>

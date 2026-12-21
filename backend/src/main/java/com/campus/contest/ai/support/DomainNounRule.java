@@ -23,6 +23,7 @@ public final class DomainNounRule {
             "海报", "报名表", "承诺书", "授权书", "简历", "作品说明"
     );
 
+    /** 工具类禁止实例化。 */
     private DomainNounRule() {
     }
 
@@ -32,21 +33,31 @@ public final class DomainNounRule {
      * @return 文本中出现、但事实值里没有的名词；空列表表示通过
      */
     public static List<String> unsupported(String text, String allowedText) {
+        // 用于收集正文中出现但事实值里没有的名词
         List<String> missing = new ArrayList<>();
+        // 正文为空时无需校验，直接返回空列表
         if (text == null || text.isBlank()) {
+            // 正文为空，没有可校验的名词，返回空列表
             return missing;
         }
+        // 允许文本为 null 时按空串处理，避免后续空指针
         String allowed = allowedText == null ? "" : allowedText;
+        // 逐个检查交付物名词清单
         for (String noun : DELIVERABLE_NOUNS) {
+            // 正文里没出现该名词，或事实值里已经包含该名词，都不算无据
             if (!text.contains(noun) || allowed.contains(noun)) {
+                // 正文没提该名词或事实值已包含，跳过检查下一个
                 continue;
             }
             // 「获奖证书」命中的同时「证书」也会命中，只保留更长的那一个。
+            // 检查已收集的名词里是否有一个更长的词包含了当前名词
             boolean coveredByLonger = missing.stream().anyMatch(found -> found.contains(noun));
+            // 没有被更长的已收集名词覆盖时才加入结果
             if (!coveredByLonger) {
                 missing.add(noun);
             }
         }
+        // 返回所有缺少事实支撑的名词列表
         return missing;
     }
 }
