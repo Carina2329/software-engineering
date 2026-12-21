@@ -1,0 +1,74 @@
+{
+  "testMode": "REAL_VUE_APP_WITH_CONTRACT_MOCK",
+  "note": "Backend, Elasticsearch, MySQL and Canal acceptance remains the real 6/6 READY run. This summary records the focused frontend interaction replay with a deterministic HTTP contract mock so timing, abort and exact viewport behavior can be repeated.",
+  "interactionEvidence": "frontend-interactions.json",
+  "responsiveEvidence": "frontend-responsive.json",
+  "highlights": {
+    "selector": "mark.highlight-mark",
+    "count": 3,
+    "query": "统计"
+  },
+  "debounce": {
+    "inputs": ["统计", "软件"],
+    "intervalMs": 100,
+    "firstInputRequestCount": 0,
+    "finalInputRequestCount": 1
+  },
+  "cancellation": {
+    "oldRequestError": "net::ERR_ABORTED",
+    "serverObservedClientClose": true,
+    "newRequestStatus": 200
+  },
+  "outOfOrderGuard": {
+    "transportAbortDisabled": true,
+    "finalInput": "软件",
+    "staleResponseOverrodeResult": false
+  },
+  "keyboard": {
+    "initialActiveDescendant": "contest-search-option-0",
+    "afterArrowDown": "contest-search-option-1",
+    "afterArrowUp": "contest-search-option-0",
+    "afterEnterExpanded": "false",
+    "afterEnterCards": 1,
+    "afterEscapeExpanded": "false"
+  },
+  "outsideClick": {
+    "expanded": "false",
+    "popoverPresent": false,
+    "activeElement": "BODY"
+  },
+  "responsive": [
+    {
+      "requestedCssWidth": 375,
+      "innerWidth": 375,
+      "clientWidth": 360,
+      "bodyScrollWidth": 360,
+      "horizontalOverflow": false,
+      "screenshot": "frontend-search-375.png"
+    },
+    {
+      "requestedCssWidth": 768,
+      "innerWidth": 768,
+      "clientWidth": 768,
+      "bodyScrollWidth": 768,
+      "horizontalOverflow": false,
+      "screenshot": "frontend-search-768.png"
+    },
+    {
+      "requestedCssWidth": 1024,
+      "innerWidth": 1024,
+      "clientWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "horizontalOverflow": false,
+      "screenshot": "frontend-search-1024.png"
+    },
+    {
+      "requestedCssWidth": 1280,
+      "innerWidth": 1280,
+      "clientWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "screenshot": "frontend-search-1280.png"
+    }
+  ]
+}

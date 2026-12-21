@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-12-17T09:11:15.3174169+08:00",
+  "success": true,
+  "mysql_image": "percona:8.0",
+  "isolation": {
+    "mode": "两个独立 MySQL 容器，共用临时文件卷，不发布宿主机端口",
+    "source_container": "A（演示源库）",
+    "target_container": "B（恢复目标库）",
+    "published_host_ports": 0,
+    "formal_or_dev_database_used": false,
+    "database_name_preserved": "contest_db"
+  },
+  "backup": {
+    "dump_option": "--source-data=2",
+    "embedded_position_marker": "MASTER_LOG",
+    "start_file": "mysql-bin.000003",
+    "start_position": 47340,
+    "start_position_source": "逻辑备份内嵌 SOURCE_LOG_* / MASTER_LOG_*"
+  },
+  "trace_mapping": {
+    "trace_id": "trace-binlog-recovery-demo",
+    "created_at": "2026-12-17 09:11:08",
+    "module": "CONTEST",
+    "operation": "CONTEST_UPDATE",
+    "request_uri": "/api/v1/contests/recovery-demo",
+    "params": "{\"intro\":\"误操作覆盖\"}",
+    "target_table": "contest",
+    "target_series": "RECOVERY-DEMO-20261217"
+  },
+  "binlog": {
+    "files": [
+      "mysql-bin.000001",
+      "mysql-bin.000002",
+      "mysql-bin.000003",
+      "mysql-bin.000004",
+      "mysql-bin.000005"
+    ],
+    "stop_file": "mysql-bin.000004",
+    "stop_position": 1144,
+    "stop_position_source": "源演示库在最后一个误操作事务前记录的位点",
+    "replay_files": [
+      "mysql-bin.000003",
+      "mysql-bin.000004"
+    ],
+    "multi_file_demo": true,
+    "decoded_has_trace_id": true,
+    "decoded_has_mistake": true
+  },
+  "source_after_mistake": {
+    "intro": "误操作覆盖：恢复时不应保留",
+    "version": 2
+  },
+  "target_after_backup_before_binlog": {
+    "intro": "恢复前原始简介",
+    "version": 0,
+    "legitimate_traces": 0
+  },
+  "target_after_recovery": {
+    "intro": "正常业务更新：必须通过 binlog 回放保留",
+    "version": 1,
+    "legitimate_traces": 1,
+    "mistake_traces": 0
+  },
+  "checks": {
+    "backup_position_parsed": true,
+    "trace_located_in_sys_oper_log": true,
+    "trace_located_in_decoded_binlog": true,
+    "backup_alone_lacks_legitimate_change": true,
+    "legitimate_transaction_preserved": true,
+    "mistaken_transaction_excluded": true,
+    "original_database_name_preserved": true,
+    "multi_file_decode_and_replay_covered": true
+  },
+  "note": "本演示把误操作作为源演示库最后一个事务。生产恢复仍需由 DBA 结合 trace_id、时间和业务范围确认精确边界。",
+  "cleanup": {
+    "containers_removed": true,
+    "retained_for_debug": false
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "generatedAt": "2026-12-05T15:05:15.728Z",
+  "frontendUrl": "http://localhost:5173",
+  "environment": {
+    "browser": "Google Chrome headless",
+    "browserVersion": {
+      "protocolVersion": "1.3",
+      "product": "Chrome/158.0.8127.36",
+      "revision": "@14d6f648e8cd7ad750a4044200ce94d3321be260",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "jsVersion": "15.8.62.31"
+    },
+    "deviceScaleFactor": 1,
+    "viewportMethod": "Chrome DevTools Protocol Emulation.setDeviceMetricsOverride",
+    "backendMode": "contract mock only for frontend interaction replay; backend acceptance remains from the real 32-request evidence"
+  },
+  "debounce": {
+    "inputs": [
+      "统计",
+      "软件"
+    ],
+    "intervalMs": 100,
+    "suggestionRequests": [
+      {
+        "query": "软件",
+        "startedAt": "2026-12-05T15:05:04.558Z"
+      }
+    ],
+    "requestCountForFirstInput": 0,
+    "requestCountForFinalInput": 1
+  },
+  "cancellation": {
+    "firstRequest": [
+      {
+        "query": "统计",
+        "clientClosedBeforeResponse": true
+      }
+    ],
+    "secondRequest": [
+      {
+        "query": "软件",
+        "status": 200
+      }
+    ],
+    "browserFailures": [
+      {
+        "url": "http://localhost:5173/api/v1/search/contests/suggest?q=%E7%BB%9F%E8%AE%A1&limit=8",
+        "errorText": "net::ERR_ABORTED"
+      }
+    ]
+  },
+  "outOfOrderGuard": {
+    "transportAbortDisabled": true,
+    "state": {
+      "input": "软件",
+      "items": [
+        "四川省软件设计大赛",
+        "2026年四川省软件设计赛"
+      ],
+      "abortCalls": 1
+    },
+    "requests": [
+      {
+        "query": "统计",
+        "status": 200,
+        "startedAt": "2026-12-05T15:05:07.257Z",
+        "finishedAt": "2026-12-05T15:05:08.764Z"
+      },
+      {
+        "query": "软件",
+        "status": 200,
+        "startedAt": "2026-12-05T15:05:07.615Z",
+        "finishedAt": "2026-12-05T15:05:07.698Z"
+      }
+    ]
+  },
+  "keyboard": {
+    "initial": {
+      "expanded": "true",
+      "activeDescendant": "contest-search-option-0"
+    },
+    "afterArrowDown": "contest-search-option-1",
+    "afterArrowUp": "contest-search-option-0",
+    "afterEnter": {
+      "input": "全国大学生统计建模大赛",
+      "expanded": "false",
+      "url": "http://localhost:5173/?scenario=keyboard#/contests?q=%E5%85%A8%E5%9B%BD%E5%A4%A7%E5%AD%A6%E7%94%9F%E7%BB%9F%E8%AE%A1%E5%BB%BA%E6%A8%A1%E5%A4%A7%E8%B5%9B",
+      "cards": 1,
+      "marks": 3
+    },
+    "afterEscape": "false",
+    "screenshot": {
+      "file": "frontend-keyboard-selection.png",
+      "bytes": 57661,
+      "sha256": "ABA14A8ECE14A08C9D7F46B9CA329C15B7CAAC545F144F671B55B9736CA08F50"
+    }
+  },
+  "outsideClick": {
+    "point": {
+      "x": 1206,
+      "y": 116.328125
+    },
+    "result": {
+      "expanded": "false",
+      "popoverPresent": false,
+      "activeElement": "BODY"
+    },
+    "screenshot": {
+      "file": "frontend-outside-click-close.png",
+      "bytes": 62846,
+      "sha256": "9E462870CF5BEA804789CA8CD35533DB21C5E1BCDD5A9DD60EE1ED1DCFF5372E"
+    }
+  },
+  "responsive": [
+    {
+      "requestedCssWidth": 375,
+      "innerWidth": 375,
+      "innerHeight": 900,
+      "clientWidth": 360,
+      "bodyScrollWidth": 360,
+      "documentScrollWidth": 360,
+      "appScrollWidth": 360,
+      "pageScrollWidth": 360,
+      "horizontalOverflow": false,
+      "devicePixelRatio": 1,
+      "screenshot": "frontend-search-375.png",
+      "screenshotBytes": 51822,
+      "screenshotSha256": "741218114119359FEB655D63FAC7A99A2719CCB9B2692D43D235ADC2C52B348B"
+    },
+    {
+      "requestedCssWidth": 768,
+      "innerWidth": 768,
+      "innerHeight": 900,
+      "clientWidth": 768,
+      "bodyScrollWidth": 768,
+      "documentScrollWidth": 768,
+      "appScrollWidth": 768,
+      "pageScrollWidth": 768,
+      "horizontalOverflow": false,
+      "devicePixelRatio": 1,
+      "screenshot": "frontend-search-768.png",
+      "screenshotBytes": 58067,
+      "screenshotSha256": "4B3D12672063D8222A544E88B050699E338BA324D0AF614A38790F2645D82443"
+    },
+    {
+      "requestedCssWidth": 1024,
+      "innerWidth": 1024,
+      "innerHeight": 900,
+      "clientWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "documentScrollWidth": 1024,
+      "appScrollWidth": 1024,
+      "pageScrollWidth": 1024,
+      "horizontalOverflow": false,
+      "devicePixelRatio": 1,
+      "screenshot": "frontend-search-1024.png",
+      "screenshotBytes": 58168,
+      "screenshotSha256": "24E54BCE39BDE57D1F3D43A1843923DA3A271B6F75675351A621C54030F66C90"
+    },
+    {
+      "requestedCssWidth": 1280,
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "clientWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "documentScrollWidth": 1280,
+      "appScrollWidth": 1280,
+      "pageScrollWidth": 1280,
+      "horizontalOverflow": false,
+      "devicePixelRatio": 1,
+      "screenshot": "frontend-search-1280.png",
+      "screenshotBytes": 59110,
+      "screenshotSha256": "5C117C71C46C7DD248173B1CC4D82A956CE44B40002B6C281AF8D768BFB105D7"
+    }
+  ]
+}

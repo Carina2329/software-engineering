@@ -1,0 +1,16 @@
+HTTP/1.1 401
+X-Trace-Id: 6e32c701c51344dca6024a1b9204599e
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: application/json;charset=UTF-8
+Content-Length: 109
+Date: Sat, 05 Dec 2026 12:44:31 GMT
+
+{"code":30001,"message":"未登录或令牌缺失","data":null,"trace_id":"6e32c701c51344dca6024a1b9204599e"}

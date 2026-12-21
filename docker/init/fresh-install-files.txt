@@ -1,0 +1,33 @@
+# Public SQL files required by a new database, in execution order.
+# Entries prefixed with demo: run only when INIT_DEMO_DATA=true. They remain in
+# the schema sequence because later cleanup migrations remove their legacy columns.
+# The final defense dataset is applied after all migrations by 02-demo-data.sh.
+
+2026-11-08-contest-db-base.sql
+2026-11-20-auth-dev-seed.sql
+2026-11-15-business-core-permissions-seed.sql
+2026-11-18-multitenant-permissions-seed.sql
+2026-11-19-cn-province-dictionary-seed.sql
+demo:2026-11-15-business-core-dev-seed.sql
+demo:2026-11-18-multitenant-dev-seed.sql
+2026-11-24-team-registration-foundation.sql
+2026-11-24-team-registration-permissions-seed.sql
+2026-11-28-contest-category-foundation.sql
+2026-11-29-contest-track-content-preflight.sql
+2026-11-29-contest-track-content-foundation.sql
+2026-11-29-contest-track-content-backfill.sql
+2026-11-29-contest-track-content-cleanup.sql
+2026-12-06-work-submission-foundation.sql
+2026-12-06-work-submission-permissions-seed.sql
+2026-12-09-work-review-scoring-preflight.sql
+2026-12-10-work-review-scoring-foundation.sql
+2026-12-10-work-review-scoring-backfill.sql
+2026-12-10-work-review-stage3.sql
+2026-12-10-work-review-stage3-permissions-seed.sql
+2026-12-12-work-review-stage4.sql
+2026-12-19-work-review-scoring-legacy-url-integrity.sql
+2026-12-10-work-review-scoring-cleanup.sql
+2026-12-16-ai-assistant-foundation.sql
+2026-12-16-operation-log-permission-seed.sql
+2026-12-16-sys-oper-log-result-int-and-index.sql
+2026-12-19-sys-user-email-encryption.sql

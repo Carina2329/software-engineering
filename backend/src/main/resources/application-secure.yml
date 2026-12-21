@@ -1,0 +1,9 @@
+jasypt:
+  encryptor:
+    algorithm: PBEWITHHMACSHA512ANDAES_256
+    key-obtention-iterations: 1000
+    iv-generator-classname: org.jasypt.iv.RandomIvGenerator
+
+spring:
+  datasource:
+    password: ENC(lm0iwV9zx13bWqCZs1jTGT0f0h1RRckU0y/20sA/myn2KZwoo5VDE2w5G9Mopixl)

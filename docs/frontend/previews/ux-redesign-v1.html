@@ -1,0 +1,2001 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学科竞赛平台 UX 整改样板 v1</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --primary: #215748;
+      --primary-hover: #174839;
+      --primary-soft: #e7f0ec;
+      --accent: #d8ba70;
+      --accent-soft: #f4ead2;
+      --text: #17352e;
+      --text-secondary: #5f7169;
+      --text-muted: #6e7d77;
+      --border: #dce2dc;
+      --border-strong: #84958d;
+      --surface: #ffffff;
+      --page: #f3f6f3;
+      --subtle: #f7faf8;
+      --success: #2f7559;
+      --success-text: #28654d;
+      --success-soft: #eaf4ef;
+      --warning: #8a5d16;
+      --warning-soft: #fbf2df;
+      --danger: #a6453a;
+      --danger-soft: #f9e9e7;
+      --info: #4c7380;
+      --info-soft: #eaf1f4;
+      --shadow-sm: 0 5px 18px rgb(23 53 46 / 0.06);
+      --shadow-md: 0 18px 50px rgb(23 53 46 / 0.12);
+      --radius-sm: 7px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --font: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+      background: #e7ede9;
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: #e7ede9;
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button,
+    a {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .prototype-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: grid;
+      gap: 10px;
+      padding: 12px clamp(16px, 3vw, 32px);
+      color: #f5f8f6;
+      background: #102f27;
+      box-shadow: 0 3px 16px rgb(0 0 0 / 0.14);
+    }
+
+    .prototype-bar__row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .prototype-bar__title {
+      margin: 0 12px 0 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .prototype-bar__label {
+      color: #b8cbc4;
+      font-size: 12px;
+    }
+
+    .demo-button {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid #6f877e;
+      border-radius: 999px;
+      color: #edf4f1;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .demo-button:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .demo-button.is-active {
+      border-color: var(--accent);
+      color: #20352e;
+      background: var(--accent);
+    }
+
+    .prototype-note {
+      color: #aac0b8;
+      font-size: 12px;
+    }
+
+    .app-shell {
+      min-height: calc(100vh - 108px);
+      background:
+        radial-gradient(circle at 92% 0%, rgb(216 186 112 / 0.16), transparent 24rem),
+        var(--page);
+    }
+
+    .app-header {
+      position: sticky;
+      top: 104px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      min-height: 66px;
+      padding: 0 clamp(18px, 4vw, 48px);
+      border-bottom: 1px solid var(--border);
+      background: rgb(255 255 255 / 0.94);
+      backdrop-filter: blur(12px);
+    }
+
+    .app-brand {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 10px;
+      min-height: 44px;
+      border: 0;
+      color: var(--text);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .app-brand__mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 11px 11px 11px 4px;
+      color: #17352e;
+      background: var(--accent);
+      font-family: Georgia, "Songti SC", serif;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .app-brand__text {
+      text-align: left;
+    }
+
+    .app-brand__text strong,
+    .app-brand__text span {
+      display: block;
+    }
+
+    .app-brand__text strong {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .app-brand__text span {
+      margin-top: 1px;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .app-nav {
+      display: flex;
+      align-items: center;
+      flex: 1 1 auto;
+      gap: 4px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .app-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .app-nav__item {
+      position: relative;
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 0;
+      color: var(--text-secondary);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .app-nav__item:hover {
+      color: var(--primary);
+      background: var(--subtle);
+    }
+
+    .app-nav__item.is-active {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .app-nav__item.is-active::after {
+      position: absolute;
+      right: 14px;
+      bottom: 2px;
+      left: 14px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--primary);
+      content: "";
+    }
+
+    .app-user {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 10px;
+    }
+
+    .app-avatar {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      color: var(--primary);
+      background: var(--primary-soft);
+      font-weight: 600;
+    }
+
+    .page {
+      display: none;
+      width: min(1240px, 100%);
+      margin: 0 auto;
+      padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 48px) 80px;
+    }
+
+    .page.is-active {
+      display: block;
+    }
+
+    .page-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-6);
+      margin-bottom: var(--space-6);
+    }
+
+    .page-heading__main {
+      min-width: 0;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      overflow-wrap: anywhere;
+    }
+
+    .page-heading h1 {
+      margin: 0;
+      font-family: var(--font);
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    .page-heading__subtitle {
+      max-width: 72ch;
+      margin: 10px 0 0;
+      color: var(--text-secondary);
+      line-height: 1.75;
+    }
+
+    .page-heading__actions {
+      display: flex;
+      flex: 0 0 auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--space-2);
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      background: var(--surface);
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .button:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .button--primary {
+      border-color: var(--primary);
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .button--primary:hover {
+      border-color: var(--primary-hover);
+      color: #fff;
+      background: var(--primary-hover);
+    }
+
+    .button--ghost {
+      border-color: transparent;
+      color: var(--primary);
+      background: transparent;
+    }
+
+    .button--danger {
+      border-color: #d9aaa4;
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .button[disabled] {
+      border-color: var(--border);
+      color: #8d9a95;
+      background: #edf1ef;
+      cursor: not-allowed;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .home-greeting {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.7fr);
+      gap: var(--space-5);
+      padding: clamp(24px, 4vw, 40px);
+      border: 1px solid #c8d8d1;
+      border-radius: 24px 24px 24px 7px;
+      background:
+        linear-gradient(135deg, rgb(255 255 255 / 0.96), rgb(238 245 241 / 0.92)),
+        var(--surface);
+      box-shadow: var(--shadow-md);
+    }
+
+    .home-greeting h2 {
+      margin: 4px 0 8px;
+      font-family: var(--font);
+      font-size: clamp(26px, 3.2vw, 38px);
+      font-weight: 500;
+      line-height: 1.25;
+    }
+
+    .home-greeting p {
+      max-width: 60ch;
+      margin: 0;
+      color: var(--text-secondary);
+      line-height: 1.8;
+    }
+
+    .home-greeting__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-top: var(--space-6);
+    }
+
+    .deadline-panel {
+      align-self: stretch;
+      padding: var(--space-5);
+      border-left: 1px solid #d4ded9;
+    }
+
+    .deadline-panel__label {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .deadline-panel__time {
+      margin: 9px 0 4px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 26px;
+      font-weight: 500;
+      line-height: 1.2;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    .deadline-panel__meta {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .deadline-panel__bar {
+      height: 7px;
+      margin-top: var(--space-5);
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e1e9e5;
+    }
+
+    .deadline-panel__bar span {
+      display: block;
+      width: 68%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+    }
+
+    .section-block {
+      margin-top: var(--space-8);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .section-title p {
+      margin: 5px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .task-list {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .task-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--space-4);
+      min-height: 78px;
+      padding: var(--space-4) var(--space-5);
+    }
+
+    .task-row + .task-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .task-row__main {
+      min-width: 0;
+    }
+
+    .task-row__title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .task-row__text {
+      margin: 4px 0 0;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .task-row__time {
+      color: var(--text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .tag--success {
+      color: var(--success-text);
+      background: var(--success-soft);
+    }
+
+    .tag--warning {
+      color: var(--warning);
+      background: var(--warning-soft);
+    }
+
+    .tag--info {
+      color: var(--info);
+      background: var(--info-soft);
+    }
+
+    .tag--danger {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .recommend-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.5fr);
+      gap: var(--space-4);
+    }
+
+    .recommend-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-4);
+      padding: var(--space-6);
+    }
+
+    .recommend-card h3 {
+      margin: 10px 0 8px;
+      font-size: 22px;
+      font-weight: 600;
+    }
+
+    .recommend-card p {
+      margin: 0;
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+
+    .recommend-card__actions {
+      display: flex;
+      align-items: center;
+    }
+
+    .timeline-card {
+      padding: var(--space-5);
+    }
+
+    .timeline-card h3 {
+      margin: 0 0 var(--space-4);
+      font-size: 16px;
+    }
+
+    .timeline {
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    .timeline__item {
+      position: relative;
+      padding-left: 22px;
+    }
+
+    .timeline__item::before {
+      position: absolute;
+      top: 5px;
+      left: 2px;
+      width: 8px;
+      height: 8px;
+      border: 2px solid var(--primary);
+      border-radius: 50%;
+      background: var(--surface);
+      content: "";
+    }
+
+    .timeline__item::after {
+      position: absolute;
+      top: 17px;
+      bottom: -17px;
+      left: 7px;
+      width: 1px;
+      background: var(--border);
+      content: "";
+    }
+
+    .timeline__item:last-child::after {
+      display: none;
+    }
+
+    .timeline__item strong {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .timeline__item span {
+      display: block;
+      margin-top: 3px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .filter-panel {
+      padding: var(--space-4) 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: minmax(250px, 1.5fr) repeat(2, minmax(150px, 0.55fr)) auto;
+      align-items: end;
+      gap: var(--space-3);
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .field label,
+    .filter-summary {
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      background: #fff;
+    }
+
+    .field textarea {
+      min-height: 118px;
+      resize: vertical;
+    }
+
+    .field input::placeholder,
+    .field textarea::placeholder {
+      color: #7b8984;
+    }
+
+    .filter-actions {
+      display: flex;
+      gap: var(--space-2);
+    }
+
+    .filter-summary {
+      display: none;
+      margin: 0 0 var(--space-4);
+    }
+
+    .inline-feedback {
+      display: none;
+      margin: var(--space-3) 0 0;
+      color: var(--success-text);
+      font-size: 12px;
+    }
+
+    .inline-feedback.is-visible {
+      display: block;
+    }
+
+    .results-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin: var(--space-6) 0 var(--space-3);
+    }
+
+    .results-heading h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .results-heading span {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .result-list {
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .contest-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-5);
+      padding: var(--space-6);
+      transition: border-color 160ms ease, transform 160ms ease;
+    }
+
+    .contest-card:hover {
+      border-color: #a9bcb3;
+      transform: translateY(-1px);
+    }
+
+    .contest-card__tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: var(--space-3);
+    }
+
+    .contest-card h3 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+    }
+
+    .contest-card__edition {
+      margin: 7px 0 0;
+      color: var(--text-secondary);
+    }
+
+    .contest-card__meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      margin-top: var(--space-4);
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .contest-card__side {
+      display: flex;
+      min-width: 130px;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-4);
+    }
+
+    .contest-card__deadline {
+      color: var(--warning);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    .state-panel {
+      display: none;
+      min-height: 260px;
+      margin-top: var(--space-4);
+      padding: var(--space-8);
+      place-items: center;
+      text-align: center;
+    }
+
+    .state-panel.is-visible {
+      display: grid;
+    }
+
+    .state-panel__icon {
+      display: grid;
+      width: 58px;
+      height: 58px;
+      margin: 0 auto var(--space-4);
+      place-items: center;
+      border-radius: 50%;
+      color: var(--primary);
+      background: var(--primary-soft);
+      font-size: 24px;
+    }
+
+    .state-panel h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .state-panel p {
+      max-width: 48ch;
+      margin: 8px auto var(--space-5);
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+
+    .work-progress {
+      display: grid;
+      grid-template-columns: auto minmax(24px, 1fr) auto minmax(24px, 1fr) auto;
+      align-items: center;
+      gap: var(--space-3);
+      margin-bottom: var(--space-6);
+      padding: var(--space-4) var(--space-5);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    .work-step {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: max-content;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .work-connector {
+      width: 100%;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .work-step__dot {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 50%;
+      background: var(--surface);
+      font-size: 12px;
+    }
+
+    .work-step.is-done {
+      color: var(--success-text);
+    }
+
+    .work-step.is-done .work-step__dot {
+      border-color: var(--success);
+      color: #fff;
+      background: var(--success);
+    }
+
+    .work-step.is-current {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .work-step.is-current .work-step__dot {
+      border-color: var(--primary);
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .work-layout {
+      display: block;
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    #page-work {
+      max-width: 1080px;
+    }
+
+    .work-sheet {
+      min-width: 0;
+      padding: var(--space-6);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .work-form {
+      display: block;
+      min-width: 0;
+    }
+
+    .form-section {
+      padding: var(--space-6) 0;
+      scroll-margin-top: 190px;
+    }
+
+    .form-section + .form-section {
+      border-top: 1px solid var(--border);
+    }
+
+    .form-section:first-of-type {
+      padding-top: 0;
+    }
+
+    .form-section__heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .form-section__heading h2 {
+      margin: 0;
+      font-size: 19px;
+    }
+
+    .form-section__heading p {
+      margin: 5px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-4);
+      padding-top: var(--space-5);
+    }
+
+    .field--full {
+      grid-column: 1 / -1;
+    }
+
+    .required {
+      color: var(--danger);
+    }
+
+    .field-error {
+      display: none;
+      color: var(--danger);
+      font-size: 12px;
+    }
+
+    .field.has-error input,
+    .field.has-error textarea {
+      border-color: var(--danger);
+    }
+
+    .field.has-error .field-error {
+      display: block;
+    }
+
+    .material-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-4);
+      margin-top: var(--space-4);
+      padding: var(--space-4);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--subtle);
+    }
+
+    .material-item strong {
+      display: block;
+      font-weight: 600;
+    }
+
+    .material-item span {
+      display: block;
+      margin-top: 4px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .error-summary {
+      display: none;
+      margin-bottom: var(--space-4);
+      padding: var(--space-4);
+      border: 1px solid #e0b6b1;
+      border-radius: var(--radius-md);
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .error-summary.is-visible {
+      display: block;
+    }
+
+    .error-summary strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .error-summary button {
+      min-height: 44px;
+      margin: 3px 4px 0 0;
+      padding: 0 10px;
+      border: 1px solid #d9aaa4;
+      border-radius: var(--radius-sm);
+      color: var(--danger);
+      background: rgb(255 255 255 / 0.58);
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .work-actions {
+      position: sticky;
+      bottom: 12px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding: var(--space-3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: rgb(255 255 255 / 0.96);
+      box-shadow: 0 12px 36px rgb(23 53 46 / 0.14);
+      backdrop-filter: blur(10px);
+    }
+
+    .work-actions__status {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .work-actions__buttons {
+      display: flex;
+      gap: var(--space-2);
+    }
+
+    .toast {
+      position: fixed;
+      top: 182px;
+      left: 50%;
+      z-index: 100;
+      max-width: min(360px, calc(100vw - 32px));
+      padding: 13px 16px;
+      border: 1px solid #b9d8c9;
+      border-radius: var(--radius-md);
+      color: var(--success-text);
+      background: #f0f8f4;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translate(-50%, -12px);
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .demo-only {
+      border-style: dashed;
+    }
+
+    @media (max-width: 1024px) {
+      .app-header {
+        top: 104px;
+        gap: var(--space-3);
+      }
+
+      .app-brand__text span {
+        display: none;
+      }
+
+      .home-greeting {
+        grid-template-columns: 1fr;
+      }
+
+      .deadline-panel {
+        padding: var(--space-4) 0 0;
+        border-top: 1px solid #d4ded9;
+        border-left: 0;
+      }
+
+      .task-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .task-row__time {
+        grid-column: 1;
+        grid-row: 2;
+      }
+
+      .recommend-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .filter-grid > .field:first-child {
+        grid-column: 1 / -1;
+      }
+
+      .filter-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+      }
+
+    }
+
+    @media (max-width: 720px) {
+      .prototype-bar {
+        position: relative;
+      }
+
+      .app-header {
+        position: sticky;
+        top: 0;
+        flex-wrap: wrap;
+        gap: 0;
+        padding: 8px 14px 0;
+      }
+
+      .app-brand {
+        margin-right: auto;
+      }
+
+      .app-user {
+        order: 2;
+      }
+
+      .app-nav {
+        order: 3;
+        width: 100%;
+      }
+
+      .app-nav__item {
+        padding: 0 12px;
+      }
+
+      .page {
+        padding-top: var(--space-6);
+      }
+
+      .page-heading {
+        flex-direction: column;
+        gap: var(--space-4);
+      }
+
+      .page-heading h1 {
+        font-size: 30px;
+      }
+
+      .page-heading__actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .page-heading__actions .button {
+        flex: 1 1 auto;
+      }
+
+      .home-greeting {
+        padding: var(--space-5);
+        border-radius: var(--radius-lg);
+      }
+
+      .home-greeting__actions .button {
+        flex: 1 1 100%;
+      }
+
+      .task-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: var(--space-2) var(--space-3);
+        padding: var(--space-4);
+      }
+
+      .task-row__main {
+        grid-column: 1 / -1;
+      }
+
+      .task-row > .button {
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+
+      .recommend-card,
+      .contest-card {
+        grid-template-columns: 1fr;
+      }
+
+      .recommend-card__actions,
+      .contest-card__side {
+        align-items: stretch;
+      }
+
+      .contest-card__deadline {
+        text-align: left;
+      }
+
+      .contest-card__side .button,
+      .recommend-card__actions .button {
+        width: 100%;
+      }
+
+      .filter-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .filter-grid > .field:first-child,
+      .filter-actions {
+        grid-column: auto;
+      }
+
+      .filter-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+      }
+
+      .filter-actions .button {
+        width: 100%;
+      }
+
+      .work-progress {
+        gap: var(--space-2);
+        padding: var(--space-3);
+      }
+
+      .work-step {
+        gap: 6px;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .field--full {
+        grid-column: auto;
+      }
+
+      .material-item {
+        grid-template-columns: 1fr;
+      }
+
+      .material-item .button {
+        width: 100%;
+      }
+
+
+      .work-actions {
+        bottom: 8px;
+        display: grid;
+        gap: var(--space-2);
+        padding: var(--space-2);
+      }
+
+      .work-actions__buttons {
+        display: grid;
+        grid-template-columns: 1fr 1.25fr;
+      }
+
+      .work-actions__buttons .button {
+        width: 100%;
+        padding: 0 10px;
+      }
+
+      .toast {
+        top: 120px;
+        right: auto;
+        bottom: auto;
+        left: 50%;
+        width: calc(100vw - 32px);
+        max-width: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="prototype-bar" aria-label="原型演示工具">
+    <div class="prototype-bar__row">
+      <h1 class="prototype-bar__title">UX 整改样板 v1</h1>
+      <span class="prototype-bar__label">页面：</span>
+      <button class="demo-button is-active" type="button" data-view="home">账号中心</button>
+      <button class="demo-button" type="button" data-view="contests">竞赛中心</button>
+      <button class="demo-button" type="button" data-view="work">作品提交</button>
+      <span class="prototype-note">只演示交互方向，不连接真实后端</span>
+    </div>
+    <div class="prototype-bar__row">
+      <span class="prototype-bar__label">角色：</span>
+      <button class="demo-button is-active" type="button" data-role="student">学生</button>
+      <button class="demo-button" type="button" data-role="teacher">教师</button>
+      <button class="demo-button" type="button" data-role="admin">管理员</button>
+      <button class="demo-button" type="button" data-role="reviewer">评委</button>
+      <span class="prototype-bar__label">结果状态：</span>
+      <button class="demo-button is-active" type="button" data-state="normal">正常</button>
+      <button class="demo-button" type="button" data-state="empty">空数据</button>
+      <button class="demo-button" type="button" data-state="error">加载失败</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <button class="app-brand" type="button" data-go-home aria-label="返回首页">
+        <span class="app-brand__mark" aria-hidden="true">竞</span>
+        <span class="app-brand__text">
+          <strong>学科竞赛平台</strong>
+          <span id="brand-subtitle">发现赛事，完成报名与作品提交</span>
+        </span>
+      </button>
+      <nav class="app-nav" id="app-nav" aria-label="主导航"></nav>
+      <div class="app-user">
+        <span class="app-avatar" id="avatar-text" aria-label="当前用户头像">段</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="page is-active" id="page-home" aria-labelledby="home-title">
+        <header class="page-heading">
+          <div class="page-heading__main">
+            <h1 id="home-title">段同学，下午好</h1>
+            <p class="page-heading__subtitle" id="home-summary">
+              今天有 2 项需要处理，先从最接近截止的作品开始。
+            </p>
+          </div>
+          <div class="page-heading__actions">
+            <button class="button" type="button" data-demo-message="个人资料入口将在统一应用壳中提供">个人中心</button>
+          </div>
+        </header>
+
+        <section class="home-greeting" aria-labelledby="primary-task-title">
+          <div>
+            <span class="tag tag--warning" id="primary-task-tag">最需要处理</span>
+            <h2 id="primary-task-title">继续填写 2026 年统计建模作品</h2>
+            <p id="primary-task-description">
+              草稿已保存，但还缺少项目说明和一份必传材料。作品截止前完成并提交，才不会影响后续评审。
+            </p>
+            <div class="home-greeting__actions">
+              <button class="button button--primary" id="primary-task-action" type="button" data-view="work">
+                继续填写作品
+              </button>
+            </div>
+          </div>
+          <aside class="deadline-panel" aria-label="最近截止时间">
+            <p class="deadline-panel__label">最近截止</p>
+            <p class="deadline-panel__time" id="deadline-title">2 天后</p>
+            <p class="deadline-panel__meta" id="deadline-description">2026-12-11 23:59 · 作品正式提交</p>
+            <div class="deadline-panel__bar" aria-hidden="true"><span id="deadline-progress"></span></div>
+          </aside>
+        </section>
+
+        <section class="section-block" aria-labelledby="todo-title">
+          <div class="section-title">
+            <div>
+              <h2 id="todo-title">其他待办</h2>
+            </div>
+          </div>
+          <div class="task-list" id="task-grid"></div>
+        </section>
+
+        <section class="section-block" id="opportunity-section" aria-labelledby="opportunity-title">
+          <div class="section-title">
+            <div>
+              <h2 id="opportunity-title">值得关注</h2>
+            </div>
+          </div>
+          <div class="recommend-layout">
+            <article class="card recommend-card">
+              <div>
+                <div class="contest-card__tags">
+                  <span class="tag tag--info">国家级</span>
+                  <span class="tag tag--success">正在报名</span>
+                </div>
+                <h3>全国大学生统计建模大赛</h3>
+                <p>2026 年统计建模决赛 · 数学建模类 · 12 月 18 日报名截止</p>
+              </div>
+              <div class="recommend-card__actions">
+                <button class="button" type="button" data-view="contests">查看届次</button>
+              </div>
+            </article>
+            <aside class="card timeline-card" aria-label="近期节点">
+              <h3>近期节点</h3>
+              <div class="timeline">
+                <div class="timeline__item">
+                  <strong>作品正式提交</strong>
+                  <span>2 天后 · 12 月 11 日</span>
+                </div>
+                <div class="timeline__item">
+                  <strong>教师确认截止</strong>
+                  <span>7 天后 · 12 月 16 日</span>
+                </div>
+                <div class="timeline__item">
+                  <strong>报名截止</strong>
+                  <span>9 天后 · 12 月 18 日</span>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+      </section>
+
+      <section class="page" id="page-contests" aria-labelledby="contests-title">
+        <header class="page-heading">
+          <div class="page-heading__main">
+            <h1 id="contests-title">竞赛中心</h1>
+            <p class="page-heading__subtitle">查找赛事，查看报名资格和截止时间。</p>
+          </div>
+          <div class="page-heading__actions">
+            <button class="button" type="button" data-view="home">返回首页</button>
+          </div>
+        </header>
+
+        <section class="filter-panel" aria-labelledby="filter-title">
+          <div class="section-title">
+            <div>
+              <h2 id="filter-title">搜索与筛选</h2>
+            </div>
+          </div>
+          <p class="filter-summary" id="filter-summary">当前筛选：全部级别 · 全部类别 · 关键词“数学”</p>
+          <form class="filter-grid" id="contest-filter">
+            <div class="field">
+              <label for="contest-query">搜索竞赛</label>
+              <input id="contest-query" name="query" type="search" value="数学" placeholder="输入竞赛名称、主办方或关键词">
+            </div>
+            <div class="field">
+              <label for="contest-level">赛事级别</label>
+              <select id="contest-level" name="level">
+                <option value="">全部级别</option>
+                <option>校级</option>
+                <option>省级</option>
+                <option>国家级</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="contest-category">竞赛类别</label>
+              <select id="contest-category" name="category">
+                <option value="">全部类别</option>
+                <option>数学建模类</option>
+                <option>程序设计类</option>
+                <option>电子设计类</option>
+              </select>
+            </div>
+            <div class="filter-actions">
+              <button class="button button--primary" type="submit">查询</button>
+              <button class="button" type="reset">重置</button>
+            </div>
+          </form>
+          <p class="inline-feedback" id="contest-feedback" role="status"></p>
+        </section>
+
+        <div class="results-heading" id="results-heading">
+          <h2>搜索结果</h2>
+          <span>找到 1 个竞赛</span>
+        </div>
+        <section class="result-list" id="contest-results" aria-live="polite">
+          <article class="card contest-card">
+            <div>
+              <div class="contest-card__tags">
+                <span class="tag tag--info">国家级</span>
+                <span class="tag tag--success">数学建模类</span>
+                <span class="tag tag--success">正在报名</span>
+              </div>
+              <h3>全国大学生统计建模大赛</h3>
+              <p class="contest-card__edition">2026 年全国统计建模决赛</p>
+              <div class="contest-card__meta">
+                <span>全国赛事组委会</span>
+                <span>可报名：2026-11-20 至 2026-12-18</span>
+                <span>已通过资格：是</span>
+              </div>
+            </div>
+            <div class="contest-card__side">
+              <span class="contest-card__deadline">报名截止：9 天后</span>
+              <button class="button button--primary" type="button" data-view="work">查看并报名</button>
+            </div>
+          </article>
+        </section>
+        <section class="card state-panel" id="contest-empty" aria-live="polite">
+          <div>
+            <div class="state-panel__icon" aria-hidden="true">○</div>
+            <h3>没有找到匹配的竞赛</h3>
+            <p>可能是关键词或筛选条件过窄。清空条件后可查看当前全部可报名竞赛。</p>
+            <button class="button button--primary" type="button" data-reset-contests>清空筛选</button>
+          </div>
+        </section>
+        <section class="card state-panel" id="contest-error" aria-live="assertive">
+          <div>
+            <div class="state-panel__icon" aria-hidden="true">!</div>
+            <h3>竞赛列表暂时无法加载</h3>
+            <p>网络或检索服务可能暂时不可用。你的报名和作品数据不会受到影响。</p>
+            <button class="button button--primary" type="button" data-retry-contests>重新加载</button>
+          </div>
+        </section>
+      </section>
+
+      <section class="page" id="page-work" aria-labelledby="work-title">
+        <header class="page-heading">
+          <div class="page-heading__main">
+            <h1 id="work-title">2026 年统计建模作品</h1>
+            <p class="page-heading__subtitle">草稿可随时保存，正式提交前会检查必填项。</p>
+          </div>
+          <div class="page-heading__actions">
+            <button class="button" type="button" data-demo-message="返回报名与队伍详情">报名详情</button>
+          </div>
+        </header>
+
+        <div class="work-progress" aria-label="作品进度">
+          <div class="work-step is-done">
+            <span class="work-step__dot" aria-hidden="true">✓</span>
+            <span>报名已通过</span>
+          </div>
+          <span class="work-connector" aria-hidden="true"></span>
+          <div class="work-step is-current">
+            <span class="work-step__dot" aria-hidden="true">2</span>
+            <span>填写作品</span>
+          </div>
+          <span class="work-connector" aria-hidden="true"></span>
+          <div class="work-step">
+            <span class="work-step__dot" aria-hidden="true">3</span>
+            <span>正式提交</span>
+          </div>
+        </div>
+
+        <div class="work-layout">
+          <div class="work-sheet">
+            <form class="work-form" id="work-form" novalidate>
+              <div class="error-summary" id="error-summary" role="alert">
+                <strong>还不能正式提交</strong>
+                还有必填内容未完成：
+                <button type="button" data-scroll="missing-description">项目说明</button>
+                <button type="button" data-scroll="missing-file">作品主文件</button>
+              </div>
+
+              <section class="form-section" id="section-basic">
+                <div class="form-section__heading">
+                  <div>
+                    <h2>基础信息</h2>
+                    <p>报名与赛道信息已自动带入。</p>
+                  </div>
+                  <span class="tag tag--success">已保存</span>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="work-title-input">作品标题 <span class="required">*</span></label>
+                    <input id="work-title-input" name="title" value="城市交通流量预测与优化">
+                  </div>
+                  <div class="field">
+                    <label for="work-track">报名赛道</label>
+                    <input id="work-track" value="数学建模 · 默认赛道" disabled>
+                  </div>
+                  <div class="field field--full">
+                    <label for="work-summary">作品摘要</label>
+                    <textarea id="work-summary" name="summary" placeholder="简要说明作品解决的问题、方法和结论">基于多源交通数据构建预测模型，并给出高峰时段调度建议。</textarea>
+                  </div>
+                </div>
+              </section>
+
+              <section class="form-section" id="section-project">
+                <div class="form-section__heading">
+                  <div>
+                    <h2>项目内容</h2>
+                    <p>填写研究背景、方法和结论。</p>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="field field--full" id="missing-description">
+                    <label for="project-description">项目说明 <span class="required">*</span></label>
+                    <textarea id="project-description" name="description" placeholder="说明研究背景、数据来源、方法和主要结论"></textarea>
+                    <span class="field-error">正式提交前请填写项目说明。</span>
+                  </div>
+                  <div class="field">
+                    <label for="project-repository">项目仓库</label>
+                    <input id="project-repository" name="repository" type="url" placeholder="https://github.com/...">
+                  </div>
+                  <div class="field">
+                    <label for="project-video">演示视频</label>
+                    <input id="project-video" name="video" type="url" placeholder="https://...">
+                  </div>
+                </div>
+              </section>
+
+              <section class="form-section" id="section-materials">
+                <div class="form-section__heading">
+                  <div>
+                    <h2>提交材料</h2>
+                    <p>必传材料完成后才能正式提交。</p>
+                  </div>
+                  <span class="tag tag--warning">缺少 1 项</span>
+                </div>
+                <div id="missing-file">
+                  <div class="material-item">
+                    <div>
+                      <strong>作品主文件 <span class="required">*</span></strong>
+                      <span>PDF 或 ZIP，单文件不超过 5 GiB</span>
+                    </div>
+                    <button class="button" type="button" id="upload-demo">选择文件</button>
+                  </div>
+                  <div class="material-item">
+                    <div>
+                      <strong>代码包</strong>
+                      <span>选填 · ZIP，最多 20 个文件</span>
+                    </div>
+                    <button class="button" type="button" data-demo-message="开始上传代码包">上传代码</button>
+                  </div>
+                </div>
+              </section>
+
+              <div class="work-actions" aria-label="作品操作">
+                <span class="work-actions__status" id="save-status">上次保存：今天 14:32</span>
+                <div class="work-actions__buttons">
+                  <button class="button" type="button" id="save-draft">保存草稿</button>
+                  <button class="button button--primary" type="submit">检查并提交</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const roleContent = {
+      student: {
+        title: "段同学，下午好",
+        summary: "作品还差 2 项，今晚优先完成。",
+        brandSubtitle: "发现赛事，完成报名与作品提交",
+        primaryTag: "优先处理",
+        primaryTitle: "继续填写统计建模作品",
+        primaryDescription: "还缺项目说明和作品主文件。",
+        primaryAction: "继续填写作品",
+        deadlineTitle: "2 天后",
+        deadlineDescription: "2026-12-11 23:59 · 作品正式提交",
+        tasks: [
+          { tag: "已通过", tone: "success", time: "当前有效", title: "报名已通过", text: "城市交通建模队", action: "查看队伍", message: "队伍页面将在下一批样板中整改" },
+          { tag: "可报名", tone: "info", time: "9 天后截止", title: "统计建模大赛", text: "你已具备报名资格", action: "查看竞赛", view: "contests" }
+        ],
+        nav: [
+          { label: "首页", view: "home" },
+          { label: "竞赛中心", view: "contests" },
+          { label: "我的队伍", message: "队伍中心将在下一批样板中整改" },
+          { label: "我的作品", view: "work" }
+        ]
+      },
+      teacher: {
+        title: "王老师，下午好",
+        summary: "2 份报名待确认，最早今天 18:00 前处理。",
+        brandSubtitle: "处理报名确认，查看指导队伍",
+        primaryTag: "教师待办",
+        primaryTitle: "确认城市交通建模队报名",
+        primaryDescription: "成员信息已提交，确认后进入管理员终审。",
+        primaryAction: "处理报名确认",
+        deadlineTitle: "今天 18:00",
+        deadlineDescription: "教师确认建议截止时间",
+        tasks: [
+          { tag: "重新提交", tone: "warning", time: "1 天前", title: "数据探索队", text: "成员信息已修改，需要重新确认", action: "查看申请", message: "打开报名处理记录" },
+          { tag: "指导队伍", tone: "success", time: "进行中", title: "2 支队伍准备作品", text: "1 支队伍尚未开始填写", action: "查看队伍", message: "查看指导队伍" }
+        ],
+        nav: [
+          { label: "首页", view: "home" },
+          { label: "待确认报名", message: "教师审核页面将在下一批样板中整改" },
+          { label: "指导队伍", message: "指导队伍将在下一批样板中整改" }
+        ]
+      },
+      admin: {
+        title: "管理员，下午好",
+        summary: "3 支队伍待终审，1 个届次今天发布。",
+        brandSubtitle: "管理赛事、报名与作品评审",
+        primaryTag: "管理员待办",
+        primaryTitle: "完成 3 支队伍报名终审",
+        primaryDescription: "教师均已确认，请检查成员、赛道和名额。",
+        primaryAction: "开始终审",
+        deadlineTitle: "4 小时内",
+        deadlineDescription: "最早提交于今天 09:18",
+        tasks: [
+          { tag: "发布检查", tone: "warning", time: "今天", title: "1 个届次即将发布", text: "发布时间已配置，仍有内容未完成", action: "检查配置", message: "打开届次配置" },
+          { tag: "材料配置", tone: "info", time: "本周", title: "2 个届次待确认材料", text: "首份作品创建后将冻结", action: "查看配置", message: "打开材料配置" }
+        ],
+        nav: [
+          { label: "首页", view: "home" },
+          { label: "赛事配置", message: "赛事配置入口将在公共应用壳中接入" },
+          { label: "报名审核", message: "报名审核入口将在公共应用壳中接入" },
+          { label: "作品与评审", message: "作品与评审入口将在公共应用壳中接入" }
+        ]
+      },
+      reviewer: {
+        title: "李老师，下午好",
+        summary: "4 份作品待评分，1 份已完成 2/3 个维度。",
+        brandSubtitle: "处理分配任务，完成匿名作品评分",
+        primaryTag: "评分提醒",
+        primaryTitle: "继续评审城市交通建模队作品",
+        primaryDescription: "已保存 2 个维度，还有 1 个未完成。",
+        primaryAction: "继续评分",
+        deadlineTitle: "1 天后",
+        deadlineDescription: "2026-12-10 23:59 · 评分截止",
+        tasks: [
+          { tag: "待评分", tone: "warning", time: "1 天后截止", title: "3 份新分配作品", text: "建议先处理最早分配的任务", action: "查看任务", message: "打开评委任务列表" },
+          { tag: "已确认", tone: "success", time: "本周", title: "已完成 6 份评审", text: "已确认的评分不可修改", action: "查看记录", message: "打开已确认评审" }
+        ],
+        nav: [
+          { label: "首页", view: "home" },
+          { label: "全部任务", message: "打开全部评审任务" },
+          { label: "已完成", message: "打开已确认评审" }
+        ]
+      }
+    };
+
+    const roleNames = {
+      student: "段同学",
+      teacher: "王老师",
+      admin: "管理员",
+      reviewer: "李老师"
+    };
+
+    let currentState = "normal";
+    let currentRole = "student";
+    let currentView = "home";
+    let toastTimer = 0;
+
+    const pages = Array.from(document.querySelectorAll(".page"));
+    const roleButtons = Array.from(document.querySelectorAll("[data-role]"));
+    const stateButtons = Array.from(document.querySelectorAll("[data-state]"));
+    const taskGrid = document.getElementById("task-grid");
+    const contestResults = document.getElementById("contest-results");
+    const contestEmpty = document.getElementById("contest-empty");
+    const contestError = document.getElementById("contest-error");
+    const resultsHeading = document.getElementById("results-heading");
+    const contestFeedback = document.getElementById("contest-feedback");
+    const toast = document.getElementById("toast");
+
+    function showToast(message) {
+      window.clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.classList.add("is-visible");
+      toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 2600);
+    }
+
+    function showView(view) {
+      currentView = view;
+      pages.forEach((page) => page.classList.toggle("is-active", page.id === "page-" + view));
+      document.querySelectorAll(".app-nav__item").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.view === view);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function setContestState(state) {
+      currentState = state;
+      const normal = state === "normal";
+      contestResults.style.display = normal ? "" : "none";
+      resultsHeading.style.display = normal ? "" : "none";
+      contestEmpty.classList.toggle("is-visible", state === "empty");
+      contestError.classList.toggle("is-visible", state === "error");
+      stateButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.state === state));
+    }
+
+    function renderNav(role) {
+      const nav = document.getElementById("app-nav");
+      nav.replaceChildren(
+        ...roleContent[role].nav.map((item) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "app-nav__item" + (currentView === item.view ? " is-active" : "");
+          button.textContent = item.label;
+          if (item.view) button.dataset.view = item.view;
+          if (item.message) button.dataset.demoMessage = item.message;
+          return button;
+        })
+      );
+    }
+
+    function renderRole(role) {
+      const content = roleContent[role];
+      currentRole = role;
+      document.getElementById("home-title").textContent = content.title;
+      document.getElementById("home-summary").textContent = content.summary;
+      document.getElementById("brand-subtitle").textContent = content.brandSubtitle;
+      document.getElementById("avatar-text").textContent = roleNames[role].slice(0, 1);
+      document.getElementById("primary-task-tag").textContent = content.primaryTag;
+      document.getElementById("primary-task-title").textContent = content.primaryTitle;
+      document.getElementById("primary-task-description").textContent = content.primaryDescription;
+      document.getElementById("primary-task-action").textContent = content.primaryAction;
+      document.getElementById("deadline-title").textContent = content.deadlineTitle;
+      document.getElementById("deadline-description").textContent = content.deadlineDescription;
+      taskGrid.replaceChildren(
+        ...content.tasks.map((task) => {
+          const row = document.createElement("article");
+          row.className = "task-row";
+          const main = document.createElement("div");
+          main.className = "task-row__main";
+          const title = document.createElement("h3");
+          title.className = "task-row__title";
+          const tag = document.createElement("span");
+          tag.className = "tag tag--" + task.tone;
+          tag.textContent = task.tag;
+          const titleText = document.createElement("strong");
+          titleText.textContent = task.title;
+          title.append(tag, titleText);
+          const text = document.createElement("p");
+          text.className = "task-row__text";
+          text.textContent = task.text;
+          main.append(title, text);
+          const time = document.createElement("span");
+          time.className = "task-row__time";
+          time.textContent = task.time;
+          const button = document.createElement("button");
+          button.className = "button";
+          button.type = "button";
+          button.textContent = task.action;
+          if (task.view) {
+            button.dataset.view = task.view;
+          } else {
+            button.dataset.demoMessage = task.message;
+          }
+          row.append(main, time, button);
+          return row;
+        })
+      );
+      document.getElementById("opportunity-section").style.display = role === "student" ? "" : "none";
+
+      const primaryAction = document.getElementById("primary-task-action");
+      if (role === "student") {
+        primaryAction.dataset.view = "work";
+        delete primaryAction.dataset.demoMessage;
+      } else {
+        delete primaryAction.dataset.view;
+        primaryAction.dataset.demoMessage = content.tasks[0].message;
+      }
+      renderNav(role);
+    }
+
+    document.addEventListener("click", (event) => {
+      const target = event.target.closest("button");
+      if (!target) return;
+
+      if (target.dataset.view) {
+        showView(target.dataset.view);
+        return;
+      }
+      if (target.dataset.demoMessage) {
+        showToast(target.dataset.demoMessage);
+        return;
+      }
+      if (target.hasAttribute("data-go-home")) {
+        showView("home");
+      }
+    });
+
+    roleButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        roleButtons.forEach((item) => item.classList.toggle("is-active", item === button));
+        renderRole(button.dataset.role);
+        showView("home");
+      });
+    });
+
+    stateButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        setContestState(button.dataset.state);
+        showView("contests");
+      });
+    });
+
+    document.getElementById("contest-filter").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const query = document.getElementById("contest-query").value.trim();
+      if (!query) {
+        setContestState("empty");
+        contestFeedback.classList.remove("is-visible");
+        return;
+      }
+      setContestState("normal");
+      contestFeedback.textContent = "已按当前条件更新搜索结果。";
+      contestFeedback.classList.add("is-visible");
+    });
+
+    document.getElementById("contest-filter").addEventListener("reset", () => {
+      window.setTimeout(() => {
+        setContestState("normal");
+        contestFeedback.classList.remove("is-visible");
+      });
+    });
+
+    document.querySelector("[data-reset-contests]").addEventListener("click", () => {
+      document.getElementById("contest-filter").reset();
+      setContestState("normal");
+    });
+
+    document.querySelector("[data-retry-contests]").addEventListener("click", () => {
+      setContestState("normal");
+      contestFeedback.textContent = "竞赛列表已重新加载。";
+      contestFeedback.classList.add("is-visible");
+    });
+
+    document.querySelectorAll("[data-scroll]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const section = document.getElementById(button.dataset.scroll);
+        section?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    document.getElementById("save-draft").addEventListener("click", () => {
+      document.getElementById("save-status").textContent = "正在保存草稿…";
+      window.setTimeout(() => {
+        document.getElementById("save-status").textContent = "已保存 · 刚刚";
+      }, 650);
+    });
+
+    document.getElementById("upload-demo").addEventListener("click", () => {
+      const fileItem = document.querySelector("#missing-file .material-item");
+      fileItem.querySelector("strong").textContent = "作品主文件";
+      fileItem.querySelector("span").textContent = "traffic-model-final.pdf · 8.4 MB · 上传完成";
+      fileItem.querySelector("button").textContent = "替换文件";
+    });
+
+    document.getElementById("work-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const description = document.getElementById("project-description");
+      const fileStrong = document.querySelector("#missing-file .material-item strong");
+      const missingDescription = !description.value.trim();
+      const missingFile = fileStrong.textContent.includes("作品主文件");
+      const descriptionField = description.closest(".field");
+      descriptionField.classList.toggle("has-error", missingDescription);
+      const summary = document.getElementById("error-summary");
+      summary.classList.toggle("is-visible", missingDescription || missingFile);
+      if (missingDescription) {
+        summary.querySelector("[data-scroll='missing-description']").style.display = "";
+      } else {
+        summary.querySelector("[data-scroll='missing-description']").style.display = "none";
+      }
+      summary.querySelector("[data-scroll='missing-file']").style.display = missingFile ? "" : "none";
+      if (missingDescription || missingFile) {
+        summary.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      document.getElementById("save-status").textContent = "检查通过，可以正式提交";
+    });
+
+    document.getElementById("project-description").addEventListener("input", (event) => {
+      if (event.target.value.trim()) {
+        event.target.closest(".field").classList.remove("has-error");
+      }
+    });
+
+    const initialParams = new URLSearchParams(window.location.search);
+    const initialRole = initialParams.get("role");
+    const initialView = initialParams.get("view");
+    const resolvedRole = roleContent[initialRole] ? initialRole : "student";
+    roleButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.role === resolvedRole));
+    renderRole(resolvedRole);
+    if (["home", "contests", "work"].includes(initialView)) {
+      showView(initialView);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+{
+  "mysqlCount": "6",
+  "mysqlDocuments": [
+    {
+      "status": 1,
+      "contest_id": 1,
+      "edition_id": 1,
+      "visibility": "SCHOOL",
+      "contest_name": "全国大学生统计建模大赛",
+      "edition_name": "2026年A大学统计建模校赛"
+    },
+    {
+      "status": 2,
+      "contest_id": 1,
+      "edition_id": 2,
+      "visibility": "SCHOOL",
+      "contest_name": "全国大学生统计建模大赛",
+      "edition_name": "2026年B大学统计建模校赛"
+    },
+    {
+      "status": 3,
+      "contest_id": 1,
+      "edition_id": 3,
+      "visibility": "PROVINCE",
+      "contest_name": "全国大学生统计建模大赛",
+      "edition_name": "2026年四川省统计建模省赛"
+    },
+    {
+      "status": 4,
+      "contest_id": 1,
+      "edition_id": 4,
+      "visibility": "PUBLIC",
+      "contest_name": "全国大学生统计建模大赛",
+      "edition_name": "2026年全国统计建模决赛"
+    },
+    {
+      "status": 5,
+      "contest_id": 2,
+      "edition_id": 5,
+      "visibility": "UNLISTED",
+      "contest_name": "四川省软件设计大赛",
+      "edition_name": "2026年四川省软件设计赛"
+    },
+    {
+      "status": 0,
+      "contest_id": 2,
+      "edition_id": 6,
+      "visibility": "DRAFT",
+      "contest_name": "四川省软件设计大赛",
+      "edition_name": "2026年四川省软件设计赛-权限草稿"
+    }
+  ],
+  "esCount": 6,
+  "esDocuments": [
+    {
+      "edition_id": "2",
+      "contest_id": "1",
+      "contest_name": "全国大学生统计建模大赛",
+      "series_code": "SERIES-STAT-MODEL",
+      "category": "MATH_MODELING",
+      "category_name": "数学建模类",
+      "level": "SCHOOL",
+      "organizer": "全国赛事组委会",
+      "intro": "统计建模校赛、省赛和全国赛演示系列",
+      "edition_name": "2026年B大学统计建模校赛",
+      "year": 2026,
+      "status": "SUBMITTING",
+      "visibility": "SCHOOL",
+      "owner_org_id": "3",
+      "school_id": "3",
+      "province_code": null,
+      "register_deadline": "2026-12-17T18:48:52+08:00",
+      "work_deadline": "2027-01-06T18:48:52+08:00",
+      "updated_at": "2026-12-05T20:24:39+08:00",
+      "suggest": {
+        "weight": 10,
+        "input": [
+          "全国大学生统计建模大赛",
+          "2026年B大学统计建模校赛"
+        ]
+      }
+    },
+    {
+      "edition_id": "3",
+      "contest_id": "1",
+      "contest_name": "全国大学生统计建模大赛",
+      "series_code": "SERIES-STAT-MODEL",
+      "category": "MATH_MODELING",
+      "category_name": "数学建模类",
+      "level": "PROVINCE",
+      "organizer": "全国赛事组委会",
+      "intro": "统计建模校赛、省赛和全国赛演示系列",
+      "edition_name": "2026年四川省统计建模省赛",
+      "year": 2026,
+      "status": "REVIEWING",
+      "visibility": "PROVINCE",
+      "owner_org_id": "6",
+      "school_id": null,
+      "province_code": "510000",
+      "register_deadline": "2027-01-14T18:48:52+08:00",
+      "work_deadline": "2027-02-13T18:48:52+08:00",
+      "updated_at": "2026-12-05T20:24:39+08:00",
+      "suggest": {
+        "weight": 10,
+        "input": [
+          "全国大学生统计建模大赛",
+          "2026年四川省统计建模省赛"
+        ]
+      }
+    },
+    {
+      "edition_id": "5",
+      "contest_id": "2",
+      "contest_name": "四川省软件设计大赛",
+      "series_code": "SERIES-SICHUAN-SOFT",
+      "category": "PROGRAMMING",
+      "category_name": "程序设计类",
+      "level": "PROVINCE",
+      "organizer": "四川省赛事主办方",
+      "intro": "用于验证不同赛题模式和规则的第二个比赛",
+      "edition_name": "2026年四川省软件设计赛",
+      "year": 2026,
+      "status": "ARCHIVED",
+      "visibility": "UNLISTED",
+      "owner_org_id": "6",
+      "school_id": null,
+      "province_code": "510000",
+      "register_deadline": "2026-12-25T18:48:52+08:00",
+      "work_deadline": "2027-01-29T18:48:52+08:00",
+      "updated_at": "2026-12-05T18:48:56+08:00",
+      "suggest": {
+        "weight": 10,
+        "input": [
+          "四川省软件设计大赛",
+          "2026年四川省软件设计赛"
+        ]
+      }
+    },
+    {
+      "edition_id": "6",
+      "contest_id": "2",
+      "contest_name": "四川省软件设计大赛",
+      "series_code": "SERIES-SICHUAN-SOFT",
+      "category": "PROGRAMMING",
+      "category_name": "程序设计类",
+      "level": "PROVINCE",
+      "organizer": "四川省赛事主办方",
+      "intro": "用于验证不同赛题模式和规则的第二个比赛",
+      "edition_name": "2026年四川省软件设计赛-权限草稿",
+      "year": 2026,
+      "status": "DRAFT",
+      "visibility": "DRAFT",
+      "owner_org_id": "6",
+      "school_id": null,
+      "province_code": "510000",
+      "register_deadline": "2027-01-04T18:48:56+08:00",
+      "work_deadline": "2027-02-03T18:48:56+08:00",
+      "updated_at": "2026-12-05T18:48:56+08:00",
+      "suggest": {
+        "weight": 10,
+        "input": [
+          "四川省软件设计大赛",
+          "2026年四川省软件设计赛-权限草稿"
+        ]
+      }
+    },
+    {
+      "edition_id": "1",
+      "contest_id": "1",
+      "contest_name": "全国大学生统计建模大赛",
+      "series_code": "SERIES-STAT-MODEL",
+      "category": "MATH_MODELING",
+      "category_name": "数学建模类",
+      "level": "SCHOOL",
+      "organizer": "全国赛事组委会",
+      "intro": "统计建模校赛、省赛和全国赛演示系列",
+      "edition_name": "2026年A大学统计建模校赛",
+      "year": 2026,
+      "status": "REGISTERING",
+      "visibility": "SCHOOL",
+      "owner_org_id": "2",
+      "school_id": "2",
+      "province_code": null,
+      "register_deadline": "2026-12-15T18:48:52+08:00",
+      "work_deadline": "2027-01-04T18:48:52+08:00",
+      "updated_at": "2026-12-05T20:25:04+08:00",
+      "suggest": {
+        "weight": 10,
+        "input": [
+          "全国大学生统计建模大赛",
+          "2026年A大学统计建模校赛"
+        ]
+      }
+    },
+    {
+      "edition_id": "4",
+      "contest_id": "1",
+      "contest_name": "全国大学生统计建模大赛",
+      "series_code": "SERIES-STAT-MODEL",
+      "category": "MATH_MODELING",
+      "category_name": "数学建模类",
+      "level": "NATIONAL",
+      "organizer": "全国赛事组委会",
+      "intro": "统计建模校赛、省赛和全国赛演示系列",
+      "edition_name": "2026年全国统计建模决赛",
+      "year": 2026,
+      "status": "PUBLISHING",
+      "visibility": "PUBLIC",
+      "owner_org_id": "7",
+      "school_id": null,
+      "province_code": null,
+      "register_deadline": "2027-03-15T18:48:52+08:00",
+      "work_deadline": "2027-04-14T18:48:52+08:00",
+      "updated_at": "2026-12-05T20:24:47+08:00",
+      "suggest": {
+        "weight": 10,
+        "input": [
+          "全国大学生统计建模大赛",
+          "2026年全国统计建模决赛"
+        ]
+      }
+    }
+  ],
+  "checkpoint": {
+    "version": 1,
+    "phase": "INCREMENTAL",
+    "destination": "example",
+    "target_alias": "contest_search_acceptance_20261205",
+    "physical_index": "contest_search_v1_20261205113058845_1cc3d156",
+    "binlog_file": "mysql-bin.000001",
+    "binlog_position": 747627,
+    "last_event_id": "mysql-bin.000001:747627:contest_edition:UPDATE:1",
+    "last_event_time": "2026-12-05T12:25:04Z",
+    "last_processed_at": "2026-12-05T12:25:04.983317300Z",
+    "success_count": 22,
+    "failure_count": 2,
+    "retry_count": 6,
+    "last_failure": "Canal event failed after 4 attempts: mysql-bin.000001:746831:contest_edition:UPDATE:1"
+  }
+}

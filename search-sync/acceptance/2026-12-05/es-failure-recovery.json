@@ -1,0 +1,37 @@
+{
+  "testedAt": "2026-12-05T20:45:35.0212000+08:00",
+  "initialCheckpoint": "mysql-bin.000001:804726",
+  "failedCheckpoint": "mysql-bin.000001:804726",
+  "failureCount": 1,
+  "retryCount": 3,
+  "lastFailure": "Canal event failed after 4 attempts: mysql-bin.000001:805088:contest_edition:UPDATE:1",
+  "recoveredCheckpoint": "mysql-bin.000001:805088",
+  "recoveredDocument": {
+    "edition_id": "1",
+    "contest_id": "1",
+    "contest_name": "全国大学生统计建模大赛",
+    "series_code": "SERIES-STAT-MODEL",
+    "category": "MATH_MODELING",
+    "category_name": "数学建模类",
+    "level": "SCHOOL",
+    "organizer": "全国赛事组委会",
+    "intro": "统计建模校赛、省赛和全国赛演示系列",
+    "edition_name": "2026年A大学统计建模校赛",
+    "year": 2026,
+    "status": "REGISTERING",
+    "visibility": "SCHOOL",
+    "owner_org_id": "2",
+    "school_id": "2",
+    "province_code": null,
+    "register_deadline": "2026-12-15T18:48:52+08:00",
+    "work_deadline": "2027-01-04T18:48:52+08:00",
+    "updated_at": "2026-12-05T20:45:34+08:00",
+    "suggest": {
+      "weight": 10,
+      "input": [
+        "全国大学生统计建模大赛",
+        "2026年A大学统计建模校赛"
+      ]
+    }
+  }
+}
