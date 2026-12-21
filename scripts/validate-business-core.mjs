@@ -271,6 +271,97 @@ for (const envFile of ['.env.example', 'docker/.env.example']) {
   }
 }
 
+const freshInstallFiles = read('docker/init/fresh-install-files.txt')
+  .split(/\r?\n/)
+  .map((line) => line.replace(/#.*$/, '').trim())
+  .filter(Boolean)
+assert(
+  freshInstallFiles.indexOf('2026-11-20-auth-dev-seed.sql') <
+    freshInstallFiles.indexOf('2026-11-15-business-core-permissions-seed.sql'),
+  'fresh install must create auth roles before binding business permission seeds',
+)
+assert(
+  freshInstallFiles.includes('2026-12-16-ai-assistant-foundation.sql'),
+  'fresh install manifest is missing the AI assistant foundation migration',
+)
+for (const reviewMigration of [
+  '2026-12-09-work-review-scoring-preflight.sql',
+  '2026-12-10-work-review-scoring-foundation.sql',
+  '2026-12-10-work-review-scoring-backfill.sql',
+  '2026-12-10-work-review-stage3.sql',
+  '2026-12-10-work-review-stage3-permissions-seed.sql',
+  '2026-12-12-work-review-stage4.sql',
+  '2026-12-19-work-review-scoring-legacy-url-integrity.sql',
+  '2026-12-10-work-review-scoring-cleanup.sql',
+]) {
+  assert(
+    freshInstallFiles.includes(reviewMigration),
+    `fresh install manifest is missing review migration ${reviewMigration}`,
+  )
+}
+
+const dockerEnv = read('docker/.env.example')
+for (const key of [
+  'APP_CORS_ALLOWED_ORIGINS=',
+  'AI_ENABLED=',
+  'AI_CHAT_BASE_URL=',
+  'AI_CHAT_MODEL=',
+  'AI_EMBED_BASE_URL=',
+  'AI_EMBED_MODEL=',
+  'INIT_DEMO_DATA=',
+]) {
+  assert(dockerEnv.includes(key), `docker/.env.example is missing ${key}`)
+}
+
+const deployScript = read('scripts/deploy-docker.ps1')
+for (const token of ['replace-with-local-secret', 'Get-EffectiveValue', '-EnvFile $EnvFile']) {
+  assert(deployScript.includes(token), `deploy-docker.ps1 is missing deployment hardening: ${token}`)
+}
+
+const verifyDeployScript = read('scripts/verify-docker-deploy.ps1')
+for (const token of ['Get-EffectiveSetting', 'GATEWAY_HTTP_PORT', 'INIT_DEMO_DATA']) {
+  assert(
+    verifyDeployScript.includes(token),
+    `verify-docker-deploy.ps1 is missing effective-setting handling: ${token}`,
+  )
+}
+
+const composeYaml = read('docker/docker-compose.yml')
+for (const token of [
+  'APP_CORS_ALLOWED_ORIGINS',
+  'AI_ENABLED',
+  './ai-kb:/opt/ai-kb:ro',
+  'host.docker.internal:host-gateway',
+]) {
+  assert(composeYaml.includes(token), `docker-compose.yml is missing ${token}`)
+}
+
+const backendProxy = read('docker/nginx/snippets/backend-proxy.inc')
+for (const token of [
+  'location = /api/v1/ai/chat',
+  'proxy_buffering off',
+  'proxy_read_timeout 180s',
+]) {
+  assert(backendProxy.includes(token), `deployment gateway is missing AI SSE rule: ${token}`)
+}
+
+const defenseDemoSeed = read('docs/sql/2026-12-21-defense-demo-seed.sql')
+for (const token of [
+  'MATH_MODELING',
+  'PROGRAMMING',
+  'ELECTRONIC_DESIGN',
+  'INNOVATION',
+  'teacher_demo',
+  'reviewer_a',
+  'DEMO2027001',
+]) {
+  assert(defenseDemoSeed.includes(token), `defense demo seed is missing ${token}`)
+}
+assert(
+  read('docker/init/demo-data-files.txt').includes('2026-12-21-defense-demo-seed.sql'),
+  'demo-data manifest is missing the defense demo seed',
+)
+
 const emailAcceptance = read('docs/security/sys-user-email-field-encryption-acceptance.md')
 const emailBoundary = '本分支只处理 `sys_user.email`；Redis 会话中的 email 不在本次范围内，因此不能宣称“所有数据库和缓存中的邮箱均已加密”。'
 assert(emailAcceptance.includes(emailBoundary), 'email acceptance boundary statement is missing')

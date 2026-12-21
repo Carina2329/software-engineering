@@ -1,0 +1,314 @@
+[CmdletBinding()]
+param(
+    [string]$BaseUri = '',
+    [int]$TimeoutSeconds = 240,
+    [string]$EnvFile = ''
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Net.Http
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$environmentFile = if ([string]::IsNullOrWhiteSpace($EnvFile)) {
+    Join-Path $repoRoot 'docker\.env'
+}
+elseif ([System.IO.Path]::IsPathRooted($EnvFile)) {
+    $EnvFile
+}
+else {
+    Join-Path (Get-Location).Path $EnvFile
+}
+$environmentFile = [System.IO.Path]::GetFullPath($environmentFile)
+if (-not (Test-Path -LiteralPath $environmentFile)) {
+    throw "Environment file is missing: $environmentFile"
+}
+
+$settings = @{}
+Get-Content -LiteralPath $environmentFile | ForEach-Object {
+    if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+        $settings[$Matches[1]] = $Matches[2].Trim()
+    }
+}
+
+function Get-EffectiveSetting {
+    param(
+        [string]$Name,
+        [string]$DefaultValue = ''
+    )
+    $processValue = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    if (-not [string]::IsNullOrWhiteSpace($processValue)) {
+        return $processValue
+    }
+    if ($settings.ContainsKey($Name)) {
+        return [string]$settings[$Name]
+    }
+    return $DefaultValue
+}
+
+$dockerCommand = Get-Command docker -ErrorAction SilentlyContinue
+if ($null -eq $dockerCommand) {
+    throw 'docker command was not found.'
+}
+$docker = $dockerCommand.Source
+
+$gatewayPort = 8088
+$gatewayPortText = Get-EffectiveSetting 'GATEWAY_HTTP_PORT' '8088'
+$parsedGatewayPort = 0
+if (-not [int]::TryParse($gatewayPortText, [ref]$parsedGatewayPort) -or $parsedGatewayPort -le 0) {
+    throw "GATEWAY_HTTP_PORT must be a positive integer: $gatewayPortText"
+}
+$gatewayPort = $parsedGatewayPort
+if ([string]::IsNullOrWhiteSpace($BaseUri)) {
+    $BaseUri = "http://127.0.0.1:$gatewayPort"
+}
+$baseUri = $BaseUri.TrimEnd('/')
+$failures = New-Object System.Collections.Generic.List[string]
+
+function Add-Failure {
+    param([string]$Message)
+    $script:failures.Add($Message)
+    Write-Host "[verify] FAIL: $Message"
+}
+
+function Get-ContainerState {
+    param([string]$Name)
+    $json = & $script:docker inspect $Name 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($json -join ''))) {
+        return $null
+    }
+    return (($json -join "`n") | ConvertFrom-Json)[0].State
+}
+
+function Invoke-Probe {
+    param(
+        [string]$Path,
+        [string]$Method = 'GET',
+        [hashtable]$Headers = @{},
+        [string]$Body = '',
+        [string]$ContentType = ''
+    )
+    try {
+        $request = @{
+            Uri = $script:baseUri + $Path
+            Method = $Method
+            Headers = $Headers
+            UseBasicParsing = $true
+            TimeoutSec = 15
+        }
+        if ($PSBoundParameters.ContainsKey('Body')) {
+            $request.Body = $Body
+        }
+        if (-not [string]::IsNullOrWhiteSpace($ContentType)) {
+            $request.ContentType = $ContentType
+        }
+        $response = Invoke-WebRequest @request
+        return [pscustomobject]@{
+            Status = [int]$response.StatusCode
+            Body = [string]$response.Content
+        }
+    }
+    catch {
+        if ($null -ne $_.Exception.Response) {
+            return [pscustomobject]@{
+                Status = [int]$_.Exception.Response.StatusCode
+                Body = ''
+            }
+        }
+        throw
+    }
+}
+
+$longRunning = @(
+    'contest-mysql',
+    'contest-elasticsearch',
+    'contest-canal',
+    'contest-redis',
+    'contest-mailpit',
+    'contest-seaweedfs',
+    'contest-rabbitmq',
+    'contest-kafka',
+    'contest-flink-jobmanager',
+    'contest-flink-taskmanager',
+    'contest-backend-a',
+    'contest-backend-b',
+    'contest-gateway',
+    'contest-search-sync'
+)
+$oneShot = @(
+    'contest-kafka-init',
+    'contest-flink-checkpoint-init',
+    'contest-flink-job-submit'
+)
+
+$deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+do {
+    $pending = New-Object System.Collections.Generic.List[string]
+    foreach ($name in $longRunning) {
+        $state = Get-ContainerState $name
+        if ($null -eq $state -or $state.Status -ne 'running') {
+            $pending.Add($name)
+            continue
+        }
+        $hasHealth = ($null -ne $state.PSObject.Properties['Health']) -and ($null -ne $state.Health)
+        if ($hasHealth -and $state.Health.Status -ne 'healthy') {
+            $pending.Add($name)
+        }
+    }
+    foreach ($name in $oneShot) {
+        $state = Get-ContainerState $name
+        if ($null -eq $state -or $state.Status -ne 'exited' -or [int]$state.ExitCode -ne 0) {
+            $pending.Add($name)
+        }
+    }
+    if ($pending.Count -eq 0) {
+        break
+    }
+    if ((Get-Date) -ge $deadline) {
+        Add-Failure ('Containers not ready: ' + ($pending -join ', '))
+        break
+    }
+    Start-Sleep -Seconds 3
+} while ($true)
+
+if ($failures.Count -eq 0) {
+    Write-Host '[verify] All long-running containers are ready and one-shot tasks exited successfully.'
+}
+
+try {
+    $health = Invoke-Probe '/nginx-health'
+    if ($health.Status -ne 200 -or $health.Body.Trim() -ne 'ok') {
+        Add-Failure 'Gateway /nginx-health did not return 200 ok.'
+    }
+
+    $index = Invoke-Probe '/'
+    if ($index.Status -ne 200 -or $index.Body -notmatch '<div id="app"></div>') {
+        Add-Failure 'Gateway homepage did not return the built Vue application.'
+    }
+
+    $api = Invoke-Probe '/api/v1/contests'
+    if ($api.Status -ne 401) {
+        Add-Failure "Unauthenticated API probe returned HTTP $($api.Status), expected 401."
+    }
+
+    $origin = "http://localhost:$gatewayPort"
+    $corsProbe = Invoke-Probe -Path '/api/v1/auth/login' -Method 'POST' `
+        -Headers @{ Origin = $origin; Referer = "$origin/" } `
+        -Body '{}' -ContentType 'application/json'
+    if ($corsProbe.Status -eq 403) {
+        Add-Failure "Gateway login rejected browser Origin $origin with HTTP 403 (CORS)."
+    }
+    elseif ($corsProbe.Status -notin 400, 401, 429) {
+        Add-Failure "Gateway login CORS probe returned unexpected HTTP $($corsProbe.Status)."
+    }
+    else {
+        Write-Host "[verify] Browser-origin login probe accepted by CORS: HTTP $($corsProbe.Status)"
+    }
+
+    for ($attempt = 0; $attempt -lt 48; $attempt++) {
+        $null = Invoke-Probe '/api/v1/contests'
+    }
+} catch {
+    Add-Failure "HTTP verification failed: $($_.Exception.Message)"
+}
+
+$gatewayLogs = (& $docker logs contest-gateway 2>&1) -join "`n"
+$upstreamMatches = [regex]::Matches($gatewayLogs, 'upstream_addr=([0-9.]+:8080)')
+$upstreams = @($upstreamMatches | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+if ($upstreams.Count -lt 2) {
+    Add-Failure "Expected both backends in gateway logs, observed $($upstreams.Count) upstream address(es)."
+}
+else {
+    Write-Host "[verify] Both backends observed: $($upstreams -join ', ')"
+}
+
+$appUser = Get-EffectiveSetting 'MYSQL_APP_USERNAME' 'contest_app'
+$appPassword = Get-EffectiveSetting 'MYSQL_APP_PASSWORD' ''
+try {
+    $mysqlUserArgument = "-u$appUser"
+    $tableCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='contest_db';"
+    $userCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.sys_user;"
+    $aiTableCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='contest_db' AND table_name IN ('knowledge_doc','knowledge_chunk','ai_message','ai_call_log','ai_feedback');"
+    $adminPermissionCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.sys_role_menu rm JOIN contest_db.sys_role r ON r.id=rm.role_id JOIN contest_db.sys_menu m ON m.id=rm.menu_id WHERE r.role_code='ADMIN' AND m.deleted=0 AND m.perms IN ('contest:create','edition:publish','team:approve','review:rubric:list','dashboard:view');"
+    $businessRoleMenuCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.sys_role_menu rm JOIN contest_db.sys_role r ON r.id=rm.role_id WHERE r.role_code IN ('TEACHER','REVIEWER');"
+    if ($LASTEXITCODE -ne 0 -or [int]$tableCount -lt 36 -or [int]$userCount -lt 1) {
+        Add-Failure "Database seed check failed: tables=$tableCount users=$userCount."
+    }
+    elseif ([int]$aiTableCount -ne 5) {
+        Add-Failure "AI foundation tables are incomplete: expected 5, observed $aiTableCount."
+    }
+    elseif ([int]$adminPermissionCount -lt 5) {
+        Add-Failure "ADMIN is missing business permissions; key permissions observed=$adminPermissionCount/5. Check fresh-install seed order."
+    }
+    elseif ([int]$businessRoleMenuCount -le 0) {
+        Add-Failure 'TEACHER/REVIEWER have no menu bindings. Check fresh-install seed order.'
+    }
+    else {
+        Write-Host "[verify] Database initialized: tables=$tableCount users=$userCount ai_tables=$aiTableCount admin_key_permissions=$adminPermissionCount"
+    }
+
+    $initDemo = Get-EffectiveSetting 'INIT_DEMO_DATA' 'true'
+    if ($initDemo -notin @('false', '0')) {
+        $demoContestCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.contest WHERE deleted=0 AND category IS NOT NULL AND category<>'';"
+        $demoOpenEditionCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.contest_edition WHERE deleted=0 AND status=1 AND visibility IN ('PUBLIC','PROVINCE','SCHOOL') AND register_deadline>=NOW();"
+        $demoTeamCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.team WHERE deleted=0;"
+        $demoSubmissionCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.work_submission WHERE deleted=0;"
+        $demoScoreCount = & $docker exec -e "MYSQL_PWD=$appPassword" contest-mysql mysql $mysqlUserArgument -N -e "SELECT COUNT(*) FROM contest_db.review_score WHERE deleted=0;"
+        if ([int]$demoContestCount -lt 10 -or [int]$demoOpenEditionCount -lt 8 -or
+            [int]$demoTeamCount -lt 1 -or [int]$demoSubmissionCount -lt 1 -or [int]$demoScoreCount -lt 6) {
+            Add-Failure "Defense demo data is incomplete: contests=$demoContestCount open_editions=$demoOpenEditionCount teams=$demoTeamCount submissions=$demoSubmissionCount scores=$demoScoreCount."
+        }
+        else {
+            Write-Host "[verify] Defense demo data ready: contests=$demoContestCount open_editions=$demoOpenEditionCount teams=$demoTeamCount submissions=$demoSubmissionCount scores=$demoScoreCount"
+        }
+    }
+} catch {
+    Add-Failure "Database verification failed: $($_.Exception.Message)"
+}
+
+$aiEnabled = (& $docker exec contest-backend-a printenv AI_ENABLED 2>$null | Select-Object -First 1)
+if ($aiEnabled -eq 'true') {
+    Write-Host '[verify] AI_ENABLED=true; external chat and embedding services must be verified separately.'
+}
+else {
+    Write-Host '[verify] AI_ENABLED=false; AI tables are initialized but the assistant is intentionally disabled.'
+}
+
+$esDeadline = (Get-Date).AddSeconds(60)
+$esReady = $false
+do {
+    try {
+        $esPort = Get-EffectiveSetting 'ELASTICSEARCH_PORT' '9200'
+        $count = Invoke-RestMethod -Uri "http://127.0.0.1:$esPort/contest_search_live/_count" -TimeoutSec 10
+        if ([int]$count.count -gt 0) {
+            Write-Host "[verify] Search alias is ready: documents=$($count.count)"
+            $esReady = $true
+            break
+        }
+    }
+    catch {
+    }
+    Start-Sleep -Seconds 3
+} while ((Get-Date) -lt $esDeadline)
+if (-not $esReady) {
+    Add-Failure 'Elasticsearch alias contest_search_live is missing or empty.'
+}
+
+$previousErrorPreference = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$flinkOutput = (& $docker exec contest-flink-jobmanager /opt/flink/bin/flink list -r -m flink-jobmanager:8081 2>&1) -join "`n"
+$ErrorActionPreference = $previousErrorPreference
+$jobMatches = [regex]::Matches($flinkOutput, 'recommendation-stream')
+if ($jobMatches.Count -ne 1) {
+    Add-Failure "Expected exactly one RUNNING recommendation-stream job, observed $($jobMatches.Count)."
+}
+else {
+    Write-Host '[verify] Flink recommendation-stream job is RUNNING.'
+}
+
+if ($failures.Count -gt 0) {
+    Write-Host "[verify] FAILED with $($failures.Count) issue(s)."
+    exit 1
+}
+
+Write-Host '[verify] Deployment verification passed.'
