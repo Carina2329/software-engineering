@@ -1,42 +1,62 @@
 <script setup lang="ts">
+/**
+ * AI 回答引用来源卡片。
+ *
+ * 展示知识库引用片段（文档标题、版本、章节路径、页码、摘要与生效日期），
+ * 点击可展开/收起摘要并通知父组件切换当前高亮引用编号。
+ * 摘要默认两行截断，展开后完整展示；日期按 Asia/Shanghai 仅显示日期部分。
+ */
 import { ref } from 'vue'
 import { formatUserDate } from './aiTypes'
 import type { AiCitation } from './aiTypes'
 
+/** citation 为引用数据；active 表示该引用当前是否被选中高亮（由父组件控制）。 */
 const props = defineProps<{
   citation: AiCitation
   active?: boolean
 }>()
 
+/** 点击卡片时触发，携带引用编号 index，供父组件联动正文脚注与卡片高亮。 */
 const emit = defineEmits<{
   (event: 'select', index: number): void
 }>()
 
+// 控制摘要是否展开；仅影响本卡片的文本截断展示。
 const expanded = ref(false)
 
+/** 切换摘要展开状态，并通知父组件当前选中的引用编号。 */
 function toggle(): void {
+  // 取反展开状态：收起变展开，展开变收起。
   expanded.value = !expanded.value
+  // 把当前引用编号通知父组件，用于正文脚注与卡片高亮联动。
   emit('select', props.citation.index)
 }
 </script>
 
 <template>
+  <!-- 整张卡片作为按钮，点击切换展开并同步高亮；aria-expanded 反映展开状态 -->
   <button
     type="button"
     :class="['ai-citation-card', { 'is-active': active }]"
     :aria-expanded="expanded"
     @click="toggle"
   >
+    <!-- 引用编号：与回答正文中的 [n] 脚注编号一一对应 -->
     <span class="ai-citation-index">[{{ citation.index }}]</span>
+    <!-- 卡片主体：依次展示文档标题、摘要与生效日期 -->
     <span class="ai-citation-body">
+      <!-- 文档标题与版本号，让用户知道依据来自哪份规则文件 -->
       <span class="ai-citation-title">
         《{{ citation.doc_title }}》第 {{ citation.doc_version }} 版
+        <!-- 章节路径与页码为可选信息，仅在后端返回时展示 -->
         <template v-if="citation.section_path"> · {{ citation.section_path }}</template>
         <template v-if="citation.page_no"> · 第 {{ citation.page_no }} 页</template>
       </span>
+      <!-- 摘要默认两行截断，展开后完整显示 -->
       <span :class="['ai-citation-snippet', { 'is-expanded': expanded }]">
         {{ citation.snippet }}
       </span>
+      <!-- 生效日期仅显示日期，不显示时分 -->
       <span v-if="citation.effective_from" class="ai-citation-date">
         自 {{ formatUserDate(citation.effective_from, false) }} 起适用
       </span>

@@ -8,8 +8,16 @@ import java.util.Map;
  */
 public interface AiTool {
 
+    /** 工具的唯一名称，供注册表按名分发以及模型 tools 定义引用，全局不可重复。 */
     String name();
 
+    /**
+     * 执行只读查询并返回事实键值。
+     *
+     * <p>实现必须从认证上下文与后端服务读取权限和业务数据，忽略任何外部传入的
+     * 用户身份；入参非法时可抛 {@link IllegalArgumentException}，权限不足或业务
+     * 校验失败可抛业务异常，由上层决定是降级还是提示用户。</p>
+     */
     ToolResult execute(ToolRequest request);
 
     /**

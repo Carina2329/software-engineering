@@ -23,12 +23,22 @@ public class AiFeedbackController {
 
     private final AiFeedbackService feedbackService;
 
+    /**
+     * 提交对某条 AI 回答的反馈。
+     *
+     * <p>只要求已登录；消息归属校验与反馈内容校验由 {@link AiFeedbackService} 负责。</p>
+     *
+     * @param messageId 被反馈的 AI 消息 ID
+     * @param request   反馈内容（评分与可选原因）
+     * @return 统一响应结构，data 为服务层返回的结果摘要
+     */
     @PostMapping("/messages/{id}/feedback")
     @PreAuthorize("isAuthenticated()")
     public Result<Map<String, Object>> feedback(
             @PathVariable("id") Long messageId,
             @RequestBody AiFeedbackRequest request
     ) {
+        // 调用反馈服务提交反馈，并把服务层返回的摘要包装成统一成功响应
         return Result.ok(feedbackService.submit(messageId, request));
     }
 }
