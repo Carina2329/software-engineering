@@ -115,7 +115,9 @@ public class OrganizationServiceImpl implements OrganizationService {
         }
 
         EffectiveScope scope = organizationScopeService.loadCurrentRequired();
-        if (!scope.global() && scope.organizationIds().isEmpty()) {
+        if (!scope.global()
+                && scope.organizationIds().isEmpty()
+                && scope.provinceCodes().isEmpty()) {
             return OrganizationPageVO.empty(page, size);
         }
 
@@ -130,9 +132,24 @@ public class OrganizationServiceImpl implements OrganizationService {
         }
 
         LambdaQueryWrapper<OrganizationDO> wrapper = Wrappers.lambdaQuery();
-        // 最重要的数据权限条件：无论前端传什么筛选，组织范围只能落在自己的 ID 集合内。
+        // 最重要的数据权限条件：无论前端传什么筛选，组织范围只能落在自己的 ID 或省份集合内。
         if (!scope.global()) {
-            wrapper.in(OrganizationDO::getId, scope.organizationIds());
+            wrapper.and(scoped -> {
+                if (!scope.organizationIds().isEmpty()) {
+                    scoped.in(OrganizationDO::getId, scope.organizationIds());
+                }
+                if (!scope.provinceCodes().isEmpty()) {
+                    if (!scope.organizationIds().isEmpty()) {
+                        scoped.or();
+                    }
+                    scoped.in(
+                            OrganizationDO::getProvinceCode,
+                            scope.provinceCodes().stream()
+                                    .map(String::valueOf)
+                                    .toList()
+                    );
+                }
+            });
         }
         if (type != null) {
             wrapper.eq(OrganizationDO::getOrgType, type.name());

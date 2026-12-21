@@ -189,6 +189,29 @@ class OrganizationServiceImplTest {
     }
 
     @Test
+    @DisplayName("省级范围管理员即使在组织 ID 集合为空时仍可查看本省组织")
+    void pageUsesProvinceScopeFilter() {
+        when(organizationScopeService.loadCurrentRequired()).thenReturn(
+                new EffectiveScope(false, Set.of(), Set.of(510000L), Set.of())
+        );
+        Page<OrganizationDO> resultPage = new Page<>(1, 20);
+        resultPage.setRecords(List.of(
+                organization(7L, "PROVINCE_ORGANIZER", "510000", 1, 1)
+        ));
+        resultPage.setTotal(1);
+        when(organizationMapper.selectPage(any(Page.class), any())).thenReturn(resultPage);
+
+        OrganizationPageQuery query = new OrganizationPageQuery();
+        query.setPage(1);
+        query.setSize(20);
+        OrganizationPageVO page = service.pageOrganizations(query);
+
+        assertThat(page.getItems()).singleElement()
+                .satisfies(item -> assertThat(item.getId()).isEqualTo("7"));
+        verify(organizationMapper).selectPage(any(Page.class), any());
+    }
+
+    @Test
     @DisplayName("跨组织详情返回 404，跨组织修改返回 403")
     void hidesAndRejectsCrossOrganizationAccess() {
         when(organizationScopeService.loadCurrentRequired()).thenReturn(
