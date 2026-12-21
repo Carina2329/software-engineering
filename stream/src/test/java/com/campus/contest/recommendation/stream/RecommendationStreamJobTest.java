@@ -15,8 +15,10 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** 验证流处理作业的算子编排顺序、Kafka 位点策略和 Checkpoint 配置。 */
 class RecommendationStreamJobTest {
 
+    /** 数据流必须包含 Kafka Source、Redis 去重、5 分钟窗口、迟到事件侧输出和末端 Sink。 */
     @Test
     void buildsKafkaDeduplicationWindowAndRedisPipeline() {
         StreamExecutionEnvironment environment =
@@ -50,6 +52,7 @@ class RecommendationStreamJobTest {
         );
     }
 
+    /** 必须关闭自动提交、只在 Checkpoint 后提交位点，并保留 AT_LEAST_ONCE 语义。 */
     @Test
     void configuresCheckpointBoundOffsetCommitAndAtLeastOnceCheckpointPolicy() {
         StreamExecutionEnvironment environment =

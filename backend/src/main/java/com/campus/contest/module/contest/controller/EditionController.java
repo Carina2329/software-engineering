@@ -27,22 +27,30 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * 届次详情、编辑、发布与赛程节点入口控制器。
+ *
+ * <p>发布是不可逆的状态变更，单独由 edition:publish 权限保护，并要求必填幂等键；
+ * 查询类和修改类接口在 Service 层继续做资源归属校验。</p>
+ */
 @RestController
 @RequestMapping("/api/v1/editions")
 @RequiredArgsConstructor
 public class EditionController {
 
+    /** 届次主业务服务。 */
     private final EditionService editionService;
+    /** 赛程节点服务。 */
     private final MilestoneService milestoneService;
 
-    /** EP-017 */
+    /** EP-017：查询届次详情；动态计算报名是否开放、提交是否开放以及是否只读。 */
     @GetMapping("/{edition_id}")
     @PreAuthorize("isAuthenticated()")
     public Result<EditionDetailVO> get(@PathVariable("edition_id") Long editionId) {
         return Result.ok(editionService.get(editionId));
     }
 
-    /** EP-018 */
+    /** EP-018：编辑届次；请求携带 version 防止两个管理员同时改同一届次造成覆盖。 */
     @PatchMapping("/{edition_id}")
     @PreAuthorize("hasAuthority('edition:update')")
     public Result<EditionVersionVO> update(
@@ -53,7 +61,7 @@ public class EditionController {
         return Result.ok(editionService.update(editionId, request, idempotencyKey));
     }
 
-    /** EP-019 */
+    /** EP-019：发布届次；发布前会校验赛程、队伍规则、赛道与固定赛题等配置是否完整。 */
     @PostMapping("/{edition_id}/publish")
     @PreAuthorize("hasAuthority('edition:publish')")
     public Result<EditionPublishVO> publish(
@@ -64,7 +72,7 @@ public class EditionController {
         return Result.ok(editionService.publish(editionId, request, idempotencyKey));
     }
 
-    /** EP-020 */
+    /** EP-020：查看届次下启用的赛程节点，时间统一返回带 +08:00 的格式。 */
     @GetMapping("/{edition_id}/milestones")
     @PreAuthorize("isAuthenticated()")
     public Result<List<MilestoneVO>> listMilestones(
@@ -73,7 +81,7 @@ public class EditionController {
         return Result.ok(milestoneService.list(editionId));
     }
 
-    /** EP-021 */
+    /** EP-021：为届次新增赛程节点；创建属于写操作，因此要求 Idempotency-Key。 */
     @PostMapping("/{edition_id}/milestones")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('edition:milestone:create')")

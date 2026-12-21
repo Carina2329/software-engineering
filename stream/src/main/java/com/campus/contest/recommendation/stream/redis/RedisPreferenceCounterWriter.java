@@ -18,6 +18,13 @@ import java.util.Collections;
  */
 public final class RedisPreferenceCounterWriter implements AutoCloseable {
 
+    /**
+     * Lua 脚本参数约定：KEYS[1] 是用户分类 Hash；ARGV[1] 是窗口起点 field，
+     * ARGV[2] 是写入计数，ARGV[3] 是最早保留的 epoch 秒，ARGV[4] 是 TTL 秒。
+     *
+     * <p>Lua 在 Redis 服务端一次执行完 HKEYS/HDEL/HGET/HSET/EXPIRE，因此 Flink
+     * 重放同一窗口时不会出现“先删旧数据、再还没写入”的中间态。</p>
+     */
     /*
      * 清理旧桶和写入窗口计数在一个 Lua 脚本里原子完成：
      * 1. 删除早于截止时间的 field，TTL 只做兜底，不能替代实际窗口过滤；
@@ -42,12 +49,17 @@ public final class RedisPreferenceCounterWriter implements AutoCloseable {
                     + "redis.call('EXPIRE', KEYS[1], ARGV[4]) "
                     + "return 1";
 
+    /** 一天的秒数。 */
     private static final long DAY_SECONDS = 24L * 60L * 60L;
+    /** 偏好 Hash 的兜底过期时间，单位秒。 */
     private static final long PREFERENCE_TTL_SECONDS =
             (long) RedisRecommendationKeys.PREFERENCE_TTL_DAYS * DAY_SECONDS;
 
+    /** 实际写入 Redis 的连接池。 */
     private final JedisPool pool;
+    /** 特征保留天数，用于计算清理截止点。 */
     private final int retentionDays;
+    /** 可注入时钟，测试中用于稳定验证旧桶清理。 */
     private final Clock clock;
 
     /** 生产构造器：按运行配置创建独立 Jedis 连接池。 */

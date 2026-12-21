@@ -47,6 +47,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 单元测试赛道与固定赛题服务。
+ *
+ * <p>重点覆盖四种内容模式组合、报名/作品数据出现后的配置冻结、学生可见性、名额调整和版本/幂等保护。</p>
+ */
 @ExtendWith(MockitoExtension.class)
 class ContestTrackServiceImplTest {
 

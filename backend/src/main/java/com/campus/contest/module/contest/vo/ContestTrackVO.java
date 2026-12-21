@@ -4,6 +4,7 @@ import com.campus.contest.module.contest.entity.ContestTrackDO;
 import com.campus.contest.module.contest.enums.TrackTopicMode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/** 赛道详情响应，同时包含配置值、实时占用数和默认赛道标记。 */
 public record ContestTrackVO(
         String id,
         @JsonProperty("edition_id") String editionId,
@@ -21,6 +22,7 @@ public record ContestTrackVO(
         int version
 ) {
 
+    /** 把赛道实体转换成接口模型；数据库中的 0/1 标记在这里转成 boolean。 */
     public static ContestTrackVO from(ContestTrackDO track) {
         return new ContestTrackVO(
                 String.valueOf(track.getId()),

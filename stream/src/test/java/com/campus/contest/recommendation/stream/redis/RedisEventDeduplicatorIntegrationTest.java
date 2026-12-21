@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfEnvironmentVariable(named = "RUN_RECOMMENDATION_REDIS_TESTS", matches = "true")
 class RedisEventDeduplicatorIntegrationTest {
 
+    /** 真实 Redis 中首次 SET NX 成功、第二次失败，且 8 天 TTL 生效；finally 只删除本次随机键。 */
     @Test
     void firstClaimSucceedsSecondClaimIsRejectedAndKeyExpires() {
         RedisConnectionSettings settings = settings();
@@ -48,6 +49,7 @@ class RedisEventDeduplicatorIntegrationTest {
         }
     }
 
+    /** 从测试进程环境构造 Redis 连接配置。 */
     private RedisConnectionSettings settings() {
         return new RedisConnectionSettings(
                 System.getenv().getOrDefault("REDIS_HOST", "127.0.0.1"),

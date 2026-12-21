@@ -10,8 +10,10 @@ import org.apache.flink.streaming.api.functions.sink.RichSinkFunction;
  */
 public class NoOpSink<T> extends RichSinkFunction<T> {
 
+    /** Flink Sink 序列化版本号。 */
     private static final long serialVersionUID = 1L;
 
+    /** 有意的空实现：窗口结果已由窗口函数写入 Redis，这里不再产生第二个副作用。 */
     @Override
     public void invoke(T value, Context context) {
         // Redis 写入已在 PreferenceRedisWindowFunction 中完成，这里刻意不重复写。

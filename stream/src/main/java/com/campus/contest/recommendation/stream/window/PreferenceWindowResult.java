@@ -10,12 +10,18 @@ import java.io.Serializable;
  */
 public class PreferenceWindowResult implements Serializable {
 
+    /** Flink POJO 序列化版本号。 */
     private static final long serialVersionUID = 1L;
 
+    /** 浏览行为所属用户 ID。 */
     private final String userId;
+    /** 被浏览竞赛的分类编码。 */
     private final String category;
+    /** 5 分钟滚动窗口起点，UTC epoch 秒。 */
     private final long windowStartEpochSecond;
+    /** 窗口结束时间，UTC epoch 秒；滚动窗口通常为起点 + 300。 */
     private final long windowEndEpochSecond;
+    /** 去重后属于该窗口的有效浏览次数。 */
     private final long viewCount;
 
     /** 保存用户、分类、窗口边界和最终次数，所有时间字段都是 UTC epoch 秒。 */
@@ -33,22 +39,27 @@ public class PreferenceWindowResult implements Serializable {
         this.viewCount = viewCount;
     }
 
+    /** 返回用户 ID。 */
     public String getUserId() {
         return userId;
     }
 
+    /** 返回竞赛分类编码。 */
     public String getCategory() {
         return category;
     }
 
+    /** 返回窗口起点 UTC epoch 秒。 */
     public long getWindowStartEpochSecond() {
         return windowStartEpochSecond;
     }
 
+    /** 返回窗口结束 UTC epoch 秒。 */
     public long getWindowEndEpochSecond() {
         return windowEndEpochSecond;
     }
 
+    /** 返回窗口内有效浏览次数。 */
     public long getViewCount() {
         return viewCount;
     }

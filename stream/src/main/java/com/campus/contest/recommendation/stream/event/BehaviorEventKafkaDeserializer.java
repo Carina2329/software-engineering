@@ -22,11 +22,14 @@ import java.io.IOException;
 public class BehaviorEventKafkaDeserializer
         implements KafkaRecordDeserializationSchema<BehaviorEvent> {
 
+    /** Flink 序列化版本号。 */
     private static final long serialVersionUID = 1L;
+    /** 记录坏消息日志，不输出 payload，避免日志泄露行为数据。 */
     private static final Logger LOG = LoggerFactory.getLogger(
             BehaviorEventKafkaDeserializer.class
     );
 
+    /** Jackson ObjectMapper 在算子 open 后创建，瞬态字段不会随作业图序列化。 */
     private transient ObjectMapper objectMapper;
 
     /** Flink 每消费一条 Kafka 记录调用一次；只有合法事件才向下游 emit。 */
@@ -66,6 +69,11 @@ public class BehaviorEventKafkaDeserializer
     }
 
     /** 去除外部 JSON 中字符串两侧空白，避免 " MATH_MODELING " 形成独立分类键。 */
+    /**
+     * 规范化五个文本字段：去空白并把纯空白转 null。
+     *
+     * <p>这一步在 isValid 之前执行，避免带空格的值绕过必填判断或造成同一分类被拆成多个键。</p>
+     */
     private void normalize(BehaviorEvent event) {
         if (event == null) {
             return;
@@ -77,10 +85,12 @@ public class BehaviorEventKafkaDeserializer
         event.setCategory(trimToNull(event.getCategory()));
     }
 
+    /** 将空白字符串转成 null。 */
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** 懒创建 ObjectMapper；未调用 open 的单元测试路径也可工作。 */
     private ObjectMapper mapper() {
         if (objectMapper == null) {
             objectMapper = new ObjectMapper()

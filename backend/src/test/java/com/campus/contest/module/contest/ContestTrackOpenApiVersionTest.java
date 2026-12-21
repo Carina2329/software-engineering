@@ -12,9 +12,11 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** 防止 OpenAPI 文档版本、接口汇总版本和接口数量彼此不一致，属于公共契约漂移检查。 */
 class ContestTrackOpenApiVersionTest {
 
     @Test
+    /** 比较 openapi-v1.json 的 info.version 与接口汇总标题，并重算 HTTP 操作数量。 */
     void openApiAndInterfaceSummaryUseSameVersion() throws Exception {
         Path repositoryRoot = Path.of("..").toAbsolutePath().normalize();
         Path openApiPath = repositoryRoot.resolve("docs/api/openapi-v1.json");

@@ -67,32 +67,65 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
+/**
+ * 届次核心业务实现。
+ *
+ * <p>届次把竞赛系列、主办范围、赛程、组队规则、学校名额和赛道内容串成一个可发布实例。
+ * 创建时默认生成隐藏赛道与作品材料配置；发布前校验配置完整且时间合理；发布后关键结构、
+ * 名额和截止时间受到冻结/只能延长规则保护；所有写操作与审计同事务执行。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class EditionServiceImpl implements EditionService {
 
+    /** 项目业务时区。 */
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+    /** 接口返回时间使用的东八区偏移。 */
     private static final ZoneOffset SHANGHAI_OFFSET = ZoneOffset.ofHours(8);
+    /** 幂等结果保留 24 小时。 */
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
+    /** 学校组织类型。 */
     private static final String ORG_SCHOOL = "SCHOOL";
+    /** 省级主办方组织类型。 */
     private static final String ORG_PROVINCE = "PROVINCE_ORGANIZER";
+    /** 国家级主办方组织类型。 */
     private static final String ORG_NATIONAL = "NATIONAL_ORGANIZER";
 
+    /** 竞赛系列表访问。 */
     private final ContestMapper contestMapper;
+    /** 届次主表访问。 */
     private final ContestEditionMapper editionMapper;
+    /** 带权限过滤的竞赛/届次查询。 */
     private final ContestAccessMapper accessMapper;
+    /** 队伍数量与报名锁查询。 */
     private final ContestTeamMapper teamMapper;
+    /** 学校名额表访问。 */
     private final EditionSchoolQuotaMapper schoolQuotaMapper;
+    /** 赛道表访问，用于发布前完整性校验。 */
     private final ContestTrackMapper trackMapper;
+    /** 固定赛题表访问，用于检查 PRESET_TOPICS 完整性。 */
     private final ContestTopicMapper topicMapper;
+    /** 创建届次时补齐作品材料配置。 */
     private final WorkMaterialProvisioner workMaterialProvisioner;
+    /** 组织表访问，用于主办组织名称与类型校验。 */
     private final OrganizationMapper organizationMapper;
+    /** 组织、省份、赛事范围权限服务。 */
     private final ContestAuthorizationService authorizationService;
+    /** 公共幂等服务。 */
     private final IdempotencyService idempotencyService;
+    /** 当前登录操作人。 */
     private final CurrentUserProvider currentUserProvider;
+    /** 同事务审计服务。 */
     private final ContestAuditService auditService;
+    /** 编程式事务模板。 */
     private final TransactionTemplate transactionTemplate;
 
+    /**
+     * 分页查询某竞赛下的可见届次。
+     *
+     * <p>先确认竞赛系列对当前用户可见，再用允许的筛选/排序条件和数据范围构造 SQL。
+     * 主办组织名称批量查询后填充，避免 N+1 查询。</p>
+     */
     @Override
     public EditionPageVO page(Long contestId, EditionPageQuery query) {
         EditionPageQuery effective = query == null ? new EditionPageQuery() : query;
@@ -134,6 +167,12 @@ public class EditionServiceImpl implements EditionService {
                 (long) page * size < result.getTotal());
     }
 
+    /**
+     * 创建届次。
+     *
+     * <p>请求先经过主办组织推导、组织类型/级别/范围一致性、组队人数、教师上限和时间顺序校验；
+     * 幂等指纹固定所有实际生效字段，因此同一键重复提交不会插入两条届次。</p>
+     */
     @Override
     public EditionCreateVO create(
             Long contestId,
@@ -220,6 +259,12 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /**
+     * 查询届次详情。
+     *
+     * <p>除实体字段外，动态根据当前时间、状态和截止时间计算 registrationOpen、submissionOpen、
+     * readOnly；学校名额列表按学校 ID 排序返回。这里的开放状态只是展示计算，不代替写接口校验。</p>
+     */
     @Override
     public EditionDetailVO get(Long editionId) {
         ContestAccessCriteria criteria = authorizationService.currentAccessCriteria();
@@ -260,6 +305,7 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /** 编辑届次入口：先做权限和基本参数检查，再交给可选幂等包装与事务实现。 */
     @Override
     public EditionVersionVO update(
             Long editionId,
@@ -283,6 +329,7 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /** 发布届次入口：发布是不可逆状态迁移，要求幂等键和当前版本号，防止重复/并发发布。 */
     @Override
     public EditionPublishVO publish(
             Long editionId,
@@ -308,6 +355,12 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /**
+     * 事务内创建届次及其默认附属配置。
+     *
+     * <p>插入届次、补齐作品材料要求、创建隐藏默认赛道、写审计必须同时成功；任何一步失败
+     * 都会整体回滚，避免出现“有届次但没有默认赛道/材料配置”的半成品。</p>
+     */
     private EditionCreateVO doCreate(
             Long contestId,
             Long ownerOrgId,
@@ -383,6 +436,12 @@ public class EditionServiceImpl implements EditionService {
         });
     }
 
+    /**
+     * 创建隐藏默认赛道。
+     *
+     * <p>当管理员还没有配置任何可见赛道时，报名逻辑仍需要一个合法落点。它默认 status=1、
+     * visible=0、is_default=1，不参与学生展示，但发布校验允许它作为唯一可用赛道。</p>
+     */
     private void createHiddenDefaultTrack(
             ContestEditionDO edition,
             String editionName,
@@ -411,6 +470,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 生成默认赛道名称，并截断超长届次名，确保不超过 track_name 的 128 字符上限。 */
     private String defaultTrackName(String editionName) {
         String suffix = "-默认赛道";
         String base = editionName == null ? "届次" : editionName;
@@ -421,6 +481,12 @@ public class EditionServiceImpl implements EditionService {
         return base + suffix;
     }
 
+    /**
+     * 事务内编辑届次。
+     *
+     * <p>步骤依次是：锁定/读取当前版本 → 检查只读和版本 → 合并并校验范围/组队规则 → 基于是否
+     * 已产生队伍禁止结构变化 → 校验时间只能延长 → 替换学校名额 → 乐观锁更新 → 写 before/after 审计。</p>
+     */
     private EditionVersionVO doUpdate(
             Long editionId,
             EditionUpdateRequest request,
@@ -588,6 +654,13 @@ public class EditionServiceImpl implements EditionService {
         });
     }
 
+    /**
+     * 事务内发布届次。
+     *
+     * <p>仅 DRAFT 可发布为 REGISTERING；相同版本重复发布处于 REGISTERING 时幂等返回当前状态。
+     * 发布前校验全部核心时间、报名截止未过、队规、主办范围和赛道内容完整性，并把 DRAFT
+     * 可见范围按级别转换为 SCHOOL/PROVINCE/PUBLIC。</p>
+     */
     private EditionPublishVO doPublish(Long editionId, Integer version, Long operatorId) {
         return transactionTemplate.execute(status -> {
             ContestEditionDO existing = requireEdition(editionId);
@@ -635,6 +708,12 @@ public class EditionServiceImpl implements EditionService {
         });
     }
 
+    /**
+     * 推导主办组织 ID。
+     *
+     * <p>显式传入最优先；否则校级使用学校 ID、只有一个组织范围的管理员使用其唯一组织、
+     * 省级比赛查找同省启用省级主办方；全部无法推导时返回参数错误。</p>
+     */
     private Long resolveOwnerOrg(
             Long requestedOwnerOrgId,
             ContestLevel level,
@@ -666,6 +745,12 @@ public class EditionServiceImpl implements EditionService {
         throw invalidParam("owner_org_id 不能为空，且必须位于当前管理员授权范围内");
     }
 
+    /**
+     * 校验“比赛级别—主办组织类型—学校/省份范围—可见范围”的一致性。
+     *
+     * <p>校级必须绑定同校 SCHOOL 组织，省级必须绑定同省 PROVINCE_ORGANIZER，国家级必须是
+     * NATIONAL_ORGANIZER 且不带学校/省份；可见范围若是 SCHOOL/PROVINCE 也必须具备对应范围。</p>
+     */
     private void validateScope(
             ContestLevel level,
             OrganizationDO owner,
@@ -708,6 +793,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 草稿发布时若未显式选择可见范围，按比赛级别生成默认范围。 */
     private EditionVisibility defaultPublishedVisibility(String level) {
         return switch (parseLevel(level)) {
             case SCHOOL -> EditionVisibility.SCHOOL;
@@ -716,6 +802,7 @@ public class EditionServiceImpl implements EditionService {
         };
     }
 
+    /** 发布前综合校验：核心时间齐全且有序、报名尚未截止、队规合法、赛道和主办范围完整。 */
     private void validatePublishConfiguration(ContestEditionDO edition, LocalDateTime now) {
         if (edition.getRegisterDeadline() == null
                 || edition.getWorkDeadline() == null
@@ -748,6 +835,12 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /**
+     * 校验届次赛道在发布时是否可用。
+     *
+     * <p>至少有一个启用赛道；若有可见赛道，则默认赛道不能混在可见列表里，并逐个校验内容完整性；
+     * 若没有可见赛道，则必须保留一个内容完整的隐藏默认赛道。</p>
+     */
     private void validateTrackPublishConfiguration(ContestEditionDO edition) {
         List<ContestTrackDO> enabledTracks = trackMapper.selectEnabledByEdition(edition.getId());
         if (enabledTracks.isEmpty()) {
@@ -776,6 +869,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 校验单个赛道的内容模式、统一主题/固定赛题组合以及名额占用关系。 */
     private void validateTrackContentComplete(ContestTrackDO track) {
         TrackTopicMode topicMode;
         try {
@@ -834,6 +928,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 已产生队伍后禁止修改组队人数模式、人数上下限和教师指导上限，避免历史报名规则被改写。 */
     private void ensureStructuralFieldsUnchanged(
             ContestEditionDO existing,
             TeamSizeMode mode,
@@ -852,6 +947,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 非草稿届次的核心时间只能延长，不能提前；草稿阶段允许自由调整。 */
     private void ensureDeadlinesOnlyExtended(
             ContestEditionDO existing,
             EditionUpdateRequest request,
@@ -872,6 +968,7 @@ public class EditionServiceImpl implements EditionService {
                 toBusinessTime(request.getPublishEnd()), now, "公示结束时间");
     }
 
+    /** 比较某一时间字段，禁止把已发布届次的时间提前。 */
     private void ensureNotShortened(
             LocalDateTime existing,
             LocalDateTime requested,
@@ -886,6 +983,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 检查同一主办组织、同一年度下届次名称唯一；编辑时排除自身。 */
     private void ensureEditionNameAvailable(
             Long ownerOrgId,
             Integer year,
@@ -904,6 +1002,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 只有五个核心时间全部填写时才检查严格顺序，允许草稿先分步保存。 */
     private void validateTimeOrderWhenComplete(
             LocalDateTime registerDeadline,
             LocalDateTime workDeadline,
@@ -923,6 +1022,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 校验队伍人数范围和模式：人数均为 1-5，最小不超过最大，FIXED 模式下必须相等。 */
     private void validateTeamSizes(TeamSizeMode mode, Integer min, Integer max) {
         if (min == null || max == null || min < 1 || min > 5 || max < 1 || max > 5) {
             throw invalidParam("队伍最少和最多人数都必须在 1-5 之间");
@@ -935,12 +1035,14 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 校验每位教师最多指导队伍数在 1-10 之间。 */
     private void validateTeacherLimit(Integer teacherLimit) {
         if (teacherLimit == null || teacherLimit < 1 || teacherLimit > 10) {
             throw invalidParam("每位教师指导队伍上限必须在 1-10 之间");
         }
     }
 
+    /** 读取竞赛系列，不存在时返回 404。 */
     private ContestDO requireContest(Long contestId) {
         ContestDO contest = contestId == null ? null : contestMapper.selectById(contestId);
         if (contest == null) {
@@ -949,6 +1051,7 @@ public class EditionServiceImpl implements EditionService {
         return contest;
     }
 
+    /** 读取届次，不存在时返回 404。 */
     private ContestEditionDO requireEdition(Long editionId) {
         ContestEditionDO edition = editionId == null ? null : editionMapper.selectById(editionId);
         if (edition == null) {
@@ -957,6 +1060,7 @@ public class EditionServiceImpl implements EditionService {
         return edition;
     }
 
+    /** 已归档或公示结束后的非草稿届次只读；草稿永远可编辑。 */
     private boolean isReadOnly(ContestEditionDO edition, LocalDateTime now) {
         EditionStatus status = EditionStatus.fromDatabaseValue(edition.getStatus());
         if (status == EditionStatus.DRAFT) {
@@ -966,6 +1070,7 @@ public class EditionServiceImpl implements EditionService {
                 || (edition.getPublishEnd() != null && now.isAfter(edition.getPublishEnd()));
     }
 
+    /** 把请求排序表达式映射到届次表的安全白名单列。 */
     private void applyEditionSort(ContestAccessCriteria criteria, String sort) {
         String value = sort == null || sort.isBlank() ? "-created_at" : sort.trim();
         boolean descending = value.startsWith("-");
@@ -982,6 +1087,7 @@ public class EditionServiceImpl implements EditionService {
         });
     }
 
+    /** 批量查询本页主办组织名称，生成 orgId → orgName 映射。 */
     private Map<Long, String> organizationNames(List<ContestEditionDO> editions) {
         List<Long> ids = editions.stream()
                 .map(ContestEditionDO::getOwnerOrgId)
@@ -997,6 +1103,7 @@ public class EditionServiceImpl implements EditionService {
         return result;
     }
 
+    /** 生成编辑请求的幂等指纹；学校名额先按 school_id 排序，避免同一配置不同顺序被当成不同请求。 */
     private Map<String, Object> updateFingerprint(Long editionId, EditionUpdateRequest request) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("edition_id", String.valueOf(editionId));
@@ -1022,6 +1129,13 @@ public class EditionServiceImpl implements EditionService {
         return result;
     }
 
+    /**
+     * 用请求中的 school_quotas 整体替换某届次的学校名额配置。
+     *
+     * <p>null 表示不修改；空列表表示清空禁用全部名额。实现会锁住该届次名额行，校验学校有效、
+     * 不重复、不得低于已占用数量、已有占用的名额不能删除，然后按“新增/恢复更新/软删除”落库，
+     * 并返回前后快照供同事务审计使用。</p>
+     */
     private SchoolQuotaChange replaceSchoolQuotas(
             Long editionId,
             List<EditionSchoolQuotaRequest> requests,
@@ -1165,6 +1279,7 @@ public class EditionServiceImpl implements EditionService {
         return new SchoolQuotaChange(before, after);
     }
 
+    /** 把一条学校名额记录转换成审计快照。 */
     private Map<String, Object> quotaSnapshot(EditionSchoolQuotaDO row) {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("school_id", String.valueOf(row.getSchoolId()));
@@ -1173,6 +1288,7 @@ public class EditionServiceImpl implements EditionService {
         return snapshot;
     }
 
+    /** 把请求中的学校名额列表转换成稳定排序的幂等指纹。 */
     private List<Map<String, Object>> quotaFingerprint(
             List<EditionSchoolQuotaRequest> quotas
     ) {
@@ -1196,6 +1312,7 @@ public class EditionServiceImpl implements EditionService {
         return result;
     }
 
+    /** 生成届次编辑前的审计快照。 */
     private Map<String, Object> editionSnapshot(ContestEditionDO edition) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("owner_org_id", edition.getOwnerOrgId());
@@ -1215,6 +1332,7 @@ public class EditionServiceImpl implements EditionService {
         return result;
     }
 
+    /** 拒绝没有任何字段的 PATCH，避免无意义地递增版本。 */
     private void requireAtLeastOneChange(EditionUpdateRequest request) {
         if (request.getOwnerOrgId() == null
                 && request.getLevel() == null
@@ -1238,6 +1356,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 学校名额替换前后的审计快照；两个 null 表示请求没有携带 school_quotas。 */
     private record SchoolQuotaChange(
             List<Map<String, Object>> before,
             List<Map<String, Object>> after
@@ -1247,6 +1366,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 校验筛选年份范围。 */
     private Integer validateYear(Integer year) {
         if (year == null) {
             return null;
@@ -1257,6 +1377,7 @@ public class EditionServiceImpl implements EditionService {
         return year;
     }
 
+    /** 校验页码。 */
     private int pageNumber(Integer value) {
         int page = value == null ? 1 : value;
         if (page < 1) {
@@ -1265,6 +1386,7 @@ public class EditionServiceImpl implements EditionService {
         return page;
     }
 
+    /** 校验并限制每页条数。 */
     private int pageSize(Integer value) {
         int size = value == null ? 20 : value;
         if (size < 1 || size > 100) {
@@ -1273,6 +1395,7 @@ public class EditionServiceImpl implements EditionService {
         return size;
     }
 
+    /** 校验必填文本。 */
     private String requiredText(String value, String field, int maxLength) {
         String normalized = trimToNull(value);
         if (normalized == null || normalized.length() > maxLength) {
@@ -1281,10 +1404,12 @@ public class EditionServiceImpl implements EditionService {
         return normalized;
     }
 
+    /** 空白字符串转 null。 */
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** 把接口中的字符串 ID 解析为正 Long；空值返回 null，非法值返回参数错误。 */
     private Long parseOptionalId(String value, String field) {
         String normalized = trimToNull(value);
         if (normalized == null) {
@@ -1301,10 +1426,12 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 把带时区时间转换到东八区并去掉偏移，落库为 LocalDateTime。 */
     private LocalDateTime toBusinessTime(OffsetDateTime value) {
         return value == null ? null : value.withOffsetSameInstant(SHANGHAI_OFFSET).toLocalDateTime();
     }
 
+    /** 解析届次状态。 */
     private EditionStatus parseStatus(String value) {
         try {
             return EditionStatus.parse(value);
@@ -1313,6 +1440,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 解析竞赛级别。 */
     private ContestLevel parseLevel(String value) {
         try {
             return ContestLevel.parse(value);
@@ -1321,6 +1449,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 解析可见范围。 */
     private EditionVisibility parseVisibility(String value) {
         try {
             return EditionVisibility.parse(value);
@@ -1329,6 +1458,7 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 解析可见范围，空白时使用默认值。 */
     private EditionVisibility parseVisibilityOrDefault(
             String value,
             EditionVisibility defaultValue
@@ -1336,6 +1466,7 @@ public class EditionServiceImpl implements EditionService {
         return value == null || value.isBlank() ? defaultValue : parseVisibility(value);
     }
 
+    /** 解析报名方式。 */
     private EntryMode parseEntryMode(String value) {
         try {
             return EntryMode.parse(value);
@@ -1344,10 +1475,12 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 解析报名方式，空白时使用默认值。 */
     private EntryMode parseEntryModeOrDefault(String value, EntryMode defaultValue) {
         return value == null || value.isBlank() ? defaultValue : parseEntryMode(value);
     }
 
+    /** 解析队伍人数模式。 */
     private TeamSizeMode parseTeamSizeMode(String value) {
         try {
             return TeamSizeMode.parse(value);
@@ -1356,18 +1489,21 @@ public class EditionServiceImpl implements EditionService {
         }
     }
 
+    /** 校验版本号。 */
     private void requireVersion(Integer version) {
         if (version == null || version < 0) {
             throw invalidParam("version 必须为非负整数");
         }
     }
 
+    /** 校验幂等键。 */
     private void requireIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 64) {
             throw invalidParam("Idempotency-Key 必须为 1-64 位非空字符串");
         }
     }
 
+    /** 使用公共幂等服务执行写操作。 */
     private <T> T executeIdempotently(
             Long operatorId,
             String operation,
@@ -1382,6 +1518,7 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /** 修改接口可选的幂等包装。 */
     private <T> T executeOptionallyIdempotently(
             Long operatorId,
             String operation,
@@ -1401,6 +1538,7 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /** 幂等作用域按操作人隔离。 */
     private IdempotencyScope scopeOf(Long operatorId) {
         return new IdempotencyScope(
                 IdempotencyScope.PrincipalType.USER,
@@ -1408,6 +1546,7 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /** 构造同组织同年度同名冲突。 */
     private BizException duplicateEditionName() {
         return new BizException(
                 ErrorCode.DUPLICATE_RELATION.getCode(),
@@ -1415,6 +1554,7 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /** 构造数据版本冲突。 */
     private BizException versionConflict() {
         return new BizException(
                 ErrorCode.BUSINESS_CONFLICT.getCode(),
@@ -1422,18 +1562,22 @@ public class EditionServiceImpl implements EditionService {
         );
     }
 
+    /** 构造状态迁移不允许异常。 */
     private BizException invalidState(String message) {
         return new BizException(ErrorCode.INVALID_STATE_TRANSITION.getCode(), message);
     }
 
+    /** 构造参数非法异常。 */
     private BizException invalidParam(String message) {
         return new BizException(ErrorCode.INVALID_PARAM.getCode(), message);
     }
 
+    /** 构造数据范围不足异常。 */
     private BizException dataForbidden(String message) {
         return new BizException(ErrorCode.DATA_FORBIDDEN.getCode(), message);
     }
 
+    /** 构造资源不存在异常。 */
     private BizException notFound(String message) {
         return new BizException(ErrorCode.RESOURCE_NOT_FOUND.getCode(), message);
     }
