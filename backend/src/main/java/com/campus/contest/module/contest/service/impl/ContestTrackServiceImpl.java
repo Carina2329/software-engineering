@@ -43,25 +43,46 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+/**
+ * 报名赛道与固定赛题业务实现。
+ *
+ * <p>实现重点不是普通 CRUD，而是“配置什么时候可以改”：一旦有人提交报名或产生作品数据，
+ * 赛道/题目的结构就不能再随意变化；所有配置读取也按学生可见视图和管理视图分开。
+ * 容易并发冲突的写操作使用数据库行锁 + 乐观锁版本号共同保护。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class ContestTrackServiceImpl implements ContestTrackService {
 
+    /** 业务时间统一使用 Asia/Shanghai。 */
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+    /** 幂等结果缓存时间。 */
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
 
+    /** 赛道表访问。 */
     private final ContestTrackMapper trackMapper;
+    /** 固定赛题表访问。 */
     private final ContestTopicMapper topicMapper;
+    /** 查询报名/队伍占用，并利用报名行锁串行化配置修改。 */
     private final ContestTeamMapper teamMapper;
+    /** 读取届次及其状态。 */
     private final ContestEditionMapper editionMapper;
+    /** 带权限过滤的届次可见性查询。 */
     private final ContestAccessMapper accessMapper;
+    /** 判断该届次是否已经有作品数据，用于配置冻结。 */
     private final WorkSubmissionMapper workSubmissionMapper;
+    /** 赛事管理范围校验。 */
     private final ContestAuthorizationService authorizationService;
+    /** 公共幂等服务。 */
     private final IdempotencyService idempotencyService;
+    /** 当前登录操作人。 */
     private final CurrentUserProvider currentUserProvider;
+    /** 同事务审计写入。 */
     private final ContestAuditService auditService;
+    /** 编程式事务模板。 */
     private final TransactionTemplate transactionTemplate;
 
+    /** 学生查看赛道：先确认届次对学生可见，再只返回 status=1 且 visible=1 的赛道。 */
     @Override
     public List<ContestTrackVO> listStudentTracks(Long editionId) {
         ContestAccessCriteria criteria = authorizationService.currentAccessCriteria();
@@ -75,6 +96,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 .toList();
     }
 
+    /** 管理端查看赛道：校验赛事管理范围后，返回全部未删除赛道（含隐藏/停用）。 */
     @Override
     public List<ContestTrackVO> listManageTracks(Long editionId) {
         ContestEditionDO edition = requireEdition(editionId);
@@ -84,6 +106,12 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 .toList();
     }
 
+    /**
+     * 创建赛道。
+     *
+     * <p>控制器已做按钮权限判断，但这里仍要检查具体届次范围、只读状态、字段联动和幂等。
+     * 只有校验全部通过后，才把请求交给事务内方法。</p>
+     */
     @Override
     public ContestTrackVersionVO createTrack(
             Long editionId,
@@ -107,6 +135,12 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /**
+     * 修改赛道。
+     *
+     * <p>先读取赛道与其所属届次，确认可管理且届次未只读。真正的并发检查在事务中通过
+     * selectByIdForUpdate 和版本条件执行，避免两个管理员同时覆盖同一字段。</p>
+     */
     @Override
     public ContestTrackVersionVO updateTrack(
             Long trackId,
@@ -132,6 +166,12 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /**
+     * 查询赛道下固定赛题。
+     *
+     * <p>管理端 includeDisabled=true 可看到停用题目；学生端则必须同时满足届次可见、赛道启用，
+     * 且当届次没有可见赛道时只有隐藏默认赛道可读，避免猜测 track_id 越权读取。</p>
+     */
     @Override
     public List<ContestTopicVO> listTopics(Long trackId, boolean includeDisabled) {
         ContestTrackDO track = requireTrack(trackId);
@@ -165,6 +205,12 @@ public class ContestTrackServiceImpl implements ContestTrackService {
                 .toList();
     }
 
+    /**
+     * 新增固定赛题。
+     *
+     * <p>只有 PRESET_TOPICS 内容模式的启用赛道才能配置固定赛题；报名提交后或已有作品数据后，
+     * 题目配置会冻结。编码和名称在事务内还会再做一次唯一性检查。</p>
+     */
     @Override
     public ContestTopicVersionVO createTopic(
             Long trackId,
@@ -205,6 +251,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /** 修改固定赛题；归属通过 topic → track → edition 逐级定位并校验权限。 */
     @Override
     public ContestTopicVersionVO updateTopic(
             Long topicId,
@@ -238,6 +285,12 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /**
+     * 事务内新增赛道。
+     *
+     * <p>先通过报名行锁和作品查询确认配置仍可编辑，再检查可见赛道重名，最后插入并写审计。
+     * 任何一步失败都会回滚整个事务。</p>
+     */
     private ContestTrackVersionVO doCreateTrack(
             Long editionId,
             TrackValues values,
@@ -285,6 +338,12 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         });
     }
 
+    /**
+     * 事务内修改赛道。
+     *
+     * <p>行锁读取保证版本比较和占用数检查基于最新数据；已有报名时禁止切换内容模式，
+     * 已有作品时禁止修改内容配置，名额不能降到当前占用数以下，默认赛道必须保持隐藏且启用。</p>
+     */
     private ContestTrackVersionVO doUpdateTrack(
             ContestTrackDO existing,
             ContestTrackUpdateRequest request,
@@ -362,6 +421,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         });
     }
 
+    /** 事务内新增固定赛题，并再次确认赛道仍在当前可编辑状态。 */
     private ContestTopicVersionVO doCreateTopic(
             ContestTrackDO track,
             String topicCode,
@@ -412,6 +472,12 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         });
     }
 
+    /**
+     * 事务内修改固定赛题。
+     *
+     * <p>报名提交后只允许改文字/排序，不允许改启用状态，防止已经报名的队伍看到不一致的题目集合；
+     * 启用题目时还要排除自身后检查编码唯一性。</p>
+     */
     private ContestTopicVersionVO doUpdateTopic(
             ContestTrackDO track,
             ContestTopicDO existing,
@@ -483,6 +549,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         });
     }
 
+    /** 校验创建赛道的字段组合，并把请求转换成统一的 TrackValues。 */
     private TrackValues validateCreateValues(ContestTrackCreateRequest request) {
         String trackName = requiredText(request.getTrackName(), "track_name", 128);
         String trackDescription = optionalText(request.getTrackDescription(), 500);
@@ -508,6 +575,11 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /**
+     * 把编辑请求与数据库原值合并成最终赛道状态。
+     *
+     * <p>maxTeams 使用 maxTeamsPresent 而不是简单判 null，才能区分“没传”与“显式清空上限”。</p>
+     */
     private TrackValues mergeTrackValues(
             ContestTrackDO existing,
             ContestTrackUpdateRequest request
@@ -554,6 +626,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /** 校验赛道内容模式与统一主题字段是否匹配。 */
     private void validateContentMode(
             TrackTopicMode mode,
             String singleTitle,
@@ -573,6 +646,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /** 检查同一届次下是否已有同名可见且启用的赛道；编辑时可排除自身。 */
     private void ensureVisibleNameAvailable(
             Long editionId,
             String trackName,
@@ -592,6 +666,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /** 检查同一赛道内启用题目的编码是否重复。 */
     private void ensureTopicCodeAvailable(Long trackId, String topicCode, Long excludedId) {
         long count = excludedId == null
                 ? topicMapper.countEnabledByCode(trackId, topicCode)
@@ -601,6 +676,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /** 已归档或公示结束的届次进入只读状态，不能再修改赛道/题目配置。 */
     private void ensureEditable(ContestEditionDO edition) {
         EditionStatus status = EditionStatus.fromDatabaseValue(edition.getStatus());
         LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
@@ -610,22 +686,31 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /**
+     * 判断是否已有已提交报名，并对最早报名记录加 `FOR UPDATE` 锁。
+     *
+     * <p>没有报名数据时返回 false；有数据时返回 true，同时锁住那条记录，使并发配置修改
+     * 在同一届次上串行执行。这里只读报名记录，不会修改报名业务数据。</p>
+     */
     private boolean hasSubmittedRegistration(Long editionId) {
         return teamMapper.selectFirstRegistrationIdForUpdate(editionId) != null;
     }
 
+    /** 报名一旦提交，赛道和固定赛题的新增入口关闭，避免已有队伍引用不到配置。 */
     private void requireNoSubmittedRegistration(Long editionId) {
         if (hasSubmittedRegistration(editionId)) {
             throw invalidState("报名提交后不能新增赛道或固定赛题");
         }
     }
 
+    /** 已有作品数据时，整届次的赛道/题目结构冻结。 */
     private void requireNoWorkData(Long editionId) {
         if (workSubmissionMapper.countByEdition(editionId) > 0) {
             throw invalidState("该届次已有作品数据，赛道和固定赛题配置已冻结");
         }
     }
 
+    /** 更新赛道时若已有作品数据，只允许改非内容配置字段。 */
     private void requireWorkContentEditable(
             Long editionId,
             ContestTrackUpdateRequest request
@@ -638,6 +723,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /** 读取届次，不存在时返回 404。 */
     private ContestEditionDO requireEdition(Long editionId) {
         ContestEditionDO edition = editionId == null ? null : editionMapper.selectById(editionId);
         if (edition == null) {
@@ -646,6 +732,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         return edition;
     }
 
+    /** 读取赛道，不存在时返回 404。 */
     private ContestTrackDO requireTrack(Long trackId) {
         ContestTrackDO track = trackId == null ? null : trackMapper.selectById(trackId);
         if (track == null) {
@@ -654,6 +741,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         return track;
     }
 
+    /** 读取固定赛题，不存在时返回 404。 */
     private ContestTopicDO requireTopic(Long topicId) {
         ContestTopicDO topic = topicId == null ? null : topicMapper.selectById(topicId);
         if (topic == null) {
@@ -662,6 +750,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         return topic;
     }
 
+    /** 构造创建赛道的幂等请求指纹。 */
     private Map<String, Object> trackFingerprint(Long editionId, TrackValues values) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("edition_id", String.valueOf(editionId));
@@ -676,6 +765,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         return result;
     }
 
+    /** 构造修改赛道的幂等请求指纹，包含 max_teams_present 以区分清空与未传。 */
     private Map<String, Object> updateFingerprint(Long trackId, ContestTrackUpdateRequest request) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("track_id", String.valueOf(trackId));
@@ -693,6 +783,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         return result;
     }
 
+    /** 防止空 PATCH 请求；至少要有一个字段发生变化。 */
     private void requireTrackChange(ContestTrackUpdateRequest request) {
         if (request.getTrackName() == null
                 && request.getTrackDescription() == null
@@ -707,6 +798,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /** 防止空 PATCH 修改固定赛题。 */
     private void requireTopicChange(ContestTopicUpdateRequest request) {
         if (request.getTopicCode() == null
                 && request.getTopicName() == null
@@ -717,6 +809,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /** 解析赛道内容模式。 */
     private TrackTopicMode parseMode(String value) {
         try {
             return TrackTopicMode.parse(value);
@@ -725,6 +818,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         }
     }
 
+    /** 校验必填字符串。 */
     private String requiredText(String value, String field, int maxLength) {
         String normalized = trimToNull(value);
         if (normalized == null || normalized.length() > maxLength) {
@@ -733,6 +827,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         return normalized;
     }
 
+    /** 校验可选字符串并把空白转成 null。 */
     private String optionalText(String value, int maxLength) {
         String normalized = trimToNull(value);
         if (normalized != null && normalized.length() > maxLength) {
@@ -741,22 +836,26 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         return normalized;
     }
 
+    /** 空白转 null。 */
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** 校验版本号。 */
     private void requireVersion(Integer version) {
         if (version == null || version < 0) {
             throw invalidParam("version 必须为非负整数");
         }
     }
 
+    /** 校验必填幂等键。 */
     private void requireIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 64) {
             throw invalidParam("Idempotency-Key 必须为 1-64 位非空字符串");
         }
     }
 
+    /** 通过公共幂等服务执行写操作。 */
     private <T> T executeIdempotently(
             Long operatorId,
             String operation,
@@ -771,6 +870,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /** 修改接口的可选幂等包装。 */
     private <T> T executeOptionallyIdempotently(
             Long operatorId,
             String operation,
@@ -790,6 +890,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /** 构造同名可见赛道冲突。 */
     private BizException duplicateTrackName() {
         return new BizException(
                 ErrorCode.DUPLICATE_RELATION.getCode(),
@@ -797,6 +898,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /** 构造固定赛题编码冲突。 */
     private BizException duplicateTopicCode() {
         return new BizException(
                 ErrorCode.DUPLICATE_RELATION.getCode(),
@@ -804,6 +906,7 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /** 构造乐观锁版本冲突。 */
     private BizException versionConflict() {
         return new BizException(
                 ErrorCode.BUSINESS_CONFLICT.getCode(),
@@ -811,18 +914,26 @@ public class ContestTrackServiceImpl implements ContestTrackService {
         );
     }
 
+    /** 构造状态不允许的错误。 */
     private BizException invalidState(String message) {
         return new BizException(ErrorCode.INVALID_STATE_TRANSITION.getCode(), message);
     }
 
+    /** 构造参数错误。 */
     private BizException invalidParam(String message) {
         return new BizException(ErrorCode.INVALID_PARAM.getCode(), message);
     }
 
+    /** 构造资源不存在错误。 */
     private BizException notFound(String message) {
         return new BizException(ErrorCode.RESOURCE_NOT_FOUND.getCode(), message);
     }
 
+    /**
+     * 赛道校验后的中间值对象。
+     *
+     * <p>它让“字段解析/默认值合并”和“事务内写数据库”分开，避免真正落库时还混着 null 语义。</p>
+     */
     private record TrackValues(
             String trackName,
             String trackDescription,

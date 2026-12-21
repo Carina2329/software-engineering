@@ -9,8 +9,18 @@ param(
     [int]$MaximumRecommendedParallelism = 3
 )
 
+<#
+实时推荐 Kafka/Flink 只读巡检脚本。
+
+检查顺序：Topic 分区/副本/保留配置 → Flink 作业状态与各算子反压 →
+Consumer Group 各分区已提交位点及 LAG → 状态判断。
+脚本只执行 docker exec 查看命令和 Flink REST GET，不提交位点、不改 Topic、
+不重启容器、不清理消息。
+#>
+
 $ErrorActionPreference = "Stop"
 
+<# 统一执行 docker 命令并收集退出码和输出行，避免某一行被 PowerShell 当成错误中断。 #>
 function Invoke-DockerCommand {
     param([string[]]$Arguments)
 
@@ -21,6 +31,7 @@ function Invoke-DockerCommand {
     }
 }
 
+<# 从 kafka-topics.sh --describe 输出中提取分区数、副本数和 retention.ms。 #>
 function Get-TopicSummary {
     param([string[]]$Lines)
 
@@ -39,6 +50,7 @@ function Get-TopicSummary {
     }
 }
 
+<# 从 kafka-consumer-groups.sh --describe 的表格解析目标消费组/Topic 的各分区 LAG。 #>
 function Get-LagRows {
     param([string[]]$Lines)
 
@@ -61,6 +73,11 @@ function Get-LagRows {
     return $rows
 }
 
+<#
+读取 Flink REST 的作业总览与各顶点反压采样。
+只要高反压成立，即便 LAG 尚未超过阈值也不能判健康；这里返回原始判断材料，
+最终状态优先级在脚本末尾统一处理。
+#>
 function Get-FlinkState {
     param([string]$BaseUrl)
 
@@ -179,12 +196,14 @@ function Get-FlinkState {
     }
 }
 
+<# 先确认 Kafka 容器真的在运行，避免后续把“容器不存在”误报成“Topic 正常”。 #>
 $running = & docker inspect --format "{{.State.Running}}" $KafkaContainer 2>$null
 if ($LASTEXITCODE -ne 0 -or "$running".Trim() -ne "true") {
     throw "Kafka 容器 $KafkaContainer 未运行，无法执行只读检查"
 }
 
 Write-Host "=== Kafka Topic ==="
+# 读取 Topic 配置，同时用于后续完整性判断：Topic 有几个分区就必须解析到几个分区。
 $topicResult = Invoke-DockerCommand @(
     "exec", $KafkaContainer,
     "/opt/kafka/bin/kafka-topics.sh",
@@ -200,6 +219,7 @@ $topicSummary = Get-TopicSummary -Lines $topicResult.Lines
 
 Write-Host ""
 Write-Host "=== Flink 作业状态与反压 ==="
+# Flink REST 不可达和作业未运行是两种不同故障，后面会输出不同状态码。
 $flink = Get-FlinkState -BaseUrl $FlinkUrl
 if (-not $flink.Reachable) {
     Write-Host "Flink REST 不可达: $($flink.Error)"
@@ -224,6 +244,7 @@ $jobRunning = $null -ne $flink.Job -and $flink.Job.state -eq "RUNNING"
 
 Write-Host ""
 Write-Host "=== Kafka Consumer LAG ==="
+# 只读取消费组已提交位点；LAG = LogEndOffset - CurrentOffset。
 $groupResult = Invoke-DockerCommand @(
     "exec", $KafkaContainer,
     "/opt/kafka/bin/kafka-consumer-groups.sh",
@@ -281,6 +302,7 @@ $unexpectedPartitions = if ($partitionCountKnown) {
     @()
 }
 
+# 只有所有预期分区都出现、每个分区 LAG 都是数字且没有额外分区时，才允许用总 LAG 判断健康。
 $incompleteReasons = @()
 if (-not $partitionCountKnown) {
     $incompleteReasons += "Topic 分区数未知"
@@ -332,6 +354,7 @@ $recommendedParallelism = if ($null -ne $topicSummary.PartitionCount) {
 $status = "HEALTHY"
 $advice = "全部分区 LAG 已完整解析且未超过阈值；继续连续观察，确认 LAG 不持续上升。"
 
+# 判断优先级必须固定：Flink 不可达 → 作业未运行 → 无 LAG → 高反压 → LAG 不完整 → 超阈值。
 if (-not $flink.Reachable) {
     $status = "FLINK_REST_UNREACHABLE"
     $advice = "先恢复 Flink 或检查 Flink REST 地址；Flink 不可访问时不能只看 Kafka LAG 判断消费是否正常。"

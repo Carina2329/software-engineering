@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "RUN_CONTEST_TRACK_MIGRATION_TESTS", matches = "true")
+/** 使用真实 MySQL 验证旧赛题模式迁移、历史数据映射、预检阻断和清理顺序。 */
 class ContestTrackMigrationMysqlTest {
 
     private static final String DATABASE_NAME = "contest_track_migration_content_test";
@@ -28,6 +29,7 @@ class ContestTrackMigrationMysqlTest {
     private static final Path SQL_ROOT = REPOSITORY_ROOT.resolve("docs/sql");
 
     @Test
+    /** 旧模式应迁移成新枚举，旧固定赛题需按启用/删除状态正确映射到新赛道模型。 */
     void migratesLegacyModesAndMapsActiveAndDeletedTopics() throws Exception {
         try (MigrationDatabase database = MigrationDatabase.create()) {
             database.executeBaseSchema();
@@ -81,6 +83,7 @@ class ContestTrackMigrationMysqlTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"SELF_PROPOSED", "NO_TOPIC"})
+    /** 非 PRESET_TOPICS 模式仍有启用旧赛题时，迁移预检必须拒绝执行。 */
     void preflightRejectsActiveLegacyTopicUnderNonPresetMode(String topicMode)
             throws Exception {
         try (MigrationDatabase database = MigrationDatabase.create()) {
@@ -96,6 +99,7 @@ class ContestTrackMigrationMysqlTest {
     }
 
     @Test
+    /** 已删除旧题无法找到有效届次映射时，预检必须阻断而不是丢数据。 */
     void preflightRejectsDeletedTopicWithNoActiveEditionMapping() throws Exception {
         try (MigrationDatabase database = MigrationDatabase.create()) {
             database.executeBaseSchema();
@@ -113,6 +117,7 @@ class ContestTrackMigrationMysqlTest {
     }
 
     @Test
+    /** 存在独立选题评审旧数据时，迁移预检必须拒绝继续。 */
     void preflightRejectsLegacyIndependentTopicReviewRows() throws Exception {
         try (MigrationDatabase database = MigrationDatabase.create()) {
             database.executeBaseSchema();
@@ -135,6 +140,7 @@ class ContestTrackMigrationMysqlTest {
     }
 
     @Test
+    /** 清理脚本在发现独立评审行时必须先中止，不能提前删除权限菜单。 */
     void cleanupAbortsBeforeDeletingPermissionsWhenIndependentReviewRowsExist()
             throws Exception {
         try (MigrationDatabase database = MigrationDatabase.create()) {

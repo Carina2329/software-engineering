@@ -15,18 +15,28 @@ import java.util.Map;
  */
 public final class SyncSettings {
 
+    /** MySQL JDBC 连接串，例如 jdbc:mysql://127.0.0.1:3306/contest_db?...。 */
     private final String mysqlUrl;
+    /** MySQL 用户名；密码只允许来自环境变量，不能写进代码或日志。 */
     private final String mysqlUsername;
     private final String mysqlPassword;
+    /** Elasticsearch 节点地址列表，支持逗号分隔多个 URI；实际请求按顺序尝试。 */
     private final List<String> elasticsearchUris;
+    /** ES 基础认证可选；未配置用户名时发送匿名请求。 */
     private final String elasticsearchUsername;
     private final String elasticsearchPassword;
+    /** 业务查询和同步统一读取/切换的稳定别名，默认 contest_search_live。 */
     private final String alias;
+    /** 建立 ES TCP 连接与单次 HTTP 请求的超时时间。 */
     private final Duration connectTimeout;
     private final Duration requestTimeout;
+    /** 全量 bulk 每批文档数，必须在 1～5000 之间。 */
     private final int batchSize;
+    /** 全量切换别名后是否保留旧物理索引；测试或排障时可设为 true。 */
     private final boolean keepOldIndices;
+    /** 同步运行模式：bootstrap / incremental / bootstrap-then-incremental。 */
     private final SyncMode mode;
+    /** Canal 连接、订阅、重试和 checkpoint 配置。 */
     private final CanalSettings canal;
 
     public SyncSettings(
@@ -273,58 +283,72 @@ public final class SyncSettings {
         return value;
     }
 
+    /** 返回 MySQL JDBC URL；仅在建立读取连接时使用。 */
     public String getMysqlUrl() {
         return mysqlUrl;
     }
 
+    /** 返回 MySQL 用户名。 */
     public String getMysqlUsername() {
         return mysqlUsername;
     }
 
+    /** 返回 MySQL 密码；调用方不得把它写进日志或异常信息。 */
     public String getMysqlPassword() {
         return mysqlPassword;
     }
 
+    /** 返回规范化后的 ES 节点列表；末尾斜杠已在构造时去掉。 */
     public List<String> getElasticsearchUris() {
         return elasticsearchUris;
     }
 
+    /** 返回 ES 基础认证用户名，未配置时为 null。 */
     public String getElasticsearchUsername() {
         return elasticsearchUsername;
     }
 
+    /** 返回 ES 基础认证密码，未配置时为 null。 */
     public String getElasticsearchPassword() {
         return elasticsearchPassword;
     }
 
+    /** 返回业务查询使用的稳定别名。 */
     public String getAlias() {
         return alias;
     }
 
+    /** 返回 ES 建连超时时间。 */
     public Duration getConnectTimeout() {
         return connectTimeout;
     }
 
+    /** 返回 ES 单次请求超时时间。 */
     public Duration getRequestTimeout() {
         return requestTimeout;
     }
 
+    /** 返回全量 bulk 每批大小。 */
     public int getBatchSize() {
         return batchSize;
     }
 
+    /** 返回切换别名后是否保留旧物理索引。 */
     public boolean isKeepOldIndices() {
         return keepOldIndices;
     }
 
+    /** 返回当前同步运行模式。 */
     public SyncMode getMode() {
         return mode;
     }
 
+    /** 返回 Canal 相关配置。 */
     public CanalSettings getCanal() {
         return canal;
     }
 
+    /** 用户传入 --help 时抛出的内部控制异常，用于打印用法后正常退出。 */
     public static final class HelpRequestedException extends RuntimeException {
     }
 }

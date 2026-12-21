@@ -11,7 +11,12 @@ import com.campus.contest.searchsync.model.ContestSearchRow;
  */
 public final class ContestDocumentMapper {
 
-    /** 把一条完整数据库行映射成一个届次文档。 */
+    /**
+     * 把一条完整数据库行映射成一个届次文档。
+     *
+     * <p>这里是 MySQL 模型和 ES 索引模型之间唯一的转换入口：业务 ID 统一字符串化，
+     * 数据库数字状态转 ES 约定枚举名，时间补 +08:00，并生成 completion suggest。</p>
+     */
     public ContestSearchDocument map(ContestSearchRow row) {
         return new ContestSearchDocument(
                 Long.toString(row.editionId()),
@@ -40,6 +45,9 @@ public final class ContestDocumentMapper {
     /**
      * 把 contest_edition.status 的 tinyint 转为真实 EditionStatus 名称。
      * 未登记数字直接失败，避免把未知状态静默写成可见文档。
+     *
+     * <p>数据库值映射：0=DRAFT，1=REGISTERING，2=SUBMITTING，3=REVIEWING，
+     * 4=PUBLISHING，5=ARCHIVED。ES 查询端按枚举名做权限过滤，因此两边必须一致。</p>
      */
     private String statusName(int statusCode) {
         return switch (statusCode) {

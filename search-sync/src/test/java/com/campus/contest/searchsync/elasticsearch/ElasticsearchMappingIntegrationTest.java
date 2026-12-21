@@ -14,9 +14,16 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 真实 ES 集成测试（只有设置 RUN_SEARCH_ES_TESTS=true 才执行）。
+ *
+ * <p>用随机物理索引和随机别名隔离测试数据，验证 IK mapping、strict 字段、
+ * bulk 写入、refresh/count 和别名解析全部可用，最后删除测试索引。</p>
+ */
 @EnabledIfEnvironmentVariable(named = "RUN_SEARCH_ES_TESTS", matches = "true")
 class ElasticsearchMappingIntegrationTest {
 
+    /** 建隔离索引→绑定别名→bulk 写入中文文档→refresh→count=1→别名能解析→清理。 */
     @Test
     void createsStrictIkIndexBulkIndexesAndResolvesAlias() {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);

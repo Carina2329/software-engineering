@@ -20,6 +20,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @EnabledIfEnvironmentVariable(named = "RUN_TEAM_REGISTRATION_MYSQL_TESTS", matches = "true")
+/** 真实 MySQL 验证学校名额更新保留 used_teams、不限量语义以及软删除行可恢复。 */
 @SpringBootTest(
         classes = EditionSchoolQuotaMysqlTest.TestApplication.class,
         properties = {
@@ -39,6 +40,7 @@ class EditionSchoolQuotaMysqlTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
+    /** 将名额改成 null 不应清掉占用数；已软删除但未占用的同一学校记录可以恢复。 */
     void unlimitedUpdatePreservesUsageAndSoftDeletedRowCanBeReactivated() {
         long suffix = Math.abs(UUID.randomUUID().getMostSignificantBits() % 100_000_000L);
         long firstSchoolId = 1_000_000_000L + suffix;

@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/** 验证竞赛级别、组织范围、省份范围与 EVENT 授权之间的边界，防止管理员越级操作。 */
 class ContestAuthorizationServiceTest {
 
     private final OrganizationScopeService scopeService = mock(OrganizationScopeService.class);

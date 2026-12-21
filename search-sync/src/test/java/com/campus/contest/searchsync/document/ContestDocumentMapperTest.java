@@ -10,10 +10,18 @@ import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 验证 MySQL 搜索行到 ES 文档的映射契约。
+ *
+ * <p>核心检查：业务 ID 字符串化、状态数字转枚举名、时间补 +08:00、suggest 只包含
+ * 竞赛名和届次名、未知数据库状态直接失败，避免把脏数据写入 strict mapping。</p>
+ */
 class ContestDocumentMapperTest {
 
+    /** 用一份完整中文数据验证最终 JSON 字段名、类型、时间偏移和 suggest 内容。 */
     private final ContestDocumentMapper mapper = new ContestDocumentMapper();
 
+    /** 完整中文竞赛/届次行应映射成 ES strict mapping 能接受的文档形状。 */
     @Test
     void mapsChineseCompetitionEditionToStrictDocumentShape() throws Exception {
         ContestSearchDocument document = mapper.map(new ContestSearchRow(
@@ -51,6 +59,7 @@ class ContestDocumentMapperTest {
         assertThat(json.path("suggest").path("weight").asInt()).isEqualTo(10);
     }
 
+    /** 数据库出现未登记状态码时必须失败，不能静默写入不可预期的 ES 状态。 */
     @Test
     void rejectsUnknownDatabaseStatus() {
         ContestSearchRow row = new ContestSearchRow(

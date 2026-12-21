@@ -12,11 +12,14 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** 回归检查：当前 OpenAPI、后端和前端都不能重新引入已废弃的独立选题评审模型。 */
 class LegacyTopicContractCleanupTest {
 
+    /** 返回仓库根目录，供静态扫描定位契约和源码。 */
     private static final Path REPOSITORY_ROOT = Path.of("..").toAbsolutePath().normalize();
 
     @Test
+    /** 已废弃的 topic-selection 路径和旧字段不能出现在当前 OpenAPI 中。 */
     void legacySelectionEndpointsAndFieldsAreAbsentFromCurrentContracts() throws Exception {
         JsonNode openApi = new ObjectMapper().readTree(Files.readString(
                 REPOSITORY_ROOT.resolve("docs/api/openapi-v1.json")
@@ -34,6 +37,7 @@ class LegacyTopicContractCleanupTest {
     }
 
     @Test
+    /** 扫描当前后端与前端源码，确保没有残留旧 TeamTopic 模型引用。 */
     void currentBackendAndFrontendDoNotReferenceLegacyTeamTopicModel() throws Exception {
         List<Path> sourceRoots = List.of(
                 REPOSITORY_ROOT.resolve("backend/src/main/java"),

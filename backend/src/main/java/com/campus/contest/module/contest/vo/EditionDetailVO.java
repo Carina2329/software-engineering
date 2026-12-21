@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
+/** 届次详情响应，包含范围、赛程、组队规则、动态开关和学校名额。 */
 public record EditionDetailVO(
         String id,
         @JsonProperty("contest_id") String contestId,
@@ -39,8 +40,10 @@ public record EditionDetailVO(
         @JsonProperty("cross_school_team_allowed") boolean crossSchoolTeamAllowed,
         @JsonProperty("school_quotas") List<EditionSchoolQuotaVO> schoolQuotas
 ) {
+    /** 数据库保存的是中国标准时间 LocalDateTime，返回 JSON 时明确加上 +08:00，避免客户端误解时区。 */
     private static final ZoneOffset SHANGHAI_OFFSET = ZoneOffset.ofHours(8);
 
+    /** 汇总实体字段和实时计算出的报名/提交/只读状态，形成一次详情响应。 */
     public static EditionDetailVO from(
             ContestEditionDO edition,
             boolean registrationOpen,
@@ -80,6 +83,7 @@ public record EditionDetailVO(
         );
     }
 
+    /** 把数据库无时区时间解释为 Asia/Shanghai 时间；空值仍保持空值。 */
     private static OffsetDateTime offset(LocalDateTime value) {
         return value == null ? null : value.atOffset(SHANGHAI_OFFSET);
     }

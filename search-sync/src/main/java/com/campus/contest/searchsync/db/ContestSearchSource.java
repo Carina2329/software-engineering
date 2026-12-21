@@ -12,14 +12,15 @@ import java.util.List;
  */
 public interface ContestSearchSource {
 
-    /** 返回当前全部有效“竞赛 + 届次”文档数。 */
+    /** 返回当前全部有效“竞赛 + 届次”文档数；口径与全量导入相同，排除逻辑删除。 */
     long count();
 
     /**
      * 读取 edition_id 大于指定值的一批有效届次。
      *
-     * @param editionIdExclusive 上一批最后一条 edition_id
-     * @param limit              本批最大数量
+     * @param editionIdExclusive 上一批最后一条 edition_id；首页传 0
+     * @param limit              本批最大数量，由配置的 batch-size 控制
+     * @return 按 edition_id 升序排列的下一批数据；没有更多数据时返回空列表
      */
     List<ContestSearchRow> fetchAfter(long editionIdExclusive, int limit);
 }

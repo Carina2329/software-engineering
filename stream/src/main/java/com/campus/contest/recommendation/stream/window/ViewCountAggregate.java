@@ -11,6 +11,7 @@ import org.apache.flink.api.common.functions.AggregateFunction;
  */
 public class ViewCountAggregate implements AggregateFunction<BehaviorEvent, Long, Long> {
 
+    /** Flink 聚合函数序列化版本号。 */
     private static final long serialVersionUID = 1L;
 
     /** 每个新窗口从 0 开始累计。 */

@@ -37,23 +37,41 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+/**
+ * 赛程节点业务实现。
+ *
+ * <p>赛程节点是届次时间线的可配置明细，但并非孤立数据：节点的类型和时间必须与届次的
+ * 报名截止、作品截止、评审开始、公示区间保持逻辑一致；届次归档或公示结束后也不能再改。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class MilestoneServiceImpl implements MilestoneService {
 
+    /** 业务时区，用于生成创建/修改时间。 */
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+    /** 接口时间统一使用 +08:00 偏移。 */
     private static final ZoneOffset SHANGHAI_OFFSET = ZoneOffset.ofHours(8);
+    /** 幂等结果默认保留时间。 */
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
 
+    /** 届次基础表访问。 */
     private final ContestEditionMapper editionMapper;
+    /** 带可见范围过滤的届次查询。 */
     private final ContestAccessMapper accessMapper;
+    /** 赛程节点 CRUD。 */
     private final ContestMilestoneMapper milestoneMapper;
+    /** 组织与赛事数据范围校验。 */
     private final ContestAuthorizationService authorizationService;
+    /** 公共幂等服务。 */
     private final IdempotencyService idempotencyService;
+    /** 当前操作人。 */
     private final CurrentUserProvider currentUserProvider;
+    /** 公共审计写入适配器。 */
     private final ContestAuditService auditService;
+    /** 编程式事务模板。 */
     private final TransactionTemplate transactionTemplate;
 
+    /** 查询某届次下启用的赛程节点，按开始时间和 ID 稳定排序。 */
     @Override
     public List<MilestoneVO> list(Long editionId) {
         requireVisibleEdition(editionId);
@@ -67,6 +85,12 @@ public class MilestoneServiceImpl implements MilestoneService {
                 .toList();
     }
 
+    /**
+     * 新增赛程节点。
+     *
+     * <p>先检查届次可见且可编辑，再解析节点类型并把带偏移时间转换为上海业务时间；
+     * 幂等指纹包含届次、类型、名称、起止时间和启用状态，防止重复点击生成两条节点。</p>
+     */
     @Override
     public MilestoneCreateVO create(
             Long editionId,
@@ -102,6 +126,12 @@ public class MilestoneServiceImpl implements MilestoneService {
         );
     }
 
+    /**
+     * 修改赛程节点。
+     *
+     * <p>先定位节点并通过其 editionId 校验赛事管理范围；之后所有字段都在事务内与数据库最新
+     * 状态比较，避免拿着旧版本覆盖别人的修改。</p>
+     */
     @Override
     public MilestoneVersionVO update(
             Long milestoneId,
@@ -139,6 +169,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         );
     }
 
+    /** 事务内真正插入节点并写审计；所有校验失败都会回滚事务。 */
     private MilestoneCreateVO doCreate(
             Long editionId,
             MilestoneNodeType nodeType,
@@ -175,6 +206,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         });
     }
 
+    /** 事务内按版本更新节点，只用请求中非空字段覆盖数据库值。 */
     private MilestoneVersionVO doUpdate(
             Long milestoneId,
             MilestoneUpdateRequest request,
@@ -216,6 +248,12 @@ public class MilestoneServiceImpl implements MilestoneService {
         });
     }
 
+    /**
+     * 校验节点时间与届次主赛程的约束。
+     *
+     * <p>所有节点先要求 start < end；报名、作品、评审、公示节点再分别与届次的截止/开始区间
+     * 比较，防止前台展示的时间线自相矛盾。</p>
+     */
     private void validateNode(
             ContestEditionDO edition,
             MilestoneNodeType nodeType,
@@ -261,6 +299,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         }
     }
 
+    /** 按普通用户可见范围读取届次，不满足可见性或逻辑已删除时统一返回不存在。 */
     private ContestEditionDO requireVisibleEdition(Long editionId) {
         ContestAccessCriteria criteria = authorizationService.currentAccessCriteria();
         criteria.setEditionId(editionId);
@@ -271,6 +310,12 @@ public class MilestoneServiceImpl implements MilestoneService {
         return edition;
     }
 
+    /**
+     * 读取可编辑的届次并校验管理范围。
+     *
+     * <p>草稿允许编辑；已归档或公示结束后的届次只读。其他状态在时间未结束时仍允许调整，
+     * 因为赛程可能延期，但必须由有权限的管理员操作。</p>
+     */
     private ContestEditionDO requireEditableEdition(Long editionId) {
         ContestEditionDO edition = editionMapper.selectById(editionId);
         if (edition == null) {
@@ -290,6 +335,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         return edition;
     }
 
+    /** 读取赛程节点，不存在时返回 404。 */
     private ContestMilestoneDO requireMilestone(Long milestoneId) {
         ContestMilestoneDO milestone =
                 milestoneId == null ? null : milestoneMapper.selectById(milestoneId);
@@ -299,6 +345,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         return milestone;
     }
 
+    /** 解析节点类型并转成参数异常。 */
     private MilestoneNodeType parseNodeType(String value) {
         try {
             return MilestoneNodeType.parse(value);
@@ -307,6 +354,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         }
     }
 
+    /** 校验节点名称必填且不超过 64 字符。 */
     private String requiredText(String value) {
         String normalized = trimToNull(value);
         if (normalized == null || normalized.length() > 64) {
@@ -315,26 +363,31 @@ public class MilestoneServiceImpl implements MilestoneService {
         return normalized;
     }
 
+    /** 将空白字符串视为 null。 */
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** 把任意时区的 ISO 时间转换到 Asia/Shanghai，再保存为数据库 LocalDateTime。 */
     private LocalDateTime toBusinessTime(OffsetDateTime value) {
         return value == null ? null : value.withOffsetSameInstant(SHANGHAI_OFFSET).toLocalDateTime();
     }
 
+    /** 验证 version 是非负整数。 */
     private void requireVersion(Integer version) {
         if (version == null || version < 0) {
             throw invalidParam("version 必须为非负整数");
         }
     }
 
+    /** 验证必填幂等键长度，防止 Redis key 被异常大字符串污染。 */
     private void requireIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 64) {
             throw invalidParam("Idempotency-Key 必须为 1-64 位非空字符串");
         }
     }
 
+    /** 使用公共幂等服务执行动作，并缓存结果供重复请求读取。 */
     private <T> T executeIdempotently(
             Long operatorId,
             String operation,
@@ -349,6 +402,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         );
     }
 
+    /** 修改接口的可选幂等包装。 */
     private <T> T executeOptionallyIdempotently(
             Long operatorId,
             String operation,
@@ -368,6 +422,7 @@ public class MilestoneServiceImpl implements MilestoneService {
         );
     }
 
+    /** 幂等作用域按操作人隔离。 */
     private IdempotencyScope scopeOf(Long operatorId) {
         return new IdempotencyScope(
                 IdempotencyScope.PrincipalType.USER,
@@ -375,14 +430,17 @@ public class MilestoneServiceImpl implements MilestoneService {
         );
     }
 
+    /** 构造参数错误。 */
     private BizException invalidParam(String message) {
         return new BizException(ErrorCode.INVALID_PARAM.getCode(), message);
     }
 
+    /** 构造资源不存在错误。 */
     private BizException notFound(String message) {
         return new BizException(ErrorCode.RESOURCE_NOT_FOUND.getCode(), message);
     }
 
+    /** 构造乐观锁冲突错误。 */
     private BizException versionConflict() {
         return new BizException(
                 ErrorCode.BUSINESS_CONFLICT.getCode(),

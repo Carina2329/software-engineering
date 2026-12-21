@@ -12,8 +12,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** 单元测试：只用 Mockito 验证 Redis SET NX 结果到“首次/重复”的映射和连接释放。 */
 class RedisEventDeduplicatorTest {
 
+    /** SET NX 返回 OK 时应放行事件，并关闭借出的 Jedis。 */
     @Test
     void claimsEventOnlyWhenSetNxSucceeds() {
         JedisPool pool = mock(JedisPool.class);
@@ -30,6 +32,7 @@ class RedisEventDeduplicatorTest {
         verify(jedis).close();
     }
 
+    /** SET NX 返回 null（键已存在）时应判定重复，并关闭连接。 */
     @Test
     void treatsNullSetNxResultAsDuplicate() {
         JedisPool pool = mock(JedisPool.class);

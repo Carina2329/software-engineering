@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+/** 验证报名时赛道解析规则：任意可见赛道、单赛道、多赛道和隐藏默认赛道的选择边界。 */
 class TrackResolutionTest {
 
     private static final Long EDITION_ID = 31L;
@@ -33,6 +34,7 @@ class TrackResolutionTest {
     }
 
     @Test
+    /** 没有可见赛道时自动使用隐藏默认赛道，并标记 defaultTrack=true。 */
     void noVisibleTrackUsesHiddenDefault() {
         when(trackMapper.selectVisibleByEdition(EDITION_ID)).thenReturn(List.of());
         when(trackMapper.selectDefaultByEdition(EDITION_ID)).thenReturn(defaultTrack());
@@ -45,6 +47,7 @@ class TrackResolutionTest {
     }
 
     @Test
+    /** 只有一条可见赛道时，即使请求未传 track_id 也能自动选中。 */
     void oneVisibleTrackAutoSelected() {
         when(trackMapper.selectVisibleByEdition(EDITION_ID))
                 .thenReturn(List.of(track(501L, "算法赛道", 10L)));
@@ -56,6 +59,7 @@ class TrackResolutionTest {
     }
 
     @Test
+    /** 存在多条可见赛道时必须显式传 track_id，否则返回业务冲突。 */
     void multipleVisibleTracksRequireTrackId() {
         when(trackMapper.selectVisibleByEdition(EDITION_ID)).thenReturn(List.of(
                 track(501L, "算法赛道", 10L),
@@ -68,6 +72,7 @@ class TrackResolutionTest {
     }
 
     @Test
+    /** 请求的 track_id 命中可见赛道时返回对应解析结果。 */
     void requestedVisibleTrackIsResolved() {
         when(trackMapper.selectVisibleByEdition(EDITION_ID)).thenReturn(List.of(
                 track(501L, "算法赛道", 10L),
@@ -81,6 +86,7 @@ class TrackResolutionTest {
     }
 
     @Test
+    /** 一旦存在可见赛道，隐藏默认赛道就不能再参与报名。 */
     void visibleTracksDisableDefaultParticipation() {
         when(trackMapper.selectVisibleByEdition(EDITION_ID))
                 .thenReturn(List.of(track(501L, "算法赛道", 10L)));

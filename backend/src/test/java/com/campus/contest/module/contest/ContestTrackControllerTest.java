@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/** 验证赛道/赛题 Controller 的路径变量、下划线 JSON 字段、幂等头和显式 null 的反序列化语义。 */
 @ExtendWith(MockitoExtension.class)
 class ContestTrackControllerTest {
 
@@ -44,6 +45,7 @@ class ContestTrackControllerTest {
     }
 
     @Test
+    /** 学生赛道列表应把 URL 中的 edition_id 绑定到服务参数并返回统一 Result。 */
     void studentTrackListBindsEditionAndReturnsVisibleTracks() throws Exception {
         when(trackService.listStudentTracks(31L)).thenReturn(List.of(
                 new ContestTrackVO(
@@ -61,6 +63,7 @@ class ContestTrackControllerTest {
     }
 
     @Test
+    /** 创建赛道应解析 snake_case 请求体并把 Idempotency-Key 原样传给 Service。 */
     void createsTrackWithSnakeCasePayloadAndIdempotencyHeader() throws Exception {
         when(trackService.createTrack(
                 eq(31L),
@@ -93,6 +96,7 @@ class ContestTrackControllerTest {
     }
 
     @Test
+    /** 新增固定赛题应走 track 下的子资源路径并返回新版本号。 */
     void createsTopicUnderTrack() throws Exception {
         when(trackService.createTopic(
                 eq(601L),
@@ -115,6 +119,7 @@ class ContestTrackControllerTest {
     }
 
     @Test
+    /** JSON 显式传 max_teams=null 时必须保留“清空名额上限”标记，不能被当成未传。 */
     void patchTrackKeepsExplicitNullMaxTeams() throws Exception {
         when(trackService.updateTrack(
                 eq(601L),

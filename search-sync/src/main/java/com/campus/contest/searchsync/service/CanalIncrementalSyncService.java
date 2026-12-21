@@ -17,22 +17,36 @@ import java.util.Optional;
 
 public final class CanalIncrementalSyncService {
 
+    /** 记录增量同步状态、重试、回滚和异常日志的记录器。 */
     private static final Logger LOG = LoggerFactory.getLogger(
             CanalIncrementalSyncService.class
     );
 
+    /** Canal destination，用于 checkpoint 校验和状态日志。 */
     private final String destination;
+    /** 当前要写入的版本化物理索引名；增量始终写 checkpoint 记录的这个索引。 */
     private final String physicalIndex;
+    /** 业务查询别名；用于校验 checkpoint 是否属于当前目标。 */
     private final String alias;
+    /** 单次拉取 Canal 的空闲等待时间。 */
     private final Duration idleTimeout;
+    /** 单条事件失败后最多再重试多少次（总尝试次数为 maxRetries+1）。 */
     private final int maxRetries;
+    /** 首次重试等待时间，后续按指数退避。 */
     private final Duration retryBackoff;
+    /** Canal 事件读取接口，生产为 CanalConnectorEventReader，测试为内存实现。 */
     private final CanalEventReader reader;
+    /** 把表变化规划成 edition 文档 upsert/delete 的规划器。 */
     private final CanalDocumentPlanner planner;
+    /** 可写 ES 客户端，负责单文档 upsert/delete；_id 固定 edition_id。 */
     private final MutableSearchIndexClient client;
+    /** checkpoint 持久化存储，生产是 AtomicJsonSyncStateStore。 */
     private final SyncStateStore stateStore;
+    /** 可注入时钟，用于状态时间和测试。 */
     private final Clock clock;
+    /** 可注入睡眠函数，测试中避免真的等待指数退避。 */
     private final Sleeper sleeper;
+    /** 当前内存中的 checkpoint；任何成功/失败状态变化都会同步更新。 */
     private SyncCheckpoint checkpoint;
 
     public CanalIncrementalSyncService(
@@ -260,6 +274,12 @@ public final class CanalIncrementalSyncService {
      * 将一个业务事件展开成一组 ES 文档动作。
      * 删除和 upsert 都使用 edition_id，因此重放同一事件不会产生重复文档。
      */
+    /**
+     * 把一条 Canal 表变化展开为若干 ES 文档操作并逐个执行。
+     *
+     * <p>每个动作由规划器决定：有效届次 upsert，无效/删除届次 delete。因为 _id 固定
+     * 为 edition_id，重复执行同一动作不会产生重复文档。</p>
+     */
     private void apply(CanalMutation mutation) {
         for (DocumentChange change : planner.plan(mutation)) {
             if (change.isDelete()) {
@@ -315,9 +335,16 @@ public final class CanalIncrementalSyncService {
         return message.length() <= 500 ? message : message.substring(0, 500);
     }
 
+    /**
+     * 一批事件处理成功后的返回值。
+     *
+     * @param processedMutations 本批成功处理的 Canal 行事件数
+     * @param position           本批完成后的最新成功 binlog 位点
+     */
     public record ProcessOutcome(int processedMutations, BinlogPosition position) {
     }
 
+    /** 抽象睡眠函数：生产执行 Thread.sleep，测试可记录退避时长但不真正阻塞。 */
     @FunctionalInterface
     interface Sleeper {
         void sleep(Duration duration) throws InterruptedException;

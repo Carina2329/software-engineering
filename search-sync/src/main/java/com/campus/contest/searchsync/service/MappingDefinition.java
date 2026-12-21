@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
  */
 public final class MappingDefinition {
 
+    /** 冻结 mapping JSON 在 classpath 中的固定位置，随 search-sync JAR 一起打包。 */
     public static final String RESOURCE =
             "/elasticsearch/contest_search_v1.json";
 

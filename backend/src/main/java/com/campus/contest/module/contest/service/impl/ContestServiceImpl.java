@@ -40,24 +40,50 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+/**
+ * 竞赛系列业务实现。
+ *
+ * <p>核心流程是：读取当前用户范围 → 校验请求 → 使用幂等服务包裹写操作 → 在事务内写业务表
+ * 和审计表 → 返回新版本。读操作不经过 Redis 缓存，而是直接把权限条件下推到数据库 SQL，
+ * 保证管理员和普通学生看到的数据范围不同。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class ContestServiceImpl implements ContestService {
 
+    /** 项目业务时间统一按中国标准时间解释，避免服务器默认时区影响创建时间和审计时间。 */
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+    /** 幂等结果在 Redis 中保留 24 小时，覆盖常见网络重试和用户重复点击窗口。 */
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
+    /** 竞赛系列编码格式：2-32 位大写字母、数字、下划线或短横线。 */
     private static final String SERIES_CODE_PATTERN = "^[A-Z0-9][A-Z0-9_-]{1,31}$";
+    /** 竞赛分类使用的系统字典类型。 */
     private static final String CATEGORY_DICTIONARY = "CONTEST_CATEGORY";
 
+    /** 竞赛系列基础表访问。 */
     private final ContestMapper contestMapper;
+    /** 带权限过滤的竞赛/届次查询。 */
     private final ContestAccessMapper accessMapper;
+    /** 从登录用户与组织范围构造数据权限条件。 */
     private final ContestAuthorizationService authorizationService;
+    /** Redis 幂等服务，按用户、接口和请求指纹隔离重复请求。 */
     private final IdempotencyService idempotencyService;
+    /** 获取当前登录用户 ID。 */
     private final CurrentUserProvider currentUserProvider;
+    /** 写入与业务同事务的审计日志。 */
     private final ContestAuditService auditService;
+    /** 校验分类字典项是否启用，并翻译分类中文名。 */
     private final DictionaryQueryService dictionaryQueryService;
+    /** 编程式事务模板，用于把业务写入和审计写入放在同一事务边界内。 */
     private final TransactionTemplate transactionTemplate;
 
+    /**
+     * 分页查询竞赛系列。
+     *
+     * <p>分页参数先规范化，再把请求关键词/级别/排序与用户权限条件拼成 Criteria；实际 SQL
+     * 会排除逻辑删除记录，并按普通用户可见范围或管理员范围过滤。分类名称最后批量查字典，
+     * 避免每条竞赛单独查一次字典。</p>
+     */
     @Override
     public ContestPageVO page(ContestPageQuery query) {
         ContestPageQuery effective = query == null ? new ContestPageQuery() : query;
@@ -79,6 +105,12 @@ public class ContestServiceImpl implements ContestService {
                 (long) page * size < result.getTotal());
     }
 
+    /**
+     * 查询竞赛系列详情。
+     *
+     * <p>先按权限查询竞赛本身，再查询同一竞赛下当前用户可见的届次名称；两步都携带权限条件，
+     * 因此不能通过猜测 contest_id 读取其他学校的竞赛。</p>
+     */
     @Override
     public ContestDetailVO get(Long contestId) {
         ContestAccessCriteria criteria = authorizationService.currentAccessCriteria();
@@ -97,6 +129,12 @@ public class ContestServiceImpl implements ContestService {
         return ContestDetailVO.from(contest, editions, categoryNames().get(contest.getCategory()));
     }
 
+    /**
+     * 创建竞赛系列的入口。
+     *
+     * <p>先完成所有同步参数校验和权限校验，再生成稳定的请求指纹交给幂等服务。相同用户、
+     * 相同 Idempotency-Key 且指纹相同会返回第一次的结果；同一个键换不同参数会被幂等服务拒绝。</p>
+     */
     @Override
     public ContestCreateVO create(ContestCreateRequest request, String idempotencyKey) {
         if (request == null) {
@@ -129,6 +167,12 @@ public class ContestServiceImpl implements ContestService {
         );
     }
 
+    /**
+     * 编辑竞赛系列的入口。
+     *
+     * <p>未传字段保持原值；幂等键可选，但一旦传入就必须符合长度要求。请求指纹包含 contest_id、
+     * 全部新值和 version，确保同一个幂等键不能被复用于另一条竞赛或另一个版本。</p>
+     */
     @Override
     public ContestVersionVO update(
             Long contestId,
@@ -181,6 +225,12 @@ public class ContestServiceImpl implements ContestService {
         );
     }
 
+    /**
+     * 在数据库事务内真正执行创建。
+     *
+     * <p>先查编码再插入能给出友好错误；数据库唯一索引捕获 DuplicateKeyException 则是最后一道
+     * 并发保险，防止两个并发请求同时通过预检查。新增记录和审计要么一起提交，要么一起回滚。</p>
+     */
     private ContestCreateVO doCreate(
             String contestName,
             String seriesCode,
@@ -223,6 +273,12 @@ public class ContestServiceImpl implements ContestService {
         });
     }
 
+    /**
+     * 在数据库事务内执行编辑。
+     *
+     * <p>读取现有版本并比较请求 version；MyBatis-Plus 的 @Version 会在 UPDATE 时再加一次版本条件。
+     * 成功后记录 before/after 审计并返回 version + 1。</p>
+     */
     private ContestVersionVO doUpdate(
             Long contestId,
             String contestName,
@@ -278,6 +334,7 @@ public class ContestServiceImpl implements ContestService {
         });
     }
 
+    /** 读取竞赛系列，不存在时转换为统一 404 语义的业务异常。 */
     private ContestDO requireContest(Long contestId) {
         ContestDO contest = contestId == null ? null : contestMapper.selectById(contestId);
         if (contest == null) {
@@ -286,6 +343,7 @@ public class ContestServiceImpl implements ContestService {
         return contest;
     }
 
+    /** 检查系列编码是否已被其他竞赛使用；excludedId 用于编辑时排除自己。 */
     private boolean seriesCodeExists(String seriesCode, Long excludedId) {
         var wrapper = Wrappers.<ContestDO>lambdaQuery()
                 .eq(ContestDO::getSeriesCode, seriesCode);
@@ -295,6 +353,11 @@ public class ContestServiceImpl implements ContestService {
         return contestMapper.selectCount(wrapper) > 0;
     }
 
+    /**
+     * 把接口的排序表达式转换为数据库列名。
+     *
+     * <p>默认按创建时间降序；只接受明确白名单，非法值立即返回参数错误，不把用户输入拼进 SQL。</p>
+     */
     private void applyContestSort(ContestAccessCriteria criteria, String sort) {
         String value = sort == null || sort.isBlank() ? "-created_at" : sort.trim();
         boolean descending = value.startsWith("-");
@@ -310,6 +373,7 @@ public class ContestServiceImpl implements ContestService {
         });
     }
 
+    /** 校验分类必须是已启用的 CONTEST_CATEGORY 字典值。 */
     private String requiredCategory(String value) {
         String normalized = trimToNull(value);
         if (normalized == null
@@ -319,11 +383,13 @@ public class ContestServiceImpl implements ContestService {
         return normalized;
     }
 
+    /** 加载分类编码到中文名的映射；包含停用分类是为保证历史数据仍可正确回显。 */
     private Map<String, String> categoryNames() {
         // 历史竞赛回显包含已停用分类；启用分类校验仍由 requiredCategory 负责。
         return new LinkedHashMap<>(dictionaryQueryService.listDisplayNames(CATEGORY_DICTIONARY));
     }
 
+    /** 统一系列编码为去空白、大写，并校验格式。 */
     private String normalizeSeriesCode(String value) {
         String normalized = value == null ? "" : value.trim().toUpperCase();
         if (!normalized.matches(SERIES_CODE_PATTERN)) {
@@ -332,6 +398,7 @@ public class ContestServiceImpl implements ContestService {
         return normalized;
     }
 
+    /** 校验页码，默认第 1 页。 */
     private int pageNumber(Integer value) {
         int page = value == null ? 1 : value;
         if (page < 1) {
@@ -340,6 +407,7 @@ public class ContestServiceImpl implements ContestService {
         return page;
     }
 
+    /** 校验每页条数，默认 20，最多 100，避免一次查询拖垮数据库。 */
     private int pageSize(Integer value) {
         int size = value == null ? 20 : value;
         if (size < 1 || size > 100) {
@@ -348,6 +416,7 @@ public class ContestServiceImpl implements ContestService {
         return size;
     }
 
+    /** 解析竞赛级别，并把枚举异常转换成统一参数错误。 */
     private ContestLevel parseLevel(String value) {
         try {
             return ContestLevel.parse(value);
@@ -356,6 +425,7 @@ public class ContestServiceImpl implements ContestService {
         }
     }
 
+    /** 校验必填文本并返回去除首尾空白后的值。 */
     private String requiredText(String value, String field, int maxLength) {
         String normalized = trimToNull(value);
         if (normalized == null || normalized.length() > maxLength) {
@@ -364,6 +434,7 @@ public class ContestServiceImpl implements ContestService {
         return normalized;
     }
 
+    /** 校验可选文本；空白字符串按 null 保存。 */
     private String optionalText(String value, String field, int maxLength) {
         String normalized = trimToNull(value);
         if (normalized != null && normalized.length() > maxLength) {
@@ -372,14 +443,17 @@ public class ContestServiceImpl implements ContestService {
         return normalized;
     }
 
+    /** 把空白字符串规范为 null。 */
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /** 审计 after 快照中使用：请求未传字段时回填原值。 */
     private String valueOrExisting(String requestValue, String existingValue) {
         return requestValue == null ? existingValue : requestValue;
     }
 
+    /** 生成编辑前快照，写入审计 before 字段。 */
     private Map<String, Object> snapshot(ContestDO contest) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("contest_name", contest.getContestName());
@@ -392,18 +466,21 @@ public class ContestServiceImpl implements ContestService {
         return result;
     }
 
+    /** 校验乐观锁版本号。 */
     private void requireVersion(Integer version) {
         if (version == null || version < 0) {
             throw invalidParam("version 必须为非负整数");
         }
     }
 
+    /** 强制创建接口携带格式正确的幂等键。 */
     private void requireIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 64) {
             throw invalidParam("Idempotency-Key 必须为 1-64 位非空字符串");
         }
     }
 
+    /** 调用公共幂等服务执行写操作，并把结果缓存在 Redis 供重复请求复用。 */
     private <T> T executeIdempotently(
             Long operatorId,
             String operation,
@@ -418,6 +495,7 @@ public class ContestServiceImpl implements ContestService {
         );
     }
 
+    /** 可选幂等：只有客户端提供键时才走幂等保护，否则直接执行业务。 */
     private <T> T executeOptionallyIdempotently(
             Long operatorId,
             String operation,
@@ -437,6 +515,7 @@ public class ContestServiceImpl implements ContestService {
         );
     }
 
+    /** 幂等作用域按用户隔离，防止不同账号复用同一个 Idempotency-Key。 */
     private IdempotencyScope scopeOf(Long operatorId) {
         return new IdempotencyScope(
                 IdempotencyScope.PrincipalType.USER,
@@ -444,6 +523,7 @@ public class ContestServiceImpl implements ContestService {
         );
     }
 
+    /** 构造系列编码重复的业务异常。 */
     private BizException duplicateSeriesCode() {
         return new BizException(
                 ErrorCode.DUPLICATE_RELATION.getCode(),
@@ -451,14 +531,17 @@ public class ContestServiceImpl implements ContestService {
         );
     }
 
+    /** 构造资源不存在/不可见的业务异常。 */
     private BizException notFound(String message) {
         return new BizException(ErrorCode.RESOURCE_NOT_FOUND.getCode(), message);
     }
 
+    /** 构造参数错误。 */
     private BizException invalidParam(String message) {
         return new BizException(ErrorCode.INVALID_PARAM.getCode(), message);
     }
 
+    /** 构造并发版本冲突，提示客户端刷新后重试。 */
     private BizException versionConflict() {
         return new BizException(
                 ErrorCode.BUSINESS_CONFLICT.getCode(),

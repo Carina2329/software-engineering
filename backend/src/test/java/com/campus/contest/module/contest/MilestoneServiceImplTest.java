@@ -38,6 +38,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** 验证赛程节点与届次核心时间的约束、归档只读规则和 version 乐观锁更新。 */
 @ExtendWith(MockitoExtension.class)
 class MilestoneServiceImplTest {
 

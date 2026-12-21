@@ -64,6 +64,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 单元测试届次服务。
+ *
+ * <p>覆盖范围/级别校验、队规与教师上限、幂等、发布完整性、只读/延期规则、学校名额替换和赛道内容发布校验。</p>
+ */
 @ExtendWith(MockitoExtension.class)
 class EditionServiceImplTest {
 

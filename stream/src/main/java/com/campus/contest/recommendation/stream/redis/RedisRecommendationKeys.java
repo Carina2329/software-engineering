@@ -15,6 +15,7 @@ public final class RedisRecommendationKeys {
     /** 分类 Hash 的兜底 TTL；真实统计窗口仍由后端按 7 天过滤。 */
     public static final int PREFERENCE_TTL_DAYS = 8;
 
+    /** 常量工具类禁止实例化，避免外部误改键格式。 */
     private RedisRecommendationKeys() {
     }
 
@@ -36,6 +37,7 @@ public final class RedisRecommendationKeys {
         return Long.toString(windowStartEpochSecond);
     }
 
+    /** 把 Instant 窗口起点转成 Redis field 的 epoch 秒字符串。 */
     public static String bucketField(Instant windowStart) {
         return bucketField(windowStart.getEpochSecond());
     }
