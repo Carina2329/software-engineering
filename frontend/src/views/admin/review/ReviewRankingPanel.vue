@@ -1,4 +1,40 @@
 <script setup lang="ts">
+/**
+ * 评审成绩排名与 Excel 导出面板（作品评审 → 管理端“成绩排名”页签）。
+ *
+ * <p><b>【结构注释】</b></p>
+ * <ul>
+ *   <li>所属位置：frontend/src/views/admin/review/ReviewRankingPanel.vue，由管理员评审工作区的页签容器挂载，
+ *       父组件传入 editionId（届次 ID）与 publishStart（该届次的排名开放时间，null 表示未设置）。</li>
+ *   <li>调用的后端接口（均在 api/review.ts 中封装）：
+ *       <ul>
+ *         <li>`link` → EP-120 GET /api/v1/editions/{edition_id}/review-ranking，权限 review:result:view；</li>
+ *         <li>`link` → EP-121 GET /api/v1/editions/{edition_id}/review-ranking/export，权限 review:result:view。</li>
+ *       </ul>
+ *   </li>
+ *   <li>响应式状态：selectionMode（全部/前 N）、topNInput（前 N 的文本输入）、data（EP-120 返回的排名数据）、
+ *       viewState（界面状态机）、loadingError/exportError（错误文案）、previewLoading/exporting（加载/导出中）、
+ *       loadedScopeKey（已完成预览对应的范围键）。</li>
+ *   <li>函数分组：范围校验（topNValidation / requestedTopN / requestedScopeKey）→ 同步与可导出判定
+ *       （previewSynced / canExport / overLimitMessage）→ 加载调度（requestRanking / loadRanking / applyLoadError /
+ *       retryLoad / cancelScheduledLoad / invalidatePendingLoad）→ 导出（exportRanking）。</li>
+ * </ul>
+ *
+ * <p><b>【功能实现说明】</b></p>
+ * <ol>
+ *   <li><b>预览与导出一致</b>：页面只维护“范围键” scopeKey（'all' 或 'top:N'）；watch(scopeKey) 立即加载预览
+ *       EP-120，用户点“导出 Excel”时用同一 topN 调 EP-121，因此预览表格与下载的 xlsx 是同一份结果集、排序与范围。</li>
+ *   <li><b>输入校验</b>：前 N 必须是十进制正整数（/^[1-9]\d*$/），且不超过 Java int 上限 2147483647；
+ *       不合法时 scopeKey='invalid'，不发请求并显示“请输入正整数。”。后端同样限制 top_n ≤ 10000。</li>
+ *   <li><b>防抖与防竞态</b>：范围变化时延迟 250ms 再请求（即时模式只用于首次 watch）；每次请求递增 requestSequence
+ *       作为令牌，响应回来若 token 已过期则丢弃，避免慢请求覆盖新范围的结果；组件卸载时递增令牌并清定时器。</li>
+ *   <li><b>状态机</b>：missing-time（父组件未提供 publishStart，不发请求）→ loading → ready；
+ *       或按错误类型进入 forbidden(403) / unopened(409 且 message 含“评审成绩排名尚未开放”) / error（其他）并展示 PageState。</li>
+ *   <li><b>导出按钮可用条件 canExport</b>：预览已与当前范围同步（previewSynced，避免旧范围数据被导出）、
+ *       不在导出中、且 items 非空。导出失败只在本地面板显示“导出失败，请重试”。</li>
+ *   <li><b>超限提示</b>：选择“仅前 N”且 N 大于已完成评审队伍数时，提示后端会实际导出全部 completed_count 队。</li>
+ * </ol>
+ */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ApiError } from '../../../api/request'
@@ -10,7 +46,9 @@ import {
 import PageState from '../../../components/common/PageState.vue'
 import type { ReviewRankingData } from '../../../types/review'
 
+/** 导出范围：all=全部队伍；top=仅前 N 队（对应后端 top_n 参数）。 */
 type ExportScope = 'all' | 'top'
+/** 界面状态机：loading 加载中 / ready 就绪 / missing-time 未设置排名开放时间 / unopened 评审未截止 / forbidden 无权限 / error 其他错误。 */
 type RankingViewState =
   | 'loading'
   | 'ready'
@@ -19,24 +57,41 @@ type RankingViewState =
   | 'forbidden'
   | 'error'
 
+/** 父组件入参：editionId 届次 ID（拼进 EP-120/EP-121 的路径参数）；publishStart 排名开放时间（null 表示未设置）。 */
 const props = defineProps<{
   editionId: string
   publishStart: string | null
 }>()
 
+/** 当前选择的范围：默认全部队伍。 */
 const selectionMode = ref<ExportScope>('all')
+/** “仅前 N 队”的原始文本输入（用文本保存，便于做严格正整数校验）。 */
 const topNInput = ref('')
+/** EP-120 返回的排名数据（ReviewRankingData），null 表示尚未成功加载。 */
 const data = ref<ReviewRankingData | null>(null)
+/** 当前界面状态（驱动模板中的 PageState 分支）。 */
 const viewState = ref<RankingViewState>('loading')
+/** 加载失败的展示文案（error 状态使用）。 */
 const loadingError = ref('')
+/** 是否正在加载 EP-120 预览（用于内容区 v-loading）。 */
 const previewLoading = ref(false)
+/** 是否正在导出 EP-121（用于按钮加载态并禁用范围切换）。 */
 const exporting = ref(false)
+/** 导出失败文案（显示在导出按钮下方）。 */
 const exportError = ref('')
+/** 当前 data 对应的范围键（'all' / 'top:N'），用于判断预览是否与当前选择同步。 */
 const loadedScopeKey = ref('')
 
+/** 请求序号令牌：每次发起或作废请求都会递增，响应回来时 token 不等则丢弃（防竞态）。 */
 let requestSequence = 0
+/** 范围切换的防抖定时器句柄（250ms 延迟加载），null 表示没有待执行的加载。 */
 let reloadTimer: ReturnType<typeof setTimeout> | null = null
 
+/**
+ * “仅前 N 队”的输入校验计算属性。
+ * 规则：全部范围恒有效（value=null）；前 N 范围要求 /^[1-9]\d*$/（正整数、不含前导 0），
+ *      且为安全整数并 ≤ 2147483647（Java int 上限）。返回 {valid, value, message}。
+ */
 const topNValidation = computed<{
   valid: boolean
   value: number | null
@@ -56,12 +111,17 @@ const topNValidation = computed<{
   return { valid: true, value: parsed, message: '' }
 })
 
+/**
+ * 实际传给 EP-120 / EP-121 的 top_n 值。
+ * 全部范围或输入非法时为 undefined（请求不带 top_n，等价于全部/不触发请求）；仅前 N 且校验通过时为该正整数。
+ */
 const requestedTopN = computed<number | undefined>(() => (
   selectionMode.value === 'top' && topNValidation.value.valid
     ? topNValidation.value.value ?? undefined
     : undefined
 ))
 
+/** 当前范围键：'all' / 'top:<N>' / 'invalid'；它变化时 watch 会重新加载预览。 */
 const requestedScopeKey = computed(() => {
   if (selectionMode.value === 'all') return 'all'
   return topNValidation.value.valid
@@ -69,6 +129,7 @@ const requestedScopeKey = computed(() => {
     : 'invalid'
 })
 
+/** 预览是否已与当前范围同步：就绪、有数据、不在加载中、且已加载数据的范围键等于当前请求的范围键。 */
 const previewSynced = computed(() => (
   viewState.value === 'ready'
   && data.value !== null
@@ -76,16 +137,19 @@ const previewSynced = computed(() => (
   && loadedScopeKey.value === requestedScopeKey.value
 ))
 
+/** 导出按钮是否可用：预览同步完成 + 不在导出中 + 至少有一条排名数据（预览与导出共用同一范围参数）。 */
 const canExport = computed(() => (
   previewSynced.value
   && !exporting.value
   && Boolean(data.value?.items.length)
 ))
 
+/** “仅前 N”范围的校验错误文案（全部范围恒为空串）。 */
 const topNError = computed(() => (
   selectionMode.value === 'top' ? topNValidation.value.message : ''
 ))
 
+/** 前 N 大于实际已完成评审队伍数时的提示（后端会将 top_n 截断为实际队数，导出全部）。 */
 const overLimitMessage = computed(() => {
   if (!previewSynced.value || selectionMode.value !== 'top' || !data.value) {
     return ''
@@ -98,6 +162,7 @@ const overLimitMessage = computed(() => {
   return ''
 })
 
+/** 监听范围键变化：首次立即加载（immediate: true），之后 250ms 防抖加载 EP-120 预览。 */
 watch(
   requestedScopeKey,
   (scopeKey) => {
@@ -106,11 +171,13 @@ watch(
   { immediate: true },
 )
 
+/** 组件卸载时作废在途请求（递增令牌）并取消尚未触发的防抖定时器，避免卸载后写状态。 */
 onBeforeUnmount(() => {
   requestSequence += 1
   cancelScheduledLoad()
 })
 
+/** 取消尚未触发的防抖加载定时器。 */
 function cancelScheduledLoad(): void {
   if (reloadTimer !== null) {
     clearTimeout(reloadTimer)
@@ -118,12 +185,20 @@ function cancelScheduledLoad(): void {
   }
 }
 
+/** 作废在途请求并取消定时器，同时结束预览加载态（用于范围非法或缺少开放时间时立即收尾）。 */
 function invalidatePendingLoad(): void {
   requestSequence += 1
   cancelScheduledLoad()
   previewLoading.value = false
 }
 
+/**
+ * 按范围键安排一次 EP-120 预览加载。
+ * 实现：① 清空待执行定时器和上次导出错误；② publishStart 为空 → 直接进入 missing-time，不发请求；
+ * ③ scopeKey 为 'invalid'（前 N 输入非法）→ 只作废在途请求不加载；
+ * ④ 递增令牌标记本次请求；已有数据时保留旧数据并只显示内容区 loading（避免闪烁），无数据时进入 loading；
+ * ⑤ immediate=true 立即调用 loadRanking，否则 setTimeout 250ms 防抖后调用。
+ */
 function requestRanking(scopeKey: string, immediate: boolean): void {
   cancelScheduledLoad()
   exportError.value = ''
@@ -158,6 +233,14 @@ function requestRanking(scopeKey: string, immediate: boolean): void {
   }
 }
 
+/**
+ * 执行 EP-120 预览请求并写回状态。
+ * @param token   发起时的请求序号；响应返回时若 token !== requestSequence，说明已被更新的请求取代，直接丢弃。
+ * @param scopeKey 本次请求对应的范围键，成功后写入 loadedScopeKey 用于判断预览是否同步。
+ * @param topN    传给后端 top_n 的正整数；undefined 表示全部。
+ * 实现：调用 getReviewRanking(editionId, topN) → 成功写 data/loadedScopeKey 并进入 ready；
+ *      失败则清空 data/范围键并交给 applyLoadError 映射界面状态；finally 只在本次仍是最新请求时关闭 previewLoading。
+ */
 async function loadRanking(
   token: number,
   scopeKey: string,
@@ -182,6 +265,13 @@ async function loadRanking(
   }
 }
 
+/**
+ * 把 EP-120 的错误映射为界面状态。
+ * 规则：403 → forbidden（无 review:result:view 或不在届次管理范围）；
+ *      409 且 message 含“评审成绩排名尚未开放” → unopened（评审未截止/未到 publish_start）；
+ *      409 其他（如评分异常、成员/学校数据异常）与 404（届次不存在）→ error 并展示后端 message；
+ *      其余错误统一 error，文案经 getReviewConfigErrorMessage 过滤内部错误后回退到兜底提示。
+ */
 function applyLoadError(error: unknown): void {
   loadingError.value = ''
   if (error instanceof ApiError) {
@@ -211,6 +301,7 @@ function applyLoadError(error: unknown): void {
   )
 }
 
+/** “重新加载”按钮：清空旧数据与导出错误，按当前范围键立即重新请求 EP-120（绕过 250ms 防抖）。 */
 function retryLoad(): void {
   cancelScheduledLoad()
   exportError.value = ''
@@ -225,6 +316,12 @@ function retryLoad(): void {
   void loadRanking(token, scopeKey, topN)
 }
 
+/**
+ * 点击“导出 Excel”：调用 EP-121 下载排名 xlsx。
+ * 实现：先用 canExport 守卫（预览必须已与当前范围同步且非空）并防重复点击 → exporting=true 禁用按钮
+ * → await downloadReviewRanking(editionId, requestedTopN)（内部完成 401 刷新、错误解析、Blob 下载）
+ * → 成功 ElMessage 提示；任何异常统一显示“导出失败，请重试”；finally 恢复按钮。
+ */
 async function exportRanking(): Promise<void> {
   if (!canExport.value || exporting.value) return
   exportError.value = ''
@@ -241,10 +338,12 @@ async function exportRanking(): Promise<void> {
 </script>
 
 <template>
+  <!-- 面板根容器：aria-busy 在加载预览或导出 Excel 时为 true，提示读屏器当前区域正忙 -->
   <section
     class="review-content-card review-ranking-panel"
     :aria-busy="previewLoading || exporting"
   >
+    <!-- 工具栏：标题说明 + “导出 Excel”按钮（调用 exportRanking → EP-121，不可导出时 disabled） -->
     <div class="ranking-toolbar">
       <div class="ranking-heading">
         <h2>成绩排名</h2>
@@ -265,6 +364,7 @@ async function exportRanking(): Promise<void> {
       </div>
     </div>
 
+    <!-- 非就绪状态：按 viewState 分支展示缺失开放时间 / 评审未截止 / 无权限 / 加载失败(可重试) / 首次加载中 -->
     <PageState
       v-if="viewState === 'missing-time'"
       class="ranking-state"
@@ -302,7 +402,9 @@ async function exportRanking(): Promise<void> {
       title="正在加载成绩排名"
     />
 
+    <!-- 就绪状态：data 为 EP-120 返回的排名数据 -->
     <template v-else-if="viewState === 'ready' && data">
+      <!-- 摘要区：completed_count 已完成评审队伍数、export_count 当前范围本次导出的队伍数 -->
       <section class="ranking-summary" aria-label="成绩排名摘要">
         <div class="ranking-stat">
           <span>已完成评审</span>
@@ -317,6 +419,7 @@ async function exportRanking(): Promise<void> {
         </p>
       </section>
 
+      <!-- 导出范围选择：radio 切换 selectionMode，变化会触发 watch → 重新请求 EP-120 预览（与导出同一范围参数） -->
       <section
         v-if="data.completed_count > 0"
         class="ranking-scope"
@@ -368,6 +471,7 @@ async function exportRanking(): Promise<void> {
           title="暂无已完成评审的作品"
           description="作品需有 2～3 位有效评委且全部确认后，才会进入排名。"
         />
+        <!-- 排名列表：Desktop 用 el-table（五列：序号/学校/队伍名称/参赛成员/最终平均分），≤900px 切换为移动端卡片列表 -->
         <template v-else>
           <div class="desktop-ranking-table">
             <el-table

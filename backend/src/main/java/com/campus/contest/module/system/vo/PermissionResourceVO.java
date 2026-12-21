@@ -43,6 +43,7 @@ public class PermissionResourceVO {
 
     private List<PermissionResourceVO> children = new ArrayList<>();
 
+    /** sys_menu 实体 → 资源节点（id/parent_id 字符串化，menu_type 转枚举名；children 由服务层组树时填充）。 */
     public static PermissionResourceVO from(SysMenuDO menu) {
         PermissionResourceVO vo = new PermissionResourceVO();
         vo.setId(menu.getId() == null ? null : String.valueOf(menu.getId()));
@@ -57,6 +58,7 @@ public class PermissionResourceVO {
         return vo;
     }
 
+    /** 库内 menu_type 整数 → 前端契约枚举字符串（1→DIRECTORY，2→MENU，3→BUTTON，其他/null → null）。 */
     private static String typeName(Integer menuType) {
         if (menuType == null) {
             return null;
