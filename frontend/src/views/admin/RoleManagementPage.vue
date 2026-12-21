@@ -1,4 +1,50 @@
 <script setup lang="ts">
+/**
+ * 角色管理页（RBAC 权限 → 角色维护与角色授权）。
+ *
+ * <p><b>【结构注释】</b></p>
+ * <ul>
+ *   <li>路由位置：管理端“系统管理 → 角色管理”（/admin/roles），外层使用 AdminListPage 统一列表骨架。</li>
+ *   <li>调用的后端接口：
+ *       <ul>
+ *         <li>`link` → EP-073 GET /api/v1/roles（权限 system:role:list），加载角色表格；</li>
+ *         <li>`link` → EP-074 POST /api/v1/roles（权限 system:role:create，必带 Idempotency-Key）；</li>
+ *         <li>`link` → EP-075 PATCH /api/v1/roles/{role_id}（权限 system:role:update，必带 Idempotency-Key，携带 version 乐观锁）；</li>
+ *         <li>`link` → EP-077 GET /api/v1/roles/{role_id}/menus（权限 system:role:list），
+ *             返回角色已有 menu_ids + 角色 version + 全量资源树 resources；</li>
+ *         <li>`link` → EP-078 PUT /api/v1/roles/{role_id}/menus（权限 system:role:authorize，必带 Idempotency-Key），整体替换角色权限；</li>
+ *         <li>`code` → EP-008 GET /api/v1/menus/current（经 useCurrentMenus，用于按钮级权限判断）。</li>
+ *       </ul>
+ *   </li>
+ *   <li>按钮级权限：canCreate（system:role:create）、canUpdate（system:role:update）、
+ *       canViewAuthorize（system:role:list，可打开授权抽屉查看）、canAuthorize（system:role:authorize，可保存授权）。
+ *       只有查看权限时抽屉内 PermissionTree 为只读、保存按钮隐藏（后端 @PreAuthorize 仍是最终防线）。</li>
+ *   <li>四组状态：角色列表（roles/loading/loadError）、创建弹窗（createForm/createKey/createRules）、
+ *       编辑弹窗（editForm/editKey/editRules/editingRole）、授权抽屉（authorizeRole/authorizeData/selectedMenuIds/authorizeKey/permissionTreeRef）。</li>
+ * </ul>
+ *
+ * <p><b>【功能实现说明】</b></p>
+ * <ol>
+ *   <li><b>列表 loadRoles</b>：防重入 → EP-073 → 写 roles；失败写 loadError 展示错误 PageState 并可重试；
+ *       role 每行的 version 是后续 EP-075 / EP-078 的乐观锁版本号。</li>
+ *   <li><b>创建角色 openCreate → handleCreate</b>：打开前重置表单为默认值（data_scope='SELF'）并生成幂等键；
+ *       提交前用 Element Plus 表单规则校验：role_code 必填、2~16 位、^[A-Z][A-Z0-9_]*$；role_name 必填、≤32；data_scope 必选。
+ *       校验通过后调 EP-074（请求体 {...createForm}，请求头 Idempotency-Key=createKey），成功后关闭弹窗、提示并重新拉取 EP-073。</li>
+ *   <li><b>编辑角色 openEdit → handleEdit</b>：用行数据回填 role_name/data_scope/version 并生成新幂等键；
+ *       校验同上（不含 role_code，角色编码不可改）；调 EP-075 提交 {role_name, data_scope, version}；
+ *       成功后用返回的 {id, version} 就地更新列表行并关闭弹窗；409 版本冲突等错误用 ElMessage 提示。</li>
+ *   <li><b>打开授权 openAuthorize</b>：生成新幂等键 → 调 EP-077 获取 {role_id, version, menu_ids, resources} →
+ *       selectedMenuIds 初始化为后端返回的 menu_ids → 渲染 PermissionTree；
+ *       若“选中父节点自动勾选子节点”，最终提交集合以 PermissionTree.getSubmitKeys() 为准（见 handleAuthorize）。</li>
+ *   <li><b>保存授权 handleAuthorize</b>：先校验 canAuthorize + 数据就绪 → 取 menuIds（优先 PermissionTree.getSubmitKeys()，
+ *       树组件未挂载时退回 selectedMenuIds）→ 调 EP-078 PUT {menu_ids, version: authorizeData.version} + Idempotency-Key →
+ *       成功后用返回的 {role_id, version} 同步列表行与 authorizeData 的 version，关闭抽屉；
+ *       后端在同一事务内更新角色版本、删除旧 sys_role_menu、批量插入新关联，并在提交后撤销该角色下所有用户会话。</li>
+ *   <li><b>幂等键</b>：每次打开创建/编辑/授权弹层各生成一个新的幂等键（crypto.randomUUID），
+ *       同一次弹层会话内重复点击“保存”复用同一个键，避免重复写入。</li>
+ *   <li><b>挂载</b>：onMounted 并行加载 EP-073 角色列表与 EP-008 当前用户菜单（后者失败静默）。</li>
+ * </ol>
+ */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -18,28 +64,44 @@ import AdminListPage from '../../components/admin/AdminListPage.vue'
 import PageState from '../../components/common/PageState.vue'
 import PermissionTree from './components/PermissionTree.vue'
 
+/** PermissionTree 组件暴露的方法：返回最终应提交给 EP-078 的资源 ID 集合。 */
 interface PermissionTreeInstance {
   getSubmitKeys: () => string[]
 }
 
+/** 当前用户菜单/按钮权限上下文（EP-008）。 */
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+/** 是否显示“创建角色”按钮（EP-074 需要 system:role:create）。 */
 const canCreate = computed(() => hasPermission('system:role:create'))
+/** 是否显示“编辑”按钮（EP-075 需要 system:role:update）。 */
 const canUpdate = computed(() => hasPermission('system:role:update'))
 /** 只读查看授权依赖 system:role:list，保存授权依赖 system:role:authorize */
 const canViewAuthorize = computed(() => hasPermission('system:role:list'))
+/** 是否允许在授权抽屉内保存（EP-078 需要 system:role:authorize）。 */
 const canAuthorize = computed(() => hasPermission('system:role:authorize'))
 
+/** 角色列表（EP-073）加载中。 */
 const loading = ref(false)
+/** 是否已完成过一次列表请求（区分首次加载骨架与刷新）。 */
 const loaded = ref(false)
+/** 角色列表加载失败文案。 */
 const loadError = ref('')
+/** 角色列表数据（RoleVO[]，每项含 id/role_code/role_name/data_scope/version）。 */
 const roles = ref<Role[]>([])
+/** 首次加载中且尚无数据（显示整页 loading PageState）。 */
 const initialLoading = computed(() => loading.value && !loaded.value)
 
+/** 创建角色弹窗是否可见。 */
 const createVisible = ref(false)
+/** 创建请求进行中（按钮 loading）。 */
 const createSaving = ref(false)
+/** 创建表单实例（用于 validate）。 */
 const createFormRef = ref<FormInstance>()
+/** 本次创建会话的幂等键（EP-074 的 Idempotency-Key）。 */
 const createKey = ref('')
+/** 创建表单模型：role_code 角色编码、role_name 角色名称、data_scope 数据范围（默认 SELF）。 */
 const createForm = reactive<RoleCreateRequest>({ role_code: '', role_name: '', data_scope: 'SELF' })
+/** 创建表单校验规则（与后端 RoleCreateRequest 注解口径一致）。 */
 const createRules: FormRules = {
   role_code: [
     { required: true, message: '请输入角色编码', trigger: 'blur' },
@@ -53,16 +115,23 @@ const createRules: FormRules = {
   data_scope: [{ required: true, message: '请选择数据范围', trigger: 'change' }],
 }
 
+/** 编辑角色弹窗是否可见。 */
 const editVisible = ref(false)
+/** 编辑请求进行中（按钮 loading）。 */
 const editSaving = ref(false)
+/** 编辑表单实例（用于 validate）。 */
 const editFormRef = ref<FormInstance>()
+/** 本次编辑会话的幂等键（EP-075 的 Idempotency-Key）。 */
 const editKey = ref('')
+/** 正在编辑的角色行（用于取 id 与只读展示 role_code）。 */
 const editingRole = ref<Role | null>(null)
+/** 编辑表单模型：role_name/data_scope 可改，version 来自行上的乐观锁版本。 */
 const editForm = reactive<{ role_name: string; data_scope: DataScope; version: number }>({
   role_name: '',
   data_scope: 'SELF',
   version: 0,
 })
+/** 编辑表单校验规则（角色编码不可编辑，因此不含 role_code）。 */
 const editRules: FormRules = {
   role_name: [
     { required: true, message: '请输入角色名称', trigger: 'blur' },
@@ -71,17 +140,27 @@ const editRules: FormRules = {
   data_scope: [{ required: true, message: '请选择数据范围', trigger: 'change' }],
 }
 
+/** 角色授权抽屉是否可见。 */
 const authorizeVisible = ref(false)
+/** EP-077 角色权限加载中（抽屉内 v-loading）。 */
 const authorizeLoading = ref(false)
+/** EP-078 保存授权进行中（按钮 loading）。 */
 const authorizeSaving = ref(false)
+/** 正在授权的角色行。 */
 const authorizeRole = ref<Role | null>(null)
+/** EP-077 返回的 {role_id, version, menu_ids, resources}，null 表示尚未加载完成。 */
 const authorizeData = ref<RolePermissionData | null>(null)
+/** 当前选中的权限资源 ID 列表（初始为后端 menu_ids，树组件未挂载时作为提交值兜底）。 */
 const selectedMenuIds = ref<string[]>([])
+/** 本次授权会话的幂等键（EP-078 的 Idempotency-Key）。 */
 const authorizeKey = ref('')
+/** 授权树组件实例（通过 getSubmitKeys() 取最终提交的权限 ID 集合）。 */
 const permissionTreeRef = ref<PermissionTreeInstance | null>(null)
 
+/** 把数据范围枚举翻译成中文标签（取不到时原样显示）。 */
 const dataScopeLabel = (value: DataScope): string => DATA_SCOPE_LABELS[value] ?? value
 
+/** 加载角色列表（调用 EP-073 GET /api/v1/roles）：防重入 → 写 roles / loadError，finally 结束 loading 并标记 loaded。 */
 const loadRoles = async (): Promise<void> => {
   if (loading.value) return
   loading.value = true
@@ -97,12 +176,14 @@ const loadRoles = async (): Promise<void> => {
   }
 }
 
+/** 错误态“重试”：重置 loaded 后重新调用 EP-073。 */
 const retryLoad = (): void => {
   if (loading.value) return
   loaded.value = false
   void loadRoles()
 }
 
+/** 打开“创建角色”弹窗：清空表单为默认值（role_code/role_name 空，data_scope='SELF'），并生成本次会话幂等键。 */
 const openCreate = (): void => {
   createForm.role_code = ''
   createForm.role_name = ''
@@ -111,6 +192,11 @@ const openCreate = (): void => {
   createVisible.value = true
 }
 
+/**
+ * 提交创建角色（调用 EP-074 POST /api/v1/roles）。
+ * 实现：表单校验（不通过直接返回）→ createSaving=true → createRole({...createForm}, createKey)（幂等键进请求头）
+ * → 成功关闭弹窗、ElMessage 成功、重新调用 loadRoles() 刷新列表 → 失败 ElMessage 展示 getUserFacingError 文案 → finally 复位。
+ */
 const handleCreate = async (): Promise<void> => {
   if (!createFormRef.value) return
   const valid = await createFormRef.value.validate().catch(() => false)
@@ -128,6 +214,7 @@ const handleCreate = async (): Promise<void> => {
   }
 }
 
+/** 打开“编辑角色”弹窗：用行数据回填 role_name/data_scope/version，并生成新的幂等键。 */
 const openEdit = (row: Role): void => {
   editingRole.value = row
   editForm.role_name = row.role_name
@@ -137,6 +224,12 @@ const openEdit = (row: Role): void => {
   editVisible.value = true
 }
 
+/**
+ * 提交修改角色（调用 EP-075 PATCH /api/v1/roles/{role_id}）。
+ * 实现：表单校验 → editSaving=true → updateRole(roleId, {role_name, data_scope, version}, editKey) →
+ * 成功：按返回的 {id, version} 就地更新 roles 中的行（role_name/data_scope/version）并关闭弹窗；
+ * 失败（含 409 版本冲突、角色编码重复等）：ElMessage 展示错误文案；finally 复位 editSaving。
+ */
 const handleEdit = async (): Promise<void> => {
   if (!editingRole.value || !editFormRef.value) return
   const valid = await editFormRef.value.validate().catch(() => false)
@@ -163,6 +256,12 @@ const handleEdit = async (): Promise<void> => {
   }
 }
 
+/**
+ * 打开角色授权抽屉并加载数据（调用 EP-077 GET /api/v1/roles/{role_id}/menus）。
+ * 实现：先显示抽屉与 loading、清空旧数据、生成新幂等键 → await getRolePermissions(role.id) →
+ * 写入 authorizeData（含版本与全量资源树）并初始化 selectedMenuIds = data.menu_ids；
+ * 加载失败提示错误并关闭抽屉；finally 关闭 loading。
+ */
 const openAuthorize = async (row: Role): Promise<void> => {
   authorizeRole.value = row
   authorizeVisible.value = true
@@ -182,6 +281,14 @@ const openAuthorize = async (row: Role): Promise<void> => {
   }
 }
 
+/**
+ * 保存角色授权（调用 EP-078 PUT /api/v1/roles/{role_id}/menus）。
+ * 实现：无 system:role:authorize 权限或数据未就绪直接返回 → menuIds 取 PermissionTree.getSubmitKeys()
+ * （树组件会根据父子联动规则给出最终集合；树未挂载时用 selectedMenuIds 兜底）→ authorizeSaving=true →
+ * updateRolePermissions(roleId, {menu_ids, version: authorizeData.version}, authorizeKey) →
+ * 成功：用返回的 {role_id, version} 同步列表行版本与 authorizeData.version，回写 selectedMenuIds，提示并关闭抽屉；
+ * 失败：ElMessage 展示错误（如 409 版本冲突、429 限流、503 会话撤销失败）；finally 复位 authorizeSaving。
+ */
 const handleAuthorize = async (): Promise<void> => {
   if (!canAuthorize.value) return
   if (!authorizeRole.value || !authorizeData.value) return
@@ -206,6 +313,7 @@ const handleAuthorize = async (): Promise<void> => {
   }
 }
 
+/** 页面挂载：加载 EP-073 角色列表，并拉取 EP-008 当前用户菜单以计算按钮级权限（失败静默）。 */
 onMounted(() => {
   void loadRoles()
   void ensureCurrentMenus().catch(() => undefined)

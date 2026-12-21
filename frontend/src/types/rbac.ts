@@ -3,6 +3,7 @@
  * 字段以 docs/api/openapi-v1.json（EP-005/007/008/073~078）为唯一事实源。
  */
 
+/** 角色数据范围枚举（角色表 sys_role.data_scope，决定该角色默认可见的数据范围；与后端校验的 8 个枚举值一致）。 */
 export type DataScope =
   | 'ALL'
   | 'SELF'
@@ -53,6 +54,7 @@ export interface UserPatchRequest {
   version: number
 }
 
+/** EP-007 修改用户状态和角色 的响应：修改后的用户 ID 与新版本号（用于更新列表行的乐观锁版本）。 */
 export interface UserPatchResult {
   id: string
   version: number
@@ -81,6 +83,7 @@ export interface RoleUpdateRequest {
   version: number
 }
 
+/** EP-075 修改角色 的响应：角色 ID 与新版本号（提交时的 version+1）。 */
 export interface RoleUpdateResult {
   id: string
   version: number
@@ -117,11 +120,13 @@ export interface RolePermissionUpdateRequest {
   version: number
 }
 
+/** EP-078 替换角色权限 的响应：角色 ID 与替换后的新版本号。 */
 export interface RolePermissionUpdateResult {
   role_id: string
   version: number
 }
 
+/** 数据范围枚举值 → 中文标签（角色管理页表格与授权抽屉展示用）。 */
 export const DATA_SCOPE_LABELS: Record<DataScope, string> = {
   ALL: '全部数据',
   SELF: '本人数据',
@@ -133,6 +138,7 @@ export const DATA_SCOPE_LABELS: Record<DataScope, string> = {
   EVENT: '指定比赛',
 }
 
+/** 数据范围下拉选项（角色创建/编辑弹窗的 el-select 数据源，顺序与枚举定义一致）。 */
 export const DATA_SCOPE_OPTIONS: Array<{ value: DataScope; label: string }> = [
   { value: 'ALL', label: DATA_SCOPE_LABELS.ALL },
   { value: 'SELF', label: DATA_SCOPE_LABELS.SELF },
@@ -144,6 +150,7 @@ export const DATA_SCOPE_OPTIONS: Array<{ value: DataScope; label: string }> = [
   { value: 'EVENT', label: DATA_SCOPE_LABELS.EVENT },
 ]
 
+/** 用户类型下拉选项（EP-005 查询条件的 user_type 筛选项，同时用于列表展示翻译）。 */
 export const USER_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'STUDENT', label: '学生' },
   { value: 'TEACHER', label: '教师' },
@@ -151,11 +158,13 @@ export const USER_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'ADMIN', label: '管理员' },
 ]
 
+/** 用户状态数值 → 中文标签（0=禁用，1=启用）。 */
 export const USER_STATUS_LABELS: Record<number, string> = {
   0: '禁用',
   1: '启用',
 }
 
+/** 权限资源类型 → 中文标签（目录/菜单/按钮，用于权限树与资源页的标签展示）。 */
 export const MENU_TYPE_LABELS: Record<PermissionMenuType, string> = {
   DIRECTORY: '目录',
   MENU: '菜单',

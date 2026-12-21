@@ -64,6 +64,7 @@ export interface ProfileUpdateResult {
   version: number
 }
 
+/** 表单字段元数据：key 字段名、label 中文标签、maxLength 最大长度、required 是否必填、placeholder 输入提示。 */
 export interface ProfileFieldDefinition {
   key: ProfileFieldKey
   label: string
@@ -118,10 +119,14 @@ export const PROFILE_FIELD_DEFINITIONS: Record<ProfileFieldKey, ProfileFieldDefi
   },
 }
 
+/** 学生可编辑字段集合（与后端 ProfileServiceImpl 的学生字段边界一致）。 */
 const STUDENT_FIELD_KEYS: ProfileFieldKey[] = ['real_name', 'student_no', 'college', 'major', 'grade']
+/** 教师可编辑字段集合（不含学生专属的学号/专业/年级）。 */
 const TEACHER_FIELD_KEYS: ProfileFieldKey[] = ['real_name', 'college', 'title']
+/** 管理员/评委等其他角色可编辑的通用字段集合。 */
 const COMMON_FIELD_KEYS: ProfileFieldKey[] = ['real_name', 'college']
 
+/** 表单初始值：所有档案字段置空串（ProfileEditorCard.vue 用它初始化 reactive 表单）。 */
 export const PROFILE_EMPTY_FORM: Record<ProfileFieldKey, string> = {
   real_name: '',
   student_no: '',
@@ -142,6 +147,7 @@ export function profileFieldKeysFor(userType: string): ProfileFieldKey[] {
   return [...COMMON_FIELD_KEYS]
 }
 
+/** 页面提示文案常量：版本冲突、学号重复、未知 409、无改动、保存成功。 */
 export const PROFILE_MESSAGES = {
   conflict: '资料已被修改，请刷新后重试',
   duplicateStudentNo: '学号已存在，请使用本人唯一学号',
@@ -203,6 +209,7 @@ export function supportsSchool(userType: string): boolean {
   return userType === 'STUDENT' || userType === 'TEACHER'
 }
 
+/** 各角色档案页标题（EP-003 user_type → 中文标题，未知角色回退“个人档案”）。 */
 export const PROFILE_ROLE_LABELS: Record<string, string> = {
   STUDENT: '学生档案',
   TEACHER: '教师档案',

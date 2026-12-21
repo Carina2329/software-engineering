@@ -22,6 +22,7 @@ public class RolePermissionVO {
 
     private List<PermissionResourceVO> resources = new ArrayList<>();
 
+    /** 工厂方法：组装 EP-077 响应 {role_id, version, menu_ids, resources}，对 null 入参做空集合兜底并拷贝 menuIds。 */
     public static RolePermissionVO of(
             Long roleId,
             Integer version,

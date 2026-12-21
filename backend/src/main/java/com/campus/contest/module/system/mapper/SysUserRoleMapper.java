@@ -9,6 +9,13 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
+/**
+ * sys_user_role 表 Mapper（用户-角色授权关系）。
+ * 除 BaseMapper 的查询（AuthorizationSnapshotServiceImpl 汇总用户角色、RoleServiceImpl 统计角色下用户）
+ * 外，提供两条只针对“全局基础角色（scope_type='GLOBAL' AND scope_id=0）”的原生 SQL：
+ * EP-007 修改用户状态和角色时，在一个事务内对保留的基础角色 upsert、对不再保留的基础角色逻辑删除；
+ * 组织/省份/赛事范围授权行（其他 scope_type/scope_id）不会被这两条 SQL 影响。
+ */
 @Mapper
 public interface SysUserRoleMapper extends BaseMapper<SysUserRoleDO> {
 

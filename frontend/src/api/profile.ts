@@ -3,16 +3,26 @@ import { PROFILE_MESSAGES } from '../types/profile'
 import type { MyProfile, ProfileUpdatePayload, ProfileUpdateResult } from '../types/profile'
 
 /**
- * 个人档案接口（EP-003 / EP-004）。
- * 全部请求复用公共 request 实例，不创建第二套 Axios。
+ * 个人档案接口（EP-003 / EP-004），由 ProfileEditorCard.vue 调用。
+ * 全部请求复用公共 request 实例（baseURL 含 /api/v1，自动携带 Access Token 并拆包统一响应），不创建第二套 Axios。
+ *  - fetchMyProfile  → EP-003 GET  /api/v1/users/me（后端 UserController#currentUser + ProfileService#applyProfileFields）
+ *  - updateMyProfile → EP-004 PATCH /api/v1/users/me（后端 UserController#updateMyProfile + ProfileService#updateMyProfile）
  */
 
-/** 查询当前登录用户档案和最新 version */
+/**
+ * EP-003 查询当前登录用户档案（含学生/教师档案字段、学校归属状态与最新 version）。
+ * 请求：GET /api/v1/users/me；返回 MyProfile（get 返回类型即拆包后的 data）。
+ */
 export function fetchMyProfile(): Promise<MyProfile> {
   return request.get('/users/me')
 }
 
-/** 修改当前登录用户档案，version 由服务端做乐观锁校验 */
+/**
+ * EP-004 修改当前登录用户档案，version 由服务端做乐观锁校验。
+ * 请求：PATCH /api/v1/users/me，请求体只包含发生变化的字段 + version；
+ * 传入 idempotencyKey 时在请求头带 Idempotency-Key（后端必填，缺失返回 400）。
+ * 返回 {id, version}（保存后的新版本号）。
+ */
 export function updateMyProfile(
   payload: ProfileUpdatePayload,
   idempotencyKey?: string,

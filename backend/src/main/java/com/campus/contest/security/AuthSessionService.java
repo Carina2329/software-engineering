@@ -22,7 +22,20 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * 认证会话的 Redis 唯一存储入口，同时对外提供公共会话撤销能力。
+ * 认证会话的 Redis 唯一存储入口，同时对外提供公共会话撤销能力（实现 {@link SessionRevocationService}）。
+ *
+ * <p><b>【功能实现说明】</b></p>
+ * <ul>
+ *   <li>Redis 数据结构：{@code auth:session:{sessionId}} 为 Hash，保存 userId、username、realName、email、
+ *       roleCodes、permissionCodes、dataScopes（权限快照）、refreshTokenHash、refreshExpiresAt、createdAt、sessionId；
+ *       {@code auth:user-sessions:{userId}} 为 Set，保存该用户的全部 sessionId，用于按用户批量撤销。</li>
+ *   <li>Lua 脚本保证原子性：CREATE_SCRIPT（写会话 + 写用户会话索引 + PEXPIRE）、ROTATE_SCRIPT（比较旧 Refresh Token 摘要后轮换，
+ *       防止并发刷新重放）、DELETE_SCRIPT（DEL 会话 + SREM 索引 + 索引为空时清理）。</li>
+ *   <li>RBAC 联动：角色数据范围变更（EP-075）、角色权限替换（EP-078）、用户状态/角色变更（EP-007）
+ *       在数据库事务提交后由 RbacSideEffectServiceImpl 调用 {@link #revokeAllSessions(Long)}，
+ *       旧 JWT 下一次请求时因 Redis 会话缺失被 JwtAuthenticationFilter 判定失效。</li>
+ *   <li>Redis 异常统一转换为 50003（HTTP 503，可重试），不降级放行。</li>
+ * </ul>
  */
 @Service
 @RequiredArgsConstructor
@@ -206,6 +219,7 @@ public class AuthSessionService implements SessionRevocationService {
         }
     }
 
+    /** 吊销单个会话（退出登录）：先查出 userId 以同步清理用户会话索引，再删除 Redis 会话与索引成员。 */
     @Override
     public void revokeSession(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) {
@@ -215,6 +229,10 @@ public class AuthSessionService implements SessionRevocationService {
         delete(sessionId, session == null ? null : session.userId());
     }
 
+    /**
+     * 吊销指定用户的全部会话（RBAC 权限/角色/状态变更后的统一副作用）：
+     * 读取 auth:user-sessions:{userId} 集合逐个吊销，最后删除索引键；Redis 异常抛 50003。
+     */
     @Override
     public void revokeAllSessions(Long userId) {
         if (userId == null) {
@@ -233,6 +251,7 @@ public class AuthSessionService implements SessionRevocationService {
         }
     }
 
+    /** 列出用户仍有效的会话 ID：顺带清理索引中已过期/不存在的 sessionId 残留。 */
     @Override
     public Set<String> findSessionIds(Long userId) {
         if (userId == null) {
