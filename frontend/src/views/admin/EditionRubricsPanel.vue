@@ -1,4 +1,16 @@
 <script setup lang="ts">
+/**
+ * 评分维度配置面板（届次编辑工作区“评分维度”页签）。
+ *
+ * 【业务规则的前端镜像】管理员可增删改维度名、权重、排序和说明；权重总和必须恰好 100.00，
+ * weightBalanced 用 0.005 容差判断两位小数合计，weightDelta 显示还差/超出多少，帮助在保存前
+ * 发现不可冻结的配置。维度只在未冻结时可改；rubricFrozenAt 一旦有值，readOnly=true，
+ * 因为已有评委分配，背后评分表不能偷换。
+ *
+ * 【弹窗草稿与离开保护】编辑在 RubricEditorDrawer 内完成，提交前有校验；drawerDirty 上报给
+ * 抽屉关闭与工作区切换逻辑，未保存时确认放弃。actionIdempotencyKey 防重复点击/重试造成多次
+ * 创建或删除；删除逐个串行 deletingId 防并发重复操作，失败后保留权限/冲突/一般错误提示。
+ */
 defineOptions({ name: 'EditionRubricsPanel' })
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -78,6 +90,7 @@ const usedNames = computed(() => rubrics.value
 const usedSorts = computed(() => rubrics.value
   .filter((item) => item.id !== editingRubric.value?.id)
   .map((item) => item.sort_no))
+// 权重展示为百分制占比：逐项转 Number 只用于界面合计提示，最终合法性由后端 BigDecimal 精确判定。
 const weightTotal = computed(() => rubrics.value.reduce(
   (total, item) => total + (Number(item.weight) || 0),
   0,
@@ -99,6 +112,7 @@ watch(
   { immediate: true },
 )
 
+/** 加载当前维度与冻结/版本信息；initial=false 表示保存后的轻量刷新，不清空整个页面。 */
 async function loadPage(initial: boolean): Promise<void> {
   if (!props.editionId) {
     loadError.value = '未找到要编辑的届次，请返回届次列表后重新进入。'
@@ -155,6 +169,7 @@ function openEdit(rubric: ReviewRubric): void {
   drawerVisible.value = true
 }
 
+/** 新增/编辑提交：阻止重复提交，按版本调用后端；成功后关抽屉、换幂等键并刷新，失败保留输入并定位错误。 */
 async function submitRubric(value: RubricSubmitValue): Promise<void> {
   if (submitting.value || readOnly.value) return
   submitting.value = true
@@ -204,6 +219,7 @@ async function submitRubric(value: RubricSubmitValue): Promise<void> {
   }
 }
 
+/** 确认后删除单个维度；删除期间锁住其他写操作，失败显示原因，不让旧页面继续覆盖新配置。 */
 async function removeRubric(rubric: ReviewRubric): Promise<void> {
   if (!canDeleteNow.value || deletingId.value || rubrics.value.length <= 1) return
   try {

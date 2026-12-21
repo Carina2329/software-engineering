@@ -1,4 +1,15 @@
 <script setup lang="ts">
+/**
+ * 评委“我的评审任务”列表页。
+ *
+ * 【数据边界】页面只请求后端返回给当前登录评委本人的任务；不提供切换 reviewer_id 的入口，
+ * 服务端也会拒绝查别人的任务。因此评委不会在列表看到他人任务或被取消的任务。
+ *
+ * 【URL 驱动】status（PENDING/IN_PROGRESS/SUBMITTED）和 page 存在路由查询参数里；watch 路由
+ * 重新拉取，切换状态会回到第 1 页。currentPage/totalPages/hasPrevious/hasNext 只做分页按钮状态，
+ * 真正的边界由后端分页参数校验。点击任务按 assignmentId 进入独立盲评详情页。
+ * 加载中/空列表/错误分别呈现，错误可重试，不会把请求失败误显示成“没有任务”。
+ */
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FilterPanel from '../../components/common/FilterPanel.vue'
@@ -78,6 +89,7 @@ function isAssignmentStatus(value: string): value is ReviewAssignmentStatus {
   return STATUS_VALUES.includes(value as ReviewAssignmentStatus)
 }
 
+/** 按当前路由 status/page 请求本人任务；记录 loading/loaded/loadError 与总数，过期请求不落状态。 */
 async function loadTasks(): Promise<void> {
   const sequence = ++requestSequence
   loading.value = true
@@ -117,6 +129,7 @@ async function loadTasks(): Promise<void> {
   }
 }
 
+/** 切换状态筛选：合法状态写回 URL 并把页码重置为 1，由路由 watch 统一触发加载。 */
 function applyStatus(value: unknown): void {
   const next = isAssignmentStatus(String(value ?? '')) ? String(value) : ''
   void router.push({
@@ -125,6 +138,7 @@ function applyStatus(value: unknown): void {
   })
 }
 
+/** 只允许跳到 [1,totalPages] 内的页码；分页变化写 URL，保持刷新/返回可恢复。 */
 function goPage(page: number): void {
   const target = Math.min(Math.max(page, 1), totalPages.value)
   if (target === currentPage.value || loading.value) return

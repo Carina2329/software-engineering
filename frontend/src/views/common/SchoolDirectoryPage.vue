@@ -1,4 +1,12 @@
 <script setup lang="ts">
+/**
+ * 学校目录查询页：面向学生/教师等需要找学校的人，按省份和关键字分页浏览“可选学校”。
+ *
+ * 这里的 schools 不是全部组织，而是后端 SchoolService 过滤后的 SCHOOL 且启用且省份字典有效的学校；
+ * 因此停用学校不会出现在选项里。filters 只在点击查询时转成请求参数，分页/筛选变化后重新拉取；
+ * loading/loaded 区分首次骨架屏与刷新，loadError 单独展示失败并可重试，不把错误伪装成空目录。
+ * 页面只读，不提供修改组织或审核归属的入口。
+ */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { listSchools } from '../../api/organization'
 import type { SchoolItem, SchoolListQuery } from '../../types/organization'
@@ -20,6 +28,7 @@ const filters = reactive({
   province_code: '',
 })
 
+// 只有从未成功加载时的 loading 才显示整块骨架；已加载后的翻页保持旧内容，避免闪烁。
 const initialLoading = computed(() => loading.value && !loaded.value)
 
 const loadSchools = async (): Promise<void> => {

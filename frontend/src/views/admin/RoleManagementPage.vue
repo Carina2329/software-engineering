@@ -44,6 +44,10 @@
  *       同一次弹层会话内重复点击“保存”复用同一个键，避免重复写入。</li>
  *   <li><b>挂载</b>：onMounted 并行加载 EP-073 角色列表与 EP-008 当前用户菜单（后者失败静默）。</li>
  * </ol>
+ *
+ * <p><b>【范围边界】</b>本页管理的是基础 RBAC；按学校/省份/赛事范围的角色分配在
+ * ScopeAssignmentDrawer/组织管理入口。角色数据范围或权限变化成功后，后端会撤销该角色用户的旧会话，
+ * 旧页面令牌不会继续带旧权限。</p>
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -71,6 +75,7 @@ interface PermissionTreeInstance {
 
 /** 当前用户菜单/按钮权限上下文（EP-008）。 */
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+// 以下 computed 只控制动作是否展示/可用；后端仍逐接口校验功能权限，并在授权/改范围后撤销受影响会话。
 /** 是否显示“创建角色”按钮（EP-074 需要 system:role:create）。 */
 const canCreate = computed(() => hasPermission('system:role:create'))
 /** 是否显示“编辑”按钮（EP-075 需要 system:role:update）。 */
@@ -88,6 +93,7 @@ const loaded = ref(false)
 const loadError = ref('')
 /** 角色列表数据（RoleVO[]，每项含 id/role_code/role_name/data_scope/version）。 */
 const roles = ref<Role[]>([])
+// 首次加载才显示整页骨架，刷新时保留已有角色表。
 /** 首次加载中且尚无数据（显示整页 loading PageState）。 */
 const initialLoading = computed(() => loading.value && !loaded.value)
 

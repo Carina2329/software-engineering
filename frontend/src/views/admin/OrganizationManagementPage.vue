@@ -1,4 +1,17 @@
 <script setup lang="ts">
+/**
+ * 组织主档管理页：按编码/名称、类型、省份查询组织，支持新建、编辑名称/省份/启用状态，并打开范围授权抽屉。
+ *
+ * 【权限】canCreate/canUpdate 来自菜单按钮权限，只控制界面入口；后端 EP-089 还要求 global 数据范围，
+ * 因此组织范围管理员即使看到按钮也可能收到 DATA_FORBIDDEN。canAssignRole 控制是否显示范围分配入口。
+ *
+ * 【表单与并发】createForm/editForm 是独立对话框草稿，提交前用 Element Plus 规则校验；服务器返回的
+ * 字段级错误映射到 createFieldErrors/editFieldErrors，网络/冲突错误进 formError。编辑提交携带 reading
+ * version，若别人已修改则后端乐观锁冲突，页面提示刷新而不是覆盖。保存中 saving 阻止重复提交。
+ *
+ * 【可访问性】对话框记录触发按钮 lastDialogTrigger，关闭后把焦点还回；Tab 在可见对话框内循环，
+ * 防止键盘焦点跑到被遮罩的背景。这只是交互质量，不改变后端数据范围。
+ */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -15,6 +28,7 @@ import { ORGANIZATION_STATUS_LABELS, ORGANIZATION_TYPE_OPTIONS } from '../../typ
 import type { OrganizationItem, OrganizationListQuery, OrganizationStatus, OrganizationType } from '../../types/organization'
 
 const { ensureCurrentMenus, hasPermission } = useCurrentMenus()
+// 前端权限只决定按钮可见性；真正的“必须 global 范围”仍由组织服务端强制校验。
 const canCreate = computed(() => hasPermission('organization:create'))
 const canUpdate = computed(() => hasPermission('organization:update'))
 const canAssignRole = computed(() => hasPermission('organization:role:assign'))
@@ -110,6 +124,7 @@ function clearEditFieldErrors(): void {
   editFieldErrors.province_code = ''
 }
 
+/** 把创建失败的后端提示定位到具体字段（编码/名称/省份）；无法归类的错误由调用方显示为表单总错误。 */
 function mapCreateError(message: string): void {
   if (message.includes('编码') || message.toLowerCase().includes('code')) {
     createFieldErrors.org_code = message
@@ -122,6 +137,7 @@ function mapCreateError(message: string): void {
   }
 }
 
+/** 把编辑失败映射到名称/省份字段，其余（版本冲突、无权限）作为对话框级错误展示。 */
 function mapEditError(message: string): void {
   if (message.includes('名称')) {
     editFieldErrors.org_name = message
@@ -261,6 +277,7 @@ const handleEdit = async (): Promise<void> => {
   }
 }
 
+/** 对话框完全关闭动画结束后恢复焦点到打开它的按钮，保证键盘/读屏用户不丢失位置。 */
 function handleDialogClosed(): void {
   formError.value = ''
   clearCreateFieldErrors()
@@ -301,6 +318,7 @@ function handleEditOpened(): void {
   editFormRef.value?.clearValidate()
   focusFirstDialogControl()
 }
+/** 拦截 Tab/Shift+Tab 在对话框内循环，临时把焦点锁在当前可见的弹层中。 */
 function handleDialogTab(event: KeyboardEvent): void {
   if (event.key !== 'Tab') return
   const dialog = visibleDialog()

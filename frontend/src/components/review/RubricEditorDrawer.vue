@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * 评分维度新增/编辑抽屉：只收集并校验本地 RubricForm，提交动作交给父面板。
+ *
+ * 表单包含维度名、权重（百分制两位小数）、排序和说明。validate 检查必填、范围及两位小数，
+ * 错误逐字段展示；submit 只有在校验通过时 emit 值。dirty 用初始快照比较，requestClose 在未保存时
+ * 二次确认，避免误关。权重总和是否 100.00 是整张评分表约束，由父面板合计并在保存时管控。
+ */
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { ReviewRubric } from '../../types/review'
@@ -43,6 +50,7 @@ const nameInput = ref<{ focus: () => void } | null>(null)
 const errors = ref({ name: '', weight: '', sort: '' })
 
 const title = computed(() => props.mode === 'create' ? '新增评分维度' : '编辑评分维度')
+// 稳定 JSON 与打开时基线比较，值未变即不是脏表单，关闭无需打扰用户。
 const dirty = computed(() => serialize(form.value) !== savedSnapshot.value)
 
 watch(
@@ -61,6 +69,7 @@ watch(
   },
 )
 
+/** 用户点关闭/遮罩前询问未保存修改；确认放弃后才调用父级关闭。 */
 async function requestClose(): Promise<void> {
   if (props.submitting) return
   if (!dirty.value) {
@@ -100,6 +109,7 @@ function beforeClose(done: () => void): void {
   ).then(done).catch(() => undefined)
 }
 
+/** 校验维度名、权重范围/精度、排序号，把逐字段错误写入 errors；不通过则阻止 emit。 */
 function validate(): boolean {
   const nextErrors = { name: '', weight: '', sort: '' }
   const name = form.value.dimension_name.trim()
@@ -127,6 +137,7 @@ function validate(): boolean {
   return Object.values(nextErrors).every((value) => !value)
 }
 
+/** 合法表单经父级 emit 提交；是否真正关闭/保存成功由父面板在异步请求完成后决定。 */
 function submit(): void {
   if (props.submitting || !validate()) return
   emit('submit', {

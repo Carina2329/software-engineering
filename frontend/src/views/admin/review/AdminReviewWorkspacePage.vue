@@ -1,4 +1,19 @@
 <script setup lang="ts">
+/**
+ * 管理员“作品与评审”统一工作台（罗同学负责的管理端主页面）。
+ *
+ * 【信息架构】先选一个届次进入工作区；工作区共享作品列表/分配与进度两个页签以及同一个
+ * ReviewWorkDetailDrawer 详情抽屉。材料、评分维度、排名导出等入口按权限作为页签/扩展动作嵌入，
+ * 不复制第二套作品详情。edition_id/tab 写 URL，刷新、深链、返回都能恢复。
+ *
+ * 【权限不只藏按钮】canViewAssignments/canCreateAssignment/canCancelAssignment/canViewProgress 等
+ * 由菜单权限计算；allowedTabs 只保留看得见的页签。effectiveCanCreate 还要叠加当前作品/时间窗/
+ * 冲突/冻结等业务条件，blockers 把“为什么现在不能分配”转成可读原因。后端仍会重新鉴权。
+ *
+ * 【时间与状态】assignmentWindow/cancelWindow 只负责展示和提前禁用，窗口以服务端时间为准；
+ * 评委警告、有效/已提交/已取消计数、材料与维度准备状态都按统一口径显示，CANCELLED 不计有效评委。
+ * 异步加载用 requestId 防旧请求晚到覆盖新选择，路由变化时先处理未保存抽屉再重新加载。
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../../api/request'
@@ -136,6 +151,7 @@ const canShowReviewListStats = computed(() => (
 const canEnterWorkspace = computed(() => (
   canViewAssignments.value || canViewProgress.value || canViewRanking.value
 ))
+// 页签白名单按权限动态生成；即使手动改 URL tab，resolveTab 也会回落到允许的首个页签。
 const allowedTabs = computed<ReviewWorkspaceTab[]>(() => {
   const tabs: ReviewWorkspaceTab[] = []
   if (canViewAssignments.value) tabs.push('assignments')
@@ -209,6 +225,7 @@ const rubricInfo = computed<PrepTagInfo>(() => {
     missing: false,
   }
 })
+// 把不能开始首次分配/补分配的业务原因集中成列表，页面据此禁用主按钮并解释原因。
 const blockers = computed<BlockerInfo[]>(() => {
   const items: BlockerInfo[] = []
   if (!workspace.value) return items
@@ -236,6 +253,7 @@ const blockingText = computed(() => {
   if (missingNames.length === 0) return ''
   return `${missingNames.join('、')}尚未完成，请先完善赛前准备后再继续分配评委。`
 })
+// 功能权限只是必要条件；还要满足页签、时间窗和 blockers 为空，才是真正的可分配状态。
 const effectiveCanCreate = computed(() => (
   canCreateAssignment.value && blockers.value.length === 0
 ))
@@ -312,6 +330,7 @@ async function fetchAllEditions(contestId: string): Promise<EditionItem[]> {
   return rows
 }
 
+/** 并行加载作品行、分配任务、进度、维度、材料和权限相关数据，组装成当前届次工作区快照。 */
 async function fetchWorkspaceData(editionId: string): Promise<ReviewWorkspaceData> {
   const edition = await getContestEdition(editionId)
   const [
@@ -471,6 +490,10 @@ async function loadWorkList(forceList: boolean, requestId: number): Promise<void
   listItems.value = items
 }
 
+/**
+ * 进入/刷新一个届次工作区：记录 loading/refreshing 与错误，合并刚写入的路由参数，
+ * 通过 requestId 丢弃过期响应，避免用户快速切换届次时 A 届次数据覆盖 B 届次界面。
+ */
 async function loadWorkspace(
   editionId: string,
   requested: ReviewWorkspaceTab | null,
@@ -508,6 +531,10 @@ async function reloadWorkspace(): Promise<void> {
   }
 }
 
+/**
+ * 路由查询参数的总调度：决定显示届次列表还是某届次工作区，校验 tab 是否允许；
+ * 离开脏详情前先确认，然后并行加载工作区/列表，并处理无权限或加载失败。
+ */
 async function handleRoute(): Promise<void> {
   if (!menusReady.value) return
   const requestId = ++routeRequest
@@ -601,6 +628,7 @@ function enterEdition(item: ReviewEditionSummary): void {
   })
 }
 
+/** 打开共享详情抽屉；startAssign=true 表示从“分配评委”动作进入，否则是普通查看/进度钻取。 */
 function openWork(work: ReviewWorkRow, startAssign: boolean): void {
   selectedWorkId.value = work.id
   detailInitialAssign.value = startAssign

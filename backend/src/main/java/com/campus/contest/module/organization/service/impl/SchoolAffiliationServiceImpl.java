@@ -51,15 +51,32 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * 用户学校归属申请与审核服务：学生/教师选择学校后进入待审核，由有范围的学校管理员或平台管理员处理。
+ *
+ * <p><b>状态机：</b>没有学校或曾被驳回 → 新选择写为 PENDING；PENDING 等待审核，期间本人不能换校；
+ * APPROVE → VERIFIED，本人以后不能直接切换；REJECT → REJECTED，必须填写原因，驳回后可重新选择。</p>
+ *
+ * <p><b>通过要重新验学校：</b>提交申请时学校可能还启用，审核时可能已停用或省份已移出字典；
+ * 因此 APPROVE 当下再次校验学校类型、启用状态和省份有效性。REJECT 是“清理不可用申请”的出口，
+ * 不要求学校当前仍可用，否则学校一停用，申请既不能通过也无法驳回，会被永久卡住。</p>
+ *
+ * <p><b>数据范围与一致性：</b>平台 ADMIN(global) 可看全部；学校管理员只认自己的 SCHOOL_ADMIN
+ * 组织授权。列表 SQL 强制 school_id IN 范围；审核再次校验目标属于范围。审核更新与 before/after
+ * 审计在同一事务，version 乐观锁防两位管理员基于旧页面先后覆盖。</p>
+ */
 @Service
 @RequiredArgsConstructor
 public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
 
+    /** 分页默认值、最大每页 100。 */
     private static final int DEFAULT_PAGE = 1;
     private static final int DEFAULT_SIZE = 20;
     private static final int MAX_SIZE = 100;
+    /** 可用组织状态值。 */
     private static final int ACTIVE_ORGANIZATION = 1;
 
+    /** 角色与字典编码常量。 */
     private static final String ROLE_ADMIN = "ADMIN";
     private static final String ROLE_SCHOOL_ADMIN = "SCHOOL_ADMIN";
     private static final String ROLE_STUDENT = "STUDENT";
@@ -67,29 +84,50 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
     private static final String SCHOOL_TYPE = "SCHOOL";
     private static final String PROVINCE_DICTIONARY = "CN_PROVINCE";
 
+    /** 归属状态：待审核、已确认、已驳回；列表只允许按这三种过滤。 */
     private static final String STATUS_PENDING = "PENDING";
     private static final String STATUS_VERIFIED = "VERIFIED";
     private static final String STATUS_REJECTED = "REJECTED";
     private static final Set<String> STATUSES =
             Set.of(STATUS_PENDING, STATUS_VERIFIED, STATUS_REJECTED);
 
+    /** 审核动作只有通过/驳回；驳回必须带原因。 */
     private static final String DECISION_APPROVE = "APPROVE";
     private static final String DECISION_REJECT = "REJECT";
+    /** 幂等结果保留 24 小时及审计动作名。 */
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
     private static final String OP_REVIEW = "SCHOOL_AFFILIATION_REVIEW";
 
+    /** 归属信息保存在 sys_user 的 school_id/school_verification_status 等字段。 */
     private final SysUserMapper userMapper;
+    /** 读取学校组织名称/省份/类型/状态。 */
     private final OrganizationMapper organizationMapper;
+    /** 审核时按 version 条件更新用户归属状态与审核信息。 */
     private final SchoolAffiliationMapper schoolAffiliationMapper;
+    /** 加载操作人有效授权，换算可审核的学校集合。 */
     private final OrganizationScopeService organizationScopeService;
+    /** 加载用户角色快照，判断是否学生/教师身份。 */
     private final AuthorizationSnapshotService authorizationSnapshotService;
+    /** 校验 CN_PROVINCE 省份仍启用。 */
     private final DictionaryQueryService dictionaryQueryService;
+    /** 可选幂等支持。 */
     private final IdempotencyService idempotencyService;
+    /** 系统审计服务，与审核写同事务。 */
     private final AuditLogService auditLogService;
+    /** 当前操作人。 */
     private final CurrentUserProvider currentUserProvider;
+    /** 编程式事务模板。 */
     private final TransactionTemplate transactionTemplate;
+    /** 审计参数 JSON 序列化。 */
     private final ObjectMapper objectMapper;
 
+    /**
+     * 分页查询学校归属申请/状态列表（管理员）。
+     * page≥1、size 1～100；status 空默认 PENDING，非空必须在三状态白名单。
+     * global 管理员可指定任一学校；学校管理员指定范围外学校直接 DATA_FORBIDDEN，未指定时 SQL 强制
+     * 限定在授权学校集合。只查已填 school_id 的用户，keyword 模糊匹配用户名/姓名/学号，
+     * 按更新时间倒序、ID 升序分页并返回 hasMore。</p>
+     */
     @Override
     public SchoolAffiliationPageVO pageAffiliations(SchoolAffiliationPageQuery query) {
         SchoolAffiliationPageQuery condition =
@@ -125,6 +163,7 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         LambdaQueryWrapper<SysUserDO> wrapper = Wrappers.lambdaQuery();
         wrapper.isNotNull(SysUserDO::getSchoolId)
                 .eq(SysUserDO::getSchoolVerificationStatus, status);
+        // 最关键数据范围条件：即使 keyword 等条件再宽，也只能查到自己管理的学校。
         if (!access.global()) {
             wrapper.in(SysUserDO::getSchoolId, schoolIds);
         } else if (requestedSchoolId != null) {
@@ -157,6 +196,13 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         );
     }
 
+    /**
+     * 审核一条 PENDING 学校归属申请（管理员；幂等键可选）。
+     *
+     * <p>入口校验 userId、请求体、非负 version、decision 只能 APPROVE/REJECT，REJECT 必须带 reason；
+     * 构造操作人作用域 + 参数指纹，有幂等键时走 24 小时幂等，然后进入事务核心。
+     * 返回目标用户 ID、新状态（VERIFIED/REJECTED）和新 version。</p>
+     */
     @Override
     public SchoolAffiliationReviewVO reviewAffiliation(
             Long userId,
@@ -211,6 +257,7 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         );
     }
 
+    /** 查询某用户当前学校归属状态，含学校名称、省份、审核人/原因/时间和版本；userId 不存在 404。 */
     @Override
     public SchoolAffiliationState getState(Long userId) {
         SysUserDO user = requireUser(userId);
@@ -220,6 +267,14 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         return stateOf(user, school);
     }
 
+    /**
+     * 校验用户能否选择/切换到目标学校，是选择提交前的服务端预检，不直接写库。
+     *
+     * <p>要求 version 与用户当前值一致，且用户有 STUDENT 或 TEACHER 角色；目标必须是 SCHOOL 类型。
+     * 若目标就是当前学校且已 VERIFIED/PENDING，返回 already=true、requiresChange=false（无变化）。
+     * 已 VERIFIED 换别校或 PENDING 换校一律冲突；其他情况要求学校启用且省份仍在启用字典中，
+     * 合格才返回状态 PENDING、requiresChange=true、版本不变，表示可提交为新的待审核申请。</p>
+     */
     @Override
     public SchoolSelectionValidation validateSelection(
             Long userId,
@@ -254,12 +309,14 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
                     false
             );
         }
+        // 已确认学校不能自助切换；待审核也不能改换另一个学校，必须先由管理员处理旧申请。
         if (verified && !sameSchool) {
             throw stateConflict("已确认学校不能由本人直接切换");
         }
         if (pending) {
             throw stateConflict("待审核学校不能直接更换");
         }
+        // 对“新选择”的学校做可用性检查；停用学校或省份字典失效都拒绝进入待审核。
         if (!Objects.equals(ACTIVE_ORGANIZATION, school.getStatus())) {
             throw stateConflict("学校已停用，不能选择");
         }
@@ -280,6 +337,12 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         );
     }
 
+    /**
+     * 审核归属的事务核心：读取最新用户 → 必须有申请学校 → 校验操作人的学校范围 →
+     * 只允许 PENDING → version 必须匹配。APPROVE 时重新执行学校可用性检查；REJECT 不要求学校可用。
+     * 随后按旧 version 条件更新，影响 0 行回滚；递增版本，记录完整 before/after 审计并返回结果，
+     * 全部在同一事务提交。
+     */
     private SchoolAffiliationReviewVO doReviewAffiliation(
             Long userId,
             String decision,
@@ -303,6 +366,7 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
             if (!Objects.equals(existing.getVersion(), version)) {
                 throw versionConflict();
             }
+            // 只有通过才要求学校当前仍可归属；驳回是停用学校待审申请的清理出口。
             if (DECISION_APPROVE.equals(decision)) {
                 requireApprovableSchool(existing.getSchoolId());
             }
@@ -348,10 +412,16 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         return result;
     }
 
+    /** 读取当前登录管理员的归属审核数据范围。 */
     private AffiliationAccess currentAccess() {
         return accessOf(currentUserProvider.requireUserId());
     }
 
+    /**
+     * 把有效授权换算为审核范围：拥有 GLOBAL ADMIN 则 global=true；
+     * 所有 SCHOOL_ADMIN + ORGANIZATION 范围的 scopeId 去重作为可管理学校集合。
+     * 两者都没有时直接 DATA_FORBIDDEN，不能把“没有范围”误当成“能看全部”。
+     */
     private AffiliationAccess accessOf(Long operatorId) {
         List<EffectiveGrant> grants =
                 organizationScopeService.loadEffectiveGrants(operatorId);
@@ -427,6 +497,7 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         return user;
     }
 
+    /** 目标必须存在且 org_type=SCHOOL；其他类型组织即使猜中 ID 也按“学校不存在”处理。 */
     private OrganizationDO requireSchoolExists(Long schoolId) {
         if (schoolId == null) {
             throw invalidParam("school_id 不能为空");
@@ -438,6 +509,10 @@ public class SchoolAffiliationServiceImpl implements SchoolAffiliationService {
         return school;
     }
 
+    /**
+     * 审核通过时的最终学校检查：必须仍是启用的 SCHOOL 组织，且 province_code 仍命中启用中的
+     * CN_PROVINCE 字典；任一不满足都不能通过，但仍允许管理员 REJECT 该申请。
+     */
     private void requireApprovableSchool(Long schoolId) {
         OrganizationDO school = schoolId == null
                 ? null
