@@ -174,12 +174,20 @@ function queryText(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+function defaultApprovalStatus(): TeamStatus | '' {
+  return props.edition.status === 'DRAFT'
+    || props.edition.status === 'REGISTERING'
+    || props.edition.status === 'SUBMITTING'
+    ? 'PENDING_ADMIN'
+    : ''
+}
+
 function normalizeStatus(): TeamStatus | '' {
   const value = queryText(route.query.approval_status)
-  if (!value) return 'PENDING_ADMIN'
+  if (!value) return defaultApprovalStatus()
   if (value === 'ALL') return ''
   if (value in TEAM_STATUS_LABELS) return value as TeamStatus
-  return 'PENDING_ADMIN'
+  return defaultApprovalStatus()
 }
 
 function applyQueryFilters(): void {
@@ -258,7 +266,7 @@ async function search(): Promise<void> {
 }
 
 async function resetFilters(): Promise<void> {
-  filters.status = 'PENDING_ADMIN'
+  filters.status = defaultApprovalStatus()
   filters.keyword = ''
   filters.teacherId = ''
   await search()

@@ -123,6 +123,12 @@ export function getReviewerTaskErrorMessage(
       if (raw.includes('窗口') || raw.includes('截止') || raw.includes('评审开始')) {
         return '当前不在评分时间内，暂时不能修改评分。'
       }
+      if (raw.includes('尚未冻结') || raw.includes('未冻结')) {
+        return '评分维度尚未完成冻结，请联系管理员处理。'
+      }
+      if (raw.includes('配置不存在') || raw.includes('配置尚未')) {
+        return '评分维度配置尚未完成，请联系管理员处理。'
+      }
       if (raw.includes('有效评分维度') || raw.includes('评分维度')) {
         return '还有评分维度未填写完整，请检查全部维度后再确认。'
       }

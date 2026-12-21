@@ -372,7 +372,38 @@ WHERE r.deleted=0
   AND c.series_code IN ('BIZ-CORE-DEMO-SERIES','SERIES-STAT-MODEL','SERIES-SICHUAN-SOFT',
   'DEMO-STAT-ANALYSIS-SCHOOL','DEMO-MATH-MODELING-PROVINCE','DEMO-ALGORITHM-PROGRAMMING',
   'DEMO-ELECTRONIC-DESIGN-NATIONAL','DEMO-SMART-HARDWARE-SCHOOL','DEMO-INNOVATION-SCHOOL',
-  'DEMO-DIGITAL-INNOVATION-PROVINCE');
+  'DEMO-DIGITAL-INNOVATION-PROVINCE')
+UNION ALL
+SELECT 'configured_milestones', COUNT(DISTINCT m.edition_id)
+FROM contest_milestone m
+JOIN contest_edition e ON e.id=m.edition_id AND e.deleted=0 AND e.status IN (1,2,3,4)
+JOIN contest c ON c.id=e.contest_id AND c.deleted=0
+WHERE m.deleted=0
+  AND c.series_code IN ('BIZ-CORE-DEMO-SERIES','SERIES-STAT-MODEL','SERIES-SICHUAN-SOFT',
+  'DEMO-STAT-ANALYSIS-SCHOOL','DEMO-MATH-MODELING-PROVINCE','DEMO-ALGORITHM-PROGRAMMING',
+  'DEMO-ELECTRONIC-DESIGN-NATIONAL','DEMO-SMART-HARDWARE-SCHOOL','DEMO-INNOVATION-SCHOOL',
+  'DEMO-DIGITAL-INNOVATION-PROVINCE')
+UNION ALL
+SELECT 'entry_grants', COUNT(*)
+FROM edition_entry_grant
+WHERE deleted=0
+UNION ALL
+SELECT 'cross_edition_review_scores', COUNT(*)
+FROM review_score s
+JOIN review_assignment a ON a.id=s.assignment_id AND a.deleted=0
+JOIN review_rubric r ON r.id=s.rubric_id AND r.deleted=0
+WHERE s.deleted=0 AND r.edition_id<>a.edition_id
+UNION ALL
+SELECT 'reviewing_in_progress_saved_dimensions', COUNT(DISTINCT s.rubric_id)
+FROM review_score s
+JOIN review_assignment a ON a.id=s.assignment_id AND a.deleted=0
+JOIN review_rubric r ON r.id=s.rubric_id AND r.deleted=0 AND r.edition_id=a.edition_id
+JOIN contest_edition e ON e.id=a.edition_id AND e.deleted=0
+JOIN contest c ON c.id=e.contest_id AND c.deleted=0
+WHERE s.deleted=0
+  AND a.status=2
+  AND e.status=3
+  AND c.series_code='BIZ-CORE-DEMO-SERIES';
 "@
         $demoStateRows = $demoStateSql |
             & $docker exec -i -e "MYSQL_PWD=$appPassword" contest-mysql `
@@ -404,6 +435,9 @@ WHERE r.deleted=0
                 pending_school_affiliations = 1
                 configured_materials = 8
                 configured_rubrics = 8
+                configured_milestones = 8
+                entry_grants = 3
+                reviewing_in_progress_saved_dimensions = 1
             }
             foreach ($entry in $minimums.GetEnumerator()) {
                 $actual = if ($demoState.ContainsKey($entry.Key)) { $demoState[$entry.Key] } else { -1 }
@@ -428,6 +462,15 @@ WHERE r.deleted=0
             }
             if ($overdueUnfinished -ne 0) {
                 $demoStateIssues.Add("overdue_unfinished_assignments=$overdueUnfinished(expected=0)")
+            }
+            $crossEditionScores = if ($demoState.ContainsKey('cross_edition_review_scores')) {
+                $demoState['cross_edition_review_scores']
+            }
+            else {
+                -1
+            }
+            if ($crossEditionScores -ne 0) {
+                $demoStateIssues.Add("cross_edition_review_scores=$crossEditionScores(expected=0)")
             }
             if ($demoStateIssues.Count -gt 0) {
                 Add-Failure ('Multi-state demo data is incomplete: ' + ($demoStateIssues -join ', '))

@@ -366,6 +366,10 @@ for (const token of [
   '基于知识图谱的竞赛推荐系统',
   '评审中演示届',
   '校园无障碍地图平台',
+  'rubric_frozen_at = COALESCE',
+  '@reviewing_rubric_completion_id',
+  'contest_milestone',
+  'edition_entry_grant',
 ]) {
   assert(defenseDemoSeed.includes(token), `defense demo seed is missing ${token}`)
 }

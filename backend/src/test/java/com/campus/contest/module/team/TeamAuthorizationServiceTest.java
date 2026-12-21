@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -131,6 +132,18 @@ class TeamAuthorizationServiceTest {
                 service.requireEditionForTeamRead(team)
         ).isSameAs(edition);
     }
+
+    @Test
+    @DisplayName("队长可以读取自己的队伍，不受届次可见性变化影响")
+    void leaderCanReadOwnTeamEvenWhenEditionIsNotVisible() {
+        TeamDO team = team();
+        team.setLeaderId(20L);
+        ContestEditionDO edition = edition();
+        when(contestEditionMapper.selectById(1L)).thenReturn(edition);
+
+        assertThat(service.requireEditionForTeamRead(team)).isSameAs(edition);
+    }
+
     @Test
     @DisplayName("外校待确认教师可以通过有效申请列出不可见届次队伍")
     void pendingTeacherCanListUnlistedEditionTeams() {
