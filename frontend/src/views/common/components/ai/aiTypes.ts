@@ -261,7 +261,7 @@ export function degradeNotice(reason: string | null): string {
   switch (reason) {
     case 'PARSE_FAILED':
       // 模型输出解析失败：提示无法整理回答。
-      return 'AI 暂时无法整理回答。'
+      return '规则助手暂时无法整理回答。'
     case 'CONCURRENCY_QUEUE_TIMEOUT':
       // 并发排队超时：提示当前提问人数较多，先展示已核验信息。
       return '当前提问人数较多，先为你展示已核验的规则信息。'
@@ -273,8 +273,56 @@ export function degradeNotice(reason: string | null): string {
     case 'MODEL_UNAVAILABLE':
     default:
       // 模型关闭、被守卫拒绝、不可用或未知/空原因，统一兜底提示。
-      return 'AI 暂时无法解释，以下为你展示已核验的信息。'
+      return '规则助手暂时无法解释，以下为你展示已核验的信息。'
   }
+}
+
+/** 历史演示知识库的文件名到中文标题映射，兼容已经入库的英文标题。 */
+const LEGACY_DOCUMENT_TITLES: Record<string, string> = {
+  '01-registration-rules': '竞赛报名与审核规则',
+  'registration-rules': '竞赛报名与审核规则',
+  '02-team-and-eligibility': '队伍与参赛资格',
+  'team-and-eligibility': '队伍与参赛资格',
+  '03-work-and-review': '作品材料与评审规则',
+  'work-and-review': '作品材料与评审规则'
+}
+
+/**
+ * 将知识库文档标题转换成用户可读的中文名称。
+ *
+ * 新入库文档会直接使用 Markdown 一级标题；该函数同时兼容旧的英文文件名标题，
+ * 未识别的技术型文件名统一显示为“平台规则”，避免把内部文件名暴露给用户。
+ */
+export function formatCitationTitle(value: string | null | undefined): string {
+  const raw = String(value ?? '').trim()
+  if (!raw) return '平台规则'
+  const normalized = raw
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/\.(md|txt)$/i, '')
+    .toLowerCase() ?? ''
+  if (LEGACY_DOCUMENT_TITLES[normalized]) {
+    return LEGACY_DOCUMENT_TITLES[normalized]
+  }
+  if (/^\d+-[a-z0-9-]+$/i.test(raw) || /^[a-z0-9_-]+$/i.test(raw) || /\.(md|txt)$/i.test(raw)) {
+    return '平台规则'
+  }
+  return raw
+}
+
+/**
+ * 将引用片段的章节路径清理成简洁中文标题。
+ *
+ * 去掉 Markdown 标题井号和多余分隔符，但不改变实际章节文字。
+ */
+export function formatCitationSection(value: string | null | undefined): string {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  return raw
+    .replace(/^#+\s*/, '')
+    .replace(/\s*(?:>|\/)\s*/g, ' / ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 /** 带时分的上海时区格式化器；hourCycle 固定 h23，避免出现“24:xx”。 */

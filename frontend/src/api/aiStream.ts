@@ -145,7 +145,7 @@ function dispatchEvent(rawEvent: string, handlers: AiStreamHandlers): void {
       // error 事件即使载荷无法解析也要通知上层，兜底为可重试的 AI 不可用错误。
       const payload = parseJson<AiErrorPayload>(data)
       // 载荷有效时按后端错误信息回调；解析失败则用 50001 可重试错误兜底。
-      handlers.onError?.(payload ?? { code: 50001, message: 'AI 助手暂时不可用，请稍后重试', retryable: true })
+      handlers.onError?.(payload ?? { code: 50001, message: '规则助手暂时不可用，请稍后重试', retryable: true })
       break
     }
     default:
@@ -174,7 +174,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
     return new ApiError('登录已过期，请重新登录', { status: 401 })
   }
   // 其他非 2xx 状态尽量透传后端业务码与 trace_id，并保留 HTTP 状态码。
-  return new ApiError('AI 助手暂时不可用，请稍后重试', {
+  return new ApiError('规则助手暂时不可用，请稍后重试', {
     // 后端业务错误码（解析不到时为 undefined，由 ApiError 兜底）。
     code: envelope?.code,
     // 保留原始 HTTP 状态码，供上层区分错误类型。
@@ -220,7 +220,7 @@ async function requestStream(
   }
   // 响应体为空（无法读取流）时按 AI 不可用处理。
   if (!response.body) {
-    throw new ApiError('AI 助手暂时不可用，请稍后重试')
+    throw new ApiError('规则助手暂时不可用，请稍后重试')
   }
   // 返回可读取流的原始响应对象。
   return response
@@ -251,7 +251,7 @@ export async function streamAiChat(
   const reader = response.body?.getReader()
   // 没有可读流时无法消费事件，直接按 AI 不可用报错。
   if (!reader) {
-    throw new ApiError('AI 助手暂时不可用，请稍后重试')
+    throw new ApiError('规则助手暂时不可用，请稍后重试')
   }
   // 使用 UTF-8 解码器逐块解码，stream 模式可避免多字节字符被截断。
   const decoder = new TextDecoder('utf-8')

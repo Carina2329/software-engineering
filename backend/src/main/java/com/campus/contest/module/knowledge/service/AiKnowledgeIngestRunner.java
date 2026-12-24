@@ -10,6 +10,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -26,6 +28,9 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class AiKnowledgeIngestRunner implements ApplicationRunner {
+
+    /** 查找 Markdown 一级标题时最多扫描的行数，避免异常大文件拖慢启动。 */
+    private static final int MAX_TITLE_SCAN_LINES = 64;
 
     /** AI 模块配置，读取知识库入库开关、扫描目录与可选届次 ID。 */
     private final AiProperties properties;
@@ -82,12 +87,14 @@ public class AiKnowledgeIngestRunner implements ApplicationRunner {
                             : KnowledgeScopeType.EDITION.name();
                     // 全局范围的 scopeId 固定记为 "0"，届次范围则使用届次 ID 的字符串形式。
                     String scopeId = editionId == null ? "0" : String.valueOf(editionId);
-                    // 构造入库命令：标题、省份、竞赛、学校、生效时间留空，上传人记为 0，并要求入库后立即发布。
+                    // 中文一级标题作为引用卡片标题；没有一级标题时由入库服务回退为文件名。
+                    String title = documentTitle(file);
+                    // 构造入库命令：省份、竞赛、学校、生效时间留空，上传人记为 0，并要求入库后立即发布。
                     ingestService.ingest(new KnowledgeIngestCommand(
                             // 待入库的本地文件路径。
                             file,
-                            // 标题留空，由入库服务回退使用文件名去掉扩展名。
-                            null,
+                            // 优先使用 Markdown 一级标题，避免把英文文件名直接展示给用户。
+                            title,
                             // 前面计算好的范围类型（GLOBAL 或 EDITION）。
                             scopeType,
                             // 前面计算好的范围标识。
@@ -121,6 +128,44 @@ public class AiKnowledgeIngestRunner implements ApplicationRunner {
             // 目录扫描本身失败（例如权限不足或 IO 错误）时只告警，不中断应用启动。
             log.warn("AI knowledge ingest directory scan failed: {}", exception.getClass().getSimpleName());
         }
+    }
+
+    /**
+     * 优先读取 Markdown 的一级标题作为知识文档标题。
+     *
+     * <p>普通文本、没有一级标题的 Markdown，以及读取失败时，回退为去掉扩展名的文件名，
+     * 保持原有入库行为。该方法只读取文档头部有限行，不扫描正文。</p>
+     */
+    static String documentTitle(Path file) {
+        if (file != null) {
+            try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                for (int lineNo = 0; lineNo < MAX_TITLE_SCAN_LINES; lineNo++) {
+                    String line = reader.readLine();
+                    if (line == null) {
+                        break;
+                    }
+                    String normalized = line.replace("\uFEFF", "").strip();
+                    if (normalized.startsWith("# ")) {
+                        String title = normalized.substring(2).strip();
+                        if (!title.isEmpty()) {
+                            return title;
+                        }
+                    }
+                }
+            } catch (IOException ignored) {
+                // 读取失败时继续使用文件名兜底，不影响应用启动。
+            }
+        }
+        return fallbackTitle(file);
+    }
+
+    /** 取文件名去掉最后一个扩展名，作为一级标题缺失时的稳定回退。 */
+    private static String fallbackTitle(Path file) {
+        String name = file == null || file.getFileName() == null
+                ? ""
+                : file.getFileName().toString();
+        int index = name.lastIndexOf('.');
+        return index <= 0 ? name : name.substring(0, index);
     }
 
     /**

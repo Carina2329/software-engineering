@@ -269,7 +269,7 @@ function applyError(turn: AiAssistantTurn, error: unknown): void {
     // 其他 ApiError 归为 AI 不可用。
     turn.status = 'error'
     // 写入通用 AI 不可用提示。
-    turn.errorMessage = 'AI 助手暂时不可用，请稍后重试'
+    turn.errorMessage = '规则助手暂时不可用，请稍后重试'
     // 服务暂时不可用允许稍后重试。
     turn.retryable = true
     return
@@ -389,7 +389,7 @@ async function sendMessage(text: string): Promise<void> {
         // 标记为错误状态，保留已收到的事实与结论卡片。
         turn.status = 'error'
         // 写入通用错误提示文案。
-        turn.errorMessage = 'AI 助手暂时不可用，请稍后重试'
+        turn.errorMessage = '规则助手暂时不可用，请稍后重试'
         // 标记允许用户重试本次提问。
         turn.retryable = true
       },
@@ -401,7 +401,7 @@ async function sendMessage(text: string): Promise<void> {
       // 标记为错误状态，提示 AI 暂时不可用。
       turn.status = 'error'
       // 写入通用错误提示文案。
-      turn.errorMessage = 'AI 助手暂时不可用，请稍后重试'
+      turn.errorMessage = '规则助手暂时不可用，请稍后重试'
       // 允许用户重试。
       turn.retryable = true
     } else if (turn.meta && !turn.done && !turn.errorMessage) {
@@ -501,7 +501,7 @@ function scrollToBottomIfNear(): void {
       <!-- 自定义头部：左侧标题区 + 右侧关闭按钮 -->
       <header class="ai-drawer-header">
         <div class="ai-drawer-title">
-          <strong>AI 规则助手</strong>
+          <strong>智能规则助手</strong>
           <!-- 仅当传入 editionName 时显示当前届次名称作为副标题 -->
           <span v-if="editionName" class="ai-drawer-subtitle">{{ editionName }}</span>
         </div>
@@ -511,7 +511,7 @@ function scrollToBottomIfNear(): void {
 
       <!-- 健康检查判定 AI 被关闭时提示用户，不影响页面其他规则与报名流程 -->
       <div v-if="aiDisabled" class="ai-disabled-banner">
-        当前未开启 AI 助手，原有规则与报名流程不受影响。
+        智能规则助手当前未启用，不影响查看竞赛规则和正常报名。
       </div>
 
       <!-- 消息滚动容器：bodyRef 供自动滚动逻辑读取滚动位置与内容高度 -->
@@ -519,16 +519,16 @@ function scrollToBottomIfNear(): void {
         <!-- 尚未提问时展示欢迎说明，明确资格结论以平台核验为准 -->
         <section v-if="!turns.length" class="ai-welcome">
           <!-- 助手徽标 -->
-          <div class="ai-welcome-badge">AI</div>
+          <div class="ai-welcome-badge">助</div>
           <!-- 欢迎标题：说明助手可查询当前届次的规则与报名信息 -->
-          <p class="ai-welcome-title">我可以帮你查这个届次的规则与报名信息</p>
+          <p class="ai-welcome-title">我可以帮你查询当前竞赛的报名规则</p>
           <!-- 能力范围说明：回答会带依据，没有依据时会明确说无法确认 -->
           <p class="ai-welcome-desc">
-            报名资格、截止时间、队伍人数、赛道和材料要求都可以问。回答会带依据；没有依据时会明确说无法确认。
+            报名资格、截止时间、队伍人数、赛道和材料要求都可以问。回答会说明依据，找不到依据时会明确告诉你无法确认。
           </p>
           <!-- 免责提示：资格结论以平台核验为准，AI 只负责解释 -->
           <p class="ai-welcome-caveat">
-            资格结论以平台核验结果为准，AI 只负责解释原因和下一步。
+            报名资格以系统核验结果为准，规则助手只负责解释原因和下一步。
           </p>
         </section>
 
