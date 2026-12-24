@@ -106,6 +106,32 @@ class OutputCitationGuardTest {
     }
 
     @Test
+    void rewrites_internal_field_names_and_technical_phrases_before_output() {
+        Map<String, Object> facts = Map.of(
+                "min_team_size", 3,
+                "register_deadline", "2027-01-15T23:59+08:00"
+        );
+        List<ModelSegment> segments = List.of(
+                new ModelSegment("DB",
+                        "根据数据库事实，min_team_size 要求至少 3 人，register_deadline 是 2027-01-15T23:59+08:00。",
+                        List.of(),
+                        List.of("min_team_size", "register_deadline"))
+        );
+
+        GuardResult result = guard.guard(segments, chunks, facts, null, false);
+
+        assertThat(result.answer())
+                .contains("平台信息")
+                .contains("最少人数")
+                .contains("报名截止时间")
+                .contains("2027年1月15日 23:59")
+                .doesNotContain("数据库事实")
+                .doesNotContain("min_team_size")
+                .doesNotContain("register_deadline")
+                .doesNotContain("T23:59");
+    }
+
+    @Test
     void eligibility_conflict_is_dropped_and_refuses_when_all_dropped() {
         EligibilityVerdictBuilder builder = new EligibilityVerdictBuilder();
         EligibilityVerdict verdict = builder.build(

@@ -30,7 +30,7 @@ const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)
     <!-- 结论头部：展示平台给出的结论标题与“平台核验”标识 -->
     <div class="ai-verdict-head">
       <strong>{{ verdict.headline }}</strong>
-      <span class="ai-verdict-badge">平台核验</span>
+      <span class="ai-verdict-badge">系统核验</span>
     </div>
 
     <!-- 仅不可报名且存在阻断原因时展示原因标签 -->
@@ -59,7 +59,7 @@ const steps = computed(() => reasons.value.map((reason) => nextStepLabel(reason)
 
     <!-- 免责说明：结论由平台核验生成，标注数据截止时间 -->
     <p class="ai-verdict-note">
-      结论由平台核验生成，AI 仅解释原因。信息截至 {{ formatAsOf(verdict.as_of) }}，请以届时页面为准。
+      结论根据平台当前信息生成，规则助手只负责解释。信息截至 {{ formatAsOf(verdict.as_of) }}，最终以页面为准。
     </p>
   </section>
 </template>

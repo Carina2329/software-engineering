@@ -48,6 +48,59 @@ public class OutputCitationGuard {
     private static final String[] TRANSITION_FORBIDDEN = {
             "必须", "不得", "能报", "不能报", "可以报名", "不可以报名", "截止", "名额"
     };
+    /** 模型偶尔会复述事实键；在输出前替换成用户能理解的中文标签。 */
+    private static final Map<String, String> USER_FACING_FIELD_LABELS = Map.ofEntries(
+            Map.entry("min_team_size", "最少人数"),
+            Map.entry("max_team_size", "最多人数"),
+            Map.entry("register_deadline", "报名截止时间"),
+            Map.entry("work_deadline", "作品截止时间"),
+            Map.entry("review_start", "评审开始时间"),
+            Map.entry("publish_start", "公示开始时间"),
+            Map.entry("max_teams_per_teacher", "每位教师指导上限"),
+            Map.entry("my_school_quota", "本校名额"),
+            Map.entry("school_quota_max", "本校名额上限"),
+            Map.entry("school_quota_used", "本校已用名额"),
+            Map.entry("edition_status", "比赛状态"),
+            Map.entry("materials", "材料要求"),
+            Map.entry("tracks", "赛道"),
+            Map.entry("can_register", "能否报名"),
+            Map.entry("register_state", "报名状态"),
+            Map.entry("blocking_reasons", "未满足条件"),
+            Map.entry("school_verification_status", "学校认证状态"),
+            Map.entry("cross_school_team_allowed", "是否允许跨校组队"),
+            Map.entry("fact_keys", "平台信息"),
+            Map.entry("chunk_ids", "规则依据"),
+            Map.entry("chunk_id", "规则依据"),
+            Map.entry("prompt_version", "规则说明"),
+            Map.entry("trace_id", "查询记录"),
+            Map.entry("conversation_id", "会话信息"),
+            Map.entry("message_id", "消息记录"),
+            Map.entry("tokens_in", "字数"),
+            Map.entry("tokens_out", "字数"),
+            Map.entry("model_first_token_ms", "响应耗时"),
+            Map.entry("first_byte_ms", "响应耗时"),
+            Map.entry("total_ms", "响应耗时"),
+            Map.entry("answer_mode", "回答方式"),
+            Map.entry("intent", "问题类型"),
+            Map.entry("degrade_reason", "未完整回答的原因"),
+            Map.entry("finish_reason", "回答结果")
+    );
+    /** 精确匹配内部字段名，避免误改普通英文或用户输入。 */
+    private static final Pattern INTERNAL_FIELD_NAME = Pattern.compile(
+            "(?<![A-Za-z0-9_])(?:"
+                    + String.join("|", USER_FACING_FIELD_LABELS.keySet().stream()
+                    .sorted((left, right) -> Integer.compare(right.length(), left.length()))
+                    .toList())
+                    + ")(?![A-Za-z0-9_])"
+    );
+    /** 模型偶尔复述的技术短语统一改成普通用户能理解的平台说法。 */
+    private static final Map<String, String> USER_FACING_PHRASES = Map.of(
+            "数据库事实", "平台信息",
+            "知识库片段", "平台规则",
+            "检索结果", "平台规则",
+            "后端资格结论", "系统核验结果",
+            "模型输出", "回答内容"
+    );
 
     /** 资格意图下的覆盖与冲突校验器，检查模型段落是否覆盖 verdict 关键事实并与结论冲突。 */
     private final EligibilityCoverageValidator coverageValidator;
@@ -138,6 +191,8 @@ public class OutputCitationGuard {
                 }
                 continue;
             }
+            // 通过校验后，再把模型可能复述的内部字段名替换成用户能理解的中文。
+            segment = userFacingSegment(segment);
             // 通过校验的段落加入合法段落列表。
             valid.add(segment);
             // 按段落类型分别拼接正文并统计数量。
@@ -201,6 +256,38 @@ public class OutputCitationGuard {
                 valid,
                 stats
         );
+    }
+
+    /**
+     * 清理面向用户的回答文本中的内部实现术语。
+     *
+     * <p>提示词已经要求模型不要输出字段名；这里再做一层确定性兜底，
+     * 只替换已知下划线字段名和固定技术短语，不改动正常中文、用户问题和业务数字。</p>
+     */
+    private ModelSegment userFacingSegment(ModelSegment segment) {
+        String text = segment.text();
+        if (text == null || text.isBlank()) {
+            return segment;
+        }
+        Matcher matcher = INTERNAL_FIELD_NAME.matcher(text);
+        StringBuffer replaced = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(
+                    replaced,
+                    Matcher.quoteReplacement(
+                            USER_FACING_FIELD_LABELS.getOrDefault(matcher.group(), "相关信息")
+                    )
+            );
+        }
+        matcher.appendTail(replaced);
+        String normalized = replaced.toString();
+        for (Map.Entry<String, String> entry : USER_FACING_PHRASES.entrySet()) {
+            normalized = normalized.replace(entry.getKey(), entry.getValue());
+        }
+        if (normalized.equals(text)) {
+            return segment;
+        }
+        return new ModelSegment(segment.kind(), normalized, segment.chunkIds(), segment.factKeys());
     }
 
     /** 将段内时间文本统一归一为平台展示格式（如“2027年1月15日 23:59”），避免出现 ISO T/+08:00。 */
