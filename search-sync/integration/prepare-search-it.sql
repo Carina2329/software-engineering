@@ -97,7 +97,7 @@ INSERT INTO sys_user
    school_review_reason, college, major, grade, status, created_by, version)
 SELECT
    'search_reviewer', '全文检索评审测试用户', source.password_hash,
-   'search_reviewer@example.edu', NULL, @school_a,
+   NULL, NULL, @school_a,
    'VERIFIED', 0, NOW(), 'search-sync 联调数据',
    '计算机学院', '软件工程', '2024', 1, 0, 0
 FROM sys_user source

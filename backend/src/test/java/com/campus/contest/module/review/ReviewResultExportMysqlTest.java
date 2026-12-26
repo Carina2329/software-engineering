@@ -5,6 +5,7 @@ import com.campus.contest.common.log.LogSanitizer;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.common.GlobalExceptionHandler;
 import com.campus.contest.config.MybatisPlusConfig;
+import com.campus.contest.config.SysUserEmailMybatisConfig;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
@@ -14,10 +15,12 @@ import com.campus.contest.module.review.model.ReviewRankingExportFile;
 import com.campus.contest.module.review.service.ReviewRankingExcelService;
 import com.campus.contest.module.review.service.impl.ReviewRankingServiceImpl;
 import com.campus.contest.module.review.vo.ReviewVos;
+import com.campus.contest.module.system.crypto.EmailFieldCryptoService;
 import com.campus.contest.module.system.mapper.SysOperLogMapper;
 import com.campus.contest.module.system.service.AuditLogService;
 import com.campus.contest.module.system.service.impl.AuditLogServiceImpl;
 import com.campus.contest.security.CurrentUserProvider;
+import com.campus.contest.support.EmailFieldTestSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.ss.usermodel.Cell;
@@ -33,6 +36,7 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -605,7 +609,12 @@ class ReviewResultExportMysqlTest {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     @MapperScan("com.campus.contest.module.**.mapper")
-    @Import(MybatisPlusConfig.class)
+    @Import({MybatisPlusConfig.class, SysUserEmailMybatisConfig.class})
     static class TestApplication {
+
+        @Bean
+        EmailFieldCryptoService emailFieldCryptoService() {
+            return EmailFieldTestSupport.crypto();
+        }
     }
 }
