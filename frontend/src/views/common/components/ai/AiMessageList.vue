@@ -52,14 +52,14 @@ function hasFeedback(turn: AiAssistantTurn): boolean {
       <article class="ai-assistant-card" aria-live="polite">
         <!-- 助手身份头部：头像与名称 -->
         <header class="ai-assistant-head">
-          <span class="ai-avatar">AI</span>
+          <span class="ai-avatar">助</span>
           <span class="ai-assistant-name">规则助手</span>
         </header>
 
         <!-- 等待首帧期间只展示加载态，避免空白卡片 -->
         <div v-if="turn.status === 'loading'" class="ai-loading">
           <span class="ai-loading-dots"><i></i><i></i><i></i></span>
-          <span>正在查规则与你的报名信息…</span>
+          <span>正在查询报名规则，请稍候…</span>
         </div>
 
         <template v-else>

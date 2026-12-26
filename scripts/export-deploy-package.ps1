@@ -81,8 +81,12 @@ $startCmd = @"
 @echo off
 setlocal
 set "PACKAGE_ROOT=%~dp0"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PACKAGE_ROOT%app\scripts\deploy-docker.ps1" -FromImages -PackageRoot "%PACKAGE_ROOT%." -Tag $Tag
-if errorlevel 1 pause
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PACKAGE_ROOT%app\scripts\deploy-docker.ps1" -FromImages -PackageRoot "%PACKAGE_ROOT%." -Tag $Tag -OpenBrowser
+if errorlevel 1 (
+    pause
+    endlocal
+    exit /b 1
+)
 endlocal
 "@
 Set-Content -LiteralPath (Join-Path $OutputRoot 'Start-Contest.cmd') -Value $startCmd -Encoding ASCII
@@ -96,6 +100,8 @@ Set-Content -LiteralPath (Join-Path $OutputRoot 'START_HERE.txt') -Value @(
     'AI_ENABLED defaults to false; real AI requires an accessible Qwen3-8B-AWQ vLLM service and bge-m3 embedding service.',
     'The defense business dataset is enabled by default; set INIT_DEMO_DATA=false before first start if it is not wanted. Baseline auth development accounts still come from the public auth seed.',
     'Demo administrator: admin_demo / Admin#2026Demo (synthetic demonstration credential).',
+    'After deployment and automatic verification succeed, the default browser opens http://localhost:8088.',
+    'If the browser does not open, visit http://localhost:8088 manually.',
     'Never copy app\docker\.env into a shared package, chat, screenshot or Git commit.'
 ) -Encoding ASCII
 

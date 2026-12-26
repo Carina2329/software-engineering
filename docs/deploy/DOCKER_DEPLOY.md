@@ -64,12 +64,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\export-deploy-
 答辩电脑只需安装并启动 Docker Desktop。离线包故意不包含 `app\docker\.env`，因为该文件含有团队密钥。首次启动前，应把通过私聊、U 盘或密码管理器另行取得的 `.env` 放到离线包的 `app\docker\.env`，再双击 `Start-Contest.cmd`，或执行：
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\scripts\deploy-docker.ps1 -FromImages -PackageRoot . -Tag local
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\scripts\deploy-docker.ps1 -FromImages -PackageRoot . -Tag local -OpenBrowser
 ```
 
 `Start-Contest.cmd` 不会交互索取五个团队密钥；缺少 `.env` 或任一团队密钥会在启动容器前停止。模板中的三个 `replace-with-local-secret` 占位密码会在首次部署时自动替换。
 
-成功后访问 `http://localhost:8088`。
+部署和自动验证成功后，`Start-Contest.cmd` 会使用系统默认浏览器打开 `http://localhost:8088`。如果系统未正确关联默认浏览器，脚本会保留已成功部署的容器并提示手动访问该地址。
 
 离线模式会先校验 `images/contest-images.tar.sha256`，校验失败时不会执行 `docker load`。
 

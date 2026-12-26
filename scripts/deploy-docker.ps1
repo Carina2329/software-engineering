@@ -8,6 +8,7 @@ param(
     [switch]$ForceClean,
     [switch]$ConfigOnly,
     [switch]$SkipVerify,
+    [switch]$OpenBrowser,
     [int]$VerifyTimeoutSeconds = 240
 )
 
@@ -320,3 +321,14 @@ if (-not $SkipVerify) {
 }
 
 Write-Host '[deploy] Deployment completed.'
+
+if ($OpenBrowser) {
+    $browserUrl = "http://localhost:$gatewayPort"
+    Write-Host "[deploy] Opening $browserUrl in the default browser."
+    try {
+        Start-Process -FilePath $browserUrl -ErrorAction Stop
+    }
+    catch {
+        Write-Warning "Deployment completed, but the browser could not be opened automatically. Open $browserUrl manually. $($_.Exception.Message)"
+    }
+}

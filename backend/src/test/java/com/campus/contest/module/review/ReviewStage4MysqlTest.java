@@ -4,6 +4,7 @@ import com.campus.contest.TestInfrastructure;
 import com.campus.contest.common.BizException;
 import com.campus.contest.common.ErrorCode;
 import com.campus.contest.config.MybatisPlusConfig;
+import com.campus.contest.config.SysUserEmailMybatisConfig;
 import com.campus.contest.module.contest.mapper.ContestEditionMapper;
 import com.campus.contest.module.contest.service.ContestAuditService;
 import com.campus.contest.module.contest.service.ContestAuthorizationService;
@@ -13,6 +14,7 @@ import com.campus.contest.module.review.mapper.ReviewAssignmentMapper;
 import com.campus.contest.module.review.mapper.ReviewRubricMapper;
 import com.campus.contest.module.review.mapper.ReviewScoreMapper;
 import com.campus.contest.module.review.service.impl.ReviewManagementServiceImpl;
+import com.campus.contest.module.system.crypto.EmailFieldCryptoService;
 import com.campus.contest.module.system.service.AuthorizationSnapshotService;
 import com.campus.contest.module.work.entity.FileDO;
 import com.campus.contest.module.work.mapper.EditionWorkConfigMapper;
@@ -24,6 +26,7 @@ import com.campus.contest.module.work.mapper.WorkSubmissionMaterialMapper;
 import com.campus.contest.module.work.service.impl.FileAccessGuardImpl;
 import com.campus.contest.security.AuthenticatedUser;
 import com.campus.contest.security.CurrentUserProvider;
+import com.campus.contest.support.EmailFieldTestSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +36,7 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -397,6 +401,12 @@ class ReviewStage4MysqlTest {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     @MapperScan("com.campus.contest.module.**.mapper")
-    @Import(MybatisPlusConfig.class)
-    static class TestApplication {}
+    @Import({MybatisPlusConfig.class, SysUserEmailMybatisConfig.class})
+    static class TestApplication {
+
+        @Bean
+        EmailFieldCryptoService emailFieldCryptoService() {
+            return EmailFieldTestSupport.crypto();
+        }
+    }
 }
